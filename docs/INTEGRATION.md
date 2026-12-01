@@ -63,6 +63,14 @@ Enable Cargo feature `onnx` for optional SBERT embeddings, named-entity recognit
 
 The optional Cargo `cli` feature builds `narrative-lens`, a filesystem adapter for text and Markdown. It emits terminal, JSON, or SARIF results and supports rule selection, suppressions, severity thresholds, baselines, and failure thresholds. Run `narrative-lens --help` for current flags.
 
+For optional neural coreference, place a pinned `narrative_multitask_v1` export's `model.onnx` and `tokenizer.json` under `models/narrative-multitask-onnx/`. An ONNX-enabled CLI accepts the model root and its manifest.
+
+```sh
+narrative-lens --coreference --model-root models --model-profile pins.json chapter.txt
+```
+
+The JSON report includes mention links by scene ID, source ranges, and the verified model identity. With no model, `--coreference --characters Alice,Jane` uses the existing heuristic resolver. Node callers can load the same manifest with `await loadVerifiedModel('narrative_multitask', 'models', manifest)` before calling `resolveCoreferences`. The published v2 model includes the tokenizer and manifest. [Pinned artifact hashes](https://github.com/writerslogic/narrative-lens/blob/c24447ec5f2f3e37d46051f9e2e9fa13e6a60264/docs/benchmarks/narrative-model-source.json)
+
 ## Declarations and package
 
 Node declarations are generated from the Rust bindings and result contracts; JSON schemas in [`contracts/`](../contracts/) are used by contract validation. The npm `files` allowlist includes runtime entry points, declarations, notices, and the four supported native addons while excluding development material. Release workflows validate packed artifacts on supported platforms before publication.
