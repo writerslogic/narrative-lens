@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-record = json.loads((root / "docs/readability-resources.json").read_text())
+record = json.loads((root / "src/craft/data/readability-resources.json").read_text())
 for filename, expected in [
     (record["resource"], record["resourceSha256"]),
     (record["licenseFile"], record["licenseSha256"]),

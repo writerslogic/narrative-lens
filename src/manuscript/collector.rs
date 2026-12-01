@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 type Order = (usize, usize, String, String, usize);
 
 pub(crate) struct Collector<'a> {
-    manuscript: &'a Manuscript,
+    document: &'a str,
+    config: &'a Configuration,
     order: BTreeMap<&'a str, usize>,
     active: BTreeMap<Order, Finding>,
     suppressed: BTreeMap<Order, SuppressedFinding>,
@@ -14,14 +15,31 @@ pub(crate) struct Collector<'a> {
 }
 impl<'a> Collector<'a> {
     pub fn new(manuscript: &'a Manuscript) -> Self {
-        Self {
-            manuscript,
-            order: manuscript
+        Self::with_order(
+            &manuscript.document_id,
+            &manuscript.configuration,
+            manuscript
                 .scenes
                 .iter()
                 .enumerate()
                 .map(|(i, s)| (s.id.as_str(), i))
                 .collect(),
+        )
+    }
+
+    pub fn for_scene(document: &'a str, config: &'a Configuration, scene: &'a str) -> Self {
+        Self::with_order(document, config, [(scene, 0)].into())
+    }
+
+    fn with_order(
+        document: &'a str,
+        config: &'a Configuration,
+        order: BTreeMap<&'a str, usize>,
+    ) -> Self {
+        Self {
+            document,
+            config,
+            order,
             active: Default::default(),
             suppressed: Default::default(),
             bucket: String::new(),
@@ -31,7 +49,7 @@ impl<'a> Collector<'a> {
         }
     }
     pub fn emit(&mut self, mut finding: Finding) {
-        let config = &self.manuscript.configuration;
+        let config = self.config;
         if !config.selected(&finding.rule_id) || finding.severity < config.minimum_severity {
             return;
         }
@@ -43,20 +61,11 @@ impl<'a> Collector<'a> {
             self.ordinals.clear();
             self.bucket = scene.into();
         }
-        let anchor = super::comparison::contextual_anchor(&self.manuscript.document_id, &finding);
+        let anchor = super::comparison::contextual_anchor(self.document, &finding);
         let ordinal = self.ordinals.entry(anchor.clone()).or_default();
         finding.fingerprint = super::comparison::fingerprint(&anchor, *ordinal);
         *ordinal += 1;
-        let index = self.order.get(scene).copied().unwrap_or(usize::MAX);
-        let start = finding.evidence.first().map_or(0, |e| e.range.byte_start);
-        let key = (
-            index,
-            start,
-            finding.rule_id.clone(),
-            finding.message.clone(),
-            self.sequence,
-        );
-        self.sequence += 1;
+        let key = self.key(&finding);
         self.summary.total_findings += 1;
         let matches_scene = |id: &str| match &finding.scope {
             Scope::Scene { scene_id } | Scope::Passage { scene_id } => scene_id == id,
@@ -92,6 +101,37 @@ impl<'a> Collector<'a> {
             }
         }
     }
+    fn key(&mut self, finding: &Finding) -> Order {
+        let index = match &finding.scope {
+            Scope::Scene { scene_id } | Scope::Passage { scene_id } => {
+                self.order.get(scene_id.as_str()).copied()
+            }
+            Scope::Manuscript { .. } => None,
+        }
+        .unwrap_or(usize::MAX);
+        let start = finding.evidence.first().map_or(0, |e| e.range.byte_start);
+        self.sequence += 1;
+        (
+            index,
+            start,
+            finding.rule_id.clone(),
+            finding.message.clone(),
+            self.sequence,
+        )
+    }
+
+    pub fn seed(&mut self, report: &mut Report) {
+        self.summary = std::mem::take(&mut report.summary);
+        for finding in std::mem::take(&mut report.findings) {
+            let key = self.key(&finding);
+            self.active.insert(key, finding);
+        }
+        for suppressed in std::mem::take(&mut report.suppressed) {
+            let key = self.key(&suppressed.finding);
+            self.suppressed.insert(key, suppressed);
+        }
+    }
+
     pub fn finish(mut self) -> (Vec<Finding>, Vec<SuppressedFinding>, ReportSummary) {
         self.summary.returned_findings = self.active.len();
         self.summary.omitted_findings =

@@ -1,10 +1,7 @@
-use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-
-use crate::craft::lexicon::WordMatcher;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -362,60 +359,6 @@ fn compute_act_breakdown(promises: &[NarrativePromise], total_scenes: usize) -> 
     ledgers
 }
 
-/// Determine genre-appropriate delay norms (in scene-fraction of total).
-fn genre_delay_norm(genre: &str) -> (f64, f64) {
-    let g = genre.to_lowercase();
-    match g.as_str() {
-        "thriller" => (0.05, 0.30),
-        "mystery" => (0.10, 0.80),
-        "romance" => (0.10, 0.90),
-        "horror" => (0.05, 0.50),
-        "literary" | "literary fiction" => (0.15, 0.95),
-        _ => (0.10, 0.70),
-    }
-}
-
-/// Detect climactic / high-tension sentences that might represent unearned payoffs.
-fn detect_climactic_moments(text: &str) -> Vec<String> {
-    let mut results = Vec::new();
-
-    let climax_markers = [
-        "finally",
-        "at last",
-        "the truth",
-        "revealed",
-        "gasped",
-        "screamed",
-        "everything changed",
-        "it was over",
-        "triumphant",
-        "collapsed",
-        "shattered",
-        "the answer",
-        "in that moment",
-        "suddenly understood",
-        "epiphany",
-    ];
-
-    for (start, end) in crate::substrate::utils::sentence_spans(text) {
-        let sentence = &text[start..end];
-        let sent_lower = sentence.to_lowercase();
-        let marker_count = climax_markers
-            .iter()
-            .filter(|m| sent_lower.contains(*m))
-            .count();
-        if marker_count >= 2 && sentence.len() > 10 {
-            results.push(sentence.chars().take(80).collect());
-        }
-    }
-
-    results
-}
-
-// ---------------------------------------------------------------------------
-// Main algorithm
-// ---------------------------------------------------------------------------
-
 /// Build the promise-payoff ledger from analysis data.
 ///
 /// Parameters:
@@ -436,13 +379,12 @@ pub fn build_promise_payoff_ledger(
     total_scenes: usize,
 ) -> PromisePayoffResult {
     let mut promises: Vec<NarrativePromise> = Vec::new();
-    let mut next_id: usize = 0;
 
     // --- 1. Seed genre contracts ---
     let conventions = genre_conventions(genre);
     for (desc, weight) in &conventions {
         promises.push(NarrativePromise {
-            id: next_id,
+            id: promises.len(),
             description: desc.clone(),
             scene: 0,
             promise_type: PromiseType::GenreContract(genre.to_string()),
@@ -456,7 +398,6 @@ pub fn build_promise_payoff_ledger(
             children: Vec::new(),
             weight: *weight,
         });
-        next_id += 1;
     }
 
     // --- 2. Seed from foreshadowing items ---
@@ -467,7 +408,7 @@ pub fn build_promise_payoff_ledger(
             PayoffStatus::Unknown
         };
         promises.push(NarrativePromise {
-            id: next_id,
+            id: promises.len(),
             description: desc.clone(),
             scene: *setup_scene,
             promise_type: PromiseType::Foreshadowing(desc.clone()),
@@ -481,13 +422,12 @@ pub fn build_promise_payoff_ledger(
             children: Vec::new(),
             weight: 0.8,
         });
-        next_id += 1;
     }
 
     // --- 3. Seed from character introductions ---
     for (name, first_scene) in character_first_appearances {
         promises.push(NarrativePromise {
-            id: next_id,
+            id: promises.len(),
             description: format!(
                 "Character '{}' introduced; promises narrative relevance",
                 name
@@ -504,7 +444,6 @@ pub fn build_promise_payoff_ledger(
             children: Vec::new(),
             weight: 0.6,
         });
-        next_id += 1;
     }
 
     // --- 4. Scan for Chekhov's guns ---
@@ -512,7 +451,7 @@ pub fn build_promise_payoff_ledger(
         let guns = detect_chekhov_guns(scene_text);
         for obj_desc in guns {
             promises.push(NarrativePromise {
-                id: next_id,
+                id: promises.len(),
                 description: format!(
                     "Object '{}' described in detail; promises later significance",
                     obj_desc
@@ -529,7 +468,6 @@ pub fn build_promise_payoff_ledger(
                 children: Vec::new(),
                 weight: 0.75,
             });
-            next_id += 1;
         }
     }
 
@@ -538,7 +476,7 @@ pub fn build_promise_payoff_ledger(
         let questions = detect_narrator_questions(scene_text);
         for q in questions {
             promises.push(NarrativePromise {
-                id: next_id,
+                id: promises.len(),
                 description: format!("Narrative question: {}", q),
                 scene: scene_idx,
                 promise_type: PromiseType::ExplicitQuestion(q),
@@ -552,14 +490,13 @@ pub fn build_promise_payoff_ledger(
                 children: Vec::new(),
                 weight: 0.85,
             });
-            next_id += 1;
         }
     }
 
     // --- 6. Seed opening hook ---
     if !scenes.is_empty() {
         promises.push(NarrativePromise {
-            id: next_id,
+            id: promises.len(),
             description: "Opening hook promises an engaging story worth reading".into(),
             scene: 0,
             promise_type: PromiseType::OpeningHook,
@@ -573,7 +510,6 @@ pub fn build_promise_payoff_ledger(
             children: Vec::new(),
             weight: 0.9,
         });
-        next_id += 1;
     }
 
     // --- 7. Seed structural beats ---
@@ -600,7 +536,7 @@ pub fn build_promise_payoff_ledger(
     };
     for beat_name in &beat_names {
         promises.push(NarrativePromise {
-            id: next_id,
+            id: promises.len(),
             description: format!("Structural beat '{}' expected", beat_name),
             scene: 0,
             promise_type: PromiseType::StructuralBeat(beat_name.to_string()),
@@ -614,167 +550,19 @@ pub fn build_promise_payoff_ledger(
             children: Vec::new(),
             weight: 0.65,
         });
-        next_id += 1;
     }
-    let _ = next_id; // suppress unused warning
-
-    // --- 9. Detect cascade payoffs ---
-    let mut cascade_payoffs: Vec<CascadePayoff> = Vec::new();
-    {
-        let mut scene_resolutions: Vec<Vec<usize>> = vec![Vec::new(); total_scenes];
-        for p in &promises {
-            if let Some(ps) = p.payoff_scene
-                && ps < total_scenes
-            {
-                scene_resolutions[ps].push(p.id);
-            }
-        }
-        for (scene_idx, resolved_ids) in scene_resolutions.iter().enumerate() {
-            if resolved_ids.len() >= 2 {
-                let elegance = (resolved_ids.len() as f64 / 5.0).min(1.0);
-                cascade_payoffs.push(CascadePayoff {
-                    scene: scene_idx,
-                    promises_resolved: resolved_ids.clone(),
-                    elegance,
-                });
-            }
+    // This compatibility API receives setup positions and fulfillment flags, never payoff positions.
+    let mut suffix_words = vec![0usize; scene_word_counts.len().min(total_scenes) + 1];
+    if total_scenes <= scene_word_counts.len() {
+        for i in (0..total_scenes).rev() {
+            suffix_words[i] = suffix_words[i + 1].saturating_add(scene_word_counts[i]);
         }
     }
-
-    // --- 10. Detect unearned payoffs ---
-    let mut unearned_payoffs: Vec<UnearnedPayoff> = Vec::new();
-    for (scene_idx, scene_text) in scenes.iter().enumerate() {
-        let climactic = detect_climactic_moments(scene_text);
-        if !climactic.is_empty() {
-            // Check if any promise set up this moment
-            let has_setup = promises
-                .iter()
-                .any(|p| p.payoff_scene == Some(scene_idx) && p.scene < scene_idx);
-            if !has_setup {
-                for snippet in &climactic {
-                    unearned_payoffs.push(UnearnedPayoff {
-                        description: snippet.clone(),
-                        scene: scene_idx,
-                        magnitude: 0.7,
-                        reason: "Climactic moment without prior narrative setup".into(),
-                    });
-                }
-            }
-        }
-    }
-
-    // --- 11. Compute investment curve ---
-    let mut investment_curve: Vec<f64> = Vec::with_capacity(total_scenes);
-    {
-        let mut cumulative_investment = 0.0;
-        for scene_idx in 0..total_scenes {
-            // Outstanding promises accumulate investment each scene
-            for p in &promises {
-                if p.scene <= scene_idx {
-                    let is_outstanding = matches!(p.status, PayoffStatus::Outstanding)
-                        || matches!(
-                            p.payoff_scene,
-                            Some(ps) if ps > scene_idx
-                        );
-                    if is_outstanding {
-                        cumulative_investment += p.weight * 0.1;
-                    }
-                }
-            }
-            // Fulfilled promises release investment
-            for p in &promises {
-                if p.payoff_scene == Some(scene_idx) {
-                    cumulative_investment -= p.weight * 0.5;
-                }
-            }
-            cumulative_investment = cumulative_investment.max(0.0);
-            investment_curve.push(cumulative_investment);
-        }
-    }
-
-    // Update investment field on each promise
     for p in &mut promises {
-        let delay = p
-            .payoff_scene
-            .unwrap_or(total_scenes.saturating_sub(1))
-            .saturating_sub(p.scene);
-        let word_delay: usize = scene_word_counts
-            .get(p.scene..p.payoff_scene.unwrap_or(total_scenes))
-            .map(|s| s.iter().sum())
-            .unwrap_or(0);
-        p.investment = p.weight * delay as f64 * (1.0 + word_delay as f64 / 10000.0);
+        let delay = total_scenes.saturating_sub(1).saturating_sub(p.scene);
+        let words = suffix_words.get(p.scene).copied().unwrap_or(0);
+        p.investment = p.weight * delay as f64 * (1.0 + words as f64 / 10000.0);
     }
-
-    // --- 12. Compute gratification delays ---
-    let (norm_min, norm_max) = genre_delay_norm(genre);
-    let mut gratification_delays: Vec<GratificationDelay> = Vec::new();
-    for p in &promises {
-        if let Some(payoff_scene) = p.payoff_scene {
-            let delay_scenes = payoff_scene.saturating_sub(p.scene);
-            let delay_words: usize = scene_word_counts
-                .get(p.scene..payoff_scene)
-                .map(|s| s.iter().sum())
-                .unwrap_or(0);
-            let delay_frac = if total_scenes > 0 {
-                delay_scenes as f64 / total_scenes as f64
-            } else {
-                0.0
-            };
-            let within_norm = delay_frac >= norm_min && delay_frac <= norm_max;
-
-            // Tension maintained = proportion of intervening scenes that reference promise keywords
-            let desc_lower = p.description.to_lowercase();
-            let keywords: Vec<&str> = desc_lower
-                .split_whitespace()
-                .filter(|w| w.len() > 4)
-                .collect();
-            // One stem matcher for the promise keywords, reused across scenes:
-            // inflection-tolerant ("uncover" -> "uncovered") without firing a
-            // keyword mid-word as str::contains did.
-            let key_matcher = WordMatcher::new(&keywords);
-            let mut tension_hits = 0usize;
-            let intervening = p.scene + 1..payoff_scene;
-            let intervening_count = intervening.len().max(1);
-            for si in intervening {
-                if si < scenes.len() {
-                    let sl = scenes[si].to_lowercase();
-                    if key_matcher.is_prefix_match(&sl) {
-                        tension_hits += 1;
-                    }
-                }
-            }
-            let tension_maintained = tension_hits as f64 / intervening_count as f64;
-
-            gratification_delays.push(GratificationDelay {
-                promise_id: p.id,
-                delay_scenes,
-                delay_words,
-                within_genre_norm: within_norm,
-                tension_maintained,
-            });
-        }
-    }
-
-    // --- 13. Detect overpaid moments ---
-    let mut overpaid_moments: Vec<(usize, f64)> = Vec::new();
-    for p in &promises {
-        if let PayoffStatus::Overpaid { excess } = &p.status
-            && let Some(ps) = p.payoff_scene
-        {
-            overpaid_moments.push((ps, *excess));
-        }
-    }
-    // Also flag promises with disproportionately large payoff scenes relative to setup
-    for p in &promises {
-        if let (Some(ps), PayoffStatus::Fulfilled { quality }) = (p.payoff_scene, &p.status)
-            && *quality > 0.9
-            && p.weight < 0.4
-        {
-            overpaid_moments.push((ps, quality - p.weight));
-        }
-    }
-
-    // --- 15. Compute summary statistics ---
     let total_promises = promises.len();
     let fulfilled = promises
         .iter()
@@ -819,145 +607,31 @@ pub fn build_promise_payoff_ledger(
         1.0
     };
 
-    // Max nesting depth (parent-child chains)
-    let max_nesting_depth = compute_max_nesting(&promises);
-
     let act_breakdown = compute_act_breakdown(&promises, total_scenes);
-
-    // --- 16. Generate contract notes ---
-    let mut contract_notes: Vec<ContractNote> = Vec::new();
-
-    // Long-outstanding promises (>15 scenes unpaid)
-    let genre_patience: usize = match genre.to_lowercase().as_str() {
-        "thriller" => 10,
-        "mystery" => 25,
-        "romance" => 20,
-        "literary" | "literary fiction" => 30,
-        _ => 15,
-    };
-    for p in &promises {
-        if matches!(
-            p.status,
-            PayoffStatus::Unknown | PayoffStatus::Outstanding | PayoffStatus::Deferred { .. }
-        ) {
-            let delay = total_scenes.saturating_sub(p.scene);
-            if delay > 15 {
-                let urgency = (delay as f64 / genre_patience as f64).min(1.0);
-                contract_notes.push(ContractNote {
-                    promise_id: p.id,
-                    note_type: "approaching_deadline".to_string(),
-                    description: format!(
-                        "You promised '{}' in scene {} and it's been {} scenes. The reader's patience has a limit; for {}, typically {} scenes.",
-                        p.description, p.scene, delay, genre, genre_patience
-                    ),
-                    urgency,
-                    suggestion: Some("Either pay this off soon, or reinforce it (remind the reader it matters, raise the stakes of the answer).".to_string()),
-                });
-            }
-        }
-    }
-
-    // Broken promises
-    for p in &promises {
-        if matches!(p.status, PayoffStatus::Broken) {
-            contract_notes.push(ContractNote {
-                promise_id: p.id,
-                note_type: "broken_trust".to_string(),
-                description: format!(
-                    "The reader was promised '{}' and never received it. This breaks trust.",
-                    p.description
-                ),
-                urgency: 0.9,
-                suggestion: Some("Either: fulfill it (even late), explicitly subvert it (character acknowledges it won't happen), or retroactively show it was never really promised (tricky, requires rewrite).".to_string()),
-            });
-        }
-    }
-
-    // Cascade payoffs (elegance > 0.7)
-    for cp in &cascade_payoffs {
-        if cp.elegance > 0.7 {
-            contract_notes.push(ContractNote {
-                promise_id: cp.promises_resolved.first().copied().unwrap_or(0),
-                note_type: "well_managed".to_string(),
-                description: format!(
-                    "Scene {} simultaneously pays off {} promises. This is MASTERFUL plotting; the reader feels everything click into place. Protect this scene in revision.",
-                    cp.scene, cp.promises_resolved.len()
-                ),
-                urgency: 0.0,
-                suggestion: None,
-            });
-        }
-    }
-
-    // Overpaid moments
-    for &(scene_idx, excess) in &overpaid_moments {
-        contract_notes.push(ContractNote {
-            promise_id: promises.iter().find(|p| p.payoff_scene == Some(scene_idx)).map(|p| p.id).unwrap_or(0),
-            note_type: "overpaid".to_string(),
-            description: format!(
-                "The payoff in scene {} exceeds what the setup warranted (excess: {:.2}). A minor mystery resolved with a dramatic revelation feels disproportionate.",
-                scene_idx, excess
-            ),
-            urgency: 0.4,
-            suggestion: Some("Either increase the earlier promise's weight (more setup, more stakes) or reduce the payoff's drama.".to_string()),
-        });
-    }
-
     let reader_trust_assessment = format!(
-        "Resolution is unassessed for inferred setups; {fulfilled} promises are author-confirmed fulfilled. No automatic broken-promise conclusion is available."
+        "{fulfilled} setups have a supplied fulfillment flag. Payoff positions and reader response require additional evidence."
     );
-    unearned_payoffs.clear();
-    contract_notes.retain(|note| note.note_type != "unearned_payoff");
-    let unearned_count = 0;
-
     PromisePayoffResult {
         availability: crate::substrate::utils::AnalysisAvailability::Partial,
         diagnostics: vec![
             "candidate_setups_only; automatic_fulfillment_and_payoff_locations_unavailable".into(),
         ],
         promises,
-        unearned_payoffs,
-        cascade_payoffs,
+        unearned_payoffs: Vec::new(),
+        cascade_payoffs: Vec::new(),
         fulfillment_ratio,
         broken_count,
-        unearned_count,
+        unearned_count: 0,
         weighted_health,
         act_breakdown,
-        investment_curve,
-        max_nesting_depth,
-        gratification_delays,
-        overpaid_moments,
-        contract_notes,
+        investment_curve: vec![0.0; total_scenes],
+        max_nesting_depth: 0,
+        gratification_delays: Vec::new(),
+        overpaid_moments: Vec::new(),
+        contract_notes: Vec::new(),
         reader_trust_assessment,
     }
 }
-
-/// Compute the maximum depth of parent-child nesting among promises.
-fn compute_max_nesting(promises: &[NarrativePromise]) -> usize {
-    let mut max_depth = 0usize;
-    for p in promises {
-        let mut depth = 0usize;
-        let mut current = p.parent;
-        let mut visited = HashSet::new();
-        while let Some(pid) = current {
-            if visited.contains(&pid) {
-                break;
-            }
-            visited.insert(pid);
-            depth += 1;
-            current = promises
-                .iter()
-                .find(|pp| pp.id == pid)
-                .and_then(|pp| pp.parent);
-        }
-        max_depth = max_depth.max(depth);
-    }
-    max_depth
-}
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {

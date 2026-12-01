@@ -35,9 +35,11 @@
     "index.js",
     "index.mjs",
     "index.d.ts",
-    "manuscript.d.ts",
-    "manuscript.generated.d.ts",
-    "standalone.generated.d.ts",
+    "contracts/types/manuscript.d.ts",
+    "contracts/types/manuscript.generated.d.ts",
+    "contracts/types/session.d.ts",
+    "contracts/types/standalone.generated.d.ts",
+    "assets/narrative-lens-logo.svg",
     "THIRD_PARTY_NOTICES",
     "narrative-lens.darwin-x64.node",
     "narrative-lens.darwin-arm64.node",
@@ -52,14 +54,14 @@
       "x86_64-unknown-linux-gnu",
       "x86_64-pc-windows-msvc"
     ],
-    "dtsHeader": "export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'"
+    "dtsHeader": "export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'\nexport { ManuscriptSession } from './contracts/types/session'"
   },
   "scripts": {
-    "build": "napi build --platform --no-js --release --features node-api",
+    "build": "node scripts/release_artifacts.mjs build",
     "build:debug": "napi build --platform --no-js --features node-api",
     "test": "node --test tests/node/*.test.cjs",
     "test:types": "tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --types node tests/node/types.test.mts",
-    "test:examples": "node examples/analyze-passage.mjs && node examples/manuscript.mjs",
+    "test:examples": "node examples/manuscript.mjs",
     "test:contracts": "node scripts/verify_contracts.mjs && node scripts/verify_standalone_contracts.mjs",
     "test:package": "node scripts/test_package.mjs"
   },

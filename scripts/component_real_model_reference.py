@@ -7,7 +7,8 @@
 CARGO_TARGET_DIR=/your/ignored/target uv run --python 3.11 \
   scripts/component_real_model_reference.py --download --prepare-only
 
-Run the Rust example on the printed cache directory, then use --native-results
+Run `cargo run --features onnx --bin component-real-model -- <cache-dir> upstream|adapted`
+on the printed cache directory, then use --native-results
 and optionally --wasi-results to compare. Model weights remain in the cache.
 """
 

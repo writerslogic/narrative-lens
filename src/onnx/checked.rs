@@ -10,8 +10,7 @@ pub enum ModelKind {
     Ner,
     Emotion,
     Nli,
-    /// One encoder with entity, nominal-mention, antecedent, and speaker heads
-    /// (`scripts/multitask_train.py`).
+    /// Caller-supplied narrative model with entity, nominal-mention, antecedent, and speaker heads.
     NarrativeMultitask,
 }
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]

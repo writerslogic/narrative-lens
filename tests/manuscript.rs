@@ -435,7 +435,8 @@ fn malformed_model_distributions_and_partial_coverage_fail_strict_requirements()
         };
         assert!(analyze_with_backend(&m, &b).is_err());
     }
-    m.scenes[0].text = "Snow fell. ".repeat(9);
+    m.scenes.push(Scene::new("third", "Zoë had green eyes."));
+    m.configuration.limits.nli_pairs = 1;
     let b = TestBackend {
         failure: None,
         output: vec![0.01, 0.98, 0.01],
@@ -444,8 +445,8 @@ fn malformed_model_distributions_and_partial_coverage_fail_strict_requirements()
     m.configuration.nli = ModelPolicy::Fallback;
     let r = analyze_with_backend(&m, &b).unwrap();
     let c = r.coverage.iter().find(|c| c.analyzer == "nli").unwrap();
-    assert_eq!(c.total_units, 9);
-    assert_eq!(c.analyzed_units, 8);
+    assert_eq!(c.total_units, 2);
+    assert_eq!(c.analyzed_units, 1);
     assert_eq!(c.status, Status::HeuristicFallback);
 }
 #[test]
@@ -493,4 +494,690 @@ fn unicode_case_folding_and_regex_characters_preserve_subject_identity() {
         assert_eq!(r.findings.len(), 1);
         assert!(r.findings[0].evidence[0].quote.starts_with(surface));
     }
+}
+
+fn finish(session: &mut ManuscriptSession) -> &Report {
+    let request = AnalysisRequest {
+        max_work_units: 128,
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    for _ in 0..128 {
+        let delta = session
+            .step(session.revision(), &request, &Cancellation::default())
+            .unwrap();
+        if delta.priority == AnalysisPriority::Deep && delta.pending_scenes == 0 {
+            return session.report().unwrap();
+        }
+    }
+    panic!("analysis did not finish");
+}
+
+#[test]
+fn session_matches_fresh_across_edits_and_invalidates_only_intersecting_physical_findings() {
+    let mut m = manuscript(
+        &[
+            "Zoë had blue eyes.",
+            "Zoë had green eyes.",
+            "😀 Rain fell.",
+            "Mara had blue eyes.",
+            "Mara had green eyes.",
+        ],
+        &["NL-CONTINUITY-ATTRIBUTE", "NL-GRAMMAR-REPETITION"],
+    );
+    m.known_characters.push("Mara".into());
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    let priority = AnalysisRequest {
+        priority: AnalysisPriority::Local,
+        visible_scenes: vec!["s4".into()],
+        max_work_units: 1,
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    let local = session
+        .step(1, &priority, &Cancellation::default())
+        .unwrap();
+    assert_eq!(local.metrics[0].scene_id, "s4");
+    assert_eq!(local.pending_scenes, 4);
+    assert_eq!(finish(&mut session), &analyze_manuscript(&m).unwrap());
+
+    let zoe = session
+        .findings()
+        .find(|f| f.message.contains("Zoë"))
+        .unwrap()
+        .fingerprint
+        .clone();
+    let mara = session
+        .findings()
+        .find(|f| f.message.contains("Mara"))
+        .unwrap()
+        .fingerprint
+        .clone();
+    let key = session.scene("s2").unwrap().version.key;
+    let bad = ManuscriptEdit::Text {
+        scene_id: "s2".into(),
+        start: 1,
+        end: 2,
+        replacement: String::new(),
+    };
+    assert!(session.update(1, bad).is_err());
+    assert_eq!(session.revision(), 1);
+    let valid = ManuscriptEdit::Text {
+        scene_id: "s2".into(),
+        start: 0,
+        end: 2,
+        replacement: "🌙".into(),
+    };
+    assert!(session.update(1, valid).unwrap().removed.is_empty());
+    assert_eq!(session.scene("s2").unwrap().version.key, key);
+    assert_eq!(session.scene("s2").unwrap().version.text_revision, 2);
+    assert_eq!(session.findings().count(), 2);
+    m.scenes[2].text = "🌙 Rain fell.".into();
+    assert_eq!(finish(&mut session), &analyze_manuscript(&m).unwrap());
+
+    m.scenes[0].text = "Zoë had green eyes.".into();
+    let changed = session
+        .update(
+            2,
+            ManuscriptEdit::Replace {
+                scene: m.scenes[0].clone(),
+            },
+        )
+        .unwrap();
+    assert_eq!(changed.removed, [zoe]);
+    assert_eq!(session.findings().next().unwrap().fingerprint, mara);
+    assert_eq!(finish(&mut session), &analyze_manuscript(&m).unwrap());
+
+    let new_scene = Scene::new("added", "Zoë had blue eyes.");
+    m.scenes.insert(1, new_scene.clone());
+    session
+        .update(
+            3,
+            ManuscriptEdit::Insert {
+                index: 1,
+                scene: new_scene,
+            },
+        )
+        .unwrap();
+    let last = m.scenes.pop().unwrap();
+    m.scenes.insert(0, last);
+    session
+        .update(
+            4,
+            ManuscriptEdit::Move {
+                scene_id: "s4".into(),
+                index: 0,
+            },
+        )
+        .unwrap();
+    m.scenes.retain(|s| s.id != "s2");
+    session
+        .update(
+            5,
+            ManuscriptEdit::Remove {
+                scene_id: "s2".into(),
+            },
+        )
+        .unwrap();
+    m.configuration.suppressions.push(Suppression {
+        scene_id: Some("added".into()),
+        fingerprint: None,
+        rule_id: Some("NL-CONTINUITY-ATTRIBUTE".into()),
+        reason: "Author confirmed the change".into(),
+    });
+    session
+        .update(
+            6,
+            ManuscriptEdit::Controls {
+                configuration: m.configuration.clone(),
+                known_characters: m.known_characters.clone(),
+            },
+        )
+        .unwrap();
+    assert_eq!(finish(&mut session), &analyze_manuscript(&m).unwrap());
+    let idle = session
+        .step(7, &AnalysisRequest::default(), &Cancellation::default())
+        .unwrap();
+    assert_eq!(idle.work_units, 0);
+    assert!(idle.upserted.is_empty());
+}
+
+#[test]
+fn session_cooperates_with_cancellation_memory_and_backend_revision() {
+    let mut m = manuscript(
+        &[
+            "Zoë had blue eyes.",
+            "A storm rolled through the valley.",
+            "Zoë had green eyes.",
+        ],
+        &["NL-CONTINUITY-NLI"],
+    );
+    m.configuration.nli = ModelPolicy::Required;
+    let mut session = ManuscriptSession::new(m).unwrap();
+    let request = AnalysisRequest {
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    let cancelled = Cancellation::default();
+    cancelled.cancel();
+    assert_eq!(
+        session.step(1, &request, &cancelled).unwrap().assessment,
+        Assessment::Cancelled
+    );
+    let small = AnalysisRequest {
+        retained_bytes: 0,
+        ..request.clone()
+    };
+    let paused = session.step(1, &small, &Cancellation::default()).unwrap();
+    assert_eq!(paused.assessment, Assessment::Incomplete);
+    assert_eq!(paused.pending_scenes, 3);
+    assert_eq!(paused.retained_bytes, 0);
+    assert_eq!(
+        session
+            .step(0, &request, &Cancellation::default())
+            .unwrap()
+            .assessment,
+        Assessment::Superseded
+    );
+    let first = TestBackend {
+        failure: None,
+        output: vec![0.95, 0.03, 0.02],
+    };
+    let second = TestBackend {
+        failure: None,
+        output: vec![0.02, 0.03, 0.95],
+    };
+    for _ in 0..3 {
+        session
+            .step_with_backend(1, &request, &Cancellation::default(), &first, 7)
+            .unwrap();
+    }
+    let report = session.report().unwrap();
+    assert_eq!(report.findings.len(), 1);
+    assert_eq!(report.findings[0].evidence[1].scene_id, "s0");
+    assert_eq!(
+        report
+            .coverage
+            .iter()
+            .find(|c| c.analyzer == "nli")
+            .unwrap()
+            .analyzed_units,
+        1
+    );
+    let changed = session
+        .step_with_backend(1, &request, &Cancellation::default(), &second, 8)
+        .unwrap();
+    assert_eq!(changed.removed.len(), 1);
+    assert_eq!(session.findings().count(), 0);
+    assert!(session.report().unwrap().findings.is_empty());
+    let deep = session
+        .step_with_backend(1, &request, &Cancellation::default(), &second, 8)
+        .unwrap();
+    assert_eq!(deep.priority, AnalysisPriority::Deep);
+    assert_eq!(
+        deep.coverage
+            .iter()
+            .find(|c| c.analyzer == "nli")
+            .unwrap()
+            .analyzed_units,
+        1
+    );
+    assert!(session.report().unwrap().findings.is_empty());
+}
+
+#[test]
+fn upstream_evidence_is_shared_and_bound_to_the_exact_scene_revision() {
+    use std::sync::Arc;
+    let mut m = manuscript(&["Zoë learned that the bridge had fallen."], &[]);
+    m.configuration.chronology = true;
+    m.scenes[0].chronology = Some(Chronology {
+        key: "a".into(),
+        lane: "main".into(),
+    });
+    let graph = Arc::new(
+        narrative_graph::analyze_document(&m.scenes[0].text, &Default::default()).unwrap(),
+    );
+    let mut session = ManuscriptSession::new(m).unwrap();
+    session
+        .set_upstream(
+            1,
+            "s0",
+            1,
+            UpstreamScene {
+                narrative: Some(Arc::clone(&graph)),
+                readability: Some(BluePencilReadability {
+                    words: 7,
+                    sentences: 1,
+                    flesch_kincaid_grade: 9.5,
+                    ..Default::default()
+                }),
+            },
+        )
+        .unwrap();
+    assert!(std::ptr::eq(
+        session.scene("s0").unwrap().upstream.unwrap(),
+        Arc::as_ptr(&graph)
+    ));
+    assert_eq!(finish(&mut session).metrics[0].grade, 9.5);
+    session
+        .update(
+            2,
+            ManuscriptEdit::Text {
+                scene_id: "s0".into(),
+                start: 0,
+                end: 3,
+                replacement: "Mara".into(),
+            },
+        )
+        .unwrap();
+    assert!(session.scene("s0").unwrap().upstream.is_none());
+    assert!(
+        session
+            .set_upstream(
+                3,
+                "s0",
+                1,
+                UpstreamScene {
+                    narrative: Some(graph),
+                    readability: None
+                }
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn sparse_offsets_round_trip_at_checkpoints_and_reject_interior_coordinates() {
+    use narrative_lens::substrate::offsets::OffsetIndex;
+    let text = "a".repeat(63) + &"😀é e\u{301} 雪abc".repeat(22);
+    let index = OffsetIndex::new(&text).unwrap();
+    for byte in 0..=text.len() + 1 {
+        if text.is_char_boundary(byte) {
+            let units = text[..byte].encode_utf16().count() as u32;
+            assert_eq!(index.utf16(byte), Some(units));
+            assert_eq!(index.byte(units), Some(byte));
+        } else {
+            assert_eq!(index.utf16(byte), None);
+        }
+    }
+    for (byte, ch) in text.char_indices().filter(|(_, ch)| ch.len_utf16() == 2) {
+        assert_eq!(ch, '😀');
+        assert_eq!(index.byte(index.utf16(byte).unwrap() + 1), None);
+    }
+}
+
+#[test]
+fn cancelled_model_batch_resumes_without_publishing_or_inferring_twice() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Interrupt<'a> {
+        token: &'a Cancellation,
+        calls: AtomicUsize,
+    }
+    impl InferenceBackend for Interrupt<'_> {
+        fn embed(&self, _: &[&str]) -> Vec<Vec<f64>> {
+            Vec::new()
+        }
+        fn tag(&self, _: &str) -> Vec<(String, String, usize, usize)> {
+            Vec::new()
+        }
+        fn check_model(&self, _: ModelKind) -> Result<(), ModelFailure> {
+            Ok(())
+        }
+        fn classify_pairs(&self, pairs: &[(&str, &str)]) -> Vec<Vec<f64>> {
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            self.token.cancel();
+            vec![vec![0.95, 0.03, 0.02]; pairs.len()]
+        }
+    }
+
+    let mut m = manuscript(
+        &["Zoë had blue eyes.", "Zoë had green eyes."],
+        &["NL-CONTINUITY-NLI"],
+    );
+    m.configuration.nli = ModelPolicy::Required;
+    let mut session = ManuscriptSession::new(m).unwrap();
+    let cancellation = Cancellation::default();
+    let backend = Interrupt {
+        token: &cancellation,
+        calls: AtomicUsize::new(0),
+    };
+    let request = AnalysisRequest {
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    for _ in 0..2 {
+        session
+            .step_with_backend(1, &request, &cancellation, &backend, 1)
+            .unwrap();
+    }
+    let interrupted = session
+        .step_with_backend(1, &request, &cancellation, &backend, 1)
+        .unwrap();
+    assert_eq!(interrupted.assessment, Assessment::Cancelled);
+    assert!(interrupted.upserted.is_empty());
+    assert!(session.findings().next().is_none());
+
+    let resumed = session
+        .step_with_backend(1, &request, &Cancellation::default(), &backend, 1)
+        .unwrap();
+    assert_eq!(resumed.priority, AnalysisPriority::Deep);
+    assert_eq!(resumed.upserted.len(), 1);
+    assert_eq!(backend.calls.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn semantic_index_repairs_only_changed_postings_and_matches_fresh_through_barriers() {
+    let mut m = manuscript(
+        &[
+            "Zoë had blue eyes.",
+            "A storm rolled in.",
+            "Zoë had green eyes.",
+            "Mara had gray eyes.",
+            "The road narrowed.",
+            "Mara had brown eyes.",
+        ],
+        &[
+            "NL-CONTINUITY-NLI",
+            "NL-CONTINUITY-ATTRIBUTE",
+            "NL-GRAMMAR-REPETITION",
+        ],
+    );
+    m.known_characters.push("Mara".into());
+    m.configuration.nli = ModelPolicy::Fallback;
+    m.configuration.limits.max_findings = 1;
+    m.configuration.suppressions.push(Suppression {
+        reason: "Author confirms the eye color changed".into(),
+        scene_id: Some("s2".into()),
+        rule_id: Some("NL-CONTINUITY-ATTRIBUTE".into()),
+        fingerprint: None,
+    });
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    let backend = TestBackend {
+        failure: None,
+        output: vec![0.95, 0.03, 0.02],
+    };
+    let request = AnalysisRequest {
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    let compare = |session: &mut ManuscriptSession, manuscript: &Manuscript, refreshed| {
+        let revision = session.revision();
+        for _ in 0..4 {
+            let delta = session
+                .step_with_backend(revision, &request, &Cancellation::default(), &backend, 1)
+                .unwrap();
+            if delta.priority == AnalysisPriority::Deep {
+                assert_eq!(delta.semantic_scenes_refreshed, refreshed);
+                assert_eq!(
+                    session.report(),
+                    Some(&analyze_with_backend(manuscript, &backend).unwrap())
+                );
+                return;
+            }
+        }
+        panic!("deep report did not complete");
+    };
+    compare(&mut session, &m, 6);
+
+    m.scenes[1].intentions.push(Intention::Supernatural);
+    session
+        .update(
+            1,
+            ManuscriptEdit::Replace {
+                scene: m.scenes[1].clone(),
+            },
+        )
+        .unwrap();
+    compare(&mut session, &m, 1);
+
+    m.scenes[1].intentions.clear();
+    session
+        .update(
+            2,
+            ManuscriptEdit::Replace {
+                scene: m.scenes[1].clone(),
+            },
+        )
+        .unwrap();
+    compare(&mut session, &m, 1);
+
+    m.scenes[2].text = "Zoë had blue eyes.".into();
+    session
+        .update(
+            3,
+            ManuscriptEdit::Replace {
+                scene: m.scenes[2].clone(),
+            },
+        )
+        .unwrap();
+    compare(&mut session, &m, 1);
+
+    let first = m.scenes.remove(0);
+    m.scenes.push(first);
+    session
+        .update(
+            4,
+            ManuscriptEdit::Move {
+                scene_id: "s0".into(),
+                index: 5,
+            },
+        )
+        .unwrap();
+    compare(&mut session, &m, 6);
+}
+
+#[test]
+fn editorial_feedback_remembers_exact_decisions_without_carrying_them_over_changed_evidence() {
+    let mut m = manuscript(
+        &[
+            "She was was tired. The room was quiet.",
+            "The train arrived.",
+        ],
+        &["NL-GRAMMAR-REPETITION"],
+    );
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    finish(&mut session);
+    let request = EditorialRequest::default();
+    let first = session.editorial_review(1, &request).unwrap();
+    let note = &first.notes[0];
+    assert_eq!(note.method, RuleMethod::ExactPattern);
+    assert!(!note.why_it_matters.is_empty());
+    assert!(!note.revision_option.is_empty());
+    let input = FeedbackInput {
+        fingerprint: note.finding.fingerprint.clone(),
+        stage: DraftStage::Revision,
+        verdict: FeedbackVerdict::Intentional,
+        note: "The repetition is part of her speech.".into(),
+    };
+    let record = session.record_feedback(1, input.clone()).unwrap();
+    assert_eq!(session.record_feedback(1, input.clone()).unwrap(), record);
+    assert!(
+        session
+            .editorial_review(1, &request)
+            .unwrap()
+            .notes
+            .is_empty()
+    );
+    assert_eq!(session.findings().count(), 1);
+
+    m.scenes[1].text.push_str(" Rain fell.");
+    session
+        .update(
+            1,
+            ManuscriptEdit::Replace {
+                scene: m.scenes[1].clone(),
+            },
+        )
+        .unwrap();
+    finish(&mut session);
+    let current = session.editorial_review(2, &request).unwrap();
+    assert!(current.notes.is_empty());
+    assert_eq!(current.reviewed[0].sequence, record.sequence);
+    assert!(session.record_feedback(1, input.clone()).is_err());
+
+    let snapshot = session.feedback_snapshot();
+    let mut resumed = ManuscriptSession::new(m.clone()).unwrap();
+    resumed.restore_feedback(1, snapshot.clone()).unwrap();
+    finish(&mut resumed);
+    assert!(
+        resumed
+            .editorial_review(1, &request)
+            .unwrap()
+            .notes
+            .is_empty()
+    );
+    assert!(resumed.forget_feedback(1, record.sequence).unwrap());
+    assert_eq!(
+        resumed.editorial_review(1, &request).unwrap().notes.len(),
+        1
+    );
+    assert!(resumed.restore_feedback(1, snapshot.clone()).is_err());
+
+    m.scenes[0].text.push_str(" A violin played upstairs.");
+    session
+        .update(
+            2,
+            ManuscriptEdit::Replace {
+                scene: m.scenes[0].clone(),
+            },
+        )
+        .unwrap();
+    finish(&mut session);
+    let changed = session.editorial_review(3, &request).unwrap();
+    assert_eq!(changed.notes[0].finding.fingerprint, input.fingerprint);
+    assert!(changed.reviewed.is_empty());
+    assert_eq!(changed.diagnostics[0].code, "editorial_feedback_recheck");
+    let mut invalid = snapshot;
+    invalid.document_id = "different-project".into();
+    assert!(session.restore_feedback(3, invalid).is_err());
+}
+
+#[test]
+fn editorial_learning_transfers_to_later_scenes_in_the_same_stage_and_preserves_continuity_priority()
+ {
+    let mut m = manuscript(
+        &[
+            "I was was there.",
+            "We were were there.",
+            "He saw saw light.",
+            "It had had a key.",
+            "They had had time.",
+            "Mara actually left. Zoë had blue eyes.",
+            "Zoë had green eyes.",
+        ],
+        &[
+            "NL-GRAMMAR-REPETITION",
+            "NL-PROSE-LEXICON",
+            "NL-CONTINUITY-ATTRIBUTE",
+        ],
+    );
+    m.configuration.lexicon.push("actually".into());
+    let mut session = ManuscriptSession::new(m).unwrap();
+    finish(&mut session);
+    let request = EditorialRequest {
+        stage: DraftStage::Copyedit,
+        max_notes: 3,
+        ..Default::default()
+    };
+    let before = session.editorial_review(1, &request).unwrap();
+    assert_eq!(before.notes[0].finding.rule_id, "NL-CONTINUITY-ATTRIBUTE");
+    assert_eq!(before.notes[1].finding.rule_id, "NL-GRAMMAR-REPETITION");
+
+    let taught = session
+        .findings()
+        .filter(|f| f.rule_id == "NL-GRAMMAR-REPETITION")
+        .map(|f| f.fingerprint.clone())
+        .collect::<Vec<_>>();
+    for fingerprint in taught {
+        session
+            .record_feedback(
+                1,
+                FeedbackInput {
+                    fingerprint,
+                    stage: DraftStage::Copyedit,
+                    verdict: FeedbackVerdict::TooBroad,
+                    note: String::new(),
+                },
+            )
+            .unwrap();
+    }
+    let after = session.editorial_review(1, &request).unwrap();
+    assert_eq!(after.notes[0].finding.rule_id, "NL-CONTINUITY-ATTRIBUTE");
+    assert_eq!(after.notes[1].finding.rule_id, "NL-PROSE-LEXICON");
+
+    session
+        .update(
+            1,
+            ManuscriptEdit::Insert {
+                index: 7,
+                scene: Scene::new("later", "I know know the answer."),
+            },
+        )
+        .unwrap();
+    finish(&mut session);
+    let held_out = EditorialRequest {
+        visible_scenes: vec!["later".into()],
+        max_notes: 2,
+        ..request.clone()
+    };
+    let later = session.editorial_review(2, &held_out).unwrap();
+    assert_eq!(later.notes[0].finding.rule_id, "NL-CONTINUITY-ATTRIBUTE");
+    assert!(
+        later.notes[1]
+            .finding
+            .evidence
+            .iter()
+            .any(|e| e.scene_id == "later")
+    );
+    assert!(later.notes[1].priority_adjustment < 0);
+    assert_eq!(later.notes[1].preference_samples, 5);
+    let different_stage = session
+        .editorial_review(
+            2,
+            &EditorialRequest {
+                stage: DraftStage::Development,
+                ..held_out
+            },
+        )
+        .unwrap();
+    assert_eq!(different_stage.notes[1].preference_samples, 0);
+}
+
+#[test]
+fn editorial_review_prefers_specific_evidence_when_two_authorized_analyzers_flag_the_same_pair() {
+    let mut m = manuscript(
+        &["Zoë had blue eyes.", "Zoë had green eyes."],
+        &["NL-CONTINUITY-NLI", "NL-CONTINUITY-ATTRIBUTE"],
+    );
+    m.configuration.nli = ModelPolicy::Required;
+    let mut session = ManuscriptSession::new(m).unwrap();
+    let backend = TestBackend {
+        failure: None,
+        output: vec![0.95, 0.03, 0.02],
+    };
+    let step = AnalysisRequest {
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    for _ in 0..3 {
+        session
+            .step_with_backend(1, &step, &Cancellation::default(), &backend, 10)
+            .unwrap();
+    }
+    assert_eq!(session.findings().count(), 2);
+    let review = session
+        .editorial_review(1, &EditorialRequest::default())
+        .unwrap();
+    assert_eq!(review.notes.len(), 1);
+    assert_eq!(review.notes[0].finding.rule_id, "NL-CONTINUITY-ATTRIBUTE");
+    assert_eq!(review.notes[0].method, RuleMethod::ExplicitStateMachine);
+    let focused = EditorialRequest {
+        focus_rules: vec![RuleId::ContinuityNli],
+        ..Default::default()
+    };
+    assert_eq!(
+        session.editorial_review(1, &focused).unwrap().notes.len(),
+        2
+    );
 }

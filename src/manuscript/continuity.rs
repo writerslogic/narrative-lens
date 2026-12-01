@@ -1,3 +1,4 @@
+use super::context::{WorldData, interrupted};
 use super::{
     Coverage, Diagnostic, Manuscript, Scene, Status,
     config::Intention,
@@ -6,25 +7,26 @@ use super::{
 use crate::{Result, continuity::entity::CorrectionAction};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::{Arc, Weak},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct EventSelection {
     pub location: bool,
     pub attribute: bool,
     pub object: bool,
-    pub knowledge: bool,
 }
 impl EventSelection {
     pub fn enabled(&self) -> bool {
-        self.location || self.attribute || self.object || self.knowledge
+        self.location || self.attribute || self.object
     }
     fn includes(&self, kind: &EventKind) -> bool {
         match kind {
             EventKind::Location(_) | EventKind::Lock | EventKind::Release => self.location,
             EventKind::Attribute(_) => self.attribute,
             EventKind::Object(..) | EventKind::ObjectTransfer(_) => self.object,
-            EventKind::Knowledge(_) => self.knowledge,
         }
     }
 }
@@ -44,7 +46,6 @@ pub(crate) enum EventKind {
     Attribute(String),
     Object(String, String),
     ObjectTransfer(String),
-    Knowledge(String),
 }
 
 #[derive(Debug)]
@@ -85,7 +86,7 @@ impl Parser {
                 .collect::<Vec<_>>()
                 .join("|");
             let pattern = format!(
-                r#"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?P<who>{cp})\s+(?:(?P<verb>was locked in|was trapped in|was in|was at|entered|walked into|escaped from|was released from)\s+(?:the\s+)?(?P<place>[\p{{L}}\p{{N}}][\p{{L}}\p{{N}}\s-]{{0,79}}?)[.!;]|(?:had|has)\s+(?P<eyes>blue|brown|green|gray|grey|hazel|black|amber|violet|red)\s+eyes[.!;]|(?:discovered|learned|knew|realized)\s+that\s+(?P<info>[^.!;]{{1,256}})[.!;])"#
+                r#"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?P<who>{cp})\s+(?:(?P<verb>was locked in|was trapped in|was in|was at|entered|walked into|escaped from|was released from)\s+(?:the\s+)?(?P<place>[\p{{L}}\p{{N}}][\p{{L}}\p{{N}}\s-]{{0,79}}?)[.!;]|(?:had|has)\s+(?P<eyes>blue|brown|green|gray|grey|hazel|black|amber|violet|red)\s+eyes[.!;])"#
             );
             Some(Regex::new(&pattern).map_err(|_| {
                 crate::Error::InvalidInput("character matcher exceeds regex limits".into())
@@ -164,8 +165,6 @@ impl Parser {
                                 normalize(eyes.as_str())
                             },
                         ));
-                    } else if let Some(info) = caps.name("info") {
-                        push(EventKind::Knowledge(normalize(info.as_str())));
                     }
                 }
                 // Reuse the legacy lock vocabulary, but only an explicit known
@@ -314,22 +313,104 @@ fn conflict(
     }
 }
 
+type StateEntry = (String, Evidence);
+type LockEntry = (String, Evidence, Evidence);
+
+#[derive(Debug, Clone, Default, PartialEq)]
+struct State {
+    locations: BTreeMap<String, StateEntry>,
+    locks: BTreeMap<String, LockEntry>,
+    attributes: BTreeMap<String, StateEntry>,
+    objects: BTreeMap<String, StateEntry>,
+}
+impl State {
+    fn retained_bytes(&self) -> usize {
+        use super::finding::evidence_heap_bytes;
+        [&self.locations, &self.attributes, &self.objects]
+            .into_iter()
+            .flat_map(|map| map.iter())
+            .map(|(key, (value, source))| {
+                key.len()
+                    + value.len()
+                    + evidence_heap_bytes(source)
+                    + size_of::<(String, StateEntry)>()
+                    + 64
+            })
+            .sum::<usize>()
+            + self
+                .locks
+                .iter()
+                .map(|(key, (value, a, b))| {
+                    key.len()
+                        + value.len()
+                        + evidence_heap_bytes(a)
+                        + evidence_heap_bytes(b)
+                        + size_of::<(String, LockEntry)>()
+                        + 64
+                })
+                .sum::<usize>()
+    }
+}
+
+#[derive(Debug)]
+struct Checkpoint {
+    inputs: Vec<(String, Weak<WorldData>, bool)>,
+    before: Arc<State>,
+    after: Arc<State>,
+    findings: Vec<Finding>,
+    diagnostics: Vec<Diagnostic>,
+    charge: usize,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Checkpoints {
+    entries: BTreeMap<String, Checkpoint>,
+    pub(super) budget: usize,
+    pub(super) bytes: usize,
+}
+
 pub(crate) fn analyze(
     manuscript: &Manuscript,
-    events: &[&[Event]],
+    events: &[&Arc<WorldData>],
     limited: &[bool],
+    nonempty: &[bool],
+    data: &[super::semantic::SceneData<'_>],
     emit: &mut dyn FnMut(Finding),
     diagnostics: &mut Vec<Diagnostic>,
-) -> (ChronologyReport, Coverage) {
+    cancelled: &dyn Fn() -> bool,
+    cache: &mut Checkpoints,
+) -> Result<(ChronologyReport, Coverage)> {
     let mut report = ChronologyReport::default();
     let mut seen = BTreeSet::new();
-    for (scene, events) in manuscript.scenes.iter().zip(events) {
+    for (scene, (local, supplied)) in manuscript.scenes.iter().zip(data) {
         let mut introduced = Vec::new();
-        for e in *events {
-            if let EventKind::Knowledge(info) = &e.kind {
-                // Reader knowledge follows presentation even when the scene is a flashback.
-                if seen.insert(info.clone()) {
-                    introduced.push(evidence(manuscript, scene, e, EvidenceRole::Context));
+        if cancelled() {
+            return Err(interrupted());
+        }
+        if manuscript.configuration.chronology
+            && let Some(graph) = supplied.or_else(|| local.graph())
+            && !graph.knowledge.is_empty()
+        {
+            let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
+            for fact in &graph.knowledge {
+                let [start, end] = fact.content;
+                let text = &scene.text[start..end];
+                if !text.trim().is_empty() && seen.insert(normalize(text)) {
+                    introduced.push(Evidence {
+                        document_id: manuscript.document_id.clone(),
+                        scene_id: scene.id.clone(),
+                        range: super::TextRange {
+                            byte_start: start,
+                            byte_end: end,
+                            utf16_start: offsets
+                                .utf16(start)
+                                .expect("validated upstream span start"),
+                            utf16_end: offsets.utf16(end).expect("validated upstream span end"),
+                        },
+                        quote: text.into(),
+                        role: EvidenceRole::Context,
+                        context: Some(super::finding::context(&scene.text, start, end)),
+                    });
                 }
             }
         }
@@ -385,6 +466,15 @@ pub(crate) fn analyze(
         );
     }
     let mut analyzed = 0;
+    let ambiguous = report
+        .ambiguous_scene_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<BTreeSet<_>>();
+    let mut next = Checkpoints {
+        budget: cache.budget,
+        ..Default::default()
+    };
     for (lane, indices) in lanes {
         report.lanes.insert(
             lane,
@@ -393,137 +483,248 @@ pub(crate) fn analyze(
                 .map(|i| manuscript.scenes[*i].id.clone())
                 .collect(),
         );
-        let mut locations = BTreeMap::<String, (String, Evidence)>::new();
-        let mut locks = BTreeMap::<String, (String, Evidence, Evidence)>::new();
-        let mut attributes = BTreeMap::<String, (String, Evidence)>::new();
-        let mut objects = BTreeMap::<String, (String, Evidence)>::new();
-        for i in indices {
-            let scene = &manuscript.scenes[i];
-            if limited[i]
-                || report.ambiguous_scene_ids.contains(&scene.id)
-                || scene.intentions.contains(&Intention::Supernatural)
+        let mut state = Arc::new(State::default());
+        for chunk in indices.chunks(32) {
+            if cancelled() {
+                *cache = next;
+                return Err(interrupted());
+            }
+            let key = &manuscript.scenes[chunk[0]].id;
+            let blocked = |i: usize| {
+                limited[i]
+                    || ambiguous.contains(manuscript.scenes[i].id.as_str())
+                    || manuscript.scenes[i]
+                        .intentions
+                        .contains(&Intention::Supernatural)
+            };
+            analyzed += chunk
+                .iter()
+                .filter(|&&i| !blocked(i) && nonempty[i])
+                .count();
+            if let Some(old) = cache.entries.remove(key)
+                && old.inputs.len() == chunk.len()
+                && old
+                    .inputs
+                    .iter()
+                    .zip(chunk)
+                    .all(|((id, data, barrier), &i)| {
+                        id == &manuscript.scenes[i].id
+                            && *barrier == blocked(i)
+                            && Weak::ptr_eq(data, &Arc::downgrade(events[i]))
+                    })
+                && (Arc::ptr_eq(&state, &old.before) || *state == *old.before)
             {
-                // An exception can change arbitrary physical state; retaining it
-                // would make later state comparisons falsely authoritative.
-                locations.clear();
-                locks.clear();
-                attributes.clear();
-                objects.clear();
+                state = Arc::clone(&old.after);
+                for finding in &old.findings {
+                    emit(finding.clone());
+                }
+                diagnostics.extend(old.diagnostics.iter().cloned());
+                if old.charge <= next.budget.saturating_sub(next.bytes) {
+                    next.bytes += old.charge;
+                    next.entries.insert(key.clone(), old);
+                }
                 continue;
             }
-            if scene.text.trim().is_empty() {
-                continue;
-            }
-            analyzed += 1;
-            let mut present = BTreeSet::new();
-            for event in events[i] {
-                let current = evidence(manuscript, scene, event, EvidenceRole::Primary);
-                match &event.kind {
-                    EventKind::Location(place) => {
-                        if let Some((locked, prior, constraint)) = locks.get(&event.character)
-                            && locked != place
-                        {
-                            let mut finding = conflict(
-                                "NL-CONTINUITY-LOCKED",
-                                format!(
-                                    "{} moves from a constrained location without an observed release.",
-                                    event.character
-                                ),
-                                current.clone(),
-                                prior,
-                                0.8,
-                            );
-                            if constraint.range != prior.range
-                                || constraint.scene_id != prior.scene_id
-                            {
-                                let mut supporting = constraint.clone();
-                                supporting.role = EvidenceRole::Context;
-                                finding.evidence.push(supporting);
+            let track = next.bytes < next.budget;
+            let before = track.then(|| Arc::clone(&state));
+            let mut chunk_findings = Vec::new();
+            let mut chunk_diagnostics = Vec::new();
+            for &i in chunk {
+                if cancelled() {
+                    *cache = next;
+                    return Err(interrupted());
+                }
+                if blocked(i) {
+                    state = Arc::new(State::default());
+                    continue;
+                }
+                if !events[i].events.is_empty()
+                    && let Err(error) = apply(
+                        manuscript,
+                        &manuscript.scenes[i],
+                        &events[i].events,
+                        Arc::make_mut(&mut state),
+                        &mut |finding| {
+                            if track {
+                                chunk_findings.push(finding.clone());
                             }
                             emit(finding);
-                        }
-                        locations.insert(event.character.clone(), (place.clone(), current.clone()));
-                        present.insert(event.character.clone());
-                    }
-                    EventKind::Lock => {
-                        let targets = if event.character.is_empty() {
-                            let places = present
+                        },
+                        &mut chunk_diagnostics,
+                        cancelled,
+                    )
+                {
+                    *cache = next;
+                    return Err(error);
+                }
+            }
+            diagnostics.extend(chunk_diagnostics.iter().cloned());
+            if let Some(before) = before {
+                let charge = before.retained_bytes()
+                    + state.retained_bytes()
+                    + size_of::<Checkpoint>()
+                    + 512
+                    + chunk
+                        .iter()
+                        .map(|&i| 64 + manuscript.scenes[i].id.len())
+                        .sum::<usize>()
+                    + chunk_findings
+                        .iter()
+                        .map(|f| size_of::<Finding>() + super::finding::finding_heap_bytes(f))
+                        .sum::<usize>()
+                        * 2
+                    + chunk_diagnostics.len() * 1024;
+                if charge <= next.budget.saturating_sub(next.bytes) {
+                    next.entries.insert(
+                        key.clone(),
+                        Checkpoint {
+                            inputs: chunk
                                 .iter()
-                                .filter_map(|c| locations.get(c).map(|(place, _)| place))
-                                .collect::<BTreeSet<_>>();
-                            if places.len() > 1 {
-                                diagnostics.push(Diagnostic{code:"ambiguous_constraint".into(),message:"An unscoped door constraint cannot identify which of several locations it affects.".into(),scene_ids:vec![scene.id.clone()]});
-                                Vec::new()
-                            } else {
-                                present.iter().cloned().collect::<Vec<_>>()
-                            }
-                        } else {
-                            vec![event.character.clone()]
-                        };
-                        for c in targets {
-                            if let Some((place, location)) = locations.get(&c) {
-                                locks.insert(c, (place.clone(), location.clone(), current.clone()));
-                            }
-                        }
-                    }
-                    EventKind::Release => {
-                        if event.character.is_empty() {
-                            if locks
-                                .values()
-                                .map(|(place, _, _)| place)
-                                .collect::<BTreeSet<_>>()
-                                .len()
-                                > 1
-                            {
-                                diagnostics.push(Diagnostic{code:"ambiguous_constraint".into(),message:"An unscoped release makes several active constraints uncertain.".into(),scene_ids:vec![scene.id.clone()]});
-                            }
-                            locks.clear();
-                        } else {
-                            locks.remove(&event.character);
-                        }
-                    }
-                    EventKind::Attribute(value) => {
-                        if let Some((before, prior)) = attributes.get(&event.character)
-                            && before != value
-                        {
-                            emit(conflict(
-                                "NL-CONTINUITY-ATTRIBUTE",
-                                format!("{} has conflicting eye colors.", event.character),
-                                current.clone(),
-                                prior,
-                                0.8,
-                            ));
-                        }
-                        attributes.insert(event.character.clone(), (value.clone(), current));
-                    }
-                    EventKind::Object(object, place) => {
-                        if let Some((before, prior)) = objects.get(object)
-                            && before != place
-                        {
-                            emit(conflict(
-                                "NL-CONTINUITY-OBJECT",
-                                format!(
-                                    "The {object} changes location without an observed transfer."
-                                ),
-                                current.clone(),
-                                prior,
-                                0.5,
-                            ));
-                        }
-                        objects.insert(object.clone(), (place.clone(), current));
-                    }
-                    EventKind::ObjectTransfer(object) => {
-                        objects.remove(object);
-                    }
-                    EventKind::Knowledge(_) => {}
+                                .map(|&i| {
+                                    (
+                                        manuscript.scenes[i].id.clone(),
+                                        Arc::downgrade(events[i]),
+                                        blocked(i),
+                                    )
+                                })
+                                .collect(),
+                            before,
+                            after: Arc::clone(&state),
+                            findings: chunk_findings,
+                            diagnostics: chunk_diagnostics,
+                            charge,
+                        },
+                    );
+                    next.bytes += charge;
                 }
             }
         }
     }
-    let eligible = manuscript
-        .scenes
-        .iter()
-        .filter(|s| !s.text.trim().is_empty())
-        .count();
-    (report, Coverage { analyzer: "continuity".into(), status: if eligible == 0 { Status::InsufficientInput } else if analyzed < eligible { Status::HeuristicFallback } else { Status::Complete }, total_units: manuscript.scenes.len(), analyzed_units: analyzed, unit: "scenes".into(), diagnostics: vec!["Explicit subject/location, eye-color, and object-location patterns only; unrecognized facts remain unknown.".into()] })
+    *cache = next;
+    let eligible = nonempty.iter().filter(|&&value| value).count();
+    Ok((report, Coverage { analyzer: "continuity".into(), status: if eligible == 0 { Status::InsufficientInput } else if analyzed < eligible { Status::HeuristicFallback } else { Status::Complete }, total_units: manuscript.scenes.len(), analyzed_units: analyzed, unit: "scenes".into(), diagnostics: vec!["Explicit subject/location, eye-color, and object-location patterns only; unrecognized facts remain unknown.".into()] }))
+}
+fn apply(
+    manuscript: &Manuscript,
+    scene: &Scene,
+    events: &[Event],
+    state: &mut State,
+    emit: &mut dyn FnMut(Finding),
+    diagnostics: &mut Vec<Diagnostic>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<()> {
+    let State {
+        locations,
+        locks,
+        attributes,
+        objects,
+    } = state;
+    let mut present = BTreeSet::new();
+    for (i, event) in events.iter().enumerate() {
+        if i % 256 == 0 && cancelled() {
+            return Err(interrupted());
+        }
+        let current = evidence(manuscript, scene, event, EvidenceRole::Primary);
+        match &event.kind {
+            EventKind::Location(place) => {
+                if let Some((locked, prior, constraint)) = locks.get(&event.character)
+                    && locked != place
+                {
+                    let mut finding = conflict(
+                        "NL-CONTINUITY-LOCKED",
+                        format!(
+                            "{} moves from a constrained location without an observed release.",
+                            event.character
+                        ),
+                        current.clone(),
+                        prior,
+                        0.8,
+                    );
+                    if constraint.range != prior.range || constraint.scene_id != prior.scene_id {
+                        let mut supporting = constraint.clone();
+                        supporting.role = EvidenceRole::Context;
+                        finding.evidence.push(supporting);
+                    }
+                    emit(finding);
+                }
+                locations.insert(event.character.clone(), (place.clone(), current.clone()));
+                present.insert(event.character.clone());
+            }
+            EventKind::Lock => {
+                let targets = if event.character.is_empty() {
+                    let places = present
+                        .iter()
+                        .filter_map(|c| locations.get(c).map(|(place, _)| place))
+                        .collect::<BTreeSet<_>>();
+                    if places.len() > 1 {
+                        diagnostics.push(Diagnostic{code:"ambiguous_constraint".into(),message:"An unscoped door constraint cannot identify which of several locations it affects.".into(),scene_ids:vec![scene.id.clone()]});
+                        Vec::new()
+                    } else {
+                        present.iter().cloned().collect::<Vec<_>>()
+                    }
+                } else {
+                    vec![event.character.clone()]
+                };
+                for c in targets {
+                    if let Some((place, location)) = locations.get(&c) {
+                        locks.insert(c, (place.clone(), location.clone(), current.clone()));
+                    }
+                }
+            }
+            EventKind::Release => {
+                if event.character.is_empty() {
+                    if locks
+                        .values()
+                        .map(|(place, _, _)| place)
+                        .collect::<BTreeSet<_>>()
+                        .len()
+                        > 1
+                    {
+                        diagnostics.push(Diagnostic {
+                            code: "ambiguous_constraint".into(),
+                            message:
+                                "An unscoped release makes several active constraints uncertain."
+                                    .into(),
+                            scene_ids: vec![scene.id.clone()],
+                        });
+                    }
+                    locks.clear();
+                } else {
+                    locks.remove(&event.character);
+                }
+            }
+            EventKind::Attribute(value) => {
+                if let Some((before, prior)) = attributes.get(&event.character)
+                    && before != value
+                {
+                    emit(conflict(
+                        "NL-CONTINUITY-ATTRIBUTE",
+                        format!("{} has conflicting eye colors.", event.character),
+                        current.clone(),
+                        prior,
+                        0.8,
+                    ));
+                }
+                attributes.insert(event.character.clone(), (value.clone(), current));
+            }
+            EventKind::Object(object, place) => {
+                if let Some((before, prior)) = objects.get(object)
+                    && before != place
+                {
+                    emit(conflict(
+                        "NL-CONTINUITY-OBJECT",
+                        format!("The {object} changes location without an observed transfer."),
+                        current.clone(),
+                        prior,
+                        0.5,
+                    ));
+                }
+                objects.insert(object.clone(), (place.clone(), current));
+            }
+            EventKind::ObjectTransfer(object) => {
+                objects.remove(object);
+            }
+        }
+    }
+    Ok(())
 }
