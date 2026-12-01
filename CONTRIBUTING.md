@@ -26,7 +26,7 @@ npm ci && npm run build:debug && npm test    # native addon and Node tests
 | --- | --- |
 | Rust tests, all feature sets | `cargo test --locked --workspace` plus `--features onnx`, `--features bindings`, `--all-features` |
 | Lint | `cargo clippy --locked --all-targets --all-features -- -D warnings` |
-| Generated contracts are current | `cargo run --locked --features bindings --example export_contracts -- --check` and `... --example export_standalone_contracts -- --check` |
+| Generated contracts are current | `cargo run --locked --features bindings --bin export-contracts -- --check` and `... --bin export-standalone-contracts -- --check` |
 | Strict TypeScript against the bindings | `npm run test:types` |
 | Node examples | `npm run test:examples` |
 | Node output matches the JSON schemas | `npm run test:contracts` |

@@ -12,7 +12,7 @@ from jsonschema import Draft4Validator, validators
 
 if sys.argv[1:] in (["--contracts"], ["--standalone-contracts"]):
     filename = "standalone.schema.json" if sys.argv[1] == "--standalone-contracts" else "manuscript.schema.json"
-    schemas = json.loads((Path(__file__).resolve().parents[1] / "docs" / filename).read_text())
+    schemas = json.loads((Path(__file__).resolve().parents[1] / "contracts" / filename).read_text())
     bundle = json.load(sys.stdin)
     for name, value in bundle.items():
         schema = schemas[name]

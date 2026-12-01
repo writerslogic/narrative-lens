@@ -1,9 +1,16 @@
-use crate::manuscript::{self, AnalysisContext, Manuscript, Report};
+use crate::manuscript::{self, AnalysisContext, CacheStats, Manuscript, Report};
 use napi::{Env, ScopedTask, bindgen_prelude::AsyncTask};
 use napi_derive::napi;
 use std::sync::{Arc, Mutex};
 
-type ContextCell = Arc<Mutex<Option<AnalysisContext>>>;
+struct ContextState {
+    context: Option<AnalysisContext>,
+    stats: CacheStats,
+    epoch: u64,
+    budget: usize,
+}
+type ContextCell = Arc<Mutex<ContextState>>;
+
 fn decode(value: serde_json::Value) -> napi::Result<Manuscript> {
     super::decode_input(
         value,
@@ -11,25 +18,32 @@ fn decode(value: serde_json::Value) -> napi::Result<Manuscript> {
     )
 }
 fn run(input: &Manuscript, cell: Option<&ContextCell>) -> napi::Result<Report> {
-    if let Some(cell) = cell {
-        let mut context = cell
+    let Some(cell) = cell else {
+        return manuscript::analyze_manuscript(input).map_err(super::reason);
+    };
+    let (cached, epoch) = {
+        let mut state = cell
             .lock()
-            .map_err(|_| super::reason("analysis context lock failed"))?
-            .take()
-            .ok_or_else(|| super::reason("analysis context is busy"))?;
-        let result = context.analyze(input).map_err(super::reason);
-        *cell
-            .lock()
-            .map_err(|_| super::reason("analysis context lock failed"))? = Some(context);
-        result
-    } else {
-        manuscript::analyze_manuscript(input).map_err(super::reason)
+            .map_err(|_| super::reason("analysis context lock failed"))?;
+        (state.context.take(), state.epoch)
+    };
+    let Some(mut context) = cached else {
+        return manuscript::analyze_manuscript(input).map_err(super::reason);
+    };
+    let result = context.analyze(input).map_err(super::reason);
+    let mut state = cell
+        .lock()
+        .map_err(|_| super::reason("analysis context lock failed"))?;
+    if state.epoch == epoch {
+        state.stats = context.stats();
+        state.context = Some(context);
     }
+    result
 }
 #[napi(
     js_name = "analyzeManuscript",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript",
-    ts_return_type = "import('./manuscript').Report"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript",
+    ts_return_type = "import('./contracts/types/manuscript').Report"
 )]
 pub fn analyze_manuscript(input: serde_json::Value) -> napi::Result<serde_json::Value> {
     super::encode_result(run(&decode(input)?, None)?)
@@ -51,8 +65,8 @@ impl<'task> ScopedTask<'task> for AnalyzeTask {
 }
 #[napi(
     js_name = "analyzeManuscriptAsync",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript",
-    ts_return_type = "Promise<import('./manuscript').Report>"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript",
+    ts_return_type = "Promise<import('./contracts/types/manuscript').Report>"
 )]
 pub fn analyze_manuscript_async(input: serde_json::Value) -> napi::Result<AsyncTask<AnalyzeTask>> {
     Ok(AsyncTask::new(AnalyzeTask {
@@ -69,23 +83,27 @@ pub struct ManuscriptContext {
 impl ManuscriptContext {
     #[napi(constructor)]
     pub fn new(max_cache_bytes: Option<u32>) -> napi::Result<Self> {
+        let budget = max_cache_bytes.unwrap_or(16 * 1024 * 1024) as usize;
+        let context = AnalysisContext::new(budget).map_err(super::reason)?;
         Ok(Self {
-            context: Arc::new(Mutex::new(Some(
-                AnalysisContext::new(max_cache_bytes.unwrap_or(16 * 1024 * 1024) as usize)
-                    .map_err(super::reason)?,
-            ))),
+            context: Arc::new(Mutex::new(ContextState {
+                stats: context.stats(),
+                context: Some(context),
+                epoch: 0,
+                budget,
+            })),
         })
     }
     #[napi(
-        ts_args_type = "manuscript: import('./manuscript').Manuscript",
-        ts_return_type = "import('./manuscript').Report"
+        ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript",
+        ts_return_type = "import('./contracts/types/manuscript').Report"
     )]
     pub fn analyze(&self, input: serde_json::Value) -> napi::Result<serde_json::Value> {
         super::encode_result(run(&decode(input)?, Some(&self.context))?)
     }
     #[napi(
-        ts_args_type = "manuscript: import('./manuscript').Manuscript",
-        ts_return_type = "Promise<import('./manuscript').Report>"
+        ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript",
+        ts_return_type = "Promise<import('./contracts/types/manuscript').Report>"
     )]
     pub fn analyze_async(&self, input: serde_json::Value) -> napi::Result<AsyncTask<AnalyzeTask>> {
         Ok(AsyncTask::new(AnalyzeTask {
@@ -93,32 +111,35 @@ impl ManuscriptContext {
             context: Some(Arc::clone(&self.context)),
         }))
     }
-    #[napi(ts_return_type = "import('./manuscript').CacheStats")]
+    #[napi(ts_return_type = "import('./contracts/types/manuscript').CacheStats")]
     pub fn stats(&self) -> napi::Result<serde_json::Value> {
-        super::encode_result(
-            self.context
-                .lock()
-                .map_err(|_| super::reason("analysis context lock failed"))?
-                .as_ref()
-                .ok_or_else(|| super::reason("analysis context is busy"))?
-                .stats(),
-        )
+        let stats = self
+            .context
+            .lock()
+            .map_err(|_| super::reason("analysis context lock failed"))?
+            .stats
+            .clone();
+        super::encode_result(stats)
     }
     #[napi]
     pub fn clear(&self) -> napi::Result<()> {
-        self.context
+        let mut state = self
+            .context
             .lock()
-            .map_err(|_| super::reason("analysis context lock failed"))?
-            .as_mut()
-            .ok_or_else(|| super::reason("analysis context is busy"))?
-            .clear();
+            .map_err(|_| super::reason("analysis context lock failed"))?;
+        let next = AnalysisContext::new(state.budget).map_err(super::reason)?;
+        state.stats = next.stats();
+        state.epoch += 1;
+        let previous = state.context.replace(next);
+        drop(state);
+        drop(previous);
         Ok(())
     }
 }
 #[napi(
     js_name = "compareManuscriptReports",
-    ts_args_type = "before: import('./manuscript').Report, after: import('./manuscript').Report",
-    ts_return_type = "import('./manuscript').RevisionComparison"
+    ts_args_type = "before: import('./contracts/types/manuscript').Report, after: import('./contracts/types/manuscript').Report",
+    ts_return_type = "import('./contracts/types/manuscript').RevisionComparison"
 )]
 pub fn compare_manuscript_reports(
     before: serde_json::Value,
@@ -132,7 +153,7 @@ pub fn compare_manuscript_reports(
 #[napi(
     js_name = "parseManuscriptReport",
     ts_args_type = "value: unknown",
-    ts_return_type = "import('./manuscript').Report"
+    ts_return_type = "import('./contracts/types/manuscript').Report"
 )]
 pub fn parse_manuscript_report(value: serde_json::Value) -> napi::Result<serde_json::Value> {
     let report: Report = super::decode_input(value, "invalid report object")?;
@@ -141,14 +162,14 @@ pub fn parse_manuscript_report(value: serde_json::Value) -> napi::Result<serde_j
 }
 #[napi(
     js_name = "defaultManuscriptConfiguration",
-    ts_return_type = "import('./manuscript').ResolvedConfiguration"
+    ts_return_type = "import('./contracts/types/manuscript').ResolvedConfiguration"
 )]
 pub fn default_manuscript_configuration() -> napi::Result<serde_json::Value> {
     super::encode_result(manuscript::Configuration::default())
 }
 #[napi(
     js_name = "listManuscriptRules",
-    ts_return_type = "Array<import('./manuscript').RuleDefinition>"
+    ts_return_type = "Array<import('./contracts/types/manuscript').RuleDefinition>"
 )]
 pub fn list_manuscript_rules() -> napi::Result<serde_json::Value> {
     super::encode_result(manuscript::rule_definitions())
@@ -195,8 +216,8 @@ impl<'task> ScopedTask<'task> for LoadVerifiedModelTask {
 
 #[napi(
     js_name = "loadVerifiedModel",
-    ts_args_type = "kind: import('./manuscript.generated').ModelKind, modelRoot: string, manifest: import('./manuscript.generated').ModelManifest",
-    ts_return_type = "Promise<import('./manuscript.generated').ModelIdentity>"
+    ts_args_type = "kind: import('./contracts/types/manuscript.generated').ModelKind, modelRoot: string, manifest: import('./contracts/types/manuscript.generated').ModelManifest",
+    ts_return_type = "Promise<import('./contracts/types/manuscript.generated').ModelIdentity>"
 )]
 pub fn load_verified_model(
     kind: String,

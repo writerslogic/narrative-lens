@@ -1,9 +1,9 @@
 //! End-to-end check of the narrative multi-task model on a locally exported
 //! artifact. Model weights are never in the repository, so the test only runs
 //! when `NARRATIVE_LENS_NARRATIVE_MODEL` names a directory written by
-//! `scripts/multitask_train.py export` (`manifest.json`, `model.onnx`,
-//! `tokenizer.adapted.json`).
-#![cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
+//! a caller-provided export (`manifest.json`, `model.onnx`,
+//! `tokenizer.json`).
+#![cfg(feature = "onnx")]
 
 use narrative_lens::{
     continuity::{
@@ -31,7 +31,7 @@ fn local_narrative_model_drives_mentions_coreference_and_speakers() {
     let manifest =
         ModelManifest::from_json(&std::fs::read(directory.join("manifest.json")).unwrap()).unwrap();
     let model = std::fs::read(directory.join("model.onnx")).unwrap();
-    let tokenizer = std::fs::read(directory.join("tokenizer.adapted.json")).unwrap();
+    let tokenizer = std::fs::read(directory.join("tokenizer.json")).unwrap();
     let identity = onnx::set_model_bytes_verified(
         ModelKind::NarrativeMultitask,
         &model,
@@ -96,8 +96,7 @@ fn local_narrative_model_drives_mentions_coreference_and_speakers() {
         );
     }
     // Which antecedent or speaker the model picks on a toy passage changes
-    // between exports (scripts/narrative_model_reference.py prints the
-    // onnxruntime decode of this passage for comparison); the contract checked
+    // between exports (independent decoding may vary between exports); the contract checked
     // here is that every decision is well-formed and traceable to the model.
     for (index, mention) in analysis.mentions.iter().enumerate() {
         assert!(mention.cluster < analysis.cluster_names.len());

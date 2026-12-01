@@ -15,93 +15,96 @@ const bindingTarget = override ? nativeBinding.__napiBindingTarget ?? 'native' :
 if (!Object.prototype.hasOwnProperty.call(nativeBinding, '__napiBindingTarget')) {
   Object.defineProperty(nativeBinding, '__napiBindingTarget', { value: bindingTarget, enumerable: true })
 }
-module.exports.__napiBindingTarget = bindingTarget
-module.exports = nativeBinding
-module.exports.ManuscriptContext = nativeBinding.ManuscriptContext
-module.exports.aggregatePacing = nativeBinding.aggregatePacing
-module.exports.analyzeAuthorCausality = nativeBinding.analyzeAuthorCausality
-module.exports.analyzeAuthorEpistemics = nativeBinding.analyzeAuthorEpistemics
-module.exports.analyzeAuthorKnowledge = nativeBinding.analyzeAuthorKnowledge
-module.exports.analyzeCausality = nativeBinding.analyzeCausality
-module.exports.analyzeCharacterVoices = nativeBinding.analyzeCharacterVoices
-module.exports.analyzeDialoguePatterns = nativeBinding.analyzeDialoguePatterns
-module.exports.analyzeDialogueRealism = nativeBinding.analyzeDialogueRealism
-module.exports.analyzeForeshadowing = nativeBinding.analyzeForeshadowing
-module.exports.analyzeGaps = nativeBinding.analyzeGaps
-module.exports.analyzeHistoricalCatalogue = nativeBinding.analyzeHistoricalCatalogue
-module.exports.analyzeManuscript = nativeBinding.analyzeManuscript
-module.exports.analyzeManuscriptAsync = nativeBinding.analyzeManuscriptAsync
-module.exports.analyzeOpening = nativeBinding.analyzeOpening
-module.exports.analyzeOpeningChecked = nativeBinding.analyzeOpeningChecked
-module.exports.analyzePacing = nativeBinding.analyzePacing
-module.exports.analyzePromiseEvents = nativeBinding.analyzePromiseEvents
-module.exports.analyzeResolution = nativeBinding.analyzeResolution
-module.exports.analyzeScene = nativeBinding.analyzeScene
-module.exports.analyzeSceneChecked = nativeBinding.analyzeSceneChecked
-module.exports.analyzeSceneInfoDensity = nativeBinding.analyzeSceneInfoDensity
-module.exports.analyzeSmog = nativeBinding.analyzeSmog
-module.exports.analyzeSubtext = nativeBinding.analyzeSubtext
-module.exports.analyzeSubtextAnnotations = nativeBinding.analyzeSubtextAnnotations
-module.exports.analyzeSyntaxTension = nativeBinding.analyzeSyntaxTension
-module.exports.analyzeThematicAnnotations = nativeBinding.analyzeThematicAnnotations
-module.exports.buildAuthorMentalModel = nativeBinding.buildAuthorMentalModel
-module.exports.buildCharacterGenderMap = nativeBinding.buildCharacterGenderMap
-module.exports.buildMentalModel = nativeBinding.buildMentalModel
-module.exports.buildPromisePayoffLedger = nativeBinding.buildPromisePayoffLedger
-module.exports.buildTimeline = nativeBinding.buildTimeline
-module.exports.buildVoiceProfile = nativeBinding.buildVoiceProfile
-module.exports.buildVoiceProfileChecked = nativeBinding.buildVoiceProfileChecked
-module.exports.checkGenreCompliance = nativeBinding.checkGenreCompliance
-module.exports.checkGenreComplianceChecked = nativeBinding.checkGenreComplianceChecked
-module.exports.checkGrammar = nativeBinding.checkGrammar
-module.exports.collectProseExamples = nativeBinding.collectProseExamples
-module.exports.compareManuscriptReports = nativeBinding.compareManuscriptReports
-module.exports.compareVoices = nativeBinding.compareVoices
-module.exports.computeFindingConfidence = nativeBinding.computeFindingConfidence
-module.exports.computeNarrativeEntropy = nativeBinding.computeNarrativeEntropy
-module.exports.computeReadability = nativeBinding.computeReadability
-module.exports.computeReadabilityConfidence = nativeBinding.computeReadabilityConfidence
-module.exports.computeSceneConfidence = nativeBinding.computeSceneConfidence
-module.exports.defaultManuscriptConfiguration = nativeBinding.defaultManuscriptConfiguration
-module.exports.detectGenre = nativeBinding.detectGenre
-module.exports.detectGenreSmart = nativeBinding.detectGenreSmart
-module.exports.detectThemesSmart = nativeBinding.detectThemesSmart
-module.exports.evaluateAgainstGenre = nativeBinding.evaluateAgainstGenre
-module.exports.explainPacing = nativeBinding.explainPacing
-module.exports.explainReadability = nativeBinding.explainReadability
-module.exports.explainShowDontTell = nativeBinding.explainShowDontTell
-module.exports.explainTension = nativeBinding.explainTension
-module.exports.explainToneShift = nativeBinding.explainToneShift
-module.exports.explainWhiteRoom = nativeBinding.explainWhiteRoom
-module.exports.extractDialogue = nativeBinding.extractDialogue
-module.exports.extractDialogueChecked = nativeBinding.extractDialogueChecked
-module.exports.extractNamedEntities = nativeBinding.extractNamedEntities
-module.exports.extractPersons = nativeBinding.extractPersons
-module.exports.genreFromLabel = nativeBinding.genreFromLabel
-module.exports.getGenreProfile = nativeBinding.getGenreProfile
-module.exports.getStructureTemplate = nativeBinding.getStructureTemplate
-module.exports.getTensionMetrics = nativeBinding.getTensionMetrics
-module.exports.listManuscriptRules = nativeBinding.listManuscriptRules
-module.exports.listStructureTemplates = nativeBinding.listStructureTemplates
-module.exports.loadVerifiedModel = nativeBinding.loadVerifiedModel
-module.exports.measureFindingConfidence = nativeBinding.measureFindingConfidence
-module.exports.measureNarrativeUncertainty = nativeBinding.measureNarrativeUncertainty
-module.exports.measureSemanticNovelty = nativeBinding.measureSemanticNovelty
-module.exports.measureVoiceDrift = nativeBinding.measureVoiceDrift
-module.exports.measureVoiceDriftFromText = nativeBinding.measureVoiceDriftFromText
-module.exports.parseManuscriptReport = nativeBinding.parseManuscriptReport
-module.exports.reciprocalRankFusion = nativeBinding.reciprocalRankFusion
-module.exports.resolveAuthorCoreference = nativeBinding.resolveAuthorCoreference
-module.exports.resolveCoreferences = nativeBinding.resolveCoreferences
-module.exports.resolveEntities = nativeBinding.resolveEntities
-module.exports.resolveEntitiesWithCorrections = nativeBinding.resolveEntitiesWithCorrections
-module.exports.suggestBestTemplate = nativeBinding.suggestBestTemplate
-module.exports.trackEpistemics = nativeBinding.trackEpistemics
-module.exports.trackThematicArgument = nativeBinding.trackThematicArgument
-module.exports.trackWorldState = nativeBinding.trackWorldState
-module.exports.trackWorldStateCurrent = nativeBinding.trackWorldStateCurrent
-module.exports.trainAndFindNearest = nativeBinding.trainAndFindNearest
-module.exports.trainAndSimilarity = nativeBinding.trainAndSimilarity
-module.exports.validateStructure = nativeBinding.validateStructure
-module.exports.wordFrequencies = nativeBinding.wordFrequencies
-module.exports.wordFrequenciesFromWords = nativeBinding.wordFrequenciesFromWords
+class ManuscriptSession {
+  #worker = new nativeBinding.__ManuscriptSessionWorker()
+  #queue = []
+  #running = false
+  #bytes = 0
+
+  #work(kind, expected, input, mutates = false, raw = false, texts) {
+    if (!Number.isInteger(expected) || expected < 0 || expected > 0xffffffff) {
+      return Promise.reject(new RangeError('Revision must be an unsigned 32-bit integer'))
+    }
+    let payload
+    try {
+      payload = typeof input === 'string' ? input : JSON.stringify(input)
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    if (typeof payload !== 'string') return Promise.reject(new TypeError('Invalid session input'))
+    const bytes = Buffer.byteLength(payload) + (texts?.reduce((n, t) => n + Buffer.byteLength(t), 0) ?? 0)
+    if (mutates) this.cancel()
+    if (this.#queue.length >= 64 || this.#bytes + bytes > 128 * 1024 * 1024) {
+      return Promise.reject(new RangeError('Manuscript session queue exceeds its input limit'))
+    }
+    this.#bytes += bytes
+    return new Promise((resolve, reject) => {
+      this.#queue.push({ kind, expected, payload, texts, bytes, raw, resolve, reject })
+      if (this.#running) return
+      this.#running = true
+      queueMicrotask(() => this.#drain())
+    })
+  }
+
+  async #drain() {
+    while (this.#queue.length) {
+      const job = this.#queue.shift()
+      try {
+        const result = await this.#worker.work(job.kind, job.expected, job.payload, job.texts)
+        job.resolve(job.raw ? result : JSON.parse(result))
+      } catch (error) {
+        job.reject(error)
+      } finally {
+        this.#bytes -= job.bytes
+      }
+    }
+    this.#running = false
+  }
+
+  submit(manuscript) {
+    try {
+      const scenes = manuscript?.scenes
+      if (Array.isArray(scenes) && scenes.length <= 10000 &&
+          scenes.reduce((n, scene) => n + (typeof scene?.text === 'string' ? scene.text.length : 0), 0) >= 256 * 1024) {
+        const texts = []
+        const metadata = scenes.map(scene => {
+          if (typeof scene?.text !== 'string') {
+            throw new TypeError('Invalid manuscript scene text')
+          }
+          texts.push(scene.text)
+          return { ...scene, text: '' }
+        })
+        return this.#work(0, 0, { ...manuscript, scenes: metadata }, true, false, texts)
+      }
+      return this.#work(0, 0, manuscript, true)
+    } catch (error) {
+      return Promise.reject(error)
+    }
+  }
+  update(revision, edit) { return this.#work(1, revision, edit, true) }
+  step(revision, request = {}) { return this.#work(2, revision, request) }
+  setUpstream(revision, evidence) { return this.#work(3, revision, evidence, true) }
+  sceneObservations(revision, sceneId) { return this.#work(13, revision, JSON.stringify(sceneId)) }
+  readerThrough(revision, sceneId) { return this.#work(14, revision, JSON.stringify(sceneId)) }
+  currentReportJson() { return this.#work(5, 0, null, false, true) }
+  currentFindings() { return this.#work(4, 0, null) }
+  currentReport() { return this.#work(5, 0, null) }
+  clearCache() { return this.#work(6, 0, null, true).then(() => undefined) }
+  compareCurrent(baseline) { return this.#work(7, 0, baseline) }
+  editorialReview(revision, request = {}) { return this.#work(8, revision, request) }
+  recordFeedback(revision, feedback) { return this.#work(9, revision, feedback) }
+  feedbackSnapshot() { return this.#work(10, 0, null) }
+  restoreFeedback(revision, snapshot) { return this.#work(11, revision, snapshot).then(() => undefined) }
+  forgetFeedback(revision, sequence) { return this.#work(12, revision, sequence) }
+  cancel() {
+    this.#queue = this.#queue.filter(job => {
+      if (job.kind !== 2) return true
+      this.#bytes -= job.bytes
+      job.resolve({ revision: job.expected, assessment: 'superseded' })
+      return false
+    })
+    this.#worker.cancel()
+  }
+}
+
+module.exports = Object.assign(nativeBinding, { ManuscriptSession })

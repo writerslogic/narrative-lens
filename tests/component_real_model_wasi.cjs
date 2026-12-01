@@ -4,7 +4,7 @@ const { WASI } = require('node:wasi');
 
 async function main() {
   if (process.argv.length !== 5 || !['upstream', 'adapted'].includes(process.argv[4])) {
-    throw new Error('Usage: node tests/component_real_model_wasi.cjs <component_real_model.wasm> <ignored-target-cache-dir> upstream|adapted');
+    throw new Error('Usage: node tests/component_real_model_wasi.cjs <component-real-model.wasm> <ignored-target-cache-dir> upstream|adapted');
   }
   const artifact = resolve(process.argv[2]);
   const cache = resolve(process.argv[3]);

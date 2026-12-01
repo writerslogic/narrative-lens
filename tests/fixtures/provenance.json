@@ -26,7 +26,7 @@
       "held_out": 26
     },
     "annotationOrigin": "Agent-authored original fiction and engineering labels; no human editorial validation",
-    "baseline": "docs/evaluation-v2-baseline.json",
+    "baseline": "benchmarks/evaluation-v2-baseline.json",
     "baselineSha256": "d05448d6d3f5e3fc833e6730c54024cfbf30b9bc26c9a268aebefeea42923837",
     "version": "finding-level-fiction-v2.1",
     "baselineCorpus": "evaluation-v2-baseline.json",
