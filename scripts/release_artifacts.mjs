@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -56,6 +58,23 @@ export function packagePayload(root) {
   return Object.fromEntries(payloadFiles(pkg).map(filename => [filename, textDigest(readFileSync(join(root, filename)))]));
 }
 
+function buildRelease(root, args) {
+  const manifest = createRequire(import.meta.url).resolve('@napi-rs/cli/package.json');
+  const cli = resolve(dirname(manifest), readJson(manifest).bin.napi);
+  const env = { ...process.env };
+  const flags = env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f') ?? (env.RUSTFLAGS || '').split(/\s+/);
+  const prefixes = new Map([[homedir(), '/builder'], [env.CARGO_HOME || join(homedir(), '.cargo'), '/cargo'],
+    [root, '/narrative-lens'], [env.CARGO_TARGET_DIR || join(root, 'target'), '/build']]);
+  for (const [from, to] of [...prefixes].sort((a,b) => a[0].length - b[0].length)) {
+    flags.push('--remap-path-prefix=' + resolve(from) + '=' + to);
+  }
+  env.CARGO_ENCODED_RUSTFLAGS = flags.filter(Boolean).join('\x1f');
+  const result = spawnSync(process.execPath, [cli, 'build', '--platform', '--no-js', '--release', '--features', 'node-api', ...args],
+    { cwd: root, env, stdio: 'inherit' });
+  if (result.error) throw result.error;
+  return result.status ?? 1;
+}
+
 /** Validates the native module container, CPU and N-API registration for a target. */
 export function inspectNative(buffer, target) {
   const host = platform(target);
@@ -80,6 +99,12 @@ export function inspectNative(buffer, target) {
   }
   if (format !== host.format || machine !== host.machine) reject(`${format} machine 0x${machine.toString(16)} does not match ${host.format} 0x${host.machine.toString(16)}`);
   if (!buffer.includes('napi_register_module_v1')) reject('missing N-API module registration');
+  for (const prefix of [homedir(), fileURLToPath(new URL('..', import.meta.url)), process.env.CARGO_TARGET_DIR].filter(Boolean)) {
+    const directory = resolve(prefix);
+    if (['/', String.fromCharCode(92)].some(separator => buffer.includes(Buffer.from(directory + separator)))) {
+      reject('contains a local build path');
+    }
+  }
   if (format !== 'elf') return {};
   const versions = [...buffer.toString('latin1').matchAll(/GLIBC_(\d+)\.(\d+)(?:\.(\d+))?/g)].map(match => match.slice(1).map(part => Number(part ?? 0)));
   versions.sort((a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] ?? 0) - (b[2] ?? 0));
@@ -312,7 +337,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const args = process.argv.slice(2);
   try {
     const commit = option(args, '--commit') ?? process.env.GITHUB_SHA;
-    if (args[0] === 'pack') {
+    if (args[0] === 'build') {
+      process.exitCode = buildRelease(root, args.slice(1));
+    } else if (args[0] === 'pack') {
       const manifest = packRelease(root, resolve(args[1] ?? 'release-packages'), commit);
       process.stdout.write(`Packed one release tarball for ${manifest.commit}\n`);
       for (const item of manifest.platforms) process.stdout.write(`  ${item.target} native ${item.nativeSha256.slice(0, 12)}${item.glibcMax ? ` needs glibc >= ${item.glibcMax}` : ''}\n`);

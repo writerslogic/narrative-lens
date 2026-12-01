@@ -25,7 +25,7 @@ void firstKind;
 void templates;
 
 import { analyzeManuscript, analyzeManuscriptAsync, compareManuscriptReports, ManuscriptContext } from '../../index.js';
-import type { Manuscript, Report, RuleId } from '../../manuscript.js';
+import type { Manuscript, Report, RuleId } from '../../contracts/types/manuscript.js';
 const manuscriptInput: Manuscript = { documentId: 'typed', scenes: [{ id: 'first', text: 'She was was tired.' }], configuration: { rules: ['NL-GRAMMAR-REPETITION'] } };
 const manuscriptReport: Report = analyzeManuscript(manuscriptInput);
 const manuscriptPromise: Promise<Report> = analyzeManuscriptAsync(manuscriptInput);
@@ -40,7 +40,7 @@ const numericConfidence: number = manuscriptReport.findings[0]!.confidence;
 void [manuscriptPromise, contextPromise, introducedRule, invalidRule, numericConfidence];
 
 import { defaultManuscriptConfiguration, listManuscriptRules, parseManuscriptReport } from '../../index.js';
-import type { Configuration, Scene } from '../../manuscript.js';
+import type { Configuration, Scene } from '../../contracts/types/manuscript.js';
 const authorSettings: Configuration = { limits: { maxFindings: 100 }, thresholds: { maxGrade: 16 }, suppressions: [{ ruleId: 'NL-PROSE-LEXICON', reason: 'Narrator diction' }] };
 const chronologyHint: Scene = { id: 'unplaced', text: 'A clock stopped.', chronologyLane: 'dream' };
 const requiredDefault: number = defaultManuscriptConfiguration().limits.nliPairs;
@@ -52,7 +52,7 @@ const invalidLimits: Configuration = { limits: { typo: 4 } };
 void [authorSettings, chronologyHint, requiredDefault, knownCatalogId, importedReport, countWarnings, invalidLimits];
 
 import { trackWorldState, buildPromisePayoffLedger } from '../../index.js';
-import type { WorldFact, PayoffStatus } from '../../standalone.generated.js';
+import type { WorldFact, PayoffStatus } from '../../contracts/types/standalone.generated.js';
 const currentFact = trackWorldState(['Alice was in the cellar.'], ['Alice']).snapshots[0]!.facts[0]!;
 if ('characterAt' in currentFact) {
   const location: string = currentFact.characterAt.location;
@@ -82,7 +82,7 @@ const oldPayoffTag: PayoffStatus = 'Outstanding';
 void [worldVariants, payoffVariants, payoff, comparisonComplete, oldWorldTag, oldPayoffTag];
 
 import { analyzePromiseEvents, analyzeSmog } from '../../index.js';
-import type { AuthorPromiseEvent } from '../../standalone.generated.js';
+import type { AuthorPromiseEvent } from '../../contracts/types/standalone.generated.js';
 const authored: AuthorPromiseEvent[] = [{kind:'setup',id:'question',description:'The missing key',evidence:{sceneId:'opening',utf16Start:0,utf16End:3,quote:'She'}}];
 const authoredId: string | undefined = analyzePromiseEvents(manuscriptInput,authored).promises[0]?.id;
 const smogGrade: number | null = analyzeSmog('Tomorrow.').grade;
@@ -92,7 +92,7 @@ const missingSetup: AuthorPromiseEvent = {kind:'resolution',id:'payoff',outcome:
 void [authoredId,smogGrade,smogAvailable,missingSetup];
 
 import { analyzeAuthorKnowledge, trackWorldStateCurrent } from '../../index.js';
-import type { AuthorProposition, AuthorKnowledgeEvent, AuthorKnowledgeClassification } from '../../standalone.generated.js';
+import type { AuthorProposition, AuthorKnowledgeEvent, AuthorKnowledgeClassification } from '../../contracts/types/standalone.generated.js';
 const proposition: AuthorProposition = {id:'key',description:'The key is hidden',truth:'unknown',evidence:{sceneId:'opening',utf16Start:0,utf16End:3,quote:'She'}};
 const knowledgeEvent: AuthorKnowledgeEvent = {id:'reader',sequence:1,propositionId:'key',action:{kind:'uncertain',actor:{kind:'reader'}},evidence:proposition.evidence};
 const classification: AuthorKnowledgeClassification | undefined = analyzeAuthorKnowledge(manuscriptInput,[proposition],[knowledgeEvent]).states[0]?.classification;
@@ -106,7 +106,7 @@ trackWorldStateCurrent([],[],{includeDeltas:'yes'});
 void [classification,lastWorldScene,missingCharacterId,ambiguousTruth];
 
 import { extractDialogueChecked, analyzeAuthorCausality, buildAuthorMentalModel } from '../../index.js';
-import type { AuthorCausalNode } from '../../standalone.generated.js';
+import type { AuthorCausalNode } from '../../contracts/types/standalone.generated.js';
 const locatedQuote: string | undefined=extractDialogueChecked('"Hello."',0,[],{attribution:'explicit_only'}).lines[0]?.line.quote;
 const causalNodes: AuthorCausalNode[]=[{id:'fixed',mechanism:{kind:'fixed',value:true},evidence:proposition.evidence}];
 const changedNode: boolean | undefined=analyzeAuthorCausality(manuscriptInput,causalNodes,[{nodeId:'fixed',value:false}]).nodes[0]?.intervened;
@@ -116,7 +116,7 @@ const invalidCausal: AuthorCausalNode={...causalNodes[0],mechanism:{kind:'fixed'
 void [locatedQuote,changedNode,readerUnknown,invalidCausal];
 
 import {analyzeSubtextAnnotations,analyzeThematicAnnotations,resolveAuthorCoreference,buildVoiceProfileChecked,buildTimeline} from '../../index.js';
-import type {AuthorSubtextAnnotation,AuthorThematicAnnotation,AuthorThematicThesis,AuthorCoreferenceLink} from '../../standalone.generated.js';
+import type {AuthorSubtextAnnotation,AuthorThematicAnnotation,AuthorThematicThesis,AuthorCoreferenceLink} from '../../contracts/types/standalone.generated.js';
 const subtextAnnotations:AuthorSubtextAnnotation[]=[{id:'subtext',surface:proposition.evidence,implied:'A supplied interpretation',subtextType:'EmotionalDenial',characters:[],resolution:null}];
 const thematicTheses:AuthorThematicThesis[]=[{id:'thesis',statement:'A supplied position',opposes:[]}];
 const thematicAnnotations:AuthorThematicAnnotation[]=[{id:'claim',thesisId:'thesis',source:proposition.evidence,valence:'Supporting',delivery:'Narration'}];
@@ -137,7 +137,7 @@ checkGenreComplianceChecked('romance',{conventionJudgments:{'HEA/HFN':'not_met'}
 void genreCoverage;
 
 import {measureNarrativeUncertainty,measureSemanticNovelty} from '../../index.js';
-import type {SuppliedUncertainty} from '../../standalone.generated.js';
+import type {SuppliedUncertainty} from '../../contracts/types/standalone.generated.js';
 const uncertaintyObservations:SuppliedUncertainty[]=[{questionId:'q',sceneId:'opening',outcomes:[{id:'one',probability:1}]}];
 const uncertaintyBits:number|undefined=measureNarrativeUncertainty(manuscriptInput,uncertaintyObservations).measurements[0]?.entropyBits;
 const vectorNovelty:number|null|undefined=measureSemanticNovelty([[1,0]],{includeNearest:true}).points[0]?.novelty;
@@ -146,7 +146,7 @@ const invalidProbability:SuppliedUncertainty={...uncertaintyObservations[0],outc
 void [uncertaintyBits,vectorNovelty,invalidProbability];
 
 import {analyzeAuthorEpistemics,analyzeOpeningChecked} from '../../index.js';
-import type {AuthorEpistemicQuery} from '../../standalone.generated.js';
+import type {AuthorEpistemicQuery} from '../../contracts/types/standalone.generated.js';
 const epistemicQueries:AuthorEpistemicQuery[]=[{id:'query',propositionId:'p',observer:{kind:'reader'},subject:{kind:'character',characterId:'Alice'},atSequence:3}];
 const queriedEvent:string|null|undefined=analyzeAuthorEpistemics(manuscriptInput,[proposition],[knowledgeEvent],epistemicQueries).answers[0]?.observer.eventId;
 const openingDrift:number|undefined=analyzeOpeningChecked('An opening.','general').voiceComparison?.overall;
@@ -155,7 +155,7 @@ analyzeOpeningChecked('An opening.','general',[1,2,3]);
 void [queriedEvent,openingDrift];
 
 import {analyzeSceneChecked,analyzeHistoricalCatalogue,extractNamedEntities,extractPersons,measureFindingConfidence} from '../../index.js';
-import type {HistoricalEntry,HistoricalUsage} from '../../standalone.generated.js';
+import type {HistoricalEntry,HistoricalUsage} from '../../contracts/types/standalone.generated.js';
 const historicalCatalogue:HistoricalEntry[]=[{id:'constraint',term:'silver bell',earliestYear:1800,basis:'author_constraint',reference:'Author-supplied test constraint',context:'Fictional date',senseAmbiguous:true}];
 const historicalUsages:HistoricalUsage[]=[{id:'usage',entryId:'constraint',evidence:proposition.evidence}];
 const declaredConflict:boolean|null|undefined=analyzeHistoricalCatalogue(manuscriptInput,historicalCatalogue,historicalUsages,1700,0).candidates[0]?.dateConflict;
@@ -165,3 +165,29 @@ const modelEpoch:number=extractNamedEntities([]).modelGeneration;
 const personEpoch:number=extractPersons([]).modelGeneration;
 const agreementIndex:number|null=measureFindingConfidence(0,0,0).value;
 void [declaredConflict,historicalAbstentions,nerIdentity,modelEpoch,personEpoch,agreementIndex];
+
+import { ManuscriptSession } from '../../index.js';
+const revisionSession = new ManuscriptSession();
+const submission: Promise<number> = revisionSession.submit(manuscriptInput);
+const changed = revisionSession.update(1, { kind: 'text', sceneId: 'first', start: 0, end: 0, replacement: '😀' });
+const stepped = revisionSession.step(2, { priority: 'local', visibleScenes: ['first'] });
+// @ts-expect-error Only supported priorities are accepted.
+void revisionSession.step(2, { priority: 'blocking' });
+void [submission, changed, stepped];
+
+const editorialReview = revisionSession.editorialReview(2, { stage: 'development', maxNotes: 4 });
+const feedbackRecord = revisionSession.recordFeedback(2, {
+  fingerprint: 'nl-v2-example', stage: 'development', verdict: 'intentional',
+});
+const feedbackSnapshot = revisionSession.feedbackSnapshot();
+// @ts-expect-error Author review choices have distinct meanings.
+void revisionSession.recordFeedback(2, { fingerprint: 'nl-v2-example', stage: 'revision', verdict: 'ignored' });
+void [editorialReview, feedbackRecord, feedbackSnapshot];
+void revisionSession.update(1, {
+  kind: 'annotate', sceneId: 'first', textRevision: 1,
+  observations: [{
+    id: 'permission', source: { sceneId: 'first', utf16Start: 0, utf16End: 4, quote: 'Pass' },
+    fact: { role: 'truth', thread: 'permission to board' },
+    interval: { lane: 'harbor', earliest: '01', latest: '02' },
+  }],
+});

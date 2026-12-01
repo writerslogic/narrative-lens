@@ -26,6 +26,8 @@ pub struct RevisionComparison {
     pub complete: bool,
     #[serde(default)]
     pub unassessed: Vec<UnassessedFinding>,
+    #[serde(default)]
+    pub narrative_impacts: Vec<super::InferenceImpact>,
     pub introduced: Vec<Finding>,
     pub persistent: Vec<PersistentFinding>,
     pub resolved: Vec<Finding>,
@@ -78,6 +80,15 @@ fn eligible_scene_units(report: &Report, analyzer: &str) -> Option<usize> {
                 .filter(|scene| scene.word_count >= configuration.min_scene_words())
                 .count(),
         ),
+        "narrative" => report
+            .narrative
+            .as_ref()
+            .filter(|r| r.omitted_observations == 0)
+            .map(|r| {
+                r.observations
+                    .chunk_by(|a, b| a.source.scene_id == b.source.scene_id)
+                    .count()
+            }),
         "grammar" | "prose" | "continuity" | "structure" => Some(
             report
                 .metrics
@@ -354,6 +365,9 @@ pub fn compare_reports(before: &Report, after: &Report) -> RevisionComparison {
                 diff.resolved.push(f.clone());
             }
         }
+    }
+    if let (Some(a), Some(b)) = (&before.narrative, &after.narrative) {
+        diff.narrative_impacts = super::reasoning::compare(a, b);
     }
     diff.complete = diff.is_complete(before, after);
     diff

@@ -117,6 +117,7 @@ test('each supported host loads its bundled addon without resolving another pack
 test('native modules must match the target container, CPU and N-API registration', async () => {
   const { inspectNative } = await scripts();
   for (const target of Object.keys(TARGETS)) inspectNative(native(target), target);
+  assert.throws(() => inspectNative(native('x86_64-apple-darwin', path.join(os.homedir(), 'build', 'source.rs')), 'x86_64-apple-darwin'), /local build path/);
   assert.throws(() => inspectNative(native('x86_64-apple-darwin'), 'aarch64-apple-darwin'), /does not match/);
   assert.throws(() => inspectNative(native('x86_64-unknown-linux-gnu'), 'x86_64-apple-darwin'), /does not match/);
   assert.throws(() => inspectNative(native('x86_64-pc-windows-msvc'), 'x86_64-unknown-linux-gnu'), /does not match/);

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { digest, packagePayload, payloadFiles, releasePlan, startRegistry, verifyRelease } from './release_artifacts.mjs';
+import { digest, inspectNative, packagePayload, payloadFiles, releasePlan, startRegistry, verifyRelease } from './release_artifacts.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -126,9 +126,12 @@ try {
     release = verifyRelease(root, directory, { commit });
     archive = join(directory, release.root.filename);
   } else {
+    inspectNative(readFileSync(join(root, binary)), target);
     const staging = consumerProject(temporary, 'package');
     for (const file of [...payloadFiles(plan.pkg), 'package.json', binary]) {
-      copyFileSync(join(root, file), join(staging, file));
+      const destination = join(staging, file);
+      mkdirSync(dirname(destination), { recursive: true });
+      copyFileSync(join(root, file), destination);
     }
     const output = resolve(option('--output') || join(root, 'target', 'package-smoke', target));
     mkdirSync(output, { recursive: true });

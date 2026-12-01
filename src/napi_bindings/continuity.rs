@@ -11,8 +11,8 @@ use crate::continuity::{
 
 #[napi(
     js_name = "analyzeAuthorKnowledge",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, propositions: import('./standalone.generated').AuthorProposition[], events: import('./standalone.generated').AuthorKnowledgeEvent[]",
-    ts_return_type = "import('./standalone.generated').AnalyzeAuthorKnowledgeResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, propositions: import('./contracts/types/standalone.generated').AuthorProposition[], events: import('./contracts/types/standalone.generated').AuthorKnowledgeEvent[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeAuthorKnowledgeResult"
 )]
 pub fn analyze_author_knowledge(
     manuscript: serde_json::Value,
@@ -31,8 +31,8 @@ pub fn analyze_author_knowledge(
 
 #[napi(
     js_name = "trackWorldStateCurrent",
-    ts_args_type = "scenes: string[], characters: string[], options?: Partial<import('./standalone.generated').WorldStateOptions>",
-    ts_return_type = "import('./standalone.generated').TrackWorldStateCurrentResult"
+    ts_args_type = "scenes: string[], characters: string[], options?: Partial<import('./contracts/types/standalone.generated').WorldStateOptions>",
+    ts_return_type = "import('./contracts/types/standalone.generated').TrackWorldStateCurrentResult"
 )]
 pub fn track_world_state_current(
     scenes: Vec<String>,
@@ -54,7 +54,7 @@ pub fn track_world_state_current(
 /// Returns empty if target_year is 0 (no target set).
 #[napi(
     js_name = "analyzeScene",
-    ts_return_type = "import('./standalone.generated').AnalyzeSceneResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeSceneResult"
 )]
 pub fn analyze_scene(
     tokens: Vec<String>,
@@ -72,7 +72,7 @@ pub fn analyze_scene(
 
 #[napi(
     js_name = "analyzeSceneChecked",
-    ts_return_type = "import('./standalone.generated').AnalyzeSceneCheckedResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeSceneCheckedResult"
 )]
 pub fn analyze_scene_checked(
     tokens: Vec<String>,
@@ -90,8 +90,8 @@ pub fn analyze_scene_checked(
 
 #[napi(
     js_name = "analyzeHistoricalCatalogue",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, catalogue: import('./standalone.generated').HistoricalEntry[], usages: import('./standalone.generated').HistoricalUsage[], targetYear: number, toleranceYears: number",
-    ts_return_type = "import('./standalone.generated').AnalyzeHistoricalCatalogueResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, catalogue: import('./contracts/types/standalone.generated').HistoricalEntry[], usages: import('./contracts/types/standalone.generated').HistoricalUsage[], targetYear: number, toleranceYears: number",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeHistoricalCatalogueResult"
 )]
 pub fn analyze_historical_catalogue(
     manuscript: serde_json::Value,
@@ -118,7 +118,7 @@ pub fn analyze_historical_catalogue(
 
 #[napi(
     js_name = "extractNamedEntities",
-    ts_return_type = "import('./standalone.generated').ExtractNamedEntitiesResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExtractNamedEntitiesResult"
 )]
 pub fn extract_named_entities(texts: Vec<String>) -> napi::Result<serde_json::Value> {
     let texts: Vec<_> = texts.iter().map(String::as_str).collect();
@@ -128,7 +128,7 @@ pub fn extract_named_entities(texts: Vec<String>) -> napi::Result<serde_json::Va
 
 #[napi(
     js_name = "extractPersons",
-    ts_return_type = "import('./standalone.generated').ExtractPersonsResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExtractPersonsResult"
 )]
 pub fn extract_persons(scenes: Vec<String>) -> napi::Result<serde_json::Value> {
     let result = ner::ner_extract_persons_checked(&scenes).map_err(super::reason)?;
@@ -138,7 +138,7 @@ pub fn extract_persons(scenes: Vec<String>) -> napi::Result<serde_json::Value> {
 /// Build lexical association candidates; causal mechanisms require author input.
 #[napi(
     js_name = "analyzeCausality",
-    ts_return_type = "import('./standalone.generated').AnalyzeCausalityResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeCausalityResult"
 )]
 pub fn analyze_causality(
     scenes: Vec<String>,
@@ -153,8 +153,8 @@ pub fn analyze_causality(
 
 #[napi(
     js_name = "analyzeAuthorCausality",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, nodes: import('./standalone.generated').AuthorCausalNode[], interventions: import('./standalone.generated').AuthorIntervention[]",
-    ts_return_type = "import('./standalone.generated').AnalyzeAuthorCausalityResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, nodes: import('./contracts/types/standalone.generated').AuthorCausalNode[], interventions: import('./contracts/types/standalone.generated').AuthorIntervention[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeAuthorCausalityResult"
 )]
 pub fn analyze_author_causality(
     manuscript: serde_json::Value,
@@ -173,8 +173,8 @@ pub fn analyze_author_causality(
 
 #[napi(
     js_name = "buildAuthorMentalModel",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, propositions: import('./standalone.generated').AuthorProposition[], events: import('./standalone.generated').AuthorKnowledgeEvent[]",
-    ts_return_type = "import('./standalone.generated').BuildAuthorMentalModelResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, propositions: import('./contracts/types/standalone.generated').AuthorProposition[], events: import('./contracts/types/standalone.generated').AuthorKnowledgeEvent[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').BuildAuthorMentalModelResult"
 )]
 pub fn build_author_mental_model(
     manuscript: serde_json::Value,
@@ -205,7 +205,7 @@ fn parse_entity_type(kind: &str) -> napi::Result<entity::EntityType> {
 /// entities of the given `kind` ("character", "setting", "symbol", or "other").
 #[napi(
     js_name = "resolveEntities",
-    ts_return_type = "import('./standalone.generated').ResolveEntitiesResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ResolveEntitiesResult"
 )]
 pub fn resolve_entities(
     mentions: Vec<(String, Vec<f64>)>,
@@ -226,7 +226,7 @@ pub fn resolve_entities(
 /// automatic result.
 #[napi(
     js_name = "resolveEntitiesWithCorrections",
-    ts_return_type = "import('./standalone.generated').ResolveEntitiesWithCorrectionsResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ResolveEntitiesWithCorrectionsResult"
 )]
 pub fn resolve_entities_with_corrections(
     mentions: Vec<(String, Vec<f64>)>,
@@ -254,7 +254,7 @@ pub fn resolve_entities_with_corrections(
 /// ironies, revelations/twists) across scenes.
 #[napi(
     js_name = "buildMentalModel",
-    ts_return_type = "import('./standalone.generated').BuildMentalModelResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').BuildMentalModelResult"
 )]
 pub fn build_mental_model(
     scenes: Vec<String>,
@@ -277,7 +277,7 @@ pub fn build_mental_model(
 /// unresolved ironies `(description, scene)`.
 #[napi(
     js_name = "analyzeGaps",
-    ts_return_type = "import('./standalone.generated').AnalyzeGapsResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeGapsResult"
 )]
 pub fn analyze_gaps(
     broken_promises: Vec<(String, f64)>,
@@ -319,7 +319,7 @@ pub fn analyze_gaps(
 /// asymmetries, revelations, and the suspense curve.
 #[napi(
     js_name = "trackEpistemics",
-    ts_return_type = "import('./standalone.generated').TrackEpistemicsResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').TrackEpistemicsResult"
 )]
 pub fn track_epistemics(
     scenes: Vec<String>,
@@ -336,8 +336,8 @@ pub fn track_epistemics(
 
 #[napi(
     js_name = "analyzeAuthorEpistemics",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, propositions: import('./standalone.generated').AuthorProposition[], events: import('./standalone.generated').AuthorKnowledgeEvent[], queries: import('./standalone.generated').AuthorEpistemicQuery[]",
-    ts_return_type = "import('./standalone.generated').AnalyzeAuthorEpistemicsResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, propositions: import('./contracts/types/standalone.generated').AuthorProposition[], events: import('./contracts/types/standalone.generated').AuthorKnowledgeEvent[], queries: import('./contracts/types/standalone.generated').AuthorEpistemicQuery[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeAuthorEpistemicsResult"
 )]
 pub fn analyze_author_epistemics(
     manuscript: serde_json::Value,
@@ -362,8 +362,8 @@ pub fn analyze_author_epistemics(
 /// the order supplied, each tagged with its first detected time hint.
 #[napi(
     js_name = "buildTimeline",
-    ts_args_type = "documents: Array<[string, string]>, overrides?: import('./standalone.generated').TimelineOverride[]",
-    ts_return_type = "import('./standalone.generated').BuildTimelineResult"
+    ts_args_type = "documents: Array<[string, string]>, overrides?: import('./contracts/types/standalone.generated').TimelineOverride[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').BuildTimelineResult"
 )]
 pub fn build_timeline(
     documents: Vec<(String, String)>,
@@ -382,7 +382,7 @@ pub fn build_timeline(
 /// (facts, continuity violations, character knowledge, information flow).
 #[napi(
     js_name = "trackWorldState",
-    ts_return_type = "import('./standalone.generated').TrackWorldStateResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').TrackWorldStateResult"
 )]
 pub fn track_world_state(
     scenes: Vec<String>,
@@ -403,7 +403,7 @@ pub fn track_world_state(
 /// literally matched. Narrative pronoun chains continue across quoted dialogue.
 #[napi(
     js_name = "resolveCoreferences",
-    ts_return_type = "import('./standalone.generated').ResolveCoreferencesResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ResolveCoreferencesResult"
 )]
 pub fn resolve_coreferences(
     scene_text: String,
@@ -441,8 +441,8 @@ pub fn build_character_gender_map(
 
 #[napi(
     js_name = "resolveAuthorCoreference",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, links: import('./standalone.generated').AuthorCoreferenceLink[]",
-    ts_return_type = "import('./standalone.generated').ResolveAuthorCoreferenceResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, links: import('./contracts/types/standalone.generated').AuthorCoreferenceLink[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').ResolveAuthorCoreferenceResult"
 )]
 pub fn resolve_author_coreference(
     manuscript: serde_json::Value,

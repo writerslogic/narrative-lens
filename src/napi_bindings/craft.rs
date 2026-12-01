@@ -18,7 +18,7 @@ use crate::craft::{
 
 #[napi(
     js_name = "analyzeSmog",
-    ts_return_type = "import('./standalone.generated').AnalyzeSmogResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeSmogResult"
 )]
 pub fn analyze_smog(text: String) -> napi::Result<serde_json::Value> {
     super::bounded_texts([text.as_str()], 1)?;
@@ -116,7 +116,7 @@ pub(super) fn to_character_voice_profile(
 /// Analyze a single scene and return its pacing metrics.
 #[napi(
     js_name = "analyzePacing",
-    ts_return_type = "import('./standalone.generated').AnalyzePacingResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzePacingResult"
 )]
 pub fn analyze_pacing(
     scene_id: f64,
@@ -172,7 +172,7 @@ pub fn analyze_scene_info_density(
 /// `scene_metrics` is empty.
 #[napi(
     js_name = "aggregatePacing",
-    ts_return_type = "import('./standalone.generated').AggregatePacingResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AggregatePacingResult"
 )]
 pub fn aggregate_pacing(scene_metrics: Vec<PacingMetricsInput>) -> napi::Result<serde_json::Value> {
     if scene_metrics.len() > 10_000 {
@@ -195,7 +195,7 @@ pub fn aggregate_pacing(scene_metrics: Vec<PacingMetricsInput>) -> napi::Result<
 /// Extract dialogue from a scene and attribute each quote to a speaker.
 #[napi(
     js_name = "extractDialogue",
-    ts_return_type = "import('./standalone.generated').ExtractDialogueResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExtractDialogueResult"
 )]
 pub fn extract_dialogue(
     scene_text: String,
@@ -223,8 +223,8 @@ pub fn extract_dialogue(
 
 #[napi(
     js_name = "extractDialogueChecked",
-    ts_args_type = "sceneText: string, sceneId: number, knownCharacters: string[], options?: Partial<import('./standalone.generated').DialogueExtractionOptions>",
-    ts_return_type = "import('./standalone.generated').ExtractDialogueCheckedResult"
+    ts_args_type = "sceneText: string, sceneId: number, knownCharacters: string[], options?: Partial<import('./contracts/types/standalone.generated').DialogueExtractionOptions>",
+    ts_return_type = "import('./contracts/types/standalone.generated').ExtractDialogueCheckedResult"
 )]
 pub fn extract_dialogue_checked(
     scene_text: String,
@@ -249,7 +249,7 @@ pub fn extract_dialogue_checked(
 /// Analyze dialogue patterns across all extracted dialogue lines.
 #[napi(
     js_name = "analyzeDialoguePatterns",
-    ts_return_type = "import('./standalone.generated').AnalyzeDialoguePatternsResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeDialoguePatternsResult"
 )]
 pub fn analyze_dialogue_patterns(
     all_dialogue: Vec<DialogueLineInput>,
@@ -273,7 +273,7 @@ pub fn analyze_dialogue_patterns(
 /// Measure dialogue stylometry and located lexical cues, with sample coverage.
 #[napi(
     js_name = "analyzeDialogueRealism",
-    ts_return_type = "import('./standalone.generated').AnalyzeDialogueRealismResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeDialogueRealismResult"
 )]
 pub fn analyze_dialogue_realism(
     turn_scenes: Vec<f64>,
@@ -305,7 +305,7 @@ pub fn analyze_dialogue_realism(
 /// Analyze syntax tension in scene text using the fallback (regex-only) path.
 #[napi(
     js_name = "analyzeSyntaxTension",
-    ts_return_type = "import('./standalone.generated').AnalyzeSyntaxTensionResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeSyntaxTensionResult"
 )]
 pub fn analyze_syntax_tension(scene_text: String) -> napi::Result<serde_json::Value> {
     super::bounded_texts([scene_text.as_str()], 1)?;
@@ -316,7 +316,7 @@ pub fn analyze_syntax_tension(scene_text: String) -> napi::Result<serde_json::Va
 /// Compute aggregate tension metrics from per-scene suspense scores.
 #[napi(
     js_name = "getTensionMetrics",
-    ts_return_type = "import('./standalone.generated').GetTensionMetricsResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').GetTensionMetricsResult"
 )]
 pub fn get_tension_metrics(scene_scores: Vec<f64>) -> napi::Result<serde_json::Value> {
     if scene_scores.len() > 10_000 {
@@ -363,7 +363,7 @@ pub fn reciprocal_rank_fusion(
 /// dialogue, filter words, monotonous rhythm, and purple prose.
 #[napi(
     js_name = "collectProseExamples",
-    ts_return_type = "import('./standalone.generated').CollectProseExamplesResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').CollectProseExamplesResult"
 )]
 pub fn collect_prose_examples(scenes: Vec<String>) -> napi::Result<serde_json::Value> {
     super::bounded_texts(scenes.iter().map(String::as_str), 10_000)?;
@@ -378,7 +378,7 @@ pub fn collect_prose_examples(scenes: Vec<String>) -> napi::Result<serde_json::V
 /// Build a character's voice profile from their dialogue lines.
 #[napi(
     js_name = "buildVoiceProfile",
-    ts_return_type = "import('./standalone.generated').BuildVoiceProfileResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').BuildVoiceProfileResult"
 )]
 pub fn build_voice_profile(
     character_name: String,
@@ -391,7 +391,7 @@ pub fn build_voice_profile(
 
 #[napi(
     js_name = "buildVoiceProfileChecked",
-    ts_return_type = "import('./standalone.generated').BuildVoiceProfileCheckedResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').BuildVoiceProfileCheckedResult"
 )]
 pub fn build_voice_profile_checked(
     character_name: String,
@@ -406,7 +406,7 @@ pub fn build_voice_profile_checked(
 /// similar.
 #[napi(
     js_name = "compareVoices",
-    ts_return_type = "import('./standalone.generated').CompareVoicesResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').CompareVoicesResult"
 )]
 pub fn compare_voices(
     profiles: Vec<CharacterVoiceProfileInput>,
@@ -423,7 +423,7 @@ pub fn compare_voices(
 /// `baseline` (established) profile across the features both expose.
 #[napi(
     js_name = "measureVoiceDrift",
-    ts_return_type = "import('./standalone.generated').MeasureVoiceDriftResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').MeasureVoiceDriftResult"
 )]
 pub fn measure_voice_drift(
     baseline: CharacterVoiceProfileInput,
@@ -439,7 +439,7 @@ pub fn measure_voice_drift(
 /// lines (same speaker/narrator label) and measure drift between them.
 #[napi(
     js_name = "measureVoiceDriftFromText",
-    ts_return_type = "import('./standalone.generated').MeasureVoiceDriftFromTextResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').MeasureVoiceDriftFromTextResult"
 )]
 pub fn measure_voice_drift_from_text(
     label: String,
@@ -455,7 +455,7 @@ pub fn measure_voice_drift_from_text(
 /// Build voice profiles for every character and flag same-sounding pairs.
 #[napi(
     js_name = "analyzeCharacterVoices",
-    ts_return_type = "import('./standalone.generated').AnalyzeCharacterVoicesResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeCharacterVoicesResult"
 )]
 pub fn analyze_character_voices(
     character_names: Vec<String>,
@@ -476,8 +476,8 @@ pub fn analyze_character_voices(
 
 #[napi(
     js_name = "analyzeSubtextAnnotations",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, annotations: import('./standalone.generated').AuthorSubtextAnnotation[]",
-    ts_return_type = "import('./standalone.generated').AnalyzeSubtextAnnotationsResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, annotations: import('./contracts/types/standalone.generated').AuthorSubtextAnnotation[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeSubtextAnnotationsResult"
 )]
 pub fn analyze_subtext_annotations(
     manuscript: serde_json::Value,
@@ -499,7 +499,7 @@ pub fn analyze_subtext_annotations(
 /// always returns empty instances with zero density).
 #[napi(
     js_name = "analyzeSubtext",
-    ts_return_type = "import('./standalone.generated').AnalyzeSubtextResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeSubtextResult"
 )]
 pub fn analyze_subtext(
     scenes: Vec<String>,

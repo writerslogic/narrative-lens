@@ -14,7 +14,7 @@ use crate::substrate::{confidence, embedding, explain, word_stats};
 /// it falls outside that range.
 #[napi(
     js_name = "explainReadability",
-    ts_return_type = "import('./standalone.generated').ExplainReadabilityResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExplainReadabilityResult"
 )]
 pub fn explain_readability(
     fkgl: f64,
@@ -37,7 +37,7 @@ pub fn explain_readability(
 /// Explain a pacing issue (long sentences, or a talking-head scene) for one scene.
 #[napi(
     js_name = "explainPacing",
-    ts_return_type = "import('./standalone.generated').ExplainPacingResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExplainPacingResult"
 )]
 pub fn explain_pacing(
     velocity: f64,
@@ -60,7 +60,7 @@ pub fn explain_pacing(
 /// significant tension peak.
 #[napi(
     js_name = "explainTension",
-    ts_return_type = "import('./standalone.generated').ExplainTensionResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExplainTensionResult"
 )]
 pub fn explain_tension(
     tension: f64,
@@ -105,7 +105,7 @@ pub fn explain_tension(
 /// Explain a tonal shift between two scenes, if `from_tone` and `to_tone` differ.
 #[napi(
     js_name = "explainToneShift",
-    ts_return_type = "import('./standalone.generated').ExplainToneShiftResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExplainToneShiftResult"
 )]
 pub fn explain_tone_shift(
     from_tone: String,
@@ -126,7 +126,7 @@ pub fn explain_tone_shift(
 /// for its length.
 #[napi(
     js_name = "explainWhiteRoom",
-    ts_return_type = "import('./standalone.generated').ExplainWhiteRoomResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExplainWhiteRoomResult"
 )]
 pub fn explain_white_room(
     scene_id: f64,
@@ -145,7 +145,7 @@ pub fn explain_white_room(
 /// `diluted_action`, or any other issue type) found in `snippet`.
 #[napi(
     js_name = "explainShowDontTell",
-    ts_return_type = "import('./standalone.generated').ExplainShowDontTellResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ExplainShowDontTellResult"
 )]
 pub fn explain_show_dont_tell(
     issue_type: String,
@@ -158,7 +158,7 @@ pub fn explain_show_dont_tell(
 /// Compute confidence for analysis of a scene based on its text content.
 #[napi(
     js_name = "computeSceneConfidence",
-    ts_return_type = "import('./standalone.generated').ComputeSceneConfidenceResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ComputeSceneConfidenceResult"
 )]
 pub fn compute_scene_confidence(
     scene_text: String,
@@ -188,7 +188,7 @@ pub fn compute_finding_confidence(
 
 #[napi(
     js_name = "measureFindingConfidence",
-    ts_return_type = "import('./standalone.generated').MeasureFindingConfidenceResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').MeasureFindingConfidenceResult"
 )]
 pub fn measure_finding_confidence(
     signal_count: f64,
@@ -207,7 +207,7 @@ pub fn measure_finding_confidence(
 /// Compute confidence for readability metrics based on sample size.
 #[napi(
     js_name = "computeReadabilityConfidence",
-    ts_return_type = "import('./standalone.generated').ComputeReadabilityConfidenceResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ComputeReadabilityConfidenceResult"
 )]
 pub fn compute_readability_confidence(
     word_count: f64,
@@ -224,7 +224,7 @@ pub fn compute_readability_confidence(
 /// keeping at most `limit`, using the crate's built-in stopword set.
 #[napi(
     js_name = "wordFrequencies",
-    ts_return_type = "import('./standalone.generated').WordFrequenciesResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').WordFrequenciesResult"
 )]
 pub fn word_frequencies(text: String, limit: f64) -> napi::Result<serde_json::Value> {
     super::bounded_texts([text.as_str()], 1)?;
@@ -239,7 +239,7 @@ pub fn word_frequencies(text: String, limit: f64) -> napi::Result<serde_json::Va
 /// built-in stopword set.
 #[napi(
     js_name = "wordFrequenciesFromWords",
-    ts_return_type = "import('./standalone.generated').WordFrequenciesFromWordsResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').WordFrequenciesFromWordsResult"
 )]
 pub fn word_frequencies_from_words(
     words: Vec<String>,

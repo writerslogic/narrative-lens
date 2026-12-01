@@ -5,57 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
-### Added
-- The LitBank holdout split was scored once at 548a033 (heuristic and local-NER modes);
-  the records are `docs/benchmarks/evidence/literary-holdout-{heuristic,ner}-v1.json` and
-  `docs/EVALUATION.md` shows them beside the development figures.
-- `scripts/ner_finetune.py` fine-tunes the pinned DistilBERT NER export on LitBank
-  development works and exports a drop-in int8 model; on held-out authors exact person
-  span F1 rises from 0.660 to 0.864 (`docs/benchmarks/evidence/ner-litbank-cv-v1.json`).
-- Multi-task narrative model candidate: `scripts/narrative_corpus.py` (LitBank development
-  split plus the pinned PDNC revision, `docs/benchmarks/pdnc-source.json`) and
-  `scripts/multitask_train.py` (one DistilBERT encoder; entity, nominal-mention,
-  coreference, and quotation-attribution heads; single int8 ONNX export). LitBank-only
-  cross-validation is recorded in `docs/benchmarks/evidence/narrative-multitask-cv-litbank-v1.json`.
-- The crate loads that export as `ModelKind::NarrativeMultitask` (profile
-  `narrative_multitask_v1`, manifest field `nominalLabels`) on both the native and the
-  wasm runtime. `continuity::narrative::analyze` runs it over 400-token windows and
-  decodes mentions, antecedent clusters, and quotation speakers;
-  `CoreferenceResolver::resolve_checked` and `dialogue::extract_dialogue_checked` use the
-  model when one is configured and keep the literal-name, pronoun-chain, and proximity
-  heuristics as the fallback. Results carry `modelIdentity`; model speakers use method
-  `narrative_model` and pronoun links the basis `narrative_model`.
-  `evaluate_literary --narrative-model DIR` scores the pipeline with it, and
-  `tests/component_narrative_model.rs` exercises a local export when
-  `NARRATIVE_LENS_NARRATIVE_MODEL` names its directory.
-- `scripts/multitask_train.py` gained `--entity-weight` / `--nominal-weight` loss
-  multipliers, any HuggingFace encoder as `--base`, learned token-distance features in both
-  pair heads, shifted window grids (`--offsets`), LitBank oversampling, and a teacher-student
-  mode (`--teacher-base`, `--teacher-cache`) that distils a larger encoder into the exported
-  student through character-aligned soft labels. Exports write the strict crate manifest
-  (now with `windowTokens`) beside a `training.json` provenance file, pin the batch axis to 1,
-  and strip shape annotations so tract loads them; the crate reads `windowTokens` and accepts
-  RoBERTa's `<s>`/`</s>` special tokens.
-- The distilled RoBERTa-base narrative model is published at
-  `Writerslogic/narrative-multitask` on Hugging Face (revision `v2`: alias-list training and
-  Gutenberg self-training; `v1` without them; hashes pinned in
-  `docs/benchmarks/narrative-model-source.json`); the crate does not download it.
-- `scripts/review_sheet.py` builds human-review sheets (evaluation excerpts, low-confidence
-  batches), scores runs against the reviewed answers, and imports them as training gold.
-- Narrative inference runs overlapping windows (half-window stride, best-context
-  selection), names clusters by nominal surfaces when no proper name exists, and merges
-  aliases with a final antecedent pass over the distinct proper surfaces. Window byte
-  ranges stay monotone for byte-level tokenizers whose pieces overlap at multi-byte
-  characters. `scripts/narrative_corpus.py pdnc` emits alias-list documents
-  (`pdnc_alias.jsonl`); `scripts/gutenberg_corpus.py` pins 100 unlabelled public-domain
-  novels for teacher-student self-training (`docs/benchmarks/gutenberg-source.json`).
-
 ### Changed
-- `count_syllables` no longer allocates per call; results are unchanged.
-- Heuristic person extraction segments each scene into sentences once and reuses the
-  dialogue-attribution scan instead of repeating both; results are unchanged.
-- The crate release workflow skips the upload when the version is already on crates.io.
-- `docs/EVALUATION.md` names the manual WASI launcher used for the recorded tract parity run.
+- Clarify capability ownership: Narrative Graph extracts, BluePencil measures, and Narrative Lens interprets manuscript structure and continuity. Compatibility adapters remain where the pinned dependencies lack reusable extraction APIs.
+- Consolidate human documentation, move contracts and retained verification evidence out of `docs/`, and keep consumer examples separate from internal tools.
+
+### Removed
+- Retire corpus construction, extraction-model training, review-sheet, extraction benchmark, and superseded experiment utilities. Their immutable historical snapshot is [661f80c5f9d30a846937d3d7ab83f1ceb111824b](https://github.com/writerslogic/narrative-lens/tree/661f80c5f9d30a846937d3d7ab83f1ceb111824b); retained model loading and verification remain supported.
 
 ## [0.2.0] - 2026-10-28
 
@@ -63,7 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - `manuscript` facade: coordinated findings with original-text evidence, author
   controls, coverage, chronology, incremental `AnalysisContext`, and revision
   comparison. Node exposes `analyzeManuscriptAsync`, `ManuscriptContext.analyzeAsync`,
-  and `compareManuscriptReports` (`manuscript.d.ts`).
+  and `compareManuscriptReports` (`https://github.com/writerslogic/narrative-lens/blob/661f80c5f9d30a846937d3d7ab83f1ceb111824b/manuscript.d.ts`).
 - `cli` feature and `narrative-lens` binary: text/Markdown adapter with terminal,
   JSON, and SARIF output, rule selection, baselines, `--fail-on`, and local model
   selection through `--model-root`/`--model-profile`.
@@ -76,7 +31,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Given-name gender table (`substrate::given_names`) and Unicode offset validation
   (`substrate::offsets`).
 - Evaluation harness: synthetic finding fixtures, the LitBank development-split
-  benchmark (`examples/evaluate_literary.rs`, `scripts/literary_benchmark.py`), and
+  benchmark (`https://github.com/writerslogic/narrative-lens/blob/661f80c5f9d30a846937d3d7ab83f1ceb111824b/examples/evaluate_literary.rs`, `https://github.com/writerslogic/narrative-lens/blob/661f80c5f9d30a846937d3d7ab83f1ceb111824b/scripts/literary_benchmark.py`), and
   recorded Rust/Node performance measurements (`docs/EVALUATION.md`). Reported
   accuracy figures are development-split numbers used for tuning; the holdout split
   has not been scored.
@@ -117,7 +72,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   `voice::build_voice_profile_py`/`compare_voices_py`, `pacing::get_action_verbs`/
   `enrich_with_info_density`, and `emotion::classify_text`/`classify_batch`.
 - Audit evidence under `docs/audit-2026-10-27/`; the referenced measurement files moved to
-  `docs/benchmarks/evidence/`, and the benchmark scripts now write new reports to
+  `https://github.com/writerslogic/narrative-lens/blob/661f80c5f9d30a846937d3d7ab83f1ceb111824b/docs/benchmarks/evidence/`, and the benchmark scripts now write new reports to
   `target/evaluation/`.
 - `scripts/create_evaluation_v2.mjs`; the fixture it generated is frozen in the repo.
 

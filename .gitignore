@@ -1,13 +1,9 @@
 /target
+/fuzz/target
 /node_modules
-/dist
+/dist/
 *.node
 .DS_Store
 *.log
 npm-debug.log*
 .env
-
-# Local native addons and generated build outputs
-*.node
-/target/
-/fuzz/target/

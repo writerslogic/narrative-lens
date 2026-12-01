@@ -1,4 +1,4 @@
-#[path = "../examples/support/finding_evaluation.rs"]
+#[path = "support/finding_evaluation.rs"]
 mod evaluation;
 
 #[test]
@@ -8,7 +8,7 @@ fn individual_rule_evidence_and_false_positives_do_not_regress() {
     assert_eq!(corpus.version, "finding-level-fiction-v2.1");
     assert!(corpus.annotation_origin.contains("agent-authored"));
     let baseline: serde_json::Value =
-        serde_json::from_str(include_str!("../docs/evaluation-v2-baseline.json")).unwrap();
+        serde_json::from_str(include_str!("../benchmarks/evaluation-v2-baseline.json")).unwrap();
     let controlled = evaluation::evaluate(&corpus, true);
     let raw = evaluation::evaluate(&corpus, false);
     for (key, metric) in &controlled.metrics {

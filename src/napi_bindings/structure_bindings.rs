@@ -9,8 +9,8 @@ use crate::structure::{
 
 #[napi(
     js_name = "analyzeThematicAnnotations",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, theses: import('./standalone.generated').AuthorThematicThesis[], annotations: import('./standalone.generated').AuthorThematicAnnotation[]",
-    ts_return_type = "import('./standalone.generated').AnalyzeThematicAnnotationsResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, theses: import('./contracts/types/standalone.generated').AuthorThematicThesis[], annotations: import('./contracts/types/standalone.generated').AuthorThematicAnnotation[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeThematicAnnotationsResult"
 )]
 pub fn analyze_thematic_annotations(
     manuscript: serde_json::Value,
@@ -30,8 +30,8 @@ pub fn analyze_thematic_annotations(
 
 #[napi(
     js_name = "analyzePromiseEvents",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, events: import('./standalone.generated').AuthorPromiseEvent[]",
-    ts_return_type = "import('./standalone.generated').AnalyzePromiseEventsResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, events: import('./contracts/types/standalone.generated').AuthorPromiseEvent[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzePromiseEventsResult"
 )]
 pub fn analyze_promise_events(
     manuscript: serde_json::Value,
@@ -48,7 +48,7 @@ pub fn analyze_promise_events(
 /// Look up a built-in narrative structure template by name.
 #[napi(
     js_name = "getStructureTemplate",
-    ts_return_type = "import('./standalone.generated').GetStructureTemplateResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').GetStructureTemplateResult"
 )]
 pub fn get_structure_template(name: String) -> napi::Result<serde_json::Value> {
     let result = structure::get_structure_template(&name).map_err(super::reason)?;
@@ -58,7 +58,7 @@ pub fn get_structure_template(name: String) -> napi::Result<serde_json::Value> {
 /// Score how well a set of scene tensions/purposes matches a structure template.
 #[napi(
     js_name = "validateStructure",
-    ts_return_type = "import('./standalone.generated').ValidateStructureResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ValidateStructureResult"
 )]
 pub fn validate_structure(
     template_name: String,
@@ -83,7 +83,7 @@ pub fn suggest_best_template(
 /// Analyze foreshadowing setup-payoff arcs across scenes.
 #[napi(
     js_name = "analyzeForeshadowing",
-    ts_return_type = "import('./standalone.generated').AnalyzeForeshadowingResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeForeshadowingResult"
 )]
 pub fn analyze_foreshadowing(
     scenes_tokens: Vec<Vec<String>>,
@@ -97,7 +97,7 @@ pub fn analyze_foreshadowing(
 /// Build the promise-payoff ledger from analysis data.
 #[napi(
     js_name = "buildPromisePayoffLedger",
-    ts_return_type = "import('./standalone.generated').BuildPromisePayoffLedgerResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').BuildPromisePayoffLedgerResult"
 )]
 pub fn build_promise_payoff_ledger(
     scenes: Vec<String>,
@@ -122,6 +122,10 @@ pub fn build_promise_payoff_ledger(
         .into_iter()
         .map(|(name, scene)| Ok((name, super::unsigned_index(scene)?)))
         .collect::<napi::Result<_>>()?;
+    let scene_count = super::unsigned_index(total_scenes)?;
+    if scene_count != scenes.len() {
+        return Err(super::reason("totalScenes must match the supplied scenes"));
+    }
     let result = promise_payoff::build_promise_payoff_ledger(
         &scene_refs,
         &word_counts,
@@ -129,7 +133,7 @@ pub fn build_promise_payoff_ledger(
         &foreshadowing,
         &characters,
         &structure_template,
-        super::unsigned_index(total_scenes)?,
+        scene_count,
     );
     super::encode_result(result)
 }
@@ -137,7 +141,7 @@ pub fn build_promise_payoff_ledger(
 /// Track the thematic argument across the manuscript.
 #[napi(
     js_name = "trackThematicArgument",
-    ts_return_type = "import('./standalone.generated').TrackThematicArgumentResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').TrackThematicArgumentResult"
 )]
 pub fn track_thematic_argument(
     scenes: Vec<String>,
@@ -165,7 +169,7 @@ pub fn track_thematic_argument(
 /// Analyze the opening pages of a manuscript for hook strength and agent appeal.
 #[napi(
     js_name = "analyzeOpening",
-    ts_return_type = "import('./standalone.generated').AnalyzeOpeningResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeOpeningResult"
 )]
 pub fn analyze_opening(
     text: String,
@@ -182,8 +186,8 @@ pub fn analyze_opening(
 
 #[napi(
     js_name = "analyzeOpeningChecked",
-    ts_args_type = "text: string, genre: string, baseline?: import('./standalone.generated').CharacterVoiceProfile",
-    ts_return_type = "import('./standalone.generated').AnalyzeOpeningResult"
+    ts_args_type = "text: string, genre: string, baseline?: import('./contracts/types/standalone.generated').CharacterVoiceProfile",
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeOpeningResult"
 )]
 pub fn analyze_opening_checked(
     text: String,
@@ -199,7 +203,7 @@ pub fn analyze_opening_checked(
 /// Check a manuscript's compliance with genre conventions.
 #[napi(
     js_name = "checkGenreCompliance",
-    ts_return_type = "import('./standalone.generated').CheckGenreComplianceResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').CheckGenreComplianceResult"
 )]
 pub fn check_genre_compliance(
     genre: String,
@@ -234,8 +238,8 @@ pub fn check_genre_compliance(
 
 #[napi(
     js_name = "checkGenreComplianceChecked",
-    ts_args_type = "genre: string, evidence: Partial<import('./standalone.generated').GenreEvidence>",
-    ts_return_type = "import('./standalone.generated').CheckGenreComplianceResult"
+    ts_args_type = "genre: string, evidence: Partial<import('./contracts/types/standalone.generated').GenreEvidence>",
+    ts_return_type = "import('./contracts/types/standalone.generated').CheckGenreComplianceResult"
 )]
 pub fn check_genre_compliance_checked(
     genre: String,
@@ -252,7 +256,7 @@ pub fn check_genre_compliance_checked(
 // typed as `Array<unknown>` rather than inlining the self-referential union.
 #[napi(
     js_name = "computeNarrativeEntropy",
-    ts_return_type = "import('./standalone.generated').ComputeNarrativeEntropyResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').ComputeNarrativeEntropyResult"
 )]
 pub fn compute_narrative_entropy(
     scenes: Vec<String>,
@@ -275,8 +279,8 @@ pub fn compute_narrative_entropy(
 
 #[napi(
     js_name = "measureNarrativeUncertainty",
-    ts_args_type = "manuscript: import('./manuscript').Manuscript, observations: import('./standalone.generated').SuppliedUncertainty[]",
-    ts_return_type = "import('./standalone.generated').MeasureNarrativeUncertaintyResult"
+    ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, observations: import('./contracts/types/standalone.generated').SuppliedUncertainty[]",
+    ts_return_type = "import('./contracts/types/standalone.generated').MeasureNarrativeUncertaintyResult"
 )]
 pub fn measure_narrative_uncertainty(
     manuscript: serde_json::Value,
@@ -292,8 +296,8 @@ pub fn measure_narrative_uncertainty(
 
 #[napi(
     js_name = "measureSemanticNovelty",
-    ts_args_type = "embeddings: number[][], options?: Partial<import('./standalone.generated').SemanticNoveltyOptions>",
-    ts_return_type = "import('./standalone.generated').MeasureSemanticNoveltyResult"
+    ts_args_type = "embeddings: number[][], options?: Partial<import('./contracts/types/standalone.generated').SemanticNoveltyOptions>",
+    ts_return_type = "import('./contracts/types/standalone.generated').MeasureSemanticNoveltyResult"
 )]
 pub fn measure_semantic_novelty(
     embeddings: Vec<Vec<f64>>,
@@ -311,7 +315,7 @@ pub fn measure_semantic_novelty(
 /// Map a writer-declared genre label to a canonical genre, if recognized.
 #[napi(
     js_name = "genreFromLabel",
-    ts_return_type = "import('./standalone.generated').GenreFromLabelResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').GenreFromLabelResult"
 )]
 pub fn genre_from_label(label: String) -> napi::Result<serde_json::Value> {
     let result = genre::genre_from_label(&label);
@@ -322,7 +326,7 @@ pub fn genre_from_label(label: String) -> napi::Result<serde_json::Value> {
 /// model is available, degrading to the keyword/prose-stats heuristic otherwise.
 #[napi(
     js_name = "detectGenre",
-    ts_return_type = "import('./standalone.generated').DetectGenreResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').DetectGenreResult"
 )]
 pub fn detect_genre(
     themes: Vec<String>,
@@ -338,7 +342,7 @@ pub fn detect_genre(
 /// available, falling back to the label/theme-driven `detectGenre` otherwise.
 #[napi(
     js_name = "detectGenreSmart",
-    ts_return_type = "import('./standalone.generated').DetectGenreSmartResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').DetectGenreSmartResult"
 )]
 pub fn detect_genre_smart(
     sample_text: String,
@@ -355,7 +359,7 @@ pub fn detect_genre_smart(
 /// Evaluate manuscript metrics against a genre's expected quantitative profile.
 #[napi(
     js_name = "evaluateAgainstGenre",
-    ts_return_type = "import('./standalone.generated').EvaluateAgainstGenreResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').EvaluateAgainstGenreResult"
 )]
 pub fn evaluate_against_genre(
     genre_label: String,
@@ -384,7 +388,7 @@ pub fn evaluate_against_genre(
 /// Get the expected quantitative profile for a genre, by label.
 #[napi(
     js_name = "getGenreProfile",
-    ts_return_type = "import('./standalone.generated').GetGenreProfileResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').GetGenreProfileResult"
 )]
 pub fn get_genre_profile(genre_label: String) -> napi::Result<serde_json::Value> {
     let genre = genre::genre_from_label(&genre_label).ok_or_else(|| {
@@ -397,7 +401,7 @@ pub fn get_genre_profile(genre_label: String) -> napi::Result<serde_json::Value>
 /// Detect themes using SBERT if available, falling back to keyword detection.
 #[napi(
     js_name = "detectThemesSmart",
-    ts_return_type = "import('./standalone.generated').DetectThemesSmartResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').DetectThemesSmartResult"
 )]
 pub fn detect_themes_smart(
     scenes: Vec<String>,
@@ -410,7 +414,7 @@ pub fn detect_themes_smart(
 /// Analyze how detected themes evolve and resolve across the manuscript.
 #[napi(
     js_name = "analyzeResolution",
-    ts_return_type = "import('./standalone.generated').AnalyzeResolutionResult"
+    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeResolutionResult"
 )]
 pub fn analyze_resolution(
     scene_themes: Vec<std::collections::HashMap<String, f64>>,
