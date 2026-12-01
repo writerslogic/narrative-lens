@@ -624,6 +624,45 @@ fn selected_unavailable_model_cannot_pass_new_only_or_required_coverage() {
 }
 
 #[test]
+fn coreference_report_preserves_scene_scope_and_original_offsets_without_a_model() {
+    let f = Fixture::new();
+    f.file("one.txt", "🌙 Alice waved. She waited.");
+    f.file("two.txt", "She waited.");
+    let manifest = f.file(
+        "manuscript.json",
+        r#"{"documentId":"letter","knownCharacters":["Alice"],"scenes":[{"id":"arrival","path":"one.txt"},{"id":"next","path":"two.txt"}]}"#,
+    );
+    let result = run(&["--coreference", "--manifest", &manifest]);
+    assert_eq!(
+        result.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let json: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let scenes = &json["coreference"];
+    let pronoun = &scenes["arrival"]["mentions"][1];
+    assert_eq!(pronoun["text"], "She");
+    assert_eq!(pronoun["resolvedTo"], "Alice");
+    assert_eq!(pronoun["range"]["byteStart"], 18);
+    assert_eq!(pronoun["range"]["utf16Start"], 16);
+    assert!(scenes["arrival"].get("modelIdentity").is_none());
+    assert!(scenes["next"]["mentions"][0]["resolvedTo"].is_null());
+    assert_eq!(
+        json["report"]["sceneIds"],
+        serde_json::json!(["arrival", "next"])
+    );
+    let incompatible = run(&[
+        "--coreference",
+        "--format",
+        "sarif",
+        "--manifest",
+        &manifest,
+    ]);
+    assert_eq!(incompatible.status.code(), Some(2));
+}
+
+#[test]
 fn model_options_require_a_pair_and_explicit_nli_selection() {
     let f = Fixture::new();
     let file = f.file("source.txt", "Alice stayed.");
@@ -688,6 +727,16 @@ fn cli_loads_pinned_nli_and_reports_identity_then_rejects_tampering() {
     };
     let profile = f.file("pins.json", &serde_json::to_string(&manifest).unwrap());
     let root = root.to_str().unwrap();
+    let wrong_profile = run(&[
+        "--coreference",
+        "--model-root",
+        root,
+        "--model-profile",
+        &profile,
+        &first,
+    ]);
+    assert_eq!(wrong_profile.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&wrong_profile.stderr).contains("model_profile_kind"));
     let args = [
         "--config",
         &config,

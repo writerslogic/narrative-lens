@@ -1,5 +1,5 @@
 use narrative_lens::manuscript::*;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize, ser::SerializeMap};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -24,8 +24,9 @@ Input and author controls:
   --rules ID,ID               Select rules; use --list-rules to inspect them
   --minimum-severity LEVEL    info|suggestion|warning|error
   --suppress ID               Suppress a rule; repeatable
-  --model-root DIR            Explicit local NLI model root (requires onnx)
-  --model-profile FILE        Pinned NLI model manifest; pair with --model-root
+  --coreference               Include per-scene mention links in the JSON report
+  --model-root DIR            Local model root for coreference or selected NLI (requires onnx)
+  --model-profile FILE        Pinned model manifest; pair with --model-root
 
 Reports and revision checks:
   --format terminal|json|sarif Output format (default: terminal)
@@ -61,6 +62,7 @@ struct Args {
     document: Option<String>,
     files: Vec<String>,
     characters: Option<Vec<String>>,
+    coreference: bool,
     model_root: Option<String>,
     model_profile: Option<String>,
 }
@@ -70,7 +72,6 @@ fn severity(value: &str) -> Result<Severity, String> {
 }
 fn parse() -> Result<Option<Args>, String> {
     let mut a = Args {
-        format: "terminal".into(),
         fail: Some(Severity::Error),
         ..Default::default()
     };
@@ -107,6 +108,10 @@ fn parse() -> Result<Option<Args>, String> {
             }
             "--list-rules" => {
                 a.list_rules = true;
+                continue;
+            }
+            "--coreference" => {
+                a.coreference = true;
                 continue;
             }
             _ => {}
@@ -173,6 +178,12 @@ fn parse() -> Result<Option<Args>, String> {
             "--document-id" => a.document = Some(value),
             _ => unreachable!(),
         }
+    }
+    if a.format.is_empty() {
+        a.format = if a.coreference { "json" } else { "terminal" }.into();
+    }
+    if a.coreference && (a.format != "json" || a.list_rules) {
+        return Err("--coreference requires a JSON manuscript report".into());
     }
     if !matches!(a.format.as_str(), "terminal" | "json" | "sarif") {
         return Err("--format must be terminal, json or sarif".into());
@@ -727,7 +738,45 @@ fn terminal(
     }
     Ok(())
 }
-fn write_json(out: &mut impl Write, value: &Value) -> io::Result<()> {
+struct CoreferenceScenes<'a>(&'a Manuscript);
+
+impl Serialize for CoreferenceScenes<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let resolver = narrative_lens::continuity::coreference::CoreferenceResolver::new();
+        let manuscript = self.0;
+        let cast: Vec<_> = manuscript
+            .known_characters
+            .iter()
+            .map(String::as_str)
+            .collect();
+        let mut scenes = serializer.serialize_map(Some(manuscript.scenes.len()))?;
+        for scene in &manuscript.scenes {
+            let result = resolver
+                .resolve_checked(&scene.text, &cast, None)
+                .map_err(|e| {
+                    serde::ser::Error::custom(format_args!(
+                        "coreference for scene {}: {e}",
+                        scene.id
+                    ))
+                })?;
+            scenes.serialize_entry(&scene.id, &result)?;
+        }
+        scenes.end()
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct JsonReport<'a> {
+    comparison: Option<&'a RevisionComparison>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    coreference: Option<CoreferenceScenes<'a>>,
+    report: &'a Report,
+    source_bom_utf16: BTreeMap<&'a str, u32>,
+    sources: BTreeMap<&'a str, &'a str>,
+}
+
+fn write_json(out: &mut impl Write, value: &impl Serialize) -> io::Result<()> {
     serde_json::to_writer_pretty(out, value)
         .map_err(|e| io::Error::new(e.io_error_kind().unwrap_or(io::ErrorKind::InvalidData), e))
 }
@@ -816,18 +865,22 @@ fn run(a: Args) -> Result<u8, String> {
     } else {
         0
     };
-    let source_uris = sources
-        .iter()
-        .map(|(id, s)| (id.clone(), s.uri.clone()))
-        .collect::<BTreeMap<_, _>>();
-    let source_boms = sources
-        .iter()
-        .map(|(id, source)| (id.clone(), source.lines.bom_utf16))
-        .collect::<BTreeMap<_, _>>();
     let written = match a.format.as_str() {
         "json" => write_json(
             &mut out,
-            &json!({"report":report,"comparison":comparison,"sources":source_uris,"sourceBomUtf16":source_boms}),
+            &JsonReport {
+                comparison: comparison.as_ref(),
+                coreference: a.coreference.then_some(CoreferenceScenes(&manuscript)),
+                report: &report,
+                source_bom_utf16: sources
+                    .iter()
+                    .map(|(id, s)| (id.as_str(), s.lines.bom_utf16))
+                    .collect(),
+                sources: sources
+                    .iter()
+                    .map(|(id, s)| (id.as_str(), s.uri.as_str()))
+                    .collect(),
+            },
         ),
         "sarif" => write_json(
             &mut out,
@@ -855,7 +908,7 @@ fn run(a: Args) -> Result<u8, String> {
             Ok(code)
         }
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(0),
-        Err(e) => Err(format!("cannot write report: {}", e.kind())),
+        Err(e) => Err(format!("cannot write report: {e}")),
     }
 }
 
@@ -863,7 +916,10 @@ fn load_cli_model(args: &Args, configuration: &Configuration) -> Result<(), Stri
     let (Some(directory), Some(profile)) = (&args.model_root, &args.model_profile) else {
         return Ok(());
     };
-    if configuration.nli == ModelPolicy::Disabled || !configuration.selected("NL-CONTINUITY-NLI") {
+    if !args.coreference
+        && (configuration.nli == ModelPolicy::Disabled
+            || !configuration.selected("NL-CONTINUITY-NLI"))
+    {
         return Err("model options require selected NLI with nli=fallback or nli=required".into());
     }
     #[cfg(feature = "onnx")]
@@ -872,8 +928,13 @@ fn load_cli_model(args: &Args, configuration: &Configuration) -> Result<(), Stri
         let bytes = read_bounded(Path::new(profile), 16 * 1024)?;
         let manifest = ModelManifest::from_json(&bytes)
             .map_err(|e| format!("invalid model profile: {}", e.code))?;
-        onnx::set_model_directory_verified(ModelKind::Nli, directory, &manifest)
-            .map_err(|e| format!("NLI model unavailable: {}", e.code))?;
+        let kind = if args.coreference {
+            ModelKind::NarrativeMultitask
+        } else {
+            ModelKind::Nli
+        };
+        onnx::set_model_directory_verified(kind, directory, &manifest)
+            .map_err(|e| format!("model unavailable: {}", e.code))?;
         Ok(())
     }
     #[cfg(not(feature = "onnx"))]

@@ -2,8 +2,8 @@
 //! artifact. Model weights are never in the repository, so the test only runs
 //! when `NARRATIVE_LENS_NARRATIVE_MODEL` names a directory written by
 //! a caller-provided export (`manifest.json`, `model.onnx`,
-//! `tokenizer.adapted.json`).
-#![cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
+//! `tokenizer.json`).
+#![cfg(feature = "onnx")]
 
 use narrative_lens::{
     continuity::{
@@ -31,7 +31,7 @@ fn local_narrative_model_drives_mentions_coreference_and_speakers() {
     let manifest =
         ModelManifest::from_json(&std::fs::read(directory.join("manifest.json")).unwrap()).unwrap();
     let model = std::fs::read(directory.join("model.onnx")).unwrap();
-    let tokenizer = std::fs::read(directory.join("tokenizer.adapted.json")).unwrap();
+    let tokenizer = std::fs::read(directory.join("tokenizer.json")).unwrap();
     let identity = onnx::set_model_bytes_verified(
         ModelKind::NarrativeMultitask,
         &model,
