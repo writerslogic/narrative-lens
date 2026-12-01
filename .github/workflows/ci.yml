@@ -137,8 +137,8 @@ jobs:
       - name: npm ci
         run: npm ci
 
-      - name: npm build (debug)
-        run: npm run build:debug
+      - name: Build the native addon for package tests
+        run: npm run build -- -- --locked
 
       - name: npm test
         run: npm test
