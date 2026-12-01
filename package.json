@@ -38,7 +38,11 @@
     "manuscript.d.ts",
     "manuscript.generated.d.ts",
     "standalone.generated.d.ts",
-    "THIRD_PARTY_NOTICES"
+    "THIRD_PARTY_NOTICES",
+    "narrative-lens.darwin-x64.node",
+    "narrative-lens.darwin-arm64.node",
+    "narrative-lens.linux-x64-gnu.node",
+    "narrative-lens.win32-x64-msvc.node"
   ],
   "napi": {
     "binaryName": "narrative-lens",
@@ -47,14 +51,12 @@
       "aarch64-apple-darwin",
       "x86_64-unknown-linux-gnu",
       "x86_64-pc-windows-msvc"
-    ]
+    ],
+    "dtsHeader": "export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'"
   },
   "scripts": {
-    "build": "napi build --platform --release --features node-api",
-    "build:debug": "napi build --platform --features node-api",
-    "prepublishOnly": "node scripts/release_artifacts.mjs --stage-notices && node scripts/release_artifacts.mjs && napi prepublish -t npm --no-gh-release",
-    "artifacts": "napi artifacts",
-    "version": "napi version",
+    "build": "napi build --platform --no-js --release --features node-api",
+    "build:debug": "napi build --platform --no-js --features node-api",
     "test": "node --test tests/node/*.test.cjs",
     "test:types": "tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext --types node tests/node/types.test.mts",
     "test:examples": "node examples/analyze-passage.mjs && node examples/manuscript.mjs",

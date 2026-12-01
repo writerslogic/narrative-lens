@@ -17,7 +17,7 @@ handling belongs to the CLI, the model adapters, and the consuming application.
 narrative-lens = "0.2"
 ```
 
-Standalone analyzers keep their own signatures:
+Standalone analyzers can be called directly:
 
 ```rust
 use narrative_lens::craft::readability;
@@ -28,7 +28,7 @@ assert!(result.word_count > 0);
 
 For coordinated analysis use `manuscript::analyze_manuscript(&Manuscript)`, which
 returns a consistent `Report`. Reuse a caller-owned `AnalysisContext` across edits and
-compare reports with `try_compare_reports`. [MANUSCRIPT.md](MANUSCRIPT.md) covers
+compare reports with `try_compare_reports`. the Manuscript API section below covers
 evidence, configuration, intentions, suppressions, availability, chronology,
 incremental invalidation, and revision matching. The legacy `Options` and
 `AnalysisResult` types are empty compatibility placeholders.
@@ -37,6 +37,10 @@ CI runs the executable examples `cargo run --example analyze_passage` and
 `cargo run --example manuscript`.
 
 ## Node
+
+Install `narrative-lens` from npm. The package bundles the macOS arm64 and x64,
+Linux x64 glibc, and Windows x64 MSVC addons. Its loader selects the matching
+addon at runtime.
 
 ```js
 import { computeReadability, analyzeManuscriptAsync } from 'narrative-lens';
@@ -65,12 +69,12 @@ materialization still occupy the event loop.
 
 | Command | Does |
 | --- | --- |
-| `npm ci && npm run build:debug` | Builds the native addon and regenerates `index.js` and `index.d.ts`; `index.mjs` is the maintained ESM wrapper, so keep its named exports in sync when adding bindings |
+| `npm ci && npm run build:debug` | Builds the native addon and regenerates `index.d.ts`. Keep the CommonJS and ESM exports in sync with the bindings. |
 | `npm test` | Node tests; fails rather than skips when the addon is missing |
 | `npm run test:types` | Strict TypeScript against the generated declarations |
 | `npm run test:examples` | Executes the representative Node examples |
 | `npm run test:contracts` | Validates facade and standalone outputs against the generated schemas |
-| `npm run test:package` | Installs the staged root and platform tarballs without registry access and checks CJS, ESM, manuscript evidence, and installed declarations |
+| `npm run test:package` | Installs the staged package without registry access and checks CJS, ESM, manuscript evidence, and installed declarations |
 
 Native `.node` binaries are ignored by Git. Release jobs execute the packed artifacts
 on every declared target and Node line before publication; binary digests and text
@@ -106,7 +110,7 @@ and reports `availability: unavailable` with diagnostics on failure; missing
 availability in older serialized results also defaults to unavailable.
 
 Related exports: `analyzeAuthorKnowledge` replays source-validated author epistemics
-([semantics and limits](MANUSCRIPT.md#author-confirmed-narrative-annotations));
+([semantics and limits](#manuscript-api));
 `trainAndFindNearest` and `trainAndSimilarity` propagate corpus limit errors instead
 of returning an empty semantic result.
 
@@ -159,7 +163,7 @@ native and WASI execution with an explicitly adapted tokenizer, and the strict
 rejection of the original tokenizer's padding and truncation settings.
 
 For Node model support build with
-`npx --no-install napi build --platform --release --features node-api,onnx -- --locked`.
+`npx --no-install napi build --platform --no-js --release --features node-api,onnx -- --locked`.
 `await loadVerifiedModel('nli', modelRoot, manifest)` loads on a worker; the default
 addon rejects model loading because it excludes `onnx`. After loading,
 `analyzeManuscriptAsync` records the verified identity, and replacement during
@@ -175,4 +179,13 @@ must pass actual loading tests; compilation alone does not verify delivery.
 
 Enable `cli` for the text/Markdown filesystem adapter with terminal, JSON, and SARIF
 output, configuration overlays, rule and severity filters, suppressions, revision
-baselines, and failure thresholds. See [CLI.md](CLI.md).
+baselines, and failure thresholds. See the CLI section below.
+
+
+## Manuscript API
+
+The manuscript facade coordinates enabled analyzers and returns findings, coverage, chronology, and summaries. Its Rust types are in `src/manuscript`; the Node surface is exported from the native addon. Author controls, validation, comparison, caching, and verified model loading are available through the same facade. See the public declarations in `index.d.ts`.
+
+## CLI
+
+The optional `cli` Cargo feature provides the `narrative-lens` filesystem adapter. It accepts text/Markdown inputs and emits terminal, JSON, or SARIF output. Controls include config, rule selection, suppression, severity thresholds, baselines, and failure thresholds. Use `narrative-lens --help` for exact options; validate SARIF with `scripts/validate_sarif.py`.

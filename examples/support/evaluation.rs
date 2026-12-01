@@ -60,8 +60,10 @@ pub fn legacy(case: &Case) -> f64 {
             r.word_count >= 100 && r.fkgl > profile.target_fkgl_max
         }),
         "pacing" => case.scenes.iter().any(|s| {
-            let r = readability::compute_pacing_metrics(s, 0);
-            r.word_count >= 100 && r.velocity > profile.target_velocity_max
+            let r = readability::compute_readability(s);
+            use narrative_lens::substrate::utils::{round2, safe_div};
+            let velocity = round2(safe_div(r.word_count as f64, r.sentence_count as f64));
+            r.word_count >= 100 && velocity > profile.target_velocity_max
         }),
         "structure" => !structure::validate_structure(
             "three_act",

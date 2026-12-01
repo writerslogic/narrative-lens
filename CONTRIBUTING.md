@@ -30,7 +30,7 @@ npm ci && npm run build:debug && npm test    # native addon and Node tests
 | Strict TypeScript against the bindings | `npm run test:types` |
 | Node examples | `npm run test:examples` |
 | Node output matches the JSON schemas | `npm run test:contracts` |
-| Packed tarballs install without a registry | `npm run test:package` |
+| The packed tarball installs without a registry | `npm run test:package` |
 | Pinned fixtures and readability data | `uv run --no-project scripts/verify_fixtures.py` and `uv run --no-project scripts/verify_readability_resources.py` |
 | Fuzzing (nightly) | `cargo +nightly fuzz run text_analysis -- -max_total_time=120 -max_len=4096 -timeout=10` |
 

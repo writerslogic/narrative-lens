@@ -1,3 +1,4 @@
+use narrative_graph::heuristic::pack::ENGLISH;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -15,9 +16,6 @@ use crate::{
     substrate::{offsets::OffsetIndex, utils::AnalysisAvailability},
 };
 
-static MALE_PRONOUNS: &[&str] = &["he", "him", "his", "himself"];
-static FEMALE_PRONOUNS: &[&str] = &["she", "her", "hers", "herself"];
-static NEUTRAL_PRONOUNS: &[&str] = &["they", "them", "their", "theirs", "themselves"];
 pub const MAX_COREFERENCE_MENTIONS: usize = 10_000;
 pub const MAX_COREFERENCE_CHAIN_DEPTH: u8 = 16;
 pub const MAX_AUTHOR_COREFERENCE_BYTES: usize = 4 * 1024 * 1024;
@@ -27,7 +25,17 @@ const FAR_ANTECEDENT_BYTES: usize = 200;
 
 fn pronoun_matcher() -> &'static WordMatcher {
     static M: OnceLock<WordMatcher> = OnceLock::new();
-    M.get_or_init(|| WordMatcher::new(&[MALE_PRONOUNS, FEMALE_PRONOUNS, NEUTRAL_PRONOUNS].concat()))
+    M.get_or_init(|| {
+        WordMatcher::new(
+            &[
+                ENGLISH.masculine_pronouns,
+                ENGLISH.feminine_pronouns,
+                ENGLISH.plural_pronouns,
+                &["himself", "hers", "herself", "theirs", "themselves"],
+            ]
+            .concat(),
+        )
+    })
 }
 
 /// Byte spans of the third-person pronouns the resolver tracks, in text order;
@@ -77,9 +85,11 @@ enum PronounKind {
 }
 fn pronoun_gender(token: &str) -> Gender {
     let token = token.to_ascii_lowercase();
-    if MALE_PRONOUNS.contains(&token.as_str()) {
+    if ENGLISH.masculine_pronouns.contains(&token.as_str()) || token == "himself" {
         Gender::Male
-    } else if FEMALE_PRONOUNS.contains(&token.as_str()) {
+    } else if ENGLISH.feminine_pronouns.contains(&token.as_str())
+        || matches!(token.as_str(), "hers" | "herself")
+    {
         Gender::Female
     } else {
         Gender::Neutral
@@ -360,13 +370,28 @@ fn gender_counts(
     }
 }
 fn title_gender(token: &str) -> Option<&'static str> {
-    match token.trim_end_matches('.').to_lowercase().as_str() {
-        "mr" | "mister" | "sir" | "lord" | "king" | "prince" | "duke" | "baron" | "uncle" => {
-            Some("male")
-        }
-        "mrs" | "miss" | "ms" | "madam" | "madame" | "lady" | "queen" | "princess" | "duchess"
-        | "countess" | "baroness" | "aunt" | "dame" => Some("female"),
-        _ => None,
+    let token = token.trim_end_matches('.').to_lowercase();
+    let token = token.as_str();
+    if ENGLISH.masculine_titles.contains(&token)
+        || matches!(token, "king" | "prince" | "duke" | "baron" | "uncle")
+    {
+        Some("male")
+    } else if ENGLISH.feminine_titles.contains(&token)
+        || matches!(
+            token,
+            "madam"
+                | "madame"
+                | "queen"
+                | "princess"
+                | "duchess"
+                | "countess"
+                | "baroness"
+                | "aunt"
+        )
+    {
+        Some("female")
+    } else {
+        None
     }
 }
 /// A cast name reduced to its name tokens: leading determiners and honorifics

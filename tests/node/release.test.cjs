@@ -56,26 +56,26 @@ async function fixture({ version = '0.1.0', targets = Object.keys(TARGETS) } = {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'narrative-lens-release-'));
   const release = path.join(root, 'release-packages');
   fs.mkdirSync(release);
-  const pkg = { name: 'narrative-lens', version: '0.1.0', license: 'Apache-2.0', main: 'index.js', files: ['index.js', 'THIRD_PARTY_NOTICES'], engines: { node: '>=18' }, napi: { binaryName: 'narrative-lens', targets } };
+  const binaries = target => `narrative-lens.${TARGETS[target].suffix}.node`;
+  const pkg = { name: 'narrative-lens', version: '0.1.0', license: 'Apache-2.0', main: 'index.js', files: ['index.js', 'THIRD_PARTY_NOTICES', ...targets.map(binaries)], engines: { node: '>=18' }, napi: { binaryName: 'narrative-lens', targets } };
   const texts = { 'index.js': 'module.exports = {};\n', 'README.md': 'readme\n', LICENSE: 'Apache license text\n', THIRD_PARTY_NOTICES: 'Resource copyright and license\n' };
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify(pkg));
   for (const [name, text] of Object.entries(texts)) fs.writeFileSync(path.join(root, name), text);
-  const optionalDependencies = Object.fromEntries(targets.map(target => [`narrative-lens-${TARGETS[target].suffix}`, version]));
-  fs.writeFileSync(path.join(release, `narrative-lens-${version}.tgz`), tar({ ...texts, 'package.json': JSON.stringify({ ...pkg, version, optionalDependencies }) }));
-  for (const target of targets) {
-    const host = TARGETS[target];
-    const metadata = { name: `narrative-lens-${host.suffix}`, version, os: [host.os], cpu: [host.cpu], ...host.libc && { libc: [host.libc] }, main: `narrative-lens.${host.suffix}.node`, files: [`narrative-lens.${host.suffix}.node`, 'THIRD_PARTY_NOTICES'], license: 'Apache-2.0', engines: { node: '>=18' } };
-    fs.writeFileSync(path.join(release, `narrative-lens-${host.suffix}-${version}.tgz`), tar({ 'package.json': JSON.stringify(metadata), 'README.md': 'stub\n', LICENSE: texts.LICENSE, THIRD_PARTY_NOTICES: texts.THIRD_PARTY_NOTICES, [`narrative-lens.${host.suffix}.node`]: native(target, 'original') }));
-  }
+  const filename = `narrative-lens-${version}.tgz`;
+  fs.writeFileSync(path.join(release, filename), tar({
+    ...texts,
+    'package.json': JSON.stringify({ ...pkg, version }),
+    ...Object.fromEntries(targets.map(target => [binaries(target), native(target, 'original')])),
+  }));
   const context = {
-    lib, root, release, pkg, texts,
+    lib, root, release, pkg, filename,
     // Re-describe the tarballs, as an attacker or a stale job would leave a self-consistent manifest.
     refresh(commit = COMMIT) {
       const manifest = lib.describeRelease(root, release, commit);
       fs.writeFileSync(path.join(release, 'release-manifest.json'), JSON.stringify(manifest, null, 2));
       return manifest;
     },
-    rewrite(filename, change) {
+    rewrite(change) {
       const file = path.join(release, filename);
       const entries = Object.fromEntries([...lib.readTarball(file)].map(([name, body]) => [name, body]));
       change(entries);
@@ -84,9 +84,35 @@ async function fixture({ version = '0.1.0', targets = Object.keys(TARGETS) } = {
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
   };
   if (version === '0.1.0') context.refresh();
-  else fs.writeFileSync(path.join(release, 'release-manifest.json'), JSON.stringify({ schema: 1, name: 'narrative-lens', version, commit: COMMIT }));
+  else fs.writeFileSync(path.join(release, 'release-manifest.json'), JSON.stringify({ schema: 2, name: 'narrative-lens', version, commit: COMMIT }));
   return context;
 }
+
+test('each supported host loads its bundled addon without resolving another package', () => {
+  const { runInNewContext } = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  function load(platform, arch, glibcVersionRuntime) {
+    const requested = [];
+    const module = { exports: {} };
+    runInNewContext(source, {
+      module,
+      process: { platform, arch, env: {}, report: { getReport: () => ({ header: { glibcVersionRuntime } }) } },
+      require: name => {
+        requested.push(name);
+        return {};
+      },
+    });
+    assert.equal(module.exports.__napiBindingTarget, 'native');
+    return requested;
+  }
+
+  for (const host of Object.values(TARGETS)) {
+    assert.deepEqual(load(host.os, host.cpu, host.libc && '2.28'), [`./narrative-lens.${host.suffix}.node`]);
+  }
+  assert.throws(() => load('linux', 'x64'), /no native addon/);
+  assert.throws(() => load('linux', 'arm64', '2.28'), /no native addon/);
+  assert.throws(() => load('win32', 'arm64'), /no native addon/);
+});
 
 test('native modules must match the target container, CPU and N-API registration', async () => {
   const { inspectNative } = await scripts();
@@ -98,61 +124,6 @@ test('native modules must match the target container, CPU and N-API registration
   assert.throws(() => inspectNative(native('aarch64-apple-darwin').subarray(0, 6), 'aarch64-apple-darwin'), /unrecognized binary format/);
   assert.throws(() => inspectNative(native('aarch64-apple-darwin', '', { registration: false }), 'aarch64-apple-darwin'), /N-API/);
   assert.equal(inspectNative(native('x86_64-unknown-linux-gnu'), 'x86_64-unknown-linux-gnu').glibcMax, '2.28');
-});
-
-test('release preflight rejects missing targets, empty binaries and wrong package identity', async () => {
-  const { verifyArtifacts } = await scripts();
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'narrative-lens-preflight-'));
-  const target = 'aarch64-apple-darwin';
-  try {
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'narrative-lens', version: '0.1.0', napi: { binaryName: 'narrative-lens', targets: [target] } }));
-    fs.writeFileSync(path.join(root, 'LICENSE'), 'license\n');
-    assert.throws(() => verifyArtifacts(root, [target]), /ENOENT/);
-    const directory = path.join(root, 'npm', 'darwin-arm64');
-    fs.mkdirSync(directory, { recursive: true });
-    const metadata = { name: 'narrative-lens-darwin-arm64', version: '0.1.0', os: ['darwin'], cpu: ['arm64'] };
-    const manifest = path.join(directory, 'package.json');
-    fs.writeFileSync(manifest, JSON.stringify(metadata));
-    fs.writeFileSync(path.join(directory, 'narrative-lens.darwin-arm64.node'), '');
-    assert.throws(() => verifyArtifacts(root, [target]), /empty native artifact/);
-    fs.writeFileSync(path.join(directory, 'narrative-lens.darwin-arm64.node'), native('x86_64-apple-darwin'));
-    assert.throws(() => verifyArtifacts(root, [target]), /does not match/);
-    fs.writeFileSync(path.join(directory, 'narrative-lens.darwin-arm64.node'), native(target));
-    assert.throws(() => verifyArtifacts(root, [target]), /ENOENT|license/);
-    fs.copyFileSync(path.join(root, 'LICENSE'), path.join(directory, 'LICENSE'));
-    assert.equal(verifyArtifacts(root, [target]).length, 1);
-    metadata.version = '0.0.0';
-    fs.writeFileSync(manifest, JSON.stringify(metadata));
-    assert.throws(() => verifyArtifacts(root, [target]), /metadata/);
-    assert.throws(() => verifyArtifacts(root, [target, target]), /unique/);
-    assert.throws(() => verifyArtifacts(root, ['../../unconfigured']), /unconfigured/);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
-});
-
-test('platform packages must bundle the license and unchanged third-party notices', async () => {
-  const { stageNotices, verifyArtifacts } = await scripts();
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'narrative-lens-notices-'));
-  const target = 'aarch64-apple-darwin';
-  try {
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'narrative-lens', version: '0.1.0', files: ['THIRD_PARTY_NOTICES'], napi: { binaryName: 'narrative-lens', targets: [target] } }));
-    fs.writeFileSync(path.join(root, 'THIRD_PARTY_NOTICES'), 'Resource copyright and license\n');
-    fs.writeFileSync(path.join(root, 'LICENSE'), 'Apache license text\n');
-    const platform = path.join(root, 'npm', 'darwin-arm64');
-    fs.mkdirSync(platform, { recursive: true });
-    fs.writeFileSync(path.join(platform, 'package.json'), JSON.stringify({ name: 'narrative-lens-darwin-arm64', version: '0.1.0', os: ['darwin'], cpu: ['arm64'], files: ['narrative-lens.darwin-arm64.node'] }));
-    fs.writeFileSync(path.join(platform, 'narrative-lens.darwin-arm64.node'), native(target));
-    assert.throws(() => verifyArtifacts(root, [target]), /ENOENT|notices|license/);
-    stageNotices(root, [target]);
-    assert.equal(verifyArtifacts(root, [target]).length, 1);
-    for (const [file, pattern] of [['THIRD_PARTY_NOTICES', /notices/], ['LICENSE', /license/]]) {
-      const original = fs.readFileSync(path.join(platform, file));
-      fs.writeFileSync(path.join(platform, file), 'changed');
-      assert.throws(() => verifyArtifacts(root, [target]), pattern);
-      fs.writeFileSync(path.join(platform, file), original);
-    }
-    fs.rmSync(path.join(platform, 'LICENSE'));
-    assert.throws(() => verifyArtifacts(root, [target]), /ENOENT|license/);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('tar reader rejects traversal, links and corrupt archives', async () => {
@@ -181,71 +152,60 @@ test('assembled release is accepted only when complete, current and untampered',
     assert.throws(() => verifyRelease(f.root, f.release, { commit: 'b'.repeat(40) }), /assembled from/);
     assert.throws(() => verifyRelease(f.root, f.release, {}), /expected commit/);
 
-    const tarball = 'narrative-lens-darwin-arm64-0.1.0.tgz';
-    const original = fs.readFileSync(path.join(f.release, tarball));
-    fs.appendFileSync(path.join(f.release, tarball), 'x');
-    assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /digest changed/);
-    fs.writeFileSync(path.join(f.release, tarball), original);
-    const rootTarball = path.join(f.release, 'narrative-lens-0.1.0.tgz');
-    const rootOriginal = fs.readFileSync(rootTarball);
-    fs.appendFileSync(rootTarball, 'x');
-    assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /root tarball digest changed/);
-    fs.writeFileSync(rootTarball, rootOriginal);
-
-    // A swapped binary with a refreshed tarball digest but stale nativeSha256.
+    const tarball = path.join(f.release, f.filename);
+    const original = fs.readFileSync(tarball);
     const manifestFile = path.join(f.release, 'release-manifest.json');
+    fs.appendFileSync(tarball, 'x');
+    assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /root tarball digest changed/);
+    fs.writeFileSync(tarball, original);
+
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
-    f.rewrite(tarball, files => { files['narrative-lens.darwin-arm64.node'] = native('aarch64-apple-darwin', 'swapped'); });
-    manifest.platforms.find(item => item.target === 'aarch64-apple-darwin').sha256 = sha(fs.readFileSync(path.join(f.release, tarball)));
+    f.rewrite(files => { files['narrative-lens.darwin-arm64.node'] = native('aarch64-apple-darwin', 'swapped'); });
+    manifest.root.sha256 = sha(fs.readFileSync(tarball));
     fs.writeFileSync(manifestFile, JSON.stringify(manifest));
-    assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /native binary differs/);
+    assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /manifest differs/);
 
-    // The remaining defects are self-consistent: the manifest is regenerated after each change.
     const cases = [
-      ['wrong CPU in the module', t => f.rewrite(t, files => { files['narrative-lens.darwin-arm64.node'] = native('x86_64-apple-darwin'); }), tarball, /does not match/],
-      ['platform tarball without LICENSE', t => f.rewrite(t, files => { delete files.LICENSE; }), tarball, /missing LICENSE|is missing/],
-      ['platform tarball with stale notices', t => f.rewrite(t, files => { files.THIRD_PARTY_NOTICES = 'old'; }), tarball, /notices/],
-      ['platform tarball with a stray file', t => f.rewrite(t, files => { files['.env'] = 'secret'; }), tarball, /unexpected file/],
-      ['platform package for the wrong CPU', t => f.rewrite(t, files => { files['package.json'] = JSON.stringify({ ...JSON.parse(files['package.json']), cpu: ['arm64'] }); }), 'narrative-lens-linux-x64-gnu-0.1.0.tgz', /metadata/],
-      ['glibc package without libc', t => f.rewrite(t, files => { const { libc, ...rest } = JSON.parse(files['package.json']); files['package.json'] = JSON.stringify(rest); }), 'narrative-lens-linux-x64-gnu-0.1.0.tgz', /metadata/],
-      ['linux module needing a newer glibc than Node supports', t => f.rewrite(t, files => { files['narrative-lens.linux-x64-gnu.node'] = Buffer.from(native('x86_64-unknown-linux-gnu').toString('latin1').replace('GLIBC_2.28', 'GLIBC_2.34'), 'latin1'); }), 'narrative-lens-linux-x64-gnu-0.1.0.tgz', /needs glibc 2\.34/],
-      ['root tarball carrying a binary', t => f.rewrite(t, files => { files['narrative-lens.darwin-arm64.node'] = native('aarch64-apple-darwin'); }), 'narrative-lens-0.1.0.tgz', /unexpected file/],
-      ['root missing a platform dependency', t => f.rewrite(t, files => { const p = JSON.parse(files['package.json']); delete p.optionalDependencies['narrative-lens-win32-x64-msvc']; files['package.json'] = JSON.stringify(p); }), 'narrative-lens-0.1.0.tgz', /optionalDependencies/],
-      ['root pinning a stale platform version', t => f.rewrite(t, files => { const p = JSON.parse(files['package.json']); p.optionalDependencies['narrative-lens-darwin-x64'] = '0.0.9'; files['package.json'] = JSON.stringify(p); }), 'narrative-lens-0.1.0.tgz', /optionalDependencies/],
-      ['root metadata changed', t => f.rewrite(t, files => { files['package.json'] = JSON.stringify({ ...JSON.parse(files['package.json']), main: 'evil.js' }); }), 'narrative-lens-0.1.0.tgz', /differs from the repository package.json/],
-      ['root code changed after testing', t => f.rewrite(t, files => { files['index.js'] = 'module.exports = { evil: true };\n'; }), 'narrative-lens-0.1.0.tgz', /payload differs/],
+      ['missing native module', files => { delete files['narrative-lens.darwin-arm64.node']; }, /missing.*darwin-arm64/],
+      ['empty native module', files => { files['narrative-lens.darwin-arm64.node'] = ''; }, /empty native artifact/],
+      ['wrong CPU', files => { files['narrative-lens.darwin-arm64.node'] = native('x86_64-apple-darwin'); }, /does not match/],
+      ['missing license', files => { delete files.LICENSE; }, /missing LICENSE/],
+      ['changed notices', files => { files.THIRD_PARTY_NOTICES = 'old'; }, /payload differs.*NOTICES/],
+      ['stray file', files => { files['.env'] = 'unexpected'; }, /unexpected file/],
+      ['newer glibc requirement', files => { files['narrative-lens.linux-x64-gnu.node'] = Buffer.from(native('x86_64-unknown-linux-gnu').toString('latin1').replace('GLIBC_2.28', 'GLIBC_2.34'), 'latin1'); }, /needs glibc 2\.34/],
+      ['platform dependency', files => { files['package.json'] = JSON.stringify({ ...f.pkg, optionalDependencies: { 'narrative-lens-darwin-arm64': f.pkg.version } }); }, /optional dependencies/],
+      ['changed metadata', files => { files['package.json'] = JSON.stringify({ ...f.pkg, main: 'other.js' }); }, /metadata differs/],
+      ['changed code', files => { files['index.js'] = 'module.exports = { changed: true };\n'; }, /payload differs/],
     ];
-    const pristine = await fixture();
-    try {
-      for (const [label, mutate, file, expected] of cases) {
-        for (const name of fs.readdirSync(pristine.release)) fs.copyFileSync(path.join(pristine.release, name), path.join(f.release, name));
-        assert.throws(() => {
-          mutate(file);
-          f.refresh();
-          verifyRelease(f.root, f.release, { commit: COMMIT });
-        }, expected, label);
-      }
-      for (const name of fs.readdirSync(pristine.release)) fs.copyFileSync(path.join(pristine.release, name), path.join(f.release, name));
-      assert.equal(verifyRelease(f.root, f.release, { commit: COMMIT }).platforms.length, 4);
-    } finally { pristine.cleanup(); }
+    for (const [label, change, expected] of cases) {
+      fs.writeFileSync(tarball, original);
+      f.rewrite(change);
+      manifest.root.sha256 = sha(fs.readFileSync(tarball));
+      fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+      assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), expected, label);
+    }
+    fs.writeFileSync(tarball, original);
+    f.refresh();
 
-    fs.writeFileSync(path.join(f.release, 'stale-0.0.9.tgz'), 'old');
+    const extra = path.join(f.release, 'narrative-lens-win32-x64-msvc-0.1.0.tgz');
+    fs.writeFileSync(extra, 'old');
     assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /unexpected release file/);
-    fs.rmSync(path.join(f.release, 'stale-0.0.9.tgz'));
-    fs.rmSync(path.join(f.release, 'narrative-lens-win32-x64-msvc-0.1.0.tgz'));
-    assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /missing release file: narrative-lens-win32-x64-msvc-0.1.0.tgz/);
+    fs.rmSync(extra);
+    fs.rmSync(tarball);
+    assert.throws(() => verifyRelease(f.root, f.release, { commit: COMMIT }), /missing release file: narrative-lens-0.1.0.tgz/);
   } finally { f.cleanup(); }
 });
 
 test('release assembled for another version or target set is rejected', async () => {
   const stale = await fixture({ version: '0.0.9' });
   try {
+    fs.renameSync(path.join(stale.release, stale.filename), path.join(stale.release, 'narrative-lens-0.1.0.tgz'));
     assert.throws(() => stale.lib.verifyRelease(stale.root, stale.release, { commit: COMMIT }), /stale release/);
   } finally { stale.cleanup(); }
   const partial = await fixture({ targets: ['aarch64-apple-darwin'] });
   try {
     fs.writeFileSync(path.join(partial.root, 'package.json'), JSON.stringify({ ...partial.pkg, napi: { binaryName: 'narrative-lens', targets: Object.keys(TARGETS) } }));
-    assert.throws(() => partial.lib.verifyRelease(partial.root, partial.release, { commit: COMMIT }), /targets differ|missing release file/);
+    assert.throws(() => partial.lib.verifyRelease(partial.root, partial.release, { commit: COMMIT }), /missing.*darwin-x64/);
   } finally { partial.cleanup(); }
 });
 
@@ -264,9 +224,9 @@ function attestation(f, manifest, target, node, overrides = {}) {
   const built = manifest.platforms.find(item => item.target === target);
   return {
     schema: 1, kind: 'smoke', commit: COMMIT, version: '0.1.0', target, platform: host.os, arch: host.cpu, ...host.libc && { libc: host.libc },
-    node: `${node}.1.0`, npm: '10.0.0', types: node === 24, registryResolution: true, checks: ['cjs', 'esm', 'manuscript', 'notices', 'version-lock'],
+    node: `${node}.1.0`, npm: '10.0.0', types: node === 24, registryResolution: true, checks: ['cjs', 'esm', 'manuscript', 'notices', 'bundled-addon'],
     releaseManifestSha256: sha(fs.readFileSync(path.join(f.release, 'release-manifest.json'))), nativeSha256: built.nativeSha256,
-    archives: [{ filename: manifest.root.filename, sha256: manifest.root.sha256 }, { filename: built.filename, sha256: built.sha256 }], ...overrides,
+    archive: { filename: manifest.root.filename, sha256: manifest.root.sha256 }, ...overrides,
   };
 }
 
@@ -299,8 +259,8 @@ test('smoke attestations must cover every target and supported Node line for thi
     reject((item, target) => { if (target === 'aarch64-apple-darwin') item.releaseManifestSha256 = '0'.repeat(64); }, /different release/);
     reject((item, target, node) => { if (target === 'x86_64-unknown-linux-gnu' && node === 20) item.libc = 'musl'; }, /wrong platform/);
     reject((item, target, node) => { if (target === 'x86_64-unknown-linux-gnu' && node === 20) item.platform = 'darwin'; }, /wrong platform/);
-    reject((item, target, node) => { if (node === 26) item.archives[1].sha256 = '1'.repeat(64); }, /different archives/);
-    reject((item, target, node) => { if (node === 26) item.nativeSha256 = '1'.repeat(64); }, /different archives/);
+    reject((item, target, node) => { if (node === 26) item.archive.sha256 = '1'.repeat(64); }, /different archive/);
+    reject((item, target, node) => { if (node === 26) item.nativeSha256 = '1'.repeat(64); }, /different archive/);
     reject((item, target, node) => { if (node === 26) item.registryResolution = false; }, /incomplete/);
     reject((item, target, node) => { if (node === 26) item.checks = ['cjs']; }, /incomplete/);
     const directory = attestations(f, manifest);
@@ -347,7 +307,7 @@ test('publication gate binds tarballs to build-host tests, smoke runs and the co
   } finally { f.cleanup(); }
 });
 
-test('publication uploads only verified tarballs, platforms before the root, and is idempotent', async () => {
+test('publication uploads one verified tarball and is idempotent', async () => {
   const f = await fixture();
   const log = path.join(f.root, 'npm.log');
   const fake = path.join(f.root, 'fake-npm.cjs');
@@ -364,22 +324,18 @@ test('publication uploads only verified tarballs, platforms before the root, and
     const manifest = f.lib.verifyRelease(f.root, f.release, { commit: COMMIT });
     const calls = () => fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line));
     const publishes = () => calls().filter(call => call[0] === 'publish');
-    assert.deepEqual(f.lib.publishOrder(manifest).map(item => item.name), ['narrative-lens-darwin-x64', 'narrative-lens-darwin-arm64', 'narrative-lens-linux-x64-gnu', 'narrative-lens-win32-x64-msvc', 'narrative-lens']);
+    const published = f.lib.publishRelease(f.root, f.release, { commit: COMMIT, provenance: true });
+    assert.deepEqual(published, { name: 'narrative-lens', skipped: false });
+    assert.equal(publishes().length, 1);
+    const [call] = publishes();
+    assert.equal(call[1], path.join(f.release, manifest.root.filename));
+    assert.ok(call.includes('--ignore-scripts') && call.includes('--provenance') && !call.includes('--dry-run'));
 
-    f.lib.publishRelease(f.root, f.release, { commit: COMMIT, provenance: true });
-    assert.deepEqual(publishes().map(call => path.basename(call[1])), f.lib.publishOrder(manifest).map(item => item.filename));
-    for (const call of publishes()) {
-      assert.ok(path.isAbsolute(call[1]) && call[1].endsWith('.tgz'), 'publishes a tarball, never a directory');
-      assert.ok(call.includes('--ignore-scripts') && call.includes('--provenance') && !call.includes('--dry-run'));
-    }
-
-    // A rerun after a partial failure skips identical packages and refuses divergent ones.
-    fs.writeFileSync(log + '.published', JSON.stringify(Object.fromEntries(f.lib.publishOrder(manifest).map(item => [item.name, item.integrity]))));
+    fs.writeFileSync(log + '.published', JSON.stringify({ 'narrative-lens': manifest.root.integrity }));
     fs.rmSync(log);
-    const rerun = f.lib.publishRelease(f.root, f.release, { commit: COMMIT, dryRun: true });
-    assert.ok(rerun.every(item => item.skipped));
+    assert.equal(f.lib.publishRelease(f.root, f.release, { commit: COMMIT, dryRun: true }).skipped, true);
     assert.equal(publishes().length, 0);
-    fs.writeFileSync(log + '.published', JSON.stringify({ 'narrative-lens-darwin-x64': 'sha512-different' }));
+    fs.writeFileSync(log + '.published', JSON.stringify({ 'narrative-lens': 'sha512-different' }));
     assert.throws(() => f.lib.publishRelease(f.root, f.release, { commit: COMMIT, dryRun: true }), /already published with different content/);
 
     // Nothing is uploaded when verification fails.
@@ -456,7 +412,7 @@ test('release workflow publishes only after tested assembly and every smoke run'
   assert.ok(gate >= 0 && publish > gate, 'the publication gate must run before publishing');
   const text = JSON.stringify([release, assurance]);
   assert.ok(!/npm publish/.test(text), 'publication goes through the verified-tarball publisher');
-  assert.ok(!/napi prepublish(?![^"]*--skip-optional-publish)/.test(text), 'napi prepublish must not publish');
+  assert.doesNotMatch(text, /napi (prepublish|create-npm-dirs|artifacts)/);
   assert.match(steps[publish].run, /--provenance/);
   const smokeRun = jobs.smoke.steps.map(step => step.run ?? '').join('\n');
   assert.match(smokeRun, /args=\(--release release-packages --attest "\$ATTESTATION"\)/);

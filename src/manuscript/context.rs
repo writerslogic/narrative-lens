@@ -260,19 +260,29 @@ impl AnalysisContext {
                 (d.metrics.clone(), Arc::clone(&d.sentences))
             } else {
                 self.stats.recomputed_metrics_scenes += 1;
-                let r = readability::compute_readability(&scene.text);
-                let p = readability::compute_pacing_metrics(&scene.text, 0);
+                let sentences = crate::substrate::utils::sentence_spans(&scene.text);
+                let sentence_count = sentences.len();
+                let (word_count, grade) = readability::scene_grade(&scene.text, sentence_count);
+                let ratio = |numerator, denominator| {
+                    crate::substrate::utils::round2(crate::substrate::utils::safe_div(
+                        numerator as f64,
+                        denominator as f64,
+                    ))
+                };
                 (
                     SceneMetrics {
                         scene_id: scene.id.clone(),
-                        word_count: r.word_count,
-                        sentence_count: r.sentence_count,
-                        grade: r.fkgl,
-                        sentence_words: p.velocity,
-                        dialogue_ratio: p.dialogue_ratio,
+                        word_count,
+                        sentence_count,
+                        grade,
+                        sentence_words: ratio(word_count, sentence_count),
+                        dialogue_ratio: ratio(
+                            crate::substrate::text::estimate_dialogue_tokens(&scene.text),
+                            word_count,
+                        ),
                         tension: syntax_tension::analyze_scene_text(&scene.text).score,
                     },
-                    Arc::new(crate::substrate::utils::sentence_spans(&scene.text)),
+                    Arc::new(sentences),
                 )
             };
             let world_data = if world_hit {

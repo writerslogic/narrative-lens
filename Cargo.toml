@@ -23,6 +23,8 @@ path = "src/bin/narrative-lens.rs"
 required-features = ["cli"]
 
 [dependencies]
+bluepencil-core = { version = "0.2.0", default-features = false }
+narrative-graph = { version = "0.3.1", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 regex = "1.10"
 log = "0.4"
