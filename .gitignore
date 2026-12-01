@@ -6,3 +6,8 @@
 *.log
 npm-debug.log*
 .env
+
+# Local native addons and generated build outputs
+*.node
+/target/
+/fuzz/target/

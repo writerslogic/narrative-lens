@@ -47,7 +47,7 @@ Two author-annotation ledgers sit beside the heuristics and share source validat
 - Reserved analyzers (`subtext`, `thematic_argument`, reader `mental_model`) report `availability: unavailable` instead of guessing.
 - Partial ledgers and convention checks keep `unknown` states; they never infer fulfillment or compliance from unrelated scores.
 - `narrative_entropy` measures semantic novelty, not probabilistic uncertainty about plot outcomes.
-- Standalone analyzers keep function-specific inputs and results. The optional `manuscript` facade coordinates supported passes into typed findings and coverage; its caller-owned `AnalysisContext` bounds retained intermediates. See [MANUSCRIPT.md](MANUSCRIPT.md).
+- Standalone analyzers keep function-specific inputs and results. The optional `manuscript` facade coordinates supported passes into typed findings and coverage; its caller-owned `AnalysisContext` bounds retained intermediates. See [Integration](INTEGRATION.md#manuscript-api).
 - Emathy's session-scoped `meaning_graph` (agency, branches, expectation, intent, memory over revision history) was never ported: it is wired into Emathy's orchestration rather than a standalone analyzer, and a narrative-lens equivalent would be a new design, which is not planned.
 
 ## Local ONNX path

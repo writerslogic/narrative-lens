@@ -93,8 +93,8 @@ Most standalone analyzers are exposed through napi with TypeScript declarations 
 
 - **[Architecture](./docs/ARCHITECTURE.md)** -- layers, analyzer categories, and what is reserved vs. shipped
 - **[Integration](./docs/INTEGRATION.md)** -- Rust, Node, world-state APIs, and verified local models
-- **[Manuscript API](./docs/MANUSCRIPT.md)** -- findings, author controls, coverage, chronology, caching, comparisons
-- **[CLI](./docs/CLI.md)** -- text/Markdown adapter, JSON, SARIF, baselines, exit codes
+- **[Manuscript API](./docs/INTEGRATION.md#manuscript-api)** -- findings, author controls, coverage, chronology, caching, comparisons
+- **[CLI](./docs/INTEGRATION.md#cli)** -- text/Markdown adapter, JSON, SARIF, baselines, exit codes
 - **[Evaluation](./docs/EVALUATION.md)** -- synthetic accuracy fixtures, LitBank development-split benchmark, performance
 - **[Contributing](./CONTRIBUTING.md)** -- development setup, checks, and the release process
 

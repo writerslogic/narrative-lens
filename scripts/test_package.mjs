@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { digest, packagePayload, platform, releasePlan, stageNotices, startRegistry, verifyArtifacts, verifyRelease } from './release_artifacts.mjs';
+import { digest, packagePayload, payloadFiles, releasePlan, startRegistry, verifyRelease } from './release_artifacts.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -15,9 +14,9 @@ function option(name) {
   assert.ok(args[index + 1] && !args[index + 1].startsWith('--'), `${name} requires a value`);
   return args[index + 1];
 }
-// A stray override would make the loader skip the installed platform package.
+// A stray override would make the loader skip the bundled addon.
 function environment() {
-  const env = { ...process.env, npm_config_audit: 'false', npm_config_fund: 'false', NAPI_RS_ENFORCE_VERSION_CHECK: '1' };
+  const env = { ...process.env, npm_config_audit: 'false', npm_config_fund: 'false' };
   delete env.NAPI_RS_NATIVE_LIBRARY_PATH;
   return env;
 }
@@ -54,7 +53,7 @@ function hostTarget() {
   assert.ok(glibc() !== 'musl', 'Linux releases target glibc only');
   return target;
 }
-function smokeSource(suffix) {
+function smokeSource(binary) {
   return `
     const assert = require('node:assert/strict');
     const fs = require('node:fs');
@@ -62,11 +61,12 @@ function smokeSource(suffix) {
     assert.equal(process.env.NAPI_RS_NATIVE_LIBRARY_PATH, undefined);
     const api = require('narrative-lens');
     const installed = path.dirname(require.resolve('narrative-lens'));
-    assert.ok(!fs.readdirSync(installed).some(file => file.endsWith('.node')), 'root tarball must load the platform package');
-    const platformRoot = path.dirname(require.resolve('narrative-lens-' + ${JSON.stringify(suffix)} + '/package.json'));
-    assert.equal(fs.readFileSync(path.join(platformRoot, 'THIRD_PARTY_NOTICES'), 'utf8'), fs.readFileSync(path.join(installed, 'THIRD_PARTY_NOTICES'), 'utf8'));
-    assert.equal(fs.readFileSync(path.join(platformRoot, 'LICENSE'), 'utf8'), fs.readFileSync(path.join(installed, 'LICENSE'), 'utf8'));
-    assert.equal(require(path.join(platformRoot, 'package.json')).version, require(path.join(installed, 'package.json')).version);
+    const bundled = path.join(installed, ${JSON.stringify(binary)});
+    assert.ok(require.cache[bundled], 'the loader must use the bundled addon for this host');
+    const loadedAddons = Object.keys(require.cache).filter(file => file.endsWith('.node'));
+    assert.deepEqual(loadedAddons, [bundled]);
+    assert.deepEqual(fs.readdirSync(path.dirname(installed)).filter(name => name.startsWith('narrative-lens-')), []);
+    for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES']) assert.ok(fs.statSync(path.join(installed, file)).size);
     const text = '😀 She saw saw the bird.';
     const report = api.analyzeManuscript({ documentId: 'package', scenes: [{ id: 'first', text }], configuration: { rules: ['NL-GRAMMAR-REPETITION'] } });
     assert.equal(report.findings.length, 1);
@@ -83,7 +83,7 @@ function smokeSource(suffix) {
 const esmSource = `
   import assert from 'node:assert/strict';
   import { createRequire } from 'node:module';
-  import * as esm from 'narrative-lens';
+    import * as esm from 'narrative-lens';
   import { analyzeManuscript, analyzeManuscriptAsync } from 'narrative-lens';
   const cjs = createRequire(import.meta.url)('narrative-lens');
   assert.deepEqual(Object.keys(cjs).filter(name => !name.startsWith('__') && !(name in esm)), [], 'the ESM entry must export everything the CommonJS entry does');
@@ -91,8 +91,8 @@ const esmSource = `
   assert.equal(analyzeManuscript(input).findings.length, 1);
   assert.deepEqual(await analyzeManuscriptAsync(input), analyzeManuscript(input));
 `;
-function smoke(consumer, suffix) {
-  run(process.execPath, ['-e', smokeSource(suffix)], consumer);
+function smoke(consumer, binary) {
+  run(process.execPath, ['-e', smokeSource(binary)], consumer);
   writeFileSync(join(consumer, 'esm-consumer.mjs'), esmSource);
   run(process.execPath, ['esm-consumer.mjs'], consumer);
 }
@@ -108,87 +108,49 @@ function typeCheck(consumer) {
   writeFileSync(join(consumer, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'es2022', module: 'nodenext', moduleResolution: 'nodenext', types: [] }, files: ['consumer.mts', 'consumer.cts'] }));
   run(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', consumer], consumer);
 }
-function installedPlatforms(consumer, name) {
-  const modules = join(consumer, 'node_modules');
-  return readdirSync(modules).filter(entry => entry.startsWith(`${name}-`)).sort();
-}
-
 const temporary = mkdtempSync(join(tmpdir(), 'narrative-lens-package-'));
 try {
   const plan = releasePlan(root);
   const releaseOption = option('--release');
   const target = releaseOption ? hostTarget() : option('--target') || hostTarget();
-  const host = platform(target);
+  const entry = plan.targets.find(item => item.target === target);
+  assert.ok(entry, `unknown package target: ${target}`);
+  const { binary } = entry;
   const withTypes = args.includes('--types');
-  let archives;
+  let archive;
   let release;
+  let directory;
   if (releaseOption) {
-    // Install exactly the tarballs that the publish job will upload.
     const commit = option('--commit') ?? process.env.GITHUB_SHA;
-    const directory = resolve(releaseOption);
+    directory = resolve(releaseOption);
     release = verifyRelease(root, directory, { commit });
-    const built = release.platforms.find(item => item.target === target);
-    assert.ok(built, `release does not contain ${target}`);
-    archives = [join(directory, release.root.filename), join(directory, built.filename)];
-    release.directory = directory;
+    archive = join(directory, release.root.filename);
   } else {
-    const staging = join(temporary, 'package');
-    mkdirSync(staging);
-    for (const file of [...plan.pkg.files, 'README.md', 'LICENSE']) copyFileSync(join(root, file), join(staging, file));
-    // Each native host stages its own target; the publishing gate requires all targets.
-    writeFileSync(join(staging, 'package.json'), JSON.stringify({ ...plan.pkg, napi: { ...plan.pkg.napi, targets: [target] } }, null, 2));
-    const require = createRequire(import.meta.url);
-    const cliPackage = require.resolve('@napi-rs/cli/package.json');
-    const cliMetadata = JSON.parse(readFileSync(cliPackage, 'utf8'));
-    const cli = join(dirname(cliPackage), typeof cliMetadata.bin === 'string' ? cliMetadata.bin : cliMetadata.bin.napi);
-    run(process.execPath, [cli, 'create-npm-dirs', '--cwd', staging], root);
-    const filename = `${plan.pkg.napi.binaryName}.${host.suffix}.node`;
-    copyFileSync(join(root, filename), join(staging, 'npm', host.suffix, filename));
-    stageNotices(staging, [target]);
-    run(process.execPath, [cli, 'prepublish', '--cwd', staging, '--skip-optional-publish', '--no-gh-release', '-t', 'npm'], root);
-    verifyArtifacts(staging, [target]);
+    const staging = consumerProject(temporary, 'package');
+    for (const file of [...payloadFiles(plan.pkg), 'package.json', binary]) {
+      copyFileSync(join(root, file), join(staging, file));
+    }
     const output = resolve(option('--output') || join(root, 'target', 'package-smoke', target));
     mkdirSync(output, { recursive: true });
-    archives = [staging, join(staging, 'npm', host.suffix)].map(directory => {
-      const packed = JSON.parse(npm(['pack', '--ignore-scripts', '--json', '--pack-destination', output], directory))[0];
-      return join(output, packed.filename);
-    });
-    const manifest = { target, version: plan.pkg.version, commit: process.env.GITHUB_SHA ?? null, nativeSha256: digest(join(root, filename)), payload: packagePayload(root), archives: archives.map(path => ({ filename: basename(path), sha256: digest(path) })) };
+    const [packed] = JSON.parse(npm(['pack', '--ignore-scripts', '--json', '--pack-destination', output], staging));
+    archive = join(output, packed.filename);
+    const manifest = { target, version: plan.pkg.version, commit: process.env.GITHUB_SHA ?? null, nativeSha256: digest(join(staging, binary)), payload: packagePayload(root) };
     writeFileSync(join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   }
-  assert.equal(archives.length, 2, 'expected the root and one platform archive');
 
   const consumer = consumerProject(temporary, 'consumer');
-  npm(['install', '--ignore-scripts', '--offline', '--omit=optional', '--no-package-lock', ...archives], consumer);
-  smoke(consumer, host.suffix);
+  npm(['install', '--ignore-scripts', '--offline', '--no-package-lock', archive], consumer);
+  smoke(consumer, binary);
 
-  const attestation = { schema: 1, kind: 'smoke', types: false, registryResolution: false, checks: ['cjs', 'esm', 'manuscript', 'notices', 'version-lock'] };
+  const attestation = { schema: 1, kind: 'smoke', types: false, registryResolution: false, checks: ['cjs', 'esm', 'manuscript', 'notices', 'bundled-addon'] };
   if (release) {
-    // Resolve the platform package through optionalDependencies, as a registry user does.
-    const registry = await startRegistry(release.directory);
+    const registry = await startRegistry(directory, release);
     try {
-      const cache = join(temporary, 'registry-cache');
-      const install = (folder, extra = []) => npmAsync(['install', `${release.name}@${release.version}`, '--registry', registry.url, '--cache', cache, '--ignore-scripts', '--no-package-lock', '--no-audit', '--no-fund', ...extra], folder);
       const registryConsumer = consumerProject(temporary, 'registry');
-      await install(registryConsumer);
-      assert.deepEqual(installedPlatforms(registryConsumer, release.name), [`${release.name}-${host.suffix}`], 'the registry must resolve exactly the host platform package');
-      smoke(registryConsumer, host.suffix);
+      await npmAsync(['install', `${release.name}@${release.version}`, '--registry', registry.url, '--cache', join(temporary, 'registry-cache'), '--ignore-scripts', '--no-package-lock'], registryConsumer);
+      smoke(registryConsumer, binary);
       if (withTypes) typeCheck(registryConsumer);
-      // Installation selection only: these binaries cannot execute on this host.
-      const selection = [];
-      for (const item of plan.packages.filter(candidate => candidate.target !== target)) {
-        const folder = consumerProject(temporary, `select-${item.host.suffix}`);
-        await install(folder, ['--os', item.host.os, '--cpu', item.host.cpu, ...item.host.libc ? ['--libc', item.host.libc] : []]);
-        assert.deepEqual(installedPlatforms(folder, release.name), [item.name], `${item.target} must select only its own platform package`);
-        selection.push({ target: item.target, installed: [item.name] });
-      }
-      for (const unsupported of [['linux', 'arm64', 'glibc'], ['linux', 'x64', 'musl'], ['win32', 'arm64', undefined]]) {
-        const folder = consumerProject(temporary, `unsupported-${unsupported.join('-')}`);
-        await install(folder, ['--os', unsupported[0], '--cpu', unsupported[1], ...unsupported[2] ? ['--libc', unsupported[2]] : []]);
-        assert.deepEqual(installedPlatforms(folder, release.name), [], `${unsupported.filter(Boolean).join('/')} must not receive a platform binary`);
-        selection.push({ target: unsupported.filter(Boolean).join('/'), installed: [] });
-      }
-      Object.assign(attestation, { registryResolution: true, selection });
+      attestation.registryResolution = true;
     } finally {
       await registry.close();
     }
@@ -202,9 +164,9 @@ try {
       libc: glibc(),
       node: process.versions.node,
       npm: npm(['--version'], temporary).trim(),
-      releaseManifestSha256: digest(join(release.directory, 'release-manifest.json')),
+      releaseManifestSha256: digest(join(directory, 'release-manifest.json')),
       nativeSha256: built.nativeSha256,
-      archives: [{ filename: release.root.filename, sha256: release.root.sha256 }, { filename: built.filename, sha256: built.sha256 }],
+      archive: { filename: release.root.filename, sha256: release.root.sha256 },
       types: withTypes,
     });
     if (attestation.libc === undefined) delete attestation.libc;

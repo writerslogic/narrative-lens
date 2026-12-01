@@ -6,6 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+use bluepencil_core::stats::mattr::ttr;
 use serde::{Deserialize, Serialize};
 
 mod extraction;
@@ -258,53 +259,92 @@ pub fn analyze_dialogue_patterns(
         .filter(|d| d.speaker != "Unknown")
         .count();
 
-    let mut per_character: HashMap<String, DialogueCharacterStats> = HashMap::new();
+    let mut per_character = HashMap::new();
+    let mut voice_profiles = HashMap::new();
+    let verbs = speech_verbs();
+    let mut by_speaker: HashMap<&str, Vec<&DialogueLine>> = HashMap::new();
+    for line in all_dialogue {
+        by_speaker.entry(&line.speaker).or_default().push(line);
+    }
 
     for char_name in known_characters {
-        let lines: Vec<&DialogueLine> = all_dialogue
-            .iter()
-            .filter(|d| d.speaker == *char_name)
-            .collect();
-
-        if lines.is_empty() {
+        let Some(lines) = by_speaker.get(char_name.as_str()) else {
             continue;
-        }
+        };
 
         let n = lines.len();
-        let words_per_line: Vec<usize> = lines
-            .iter()
-            .map(|q| q.quote.split_whitespace().count())
-            .collect();
-
         let all_words: Vec<String> = lines
             .iter()
-            .flat_map(|q| crate::substrate::text::tokenize_words(&q.quote))
+            .flat_map(|q| {
+                crate::substrate::text::word_slices(&q.quote)
+                    .map(crate::substrate::text::normalize_word)
+            })
             .collect();
-
         let total_words = all_words.len();
-        let unique_words: HashSet<&str> = all_words.iter().map(|s| s.as_str()).collect();
-
-        let questions = lines
+        let vocabulary_richness = ttr(&all_words);
+        let avg_line_length = lines
+            .iter()
+            .map(|q| q.quote.split_whitespace().count())
+            .sum::<usize>() as f64
+            / n as f64;
+        let question_rate = lines
             .iter()
             .filter(|q| q.quote.trim_end().ends_with('?'))
-            .count();
-        let exclamations = lines.iter().filter(|q| q.quote.contains('!')).count();
-
-        let sum_wpl: usize = words_per_line.iter().sum();
+            .count() as f64
+            / n as f64;
 
         per_character.insert(
             char_name.clone(),
             DialogueCharacterStats {
                 line_count: n,
                 word_count: total_words,
-                avg_line_length: sum_wpl as f64 / n as f64,
-                vocabulary_richness: if total_words > 0 {
-                    unique_words.len() as f64 / total_words as f64
-                } else {
-                    0.0
-                },
-                question_rate: questions as f64 / n as f64,
-                exclamation_rate: exclamations as f64 / n as f64,
+                avg_line_length,
+                vocabulary_richness,
+                question_rate,
+                exclamation_rate: lines.iter().filter(|q| q.quote.contains('!')).count() as f64
+                    / n as f64,
+            },
+        );
+
+        let explicit_count = lines
+            .iter()
+            .filter(|line| line.method == "explicit_tag")
+            .count();
+        let mut speech_verbs_used: Vec<_> = lines
+            .iter()
+            .filter(|line| line.method == "explicit_tag")
+            .filter_map(|line| line.tag_verb.as_ref())
+            .map(|verb| verb.to_lowercase())
+            .filter(|verb| verbs.contains(verb.as_str()))
+            .collect();
+        speech_verbs_used.sort_unstable();
+        speech_verbs_used.dedup();
+
+        let tag_variety_score = if explicit_count > 0 {
+            speech_verbs_used.len().max(1) as f64 / explicit_count as f64
+        } else {
+            0.0
+        };
+        let avg_word_length = crate::substrate::utils::safe_div(
+            all_words.iter().map(String::len).sum::<usize>() as f64,
+            total_words as f64,
+        );
+        let contraction_count = all_words
+            .iter()
+            .filter(|w| CONTRACTIONS.contains(&w.as_str()))
+            .count();
+        let formality_score =
+            1.0 - crate::substrate::utils::safe_div(contraction_count as f64, total_words as f64);
+        voice_profiles.insert(
+            char_name.clone(),
+            VoiceProfile {
+                avg_word_length,
+                vocabulary_richness,
+                question_frequency: question_rate,
+                avg_line_length,
+                formality_score,
+                tag_variety_score,
+                speech_verbs_used,
             },
         );
     }
@@ -339,7 +379,6 @@ pub fn analyze_dialogue_patterns(
         .map(|(c, _)| c.clone())
         .unwrap_or_default();
 
-    let voice_profiles = compute_voice_profiles(all_dialogue, known_characters);
     let same_sounding_pairs = find_same_sounding_pairs(&voice_profiles);
     let conversation_flow = analyze_conversation_flow(all_dialogue);
 
@@ -360,136 +399,6 @@ pub fn analyze_dialogue_patterns(
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
-
-fn compute_voice_profiles(
-    all_dialogue: &[DialogueLine],
-    known_characters: &[String],
-) -> HashMap<String, VoiceProfile> {
-    let verbs = speech_verbs();
-    let mut profiles = HashMap::new();
-
-    for char_name in known_characters {
-        let lines: Vec<&DialogueLine> = all_dialogue
-            .iter()
-            .filter(|d| d.speaker == *char_name)
-            .collect();
-        if lines.is_empty() {
-            continue;
-        }
-
-        let n = lines.len();
-        let all_words: Vec<String> = lines
-            .iter()
-            .flat_map(|q| crate::substrate::text::tokenize_words(&q.quote))
-            .collect();
-
-        let total_words = all_words.len();
-        let unique_words: HashSet<&str> = all_words.iter().map(|s| s.as_str()).collect();
-
-        let avg_word_length = if total_words > 0 {
-            all_words.iter().map(|w| w.len()).sum::<usize>() as f64 / total_words as f64
-        } else {
-            0.0
-        };
-
-        let vocabulary_richness = if total_words > 0 {
-            unique_words.len() as f64 / total_words as f64
-        } else {
-            0.0
-        };
-
-        let question_frequency = lines
-            .iter()
-            .filter(|q| q.quote.trim_end().ends_with('?'))
-            .count() as f64
-            / n as f64;
-
-        let avg_line_length = lines
-            .iter()
-            .map(|q| q.quote.split_whitespace().count())
-            .sum::<usize>() as f64
-            / n as f64;
-
-        // Formality: 1.0 = no contractions (formal), lower = more informal
-        let contraction_count = all_words
-            .iter()
-            .filter(|w| CONTRACTIONS.contains(&w.as_str()))
-            .count();
-        let formality_score = if total_words > 0 {
-            1.0 - (contraction_count as f64 / total_words as f64).min(1.0)
-        } else {
-            1.0
-        };
-
-        // Build speech_verbs_used from the actual tag_verb stored on each
-        // DialogueLine during attribution. This reflects the genuine speech
-        // verbs used to attribute this character's lines, not every verb in
-        // the surrounding narration.
-        let mut char_verbs_used: HashSet<String> = HashSet::new();
-        for line in &lines {
-            if line.method == "explicit_tag"
-                && let Some(ref verb) = line.tag_verb
-            {
-                // Only include verbs that are in our known speech-verb set
-                let v_lower = verb.to_lowercase();
-                if verbs.contains(v_lower.as_str()) {
-                    char_verbs_used.insert(v_lower);
-                }
-            }
-        }
-
-        let tag_variety_score = extract_tag_variety(&lines, verbs);
-
-        let mut speech_verbs_used: Vec<String> = char_verbs_used.into_iter().collect();
-        speech_verbs_used.sort();
-
-        profiles.insert(
-            char_name.clone(),
-            VoiceProfile {
-                avg_word_length,
-                vocabulary_richness,
-                question_frequency,
-                avg_line_length,
-                formality_score,
-                tag_variety_score,
-                speech_verbs_used,
-            },
-        );
-    }
-
-    profiles
-}
-
-/// Count distinct speech verbs actually used to tag this character's lines.
-/// Uses the `tag_verb` field stored on each `DialogueLine` during attribution.
-fn extract_tag_variety(lines: &[&DialogueLine], verbs: &HashSet<&str>) -> f64 {
-    let explicit_lines: Vec<&&DialogueLine> = lines
-        .iter()
-        .filter(|l| l.method == "explicit_tag")
-        .collect();
-
-    let explicit_count = explicit_lines.len();
-    if explicit_count == 0 {
-        return 0.0;
-    }
-
-    // Count distinct speech verbs from the tag_verb field
-    let distinct_verbs: HashSet<String> = explicit_lines
-        .iter()
-        .filter_map(|l| l.tag_verb.as_ref())
-        .map(|v| v.to_lowercase())
-        .filter(|v| verbs.contains(v.as_str()))
-        .collect();
-
-    let unique_count = distinct_verbs.len();
-    if unique_count == 0 {
-        // No tag_verb data available; fall back to a modest default
-        // (1 unique verb assumed for all explicit_tag lines)
-        return (1.0_f64 / explicit_count as f64).min(1.0);
-    }
-
-    (unique_count as f64 / explicit_count as f64).min(1.0)
-}
 
 fn find_same_sounding_pairs(profiles: &HashMap<String, VoiceProfile>) -> Vec<SameSoundingPair> {
     let mut pairs = Vec::new();

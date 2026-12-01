@@ -158,5 +158,5 @@ jobs:
 
       - name: Exercise verified model loading through Node workers
         run: |
-          npx --no-install napi build --platform --features node-api,onnx -- --locked
+          npx --no-install napi build --platform --no-js --features node-api,onnx -- --locked
           NARRATIVE_LENS_REQUIRE_NODE_MODELS=1 node --test tests/node/model_profiles.test.cjs

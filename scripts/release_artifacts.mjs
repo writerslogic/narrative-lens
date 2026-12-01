@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -29,8 +29,6 @@ export const platforms = {
 const manifestName = 'release-manifest.json';
 const maxTarballBytes = 512 * 1024 * 1024;
 
-const requiredNotices = pkg => ['LICENSE', ...pkg.files?.includes('THIRD_PARTY_NOTICES') ? ['THIRD_PARTY_NOTICES'] : []];
-
 export function platform(target) {
   const value = platforms[target];
   if (!value) throw new Error(`unsupported release target: ${target}`);
@@ -49,9 +47,13 @@ function ensure(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+export function payloadFiles(pkg) {
+  return [...pkg.files.filter(name => !name.endsWith('.node')), 'README.md', 'LICENSE'];
+}
+
 export function packagePayload(root) {
   const pkg = readJson(join(root, 'package.json'));
-  return Object.fromEntries([...pkg.files, 'README.md', 'LICENSE'].map(filename => [filename, textDigest(readFileSync(join(root, filename)))]));
+  return Object.fromEntries(payloadFiles(pkg).map(filename => [filename, textDigest(readFileSync(join(root, filename)))]));
 }
 
 /** Validates the native module container, CPU and N-API registration for a target. */
@@ -150,158 +152,67 @@ export function releasePlan(root) {
   return {
     pkg,
     rootFilename: `${pkg.name}-${pkg.version}.tgz`,
-    packages: targets.map(target => {
+    targets: targets.map(target => {
       const host = platform(target);
-      return { target, host, name: `${pkg.name}-${host.suffix}`, filename: `${pkg.name}-${host.suffix}-${pkg.version}.tgz`, binary: `${pkg.napi.binaryName}.${host.suffix}.node` };
+      return { target, host, binary: `${pkg.napi.binaryName}.${host.suffix}.node` };
     }),
   };
 }
 
-export function stageNotices(root, targets, directory = 'npm') {
-  const pkg = readJson(join(root, 'package.json'));
-  for (const target of targets) {
-    if (!pkg.napi.targets.includes(target)) throw new Error(`unconfigured release target: ${target}`);
-    const folder = join(root, directory, platform(target).suffix);
-    const filename = join(folder, 'package.json');
-    const metadata = readJson(filename);
-    if (metadata.name !== `${pkg.name}-${platform(target).suffix}` || metadata.version !== pkg.version) throw new Error('invalid notice destination package');
-    // The platform tarball carries the compiled Rust dependencies, so it needs the license text too.
-    for (const notice of requiredNotices(pkg)) copyFileSync(join(root, notice), join(folder, notice));
-    if (pkg.files?.includes('THIRD_PARTY_NOTICES')) metadata.files = [...new Set([...(metadata.files || []), 'THIRD_PARTY_NOTICES'])];
-    writeFileSync(filename, JSON.stringify(metadata, null, 2) + '\n');
-  }
-}
-
-export function verifyArtifacts(root, targets, directory = 'npm') {
-  const { pkg } = releasePlan(root);
-  if (!Array.isArray(targets) || targets.length === 0 || new Set(targets).size !== targets.length) {
-    throw new Error('release targets must be a nonempty unique list');
-  }
-  return targets.map(target => {
-    if (!pkg.napi.targets.includes(target)) throw new Error(`unconfigured release target: ${target}`);
-    const host = platform(target);
-    const folder = join(root, directory, host.suffix);
-    const path = join(folder, `${pkg.napi.binaryName}.${host.suffix}.node`);
-    const metadata = readJson(join(folder, 'package.json'));
-    if (metadata.name !== `${pkg.name}-${host.suffix}` || metadata.version !== pkg.version
-      || !metadata.os?.includes(host.os) || !metadata.cpu?.includes(host.cpu)
-      || host.libc && !metadata.libc?.includes(host.libc)) {
-      throw new Error(`invalid platform package metadata: ${target}`);
-    }
-    const stat = statSync(path);
-    if (!stat.isFile() || stat.size === 0) throw new Error(`missing or empty native artifact: ${target}`);
-    inspectNative(readFileSync(path), target);
-    for (const notice of requiredNotices(pkg)) {
-      if (digest(join(folder, notice)) !== digest(join(root, notice))
-        || notice === 'THIRD_PARTY_NOTICES' && !metadata.files?.includes(notice)) {
-        throw new Error(`missing or changed ${notice === 'LICENSE' ? 'license' : 'third-party notices'}: ${target}`);
-      }
-    }
-    return { target, path, filename: basename(path), package: metadata.name, version: pkg.version, sha256: digest(path) };
-  });
-}
-
-/** Derives every release fact from the tarballs themselves. */
+/** Derives every release fact from the single tarball. */
 export function describeRelease(root, directory, commit) {
   const plan = releasePlan(root);
-  const rootPack = describePack(join(directory, plan.rootFilename));
+  const pack = describePack(join(directory, plan.rootFilename));
+  const payload = packagePayload(root);
+  const expected = new Set(['package.json', ...Object.keys(payload), ...plan.targets.map(item => item.binary)]);
+  for (const file of pack.files.keys()) ensure(expected.has(file), `unexpected file in ${plan.pkg.name}: ${file}`);
+  for (const file of expected) ensure(pack.files.has(file), `${plan.pkg.name} is missing ${file}`);
+  ensure(!pack.metadata.optionalDependencies && isDeepStrictEqual(pack.metadata, plan.pkg), 'packed metadata differs from the repository package.json or declares optional dependencies');
+  for (const [file, sha] of Object.entries(payload)) {
+    ensure(textDigest(pack.files.get(file)) === sha, `packed payload differs: ${file}`);
+  }
   return {
-    schema: 1,
+    schema: 2,
     name: plan.pkg.name,
     version: plan.pkg.version,
     commit,
-    root: { filename: plan.rootFilename, sha256: rootPack.sha256, integrity: rootPack.integrity },
-    platforms: plan.packages.map(item => {
-      const pack = describePack(join(directory, item.filename));
-      const binary = pack.files.get(item.binary);
-      ensure(binary?.length, `missing or empty native artifact: ${item.target}`);
-      return {
-        target: item.target,
-        package: pack.metadata.name,
-        filename: item.filename,
-        sha256: pack.sha256,
-        integrity: pack.integrity,
-        nativeSha256: sha256(binary),
-        ...inspectNative(binary, item.target),
-      };
+    root: { filename: plan.rootFilename, sha256: pack.sha256, integrity: pack.integrity },
+    platforms: plan.targets.map(({ target, host, binary }) => {
+      const bytes = pack.files.get(binary);
+      ensure(bytes.length, `empty native artifact: ${target}`);
+      const native = inspectNative(bytes, target);
+      ensure(!host.libc || !newerVersion(native.glibcMax ?? '0', glibcFloor), `native module for ${target} needs glibc ${native.glibcMax}, newer than ${glibcFloor}`);
+      return { target, nativeSha256: sha256(bytes), ...native };
     }),
-    payload: packagePayload(root),
+    payload,
   };
 }
 
 export function packRelease(root, directory, commit) {
   ensure(/^[0-9a-f]{40}$/.test(commit ?? ''), 'a full 40-character commit SHA is required');
-  const plan = releasePlan(root);
   mkdirSync(directory, { recursive: true });
   const [command, prefix] = process.env.npm_execpath ? [process.execPath, [process.env.npm_execpath]] : ['npm', []];
-  const pack = folder => {
-    const result = spawnSync(command, [...prefix, 'pack', '--ignore-scripts', '--json', '--pack-destination', directory], { cwd: folder, encoding: 'utf8', shell: !process.env.npm_execpath && process.platform === 'win32' });
-    ensure(!result.error && result.status === 0, `npm pack failed in ${folder}: ${(result.stderr || result.error?.message || '').slice(-4000)}`);
-  };
-  pack(root);
-  for (const item of plan.packages) pack(join(root, 'npm', item.host.suffix));
+  const result = spawnSync(command, [...prefix, 'pack', '--ignore-scripts', '--json', '--pack-destination', directory], { cwd: root, encoding: 'utf8', shell: !process.env.npm_execpath && process.platform === 'win32' });
+  ensure(!result.error && result.status === 0, `npm pack failed: ${(result.stderr || result.error?.message || '').slice(-4000)}`);
   const manifest = describeRelease(root, directory, commit);
   writeFileSync(join(directory, manifestName), JSON.stringify(manifest, null, 2) + '\n');
   return verifyRelease(root, directory, { commit });
 }
 
-/** Rejects a missing, stale, extra or tampered assembled release; returns its manifest. */
 export function verifyRelease(root, directory, { commit } = {}) {
   ensure(/^[0-9a-f]{40}$/.test(commit ?? ''), 'the expected commit SHA is required');
   const plan = releasePlan(root);
   const present = new Set(readdirSync(directory));
-  ensure(present.has(manifestName), `missing release file: ${manifestName}`);
+  for (const name of [manifestName, plan.rootFilename]) ensure(present.delete(name), `missing release file: ${name}`);
+  ensure(present.size === 0, `unexpected release file: ${[...present][0]}`);
   const manifest = readJson(join(directory, manifestName));
-  ensure(manifest.schema === 1, 'unsupported release manifest schema');
+  ensure(manifest.schema === 2, 'unsupported release manifest schema');
   ensure(manifest.name === plan.pkg.name && manifest.version === plan.pkg.version, `stale release: manifest is ${manifest.name}@${manifest.version}, expected ${plan.pkg.name}@${plan.pkg.version}`);
   ensure(manifest.commit === commit, `release was assembled from ${manifest.commit}, expected ${commit}`);
-  for (const name of [plan.rootFilename, ...plan.packages.map(item => item.filename)]) ensure(present.has(name), `missing release file: ${name}`);
-  const expected = new Set([manifestName, plan.rootFilename, ...plan.packages.map(item => item.filename)]);
-  for (const name of readdirSync(directory)) ensure(expected.has(name), `unexpected release file: ${name}`);
-  ensure(isDeepStrictEqual(manifest.platforms?.map(item => item.target), plan.packages.map(item => item.target)), 'release targets differ from the configured targets');
-
-  // Compare raw bytes first so a modified archive is never parsed.
   ensure(digest(join(directory, plan.rootFilename)) === manifest.root?.sha256, 'root tarball digest changed after assembly');
-  for (const [index, item] of plan.packages.entries()) {
-    ensure(digest(join(directory, item.filename)) === manifest.platforms[index].sha256, `platform tarball digest changed after assembly: ${item.target}`);
-  }
-  const actual = describeRelease(root, directory, manifest.commit);
-  for (const [index, item] of plan.packages.entries()) {
-    const listed = manifest.platforms[index];
-    const found = actual.platforms[index];
-    ensure(found.nativeSha256 === listed.nativeSha256, `native binary differs from the release manifest: ${item.target}`);
-    ensure(!item.host.libc || !newerVersion(found.glibcMax ?? '0', glibcFloor), `native module for ${item.target} needs glibc ${found.glibcMax}, newer than the ${glibcFloor} that Node 18-24 support`);
-    const pack = describePack(join(directory, item.filename));
-    const metadata = pack.metadata;
-    if (metadata.name !== item.name || metadata.version !== plan.pkg.version
-      || !isDeepStrictEqual(metadata.os, [item.host.os]) || !isDeepStrictEqual(metadata.cpu, [item.host.cpu])
-      || !isDeepStrictEqual(metadata.libc, item.host.libc ? [item.host.libc] : undefined)
-      || metadata.main !== item.binary || metadata.license !== plan.pkg.license || !isDeepStrictEqual(metadata.engines, plan.pkg.engines)) {
-      throw new Error(`invalid platform package metadata: ${item.target}`);
-    }
-    const notices = requiredNotices(plan.pkg);
-    const required = ['package.json', ...notices, item.binary];
-    const allowed = new Set([...required, 'README.md']);
-    for (const name of pack.files.keys()) ensure(allowed.has(name), `unexpected file in ${item.name}: ${name}`);
-    for (const name of required) ensure(pack.files.has(name), `${item.name} is missing ${name}`);
-    for (const notice of notices) {
-      ensure(textDigest(pack.files.get(notice)) === textDigest(readFileSync(join(root, notice))), `missing or changed ${notice === 'LICENSE' ? 'license' : 'third-party notices'}: ${item.target}`);
-    }
-  }
-
-  const rootPack = describePack(join(directory, plan.rootFilename));
-  const { optionalDependencies, ...published } = rootPack.metadata;
-  const { optionalDependencies: ignored, ...source } = plan.pkg;
-  ensure(isDeepStrictEqual(published, source), 'root package.json differs from the repository package.json');
-  ensure(isDeepStrictEqual(Object.entries(optionalDependencies ?? {}).sort(), plan.packages.map(item => [item.name, plan.pkg.version]).sort()), 'root optionalDependencies must pin every platform package at the root version');
-  const rootFiles = new Set([...plan.pkg.files, 'package.json', 'README.md', 'LICENSE']);
-  for (const name of rootPack.files.keys()) ensure(rootFiles.has(name), `unexpected file in ${plan.pkg.name}: ${name}`);
-  for (const name of rootFiles) ensure(rootPack.files.has(name), `${plan.pkg.name} is missing ${name}`);
-  const payload = packagePayload(root);
-  for (const [name, hash] of Object.entries(payload)) ensure(textDigest(rootPack.files.get(name)) === hash, `release payload differs from the repository: ${name}`);
-  ensure(isDeepStrictEqual(manifest.payload, payload), 'release payload differs from the repository');
-  ensure(isDeepStrictEqual(manifest, actual), 'release manifest differs from the tarballs');
-  return manifest;
+  const actual = describeRelease(root, directory, commit);
+  ensure(isDeepStrictEqual(actual, manifest), 'release manifest differs from packed contents');
+  return actual;
 }
 
 export function verifyAttestations(root, directory, { commit, manifestSha256, manifest }) {
@@ -320,7 +231,7 @@ export function verifyAttestations(root, directory, { commit, manifestSha256, ma
   for (const file of files) {
     const item = readJson(file);
     const label = `${basename(file)}`;
-    const entry = plan.packages.find(candidate => candidate.target === item.target);
+    const entry = plan.targets.find(candidate => candidate.target === item.target);
     ensure(item.schema === 1 && item.kind === 'smoke' && entry, `invalid smoke attestation: ${label}`);
     ensure(item.commit === commit && item.version === plan.pkg.version, `stale smoke attestation: ${label}`);
     ensure(item.releaseManifestSha256 === manifestSha256, `smoke attestation is for a different release: ${label}`);
@@ -328,73 +239,59 @@ export function verifyAttestations(root, directory, { commit, manifestSha256, ma
     const major = Number.parseInt(item.node, 10);
     ensure(supportedNodeMajors.includes(major) && /^\d+\.\d+\.\d+/.test(item.node), `smoke attestation has an unsupported Node version: ${label}`);
     const built = manifest.platforms.find(candidate => candidate.target === item.target);
-    ensure(item.nativeSha256 === built.nativeSha256 && isDeepStrictEqual(item.archives, [{ filename: manifest.root.filename, sha256: manifest.root.sha256 }, { filename: built.filename, sha256: built.sha256 }]), `smoke attestation tested different archives: ${label}`);
-    ensure(item.registryResolution === true && Array.isArray(item.checks) && ['cjs', 'esm', 'manuscript', 'notices', 'version-lock'].every(name => item.checks.includes(name)), `smoke attestation is incomplete: ${label}`);
+    ensure(item.nativeSha256 === built.nativeSha256 && isDeepStrictEqual(item.archive, { filename: manifest.root.filename, sha256: manifest.root.sha256 }), `smoke attestation tested a different archive: ${label}`);
+    ensure(item.registryResolution === true && Array.isArray(item.checks) && ['cjs', 'esm', 'manuscript', 'notices', 'bundled-addon'].every(name => item.checks.includes(name)), `smoke attestation is incomplete: ${label}`);
     const key = `${item.target}|${major}`;
     ensure(!seen.has(key), `duplicate smoke attestation: ${item.target} Node ${major}`);
     seen.set(key, item);
     if (item.types === true) typed.add(item.target);
   }
-  for (const item of plan.packages) {
+  for (const item of plan.targets) {
     for (const major of supportedNodeMajors) ensure(seen.has(`${item.target}|${major}`), `missing smoke attestation: ${item.target} Node ${major}`);
     ensure(typed.has(item.target), `missing TypeScript consumer attestation: ${item.target}`);
   }
   return seen.size;
 }
 
-/** Publication order: every platform package before the root that depends on them. */
-export function publishOrder(manifest) {
-  return [...manifest.platforms.map(item => ({ name: item.package, ...item })), { name: manifest.name, ...manifest.root }];
-}
-
 export function publishRelease(root, directory, { commit, dryRun = false, provenance = false, registry } = {}) {
-  const manifest = verifyRelease(root, directory, { commit });
+  const { name, version, root: archive } = verifyRelease(root, directory, { commit });
   const [command, prefix] = process.env.npm_execpath ? [process.execPath, [process.env.npm_execpath]] : ['npm', []];
   const npm = args => spawnSync(command, [...prefix, ...args, ...registry ? ['--registry', registry] : []], { encoding: 'utf8' });
-  const tag = manifest.version.includes('-') ? ['--tag', 'next'] : [];
-  const published = [];
-  for (const item of publishOrder(manifest)) {
-    const path = join(directory, item.filename);
-    // Re-hash immediately before upload so the bytes published are the bytes verified.
-    ensure(digest(path) === item.sha256, `tarball changed before publication: ${item.filename}`);
-    const existing = npm(['view', `${item.name}@${manifest.version}`, 'dist.integrity']);
-    if (existing.status === 0 && existing.stdout.trim()) {
-      ensure(existing.stdout.trim() === item.integrity, `${item.name}@${manifest.version} is already published with different content`);
-      published.push({ name: item.name, skipped: true });
-      continue;
-    }
-    const result = npm(['publish', path, '--ignore-scripts', '--access', 'public', ...tag, ...provenance ? ['--provenance'] : [], ...dryRun ? ['--dry-run'] : []]);
-    ensure(!result.error && result.status === 0, `npm publish failed for ${item.name}: ${(result.stderr || result.error?.message || '').slice(-4000)}`);
-    published.push({ name: item.name, skipped: false, output: result.stderr + result.stdout });
+  const tag = version.includes('-') ? ['--tag', 'next'] : [];
+  const path = join(directory, archive.filename);
+  const existing = npm(['view', `${name}@${version}`, 'dist.integrity']);
+  if (existing.status === 0 && existing.stdout.trim()) {
+    ensure(existing.stdout.trim() === archive.integrity, `${name}@${version} is already published with different content`);
+    return { name, skipped: true };
   }
-  return published;
+  ensure(digest(path) === archive.sha256, `tarball changed before publication: ${archive.filename}`);
+  const result = npm(['publish', path, '--ignore-scripts', '--access', 'public', ...tag, ...provenance ? ['--provenance'] : [], ...dryRun ? ['--dry-run'] : []]);
+  ensure(!result.error && result.status === 0, `npm publish failed for ${name}: ${(result.stderr || result.error?.message || '').slice(-4000)}`);
+  return { name, skipped: false };
 }
 
-/** Minimal read-only npm registry so installs exercise real optionalDependencies resolution. */
-export function startRegistry(directory) {
-  const packs = new Map();
-  for (const name of readdirSync(directory).filter(file => file.endsWith('.tgz'))) {
-    const pack = describePack(join(directory, name));
-    packs.set(pack.metadata.name, { ...pack, filename: name, path: join(directory, name) });
-  }
+/** Serves the verified tarball for a registry-style smoke install. */
+export function startRegistry(directory, manifest) {
+  const filename = manifest.root.filename;
+  const path = join(directory, filename);
+  const pack = describePack(path);
+  ensure(pack.sha256 === manifest.root.sha256, 'registry smoke tarball changed after verification');
   const server = createServer((request, response) => {
-    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname.slice(1));
+    const route = request.url;
     const base = `http://127.0.0.1:${server.address().port}`;
-    const tarball = [...packs.values()].find(pack => path === `-/${pack.filename}`);
-    if (tarball) {
-      response.writeHead(200, { 'content-type': 'application/octet-stream' }).end(readFileSync(tarball.path));
+    if (route === `/-/${filename}`) {
+      response.writeHead(200, { 'content-type': 'application/octet-stream' }).end(readFileSync(path));
       return;
     }
-    const pack = packs.get(path);
-    if (!pack) {
+    if (route !== `/${manifest.name}`) {
       response.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"not found"}');
       return;
     }
     const version = pack.metadata.version;
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
-      name: path,
+      name: manifest.name,
       'dist-tags': { latest: version },
-      versions: { [version]: { ...pack.metadata, _id: `${path}@${version}`, dist: { tarball: `${base}/-/${pack.filename}`, shasum: pack.shasum, integrity: pack.integrity } } },
+      versions: { [version]: { ...pack.metadata, _id: `${manifest.name}@${version}`, dist: { tarball: `${base}/-/${filename}`, shasum: pack.shasum, integrity: pack.integrity } } },
     }));
   });
   return new Promise((resolveStart, reject) => {
@@ -414,19 +311,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
   const args = process.argv.slice(2);
   try {
-    const { pkg } = releasePlan(root);
     const commit = option(args, '--commit') ?? process.env.GITHUB_SHA;
     if (args[0] === 'pack') {
       const manifest = packRelease(root, resolve(args[1] ?? 'release-packages'), commit);
-      process.stdout.write(`Packed ${manifest.platforms.length + 1} release tarballs for ${manifest.commit}\n`);
+      process.stdout.write(`Packed one release tarball for ${manifest.commit}\n`);
       for (const item of manifest.platforms) process.stdout.write(`  ${item.target} native ${item.nativeSha256.slice(0, 12)}${item.glibcMax ? ` needs glibc >= ${item.glibcMax}` : ''}\n`);
     } else if (args[0] === 'publish') {
-      const results = publishRelease(root, resolve(args[1] ?? 'release-packages'), { commit, dryRun: args.includes('--dry-run'), provenance: args.includes('--provenance'), registry: option(args, '--registry') });
-      for (const item of results) process.stdout.write(`${item.skipped ? 'Already published' : args.includes('--dry-run') ? 'Dry-run verified' : 'Published'} ${item.name}\n`);
+      const item = publishRelease(root, resolve(args[1] ?? 'release-packages'), { commit, dryRun: args.includes('--dry-run'), provenance: args.includes('--provenance'), registry: option(args, '--registry') });
+      process.stdout.write(`${item.skipped ? 'Already published' : args.includes('--dry-run') ? 'Dry-run verified' : 'Published'} ${item.name}\n`);
     } else {
-      if (args.includes('--stage-notices')) stageNotices(root, pkg.napi.targets);
-      const artifacts = verifyArtifacts(root, pkg.napi.targets);
-      process.stdout.write(`Verified ${artifacts.length} release artifacts\n`);
+      throw new Error('expected pack or publish');
     }
   } catch (error) {
     process.stderr.write(`Release artifact validation failed: ${error.message}\n`);

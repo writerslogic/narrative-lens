@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { digest, packagePayload, releasePlan, verifyAttestations, verifyRelease } from './release_artifacts.mjs';
 
 /**
- * Publication gate. The assembled tarballs, the binaries installed by the build hosts,
+ * Publication gate. The assembled tarball, the binaries installed by the build hosts,
  * and one smoke attestation per target and supported Node line must all describe the
  * same commit and the same bytes.
  */

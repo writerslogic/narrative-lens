@@ -97,7 +97,6 @@ fn smog_from_spans(text: &str, spans: &[(usize, usize)]) -> SmogAnalysis {
         .chain(&eligible[eligible.len() - 10..])
     {
         analysis.polysyllable_count += word_slices(&text[start..end])
-            .iter()
             .filter(|word| count_syllables(word) >= 3)
             .count();
         analysis.sampled_sentences.push(SmogSample {
@@ -193,11 +192,10 @@ fn dale_chall_label(score: f64) -> &'static str {
 }
 
 /// Extract words from text (sequences of alphabetic + apostrophe characters).
-fn word_slices(text: &str) -> Vec<&str> {
+fn word_slices(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !c.is_alphabetic() && !matches!(c, '\'' | '‘' | '’'))
         .map(|word| word.trim_matches(['\'', '‘', '’']))
-        .filter(|w| !w.is_empty() && w.chars().any(|c| c.is_alphabetic()))
-        .collect()
+        .filter(|w| !w.is_empty() && w.chars().any(char::is_alphabetic))
 }
 
 pub fn compute_readability(text: &str) -> ReadabilityResult {
@@ -205,7 +203,7 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
         "[readability] compute_readability — text_len={}",
         text.len()
     );
-    let words: Vec<&str> = word_slices(text);
+    let words: Vec<_> = word_slices(text).collect();
     let word_count = words.len();
     let sentence_spans = crate::substrate::utils::sentence_spans(text);
     let sentence_count = sentence_spans.len();
@@ -234,14 +232,8 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
     let pf = polysyllable_count as f64;
 
     let words_per_sentence = safe_div(wf, sf);
-    let syllables_per_word = safe_div(sylf, wf);
 
-    // FKGL
-    let fkgl = if word_count == 0 || sentence_count == 0 {
-        0.0
-    } else {
-        0.39 * words_per_sentence + 11.8 * syllables_per_word - 15.59
-    };
+    let fkgl = flesch_kincaid_grade(word_count, sentence_count, syllable_count);
 
     // Gunning Fog
     let gunning_fog = if word_count == 0 || sentence_count == 0 {
@@ -273,7 +265,7 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
     let flesch_ease = if word_count == 0 || sentence_count == 0 {
         0.0
     } else {
-        206.835 - 1.015 * words_per_sentence - 84.6 * syllables_per_word
+        206.835 - 1.015 * words_per_sentence - 84.6 * safe_div(sylf, wf)
     };
 
     // Dale-Chall
@@ -299,18 +291,7 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
     let per_paragraph_fkgl: Vec<f64> = if paragraphs.len() > 1 {
         paragraphs
             .iter()
-            .map(|p| {
-                let pw: Vec<&str> = word_slices(p);
-                let pwc = pw.len();
-                let psc = count_sentences(p);
-                if pwc == 0 || psc == 0 {
-                    return 0.0;
-                }
-                let psyl: usize = pw.iter().map(|w| count_syllables(w)).sum();
-                let wps = pwc as f64 / psc as f64;
-                let spw = psyl as f64 / pwc as f64;
-                round2(0.39 * wps + 11.8 * spw - 15.59)
-            })
+            .map(|p| scene_grade(p, count_sentences(p)).1)
             .collect()
     } else {
         vec![round2(fkgl)]
@@ -363,295 +344,21 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
     }
 }
 
-// ---------------------------------------------------------------------------
-// PacingResult
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Debug)]
-pub struct PacingResult {
-    pub scene_id: usize,
-    pub word_count: usize,
-    pub sentence_count: usize,
-    pub velocity: f64,
-    pub dialogue_ratio: f64,
-    pub is_talking_head: bool,
-    pub entity_density: f64,
-    pub action_density: f64,
+fn flesch_kincaid_grade(words: usize, sentences: usize, syllables: usize) -> f64 {
+    if words == 0 || sentences == 0 {
+        return 0.0;
+    }
+    0.39 * (words as f64 / sentences as f64) + 11.8 * (syllables as f64 / words as f64) - 15.59
 }
 
-static ACTION_VERBS: OnceLock<HashSet<&'static str>> = OnceLock::new();
-
-fn action_verb_set() -> &'static HashSet<&'static str> {
-    ACTION_VERBS.get_or_init(|| {
-        let verbs: &[&str] = &[
-            // base forms and common inflections (~100 entries)
-            "run",
-            "ran",
-            "runs",
-            "running",
-            "jump",
-            "jumped",
-            "jumps",
-            "jumping",
-            "hit",
-            "hits",
-            "hitting",
-            "kick",
-            "kicked",
-            "kicks",
-            "kicking",
-            "punch",
-            "punched",
-            "punches",
-            "punching",
-            "throw",
-            "threw",
-            "throws",
-            "throwing",
-            "thrown",
-            "grab",
-            "grabbed",
-            "grabs",
-            "grabbing",
-            "push",
-            "pushed",
-            "pushes",
-            "pushing",
-            "pull",
-            "pulled",
-            "pulls",
-            "pulling",
-            "chase",
-            "chased",
-            "chases",
-            "chasing",
-            "fight",
-            "fought",
-            "fights",
-            "fighting",
-            "strike",
-            "struck",
-            "strikes",
-            "striking",
-            "slash",
-            "slashed",
-            "slashes",
-            "slashing",
-            "stab",
-            "stabbed",
-            "stabs",
-            "stabbing",
-            "shoot",
-            "shot",
-            "shoots",
-            "shooting",
-            "fire",
-            "fired",
-            "fires",
-            "firing",
-            "dodge",
-            "dodged",
-            "dodges",
-            "dodging",
-            "sprint",
-            "sprinted",
-            "sprints",
-            "sprinting",
-            "leap",
-            "leaped",
-            "leapt",
-            "leaps",
-            "leaping",
-            "climb",
-            "climbed",
-            "climbs",
-            "climbing",
-            "crash",
-            "crashed",
-            "crashes",
-            "crashing",
-            "smash",
-            "smashed",
-            "smashes",
-            "smashing",
-            "break",
-            "broke",
-            "breaks",
-            "breaking",
-            "broken",
-            "tear",
-            "tore",
-            "tears",
-            "tearing",
-            "torn",
-            "seize",
-            "seized",
-            "seizes",
-            "seizing",
-            "swing",
-            "swung",
-            "swings",
-            "swinging",
-            "charge",
-            "charged",
-            "charges",
-            "charging",
-            "rush",
-            "rushed",
-            "rushes",
-            "rushing",
-            "bolt",
-            "bolted",
-            "bolts",
-            "bolting",
-            "flee",
-            "fled",
-            "flees",
-            "fleeing",
-            "escape",
-            "escaped",
-            "escapes",
-            "escaping",
-            "attack",
-            "attacked",
-            "attacks",
-            "attacking",
-            "defend",
-            "defended",
-            "defends",
-            "defending",
-            "block",
-            "blocked",
-            "blocks",
-            "blocking",
-            "shove",
-            "shoved",
-            "shoves",
-            "shoving",
-            "tackle",
-            "tackled",
-            "tackles",
-            "tackling",
-            "wrestle",
-            "wrestled",
-            "wrestles",
-            "wrestling",
-            "drag",
-            "dragged",
-            "drags",
-            "dragging",
-            "hurl",
-            "hurled",
-            "hurls",
-            "hurling",
-            "lunge",
-            "lunged",
-            "lunges",
-            "lunging",
-            "duck",
-            "ducked",
-            "ducks",
-            "ducking",
-            "dive",
-            "dived",
-            "dove",
-            "dives",
-            "diving",
-            "slam",
-            "slammed",
-            "slams",
-            "slamming",
-            "rip",
-            "ripped",
-            "rips",
-            "ripping",
-            "snatch",
-            "snatched",
-            "snatches",
-            "snatching",
-        ];
-        verbs.iter().copied().collect()
-    })
-}
-
-/// Check if a character is at a sentence start by looking backward from its
-/// position for the nearest sentence-ending punctuation or start of text.
-fn is_sentence_start(text: &str, word_start: usize) -> bool {
-    // Walk backward through whitespace and find what precedes this word
-    let bytes = text.as_bytes();
-    let mut i = word_start;
-    if i == 0 {
-        return true;
-    }
-    i -= 1;
-    // skip whitespace
-    while i > 0 && bytes[i].is_ascii_whitespace() {
-        i -= 1;
-    }
-    // Reached start of text (either whitespace or first character) means sentence start
-    if i == 0 {
-        return bytes[i].is_ascii_whitespace()
-            || matches!(bytes[i], b'.' | b'!' | b'?' | b':' | b';');
-    }
-    matches!(bytes[i], b'.' | b'!' | b'?' | b':' | b';')
-}
-
-/// Count words inside dialogue markers. Delegates to text::estimate_dialogue_tokens
-/// which handles straight, curly, and single quotes properly.
-fn count_dialogue_words(text: &str) -> usize {
-    crate::substrate::text::estimate_dialogue_tokens(text)
-}
-
-pub fn compute_pacing_metrics(scene_text: &str, scene_id: usize) -> PacingResult {
-    let words: Vec<&str> = word_slices(scene_text);
-    let word_count = words.len();
-    let sentence_count = count_sentences(scene_text);
-    let wf = word_count as f64;
-
-    let velocity = round2(safe_div(wf, sentence_count as f64));
-
-    // Dialogue ratio
-    let dialogue_words = count_dialogue_words(scene_text);
-    let dialogue_ratio = round2(safe_div(dialogue_words as f64, wf));
-    let is_talking_head = dialogue_ratio > 0.6;
-
-    // Entity density: capitalized words not at sentence starts
-    let mut entity_count: usize = 0;
-    let action_verbs = action_verb_set();
-    let mut action_count: usize = 0;
-
-    for w in &words {
-        // Entity: capitalized word not at sentence start
-        if w.chars().next().is_some_and(char::is_uppercase) {
-            // Find this word's byte offset in the original text
-            let word_ptr = w.as_ptr() as usize;
-            let text_ptr = scene_text.as_ptr() as usize;
-            let offset = word_ptr - text_ptr;
-            if !is_sentence_start(scene_text, offset) {
-                entity_count += 1;
-            }
-        }
-
-        // Action verb check (lowercase comparison)
-        let lower: String = w.to_lowercase();
-        if action_verbs.contains(lower.as_str()) {
-            action_count += 1;
-        }
-    }
-
-    let entity_density = round2(safe_div(entity_count as f64, wf) * 100.0);
-    let action_density = round2(safe_div(action_count as f64, wf) * 100.0);
-
-    PacingResult {
-        scene_id,
-        word_count,
-        sentence_count,
-        velocity,
-        dialogue_ratio,
-        is_talking_head,
-        entity_density,
-        action_density,
-    }
+pub(crate) fn scene_grade(text: &str, sentences: usize) -> (usize, f64) {
+    let (words, syllables) = word_slices(text).fold((0, 0), |(words, syllables), word| {
+        (words + 1, syllables + count_syllables(word))
+    });
+    (
+        words,
+        round2(flesch_kincaid_grade(words, sentences, syllables)),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -755,108 +462,19 @@ mod tests {
     // -- PacingResult tests --
 
     #[test]
-    fn test_pacing_empty() {
-        let p = compute_pacing_metrics("", 0);
-        assert_eq!(p.word_count, 0);
-        assert_eq!(p.sentence_count, 0);
-        assert_eq!(p.velocity, 0.0);
-        assert_eq!(p.dialogue_ratio, 0.0);
-        assert!(!p.is_talking_head);
-        assert_eq!(p.entity_density, 0.0);
-        assert_eq!(p.action_density, 0.0);
-    }
-
-    #[test]
-    fn test_pacing_scene_id() {
-        let p = compute_pacing_metrics("Hello world.", 42);
-        assert_eq!(p.scene_id, 42);
-    }
-
-    #[test]
-    fn test_pacing_velocity() {
-        let text = "One two three. Four five six.";
-        let p = compute_pacing_metrics(text, 0);
-        assert_eq!(p.sentence_count, 2);
-        assert_eq!(p.word_count, 6);
-        assert!((p.velocity - 3.0).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_pacing_dialogue_ratio() {
-        // 3 words in dialogue, 5 total (approximately)
-        let text = "He said \"run away fast\" quickly.";
-        let p = compute_pacing_metrics(text, 0);
-        assert!(p.dialogue_ratio > 0.0);
-        assert!(p.dialogue_ratio < 1.0);
-    }
-
-    #[test]
-    fn test_pacing_talking_head() {
-        // Mostly dialogue
-        let text = "\"I think we should go. I really think we should leave now. Please let us go.\" He nodded.";
-        let p = compute_pacing_metrics(text, 0);
-        // Dialogue words dominate
-        assert!(p.dialogue_ratio > 0.5);
-    }
-
-    #[test]
-    fn test_pacing_entity_density() {
-        // "Alice" and "Bob" mid-sentence are entities; "The" at start is not
-        let text = "The hero met Alice and Bob at the park.";
-        let p = compute_pacing_metrics(text, 0);
-        assert!(
-            p.entity_density > 0.0,
-            "Should detect mid-sentence capitalized words"
-        );
-    }
-
-    #[test]
-    fn test_pacing_action_density() {
-        let text = "She ran and jumped over the wall. He grabbed the rope.";
-        let p = compute_pacing_metrics(text, 0);
-        assert!(p.action_density > 0.0, "Should detect action verbs");
-    }
-
-    #[test]
-    fn test_pacing_no_action_verbs() {
-        let text = "The sky was blue. Clouds floated gently.";
-        let p = compute_pacing_metrics(text, 0);
-        // "floated" is not in our action verb list
-        // This just verifies no panic and some density value
-        assert!(p.action_density.is_finite());
-    }
-
-    #[test]
-    fn test_pacing_single_word() {
-        let p = compute_pacing_metrics("Hello", 0);
-        assert_eq!(p.word_count, 1);
-        assert_eq!(p.sentence_count, 1);
-        assert!((p.velocity - 1.0).abs() < 0.01);
-    }
-
-    // -- Helper function tests --
-
-    #[test]
-    fn test_word_slices() {
-        let words = word_slices("Hello, world! It's a test.");
-        assert_eq!(words, vec!["Hello", "world", "It's", "a", "test"]);
-    }
-
-    #[test]
-    fn test_word_slices_empty() {
-        let words = word_slices("");
-        assert!(words.is_empty());
-    }
-
-    #[test]
-    fn test_count_dialogue_words_none() {
-        assert_eq!(count_dialogue_words("No dialogue here."), 0);
-    }
-
-    #[test]
-    fn test_count_dialogue_words_some() {
-        let count = count_dialogue_words("He said \"hello world\" softly.");
-        assert_eq!(count, 2);
+    fn scene_grade_matches_the_full_measurement() {
+        for text in [
+            "",
+            "😀",
+            "Anne's well-read friend waved.",
+            "“Wait!” she cried. Go.",
+        ] {
+            let full = compute_readability(text);
+            assert_eq!(
+                scene_grade(text, full.sentence_count),
+                (full.word_count, full.fkgl)
+            );
+        }
     }
 
     #[test]

@@ -2,9 +2,9 @@ name: Release
 
 # Manual only, per the platform-support decision recorded in
 # docs/INTEGRATION.md. validate runs CI; assurance (platform-assurance.yml) builds,
-# assembles, installs and executes the tarballs on every declared target and Node
-# line; publish re-verifies the commit, tarball digests, build-host results and every
-# smoke attestation immediately before uploading those same tarballs. Publishing
+# assembles, installs and executes the tarball on every declared target and Node
+# line; publish re-verifies the commit, tarball digest, build-host results and every
+# smoke attestation immediately before uploading that same tarball. Publishing
 # needs an NPM_TOKEN secret and the `npm-release` environment (configure required
 # reviewers there); everything before the publish job works without them.
 on:
@@ -40,7 +40,7 @@ jobs:
           node-version: 24.x
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Download the assembled tarballs
+      - name: Download the assembled tarball
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-packages
@@ -58,15 +58,12 @@ jobs:
           pattern: precheck-*
           path: prechecks
 
-      # Fails closed unless the commit, tarball digests, tested binaries and all
+      # Fails closed unless the commit, tarball digest, tested binaries and all
       # 4 targets x 5 Node lines of smoke attestations agree.
       - name: Verify the tested release
         run: node scripts/verify_tested_artifacts.mjs --release release-packages --attestations attestations --prechecks prechecks
 
-      # Uploads the verified tarballs themselves (no rebuild, no lifecycle scripts):
-      # platform packages first, then the root that depends on them. Versions already
-      # published with identical content are skipped, so a partial run can be resumed.
-      - name: Publish the verified tarballs
+      - name: Publish the verified tarball
         run: node scripts/release_artifacts.mjs publish release-packages --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

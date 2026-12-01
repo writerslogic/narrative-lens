@@ -1,11 +1,6 @@
 name: Platform assurance
 
-# Builds the four declared native targets, assembles the root and platform tarballs
-# once, and installs and executes exactly those tarballs on every target and
-# supported Node line (registry-style optionalDependencies resolution included).
-# It never publishes: run it by hand to rehearse a release, or let release.yml call
-# it and publish the same artifacts. Each smoke run uploads an attestation that the
-# publication gate (scripts/verify_tested_artifacts.mjs) requires.
+# Builds four native addons and tests the same npm tarball on every supported host and Node line.
 on:
   workflow_dispatch: {}
   workflow_call: {}
@@ -111,26 +106,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: bindings-*
-          path: artifacts
+          path: .
           merge-multiple: true
 
-      - name: Create per-platform npm packages
-        run: npx --no-install napi create-npm-dirs
-
-      - name: Move downloaded artifacts into place
-        run: npx --no-install napi artifacts --output-dir artifacts
-
-      # `--skip-optional-publish` only writes the root optionalDependencies; nothing is
-      # uploaded here or anywhere outside the publish job's gate.
-      - name: Stage notices and root dependencies without publishing
-        run: |
-          node scripts/release_artifacts.mjs --stage-notices
-          npx --no-install napi prepublish -t npm --skip-optional-publish --no-gh-release
-
-      - name: Pack the release tarballs once
+      - name: Pack the release tarball
         run: node scripts/release_artifacts.mjs pack release-packages
 
-      - name: Upload release tarballs
+      - name: Upload release tarball
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-packages
@@ -179,7 +161,7 @@ jobs:
         if: matrix.node == 24
         run: npm ci
 
-      - name: Install the assembled tarballs and run the consumers
+      - name: Install the assembled package and run the consumers
         env:
           NODE_MAJOR: ${{ matrix.node }}
           ATTESTATION: attestations/${{ matrix.target }}-node${{ matrix.node }}.json
