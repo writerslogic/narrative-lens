@@ -2,11 +2,7 @@ use super::*;
 use crate::{
     Error, Result,
     craft::{grammar, lexicon::WordMatcher, readability, syntax_tension},
-    onnx::{
-        self, InferenceBackend,
-        checked::{self, FailureKind, ModelFailure, ModelKind},
-        model::ModelIdentity,
-    },
+    onnx::{self, InferenceBackend, checked::FailureKind, model::ModelIdentity},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -34,20 +30,25 @@ struct GrammarData {
     limited: bool,
 }
 #[derive(Debug, Clone)]
-struct WorldData {
+pub(super) struct WorldData {
     dependencies: Arc<WorldDependencies>,
-    events: Vec<continuity::Event>,
-    limited: bool,
+    pub(super) events: Vec<continuity::Event>,
+    pub(super) limited: bool,
 }
 #[derive(Debug, Clone)]
-struct Intermediate {
+pub(super) struct Intermediate {
+    pub(super) identity: u64,
     grammar: Arc<GrammarData>,
-    world: Arc<WorldData>,
+    pub(super) world: Arc<WorldData>,
     metrics: SceneMetrics,
-    sentences: Arc<Vec<(usize, usize)>>,
+    pub(super) sentences: Arc<Vec<(usize, usize)>>,
+    local: Arc<Local>,
+    graph: Option<Arc<narrative_graph::DocumentAnalysis>>,
+    graph_bytes: usize,
+    pub(super) projected: Arc<reasoning::Projected>,
 }
 impl Intermediate {
-    fn retained_bytes(&self) -> usize {
+    pub(super) fn retained_bytes(&self) -> usize {
         std::mem::size_of::<Self>()
             + self.metrics.scene_id.capacity()
             + self.sentences.capacity() * std::mem::size_of::<(usize, usize)>()
@@ -74,18 +75,43 @@ impl Intermediate {
                         + match &e.kind {
                             continuity::EventKind::Location(s)
                             | continuity::EventKind::Attribute(s)
-                            | continuity::EventKind::Knowledge(s)
                             | continuity::EventKind::ObjectTransfer(s) => s.capacity(),
                             continuity::EventKind::Object(a, b) => a.capacity() + b.capacity(),
                             _ => 0,
                         }
                 })
                 .sum::<usize>()
-            + 6 * std::mem::size_of::<usize>()
+            + self.graph_bytes
+            + self.projected.bytes
+            + self.projected.observations.capacity() * size_of::<Arc<NarrativeObservation>>()
+            + std::mem::size_of::<Local>()
+            + self.local.intentions.capacity() * std::mem::size_of::<Intention>()
+            + self.local.findings.capacity() * std::mem::size_of::<Finding>()
+            + self
+                .local
+                .findings
+                .iter()
+                .map(finding::finding_heap_bytes)
+                .sum::<usize>()
+            + self.local.diagnostics.capacity() * std::mem::size_of::<Diagnostic>()
+            + self
+                .local
+                .diagnostics
+                .iter()
+                .map(|d| {
+                    d.code.capacity()
+                        + d.message.capacity()
+                        + d.scene_ids.capacity() * std::mem::size_of::<String>()
+                        + d.scene_ids.iter().map(String::capacity).sum::<usize>()
+                })
+                .sum::<usize>()
+            + 8 * std::mem::size_of::<usize>()
     }
 }
 #[derive(Debug)]
 struct Entry {
+    supplied: Option<std::sync::Weak<narrative_graph::DocumentAnalysis>>,
+    measured: Option<[u64; 7]>,
     text: String,
     data: Intermediate,
     charge: usize,
@@ -105,6 +131,10 @@ pub struct CacheStats {
 }
 #[derive(Debug)]
 pub struct AnalysisContext {
+    document: Option<String>,
+    configuration: Option<Configuration>,
+    checkpoints: continuity::Checkpoints,
+    reasoning: reasoning::ReasoningCache,
     entries: BTreeMap<String, Entry>,
     grammar: Option<Arc<GrammarDependencies>>,
     world: Option<Arc<WorldDependencies>>,
@@ -122,6 +152,10 @@ impl AnalysisContext {
             return Err(Error::InvalidInput("cache budget exceeds 256 MiB".into()));
         }
         Ok(Self {
+            document: None,
+            configuration: None,
+            checkpoints: Default::default(),
+            reasoning: Default::default(),
             entries: BTreeMap::new(),
             grammar: None,
             world: None,
@@ -133,6 +167,10 @@ impl AnalysisContext {
         })
     }
     pub fn clear(&mut self) {
+        self.document = None;
+        self.configuration = None;
+        self.checkpoints = Default::default();
+        self.reasoning = Default::default();
         self.entries.clear();
         self.grammar = None;
         self.world = None;
@@ -152,7 +190,165 @@ impl AnalysisContext {
         m: &Manuscript,
         backend: &dyn InferenceBackend,
     ) -> Result<Report> {
+        self.analyze_with_evidence(m, backend, &BTreeMap::new(), &[])
+    }
+
+    /// Shared graphs are immutable. Their allocation identity, exact scene text and measurement values bind cache reuse.
+    pub fn analyze_with_evidence(
+        &mut self,
+        m: &Manuscript,
+        backend: &dyn InferenceBackend,
+        upstream: &BTreeMap<String, UpstreamScene>,
+        annotations: &[NarrativeAnnotation],
+    ) -> Result<Report> {
         m.validate()?;
+        let supplied_annotations = reasoning::prepare_annotations(m, annotations)?;
+        if self.document.as_deref() != Some(&m.document_id) {
+            self.clear();
+            self.document = Some(m.document_id.clone());
+        }
+        let mut prepared = Prepared::new(m, self.grammar.as_ref(), self.world.as_ref());
+        let metadata = prepared.metadata;
+        let ids: BTreeSet<_> = m.scenes.iter().map(|s| &s.id).collect();
+        if upstream.keys().any(|id| !ids.contains(id)) {
+            return Err(Error::InvalidInput(
+                "upstream evidence names an unknown scene".into(),
+            ));
+        }
+        self.entries.retain(|id, _| ids.contains(id));
+        self.stats = CacheStats {
+            budget_bytes: self.budget,
+            ..Default::default()
+        };
+        let local_valid = self.configuration.as_ref() == Some(&m.configuration);
+        let mut data = Vec::with_capacity(m.scenes.len());
+        for scene in &m.scenes {
+            let empty = UpstreamScene::default();
+            let evidence = upstream.get(&scene.id).unwrap_or(&empty);
+            let supplied = evidence.narrative.as_ref().map(Arc::downgrade);
+            let measured = upstream::measurement_key(evidence.readability, scene.text.len())?;
+            let old = self
+                .entries
+                .get(&scene.id)
+                .filter(|e| {
+                    e.text == scene.text
+                        && e.measured == measured
+                        && match (&supplied, &e.supplied) {
+                            (Some(a), Some(b)) => a.ptr_eq(b),
+                            (None, None) => true,
+                            _ => false,
+                        }
+                })
+                .map(|e| e.data.clone());
+            if old.is_none()
+                && let Some(g) = &evidence.narrative
+            {
+                upstream::validate_graph(g, &scene.text)?;
+            }
+            let intermediate = prepared.compute_upstream(
+                &m.document_id,
+                &m.configuration,
+                scene,
+                old.as_ref(),
+                local_valid,
+                &mut self.stats,
+                evidence,
+            )?;
+            let charge = intermediate.retained_bytes()
+                + scene.text.len()
+                + scene.id.len()
+                + size_of::<Entry>()
+                + 256;
+            if metadata.saturating_add(charge) <= self.budget {
+                if old.is_some() {
+                    let entry = self
+                        .entries
+                        .get_mut(&scene.id)
+                        .expect("unchanged cache entry");
+                    entry.data = intermediate.clone();
+                    entry.charge = charge;
+                } else {
+                    self.entries.insert(
+                        scene.id.clone(),
+                        Entry {
+                            supplied,
+                            measured,
+                            text: scene.text.clone(),
+                            data: intermediate.clone(),
+                            charge,
+                        },
+                    );
+                }
+            } else {
+                self.entries.remove(&scene.id);
+            }
+            data.push(intermediate);
+        }
+        self.stats.retained_bytes =
+            metadata + self.entries.values().map(|e| e.charge).sum::<usize>();
+        while self.stats.retained_bytes > self.budget && !self.entries.is_empty() {
+            let (_, entry) = self.entries.pop_first().expect("nonempty cache");
+            self.stats.retained_bytes -= entry.charge;
+        }
+        if self.entries.is_empty() {
+            self.grammar = None;
+            self.world = None;
+            self.stats.retained_bytes = 0;
+        } else {
+            self.grammar = Some(prepared.grammar);
+            self.world = Some(prepared.world);
+        }
+        self.stats.entries = self.entries.len();
+        self.configuration = (!self.entries.is_empty()).then(|| m.configuration.clone());
+        let data = data
+            .iter()
+            .zip(&m.scenes)
+            .map(|(d, s)| (d, upstream.get(&s.id).and_then(|e| e.narrative.as_deref())))
+            .collect::<Vec<_>>();
+        let spare = self.budget.saturating_sub(self.stats.retained_bytes);
+        if self.checkpoints.bytes > spare {
+            self.checkpoints = Default::default();
+        }
+        self.reasoning.budget(spare / 2);
+        self.checkpoints.budget = spare - spare / 2;
+        let result = build_report(
+            m,
+            &data,
+            &supplied_annotations,
+            &mut self.reasoning,
+            backend,
+            true,
+            &|| false,
+            &mut self.checkpoints,
+            &mut Default::default(),
+            &mut Default::default(),
+        );
+        self.stats.retained_bytes += self.checkpoints.bytes + self.reasoning.bytes;
+        result
+    }
+}
+
+pub(super) fn interrupted() -> Error {
+    Error::AnalysisFailed("analysis interrupted".into())
+}
+
+pub(super) struct Prepared {
+    grammar: Arc<GrammarDependencies>,
+    world: Arc<WorldDependencies>,
+    metadata: usize,
+    parser: Option<continuity::Parser>,
+    lexicon: WordMatcher,
+    graph_options: Option<narrative_graph::Options>,
+}
+impl Prepared {
+    pub(super) fn for_manuscript(m: &Manuscript) -> Self {
+        Self::new(m, None, None)
+    }
+    fn new(
+        m: &Manuscript,
+        last_grammar: Option<&Arc<GrammarDependencies>>,
+        last_world: Option<&Arc<WorldDependencies>>,
+    ) -> Self {
         let c = &m.configuration;
         let gram = GrammarDependencies {
             selection: grammar::Selection {
@@ -174,21 +370,17 @@ impl AnalysisContext {
                 location: c.selected("NL-CONTINUITY-LOCKED")
                     && Severity::Warning >= c.minimum_severity,
                 attribute: c.selected("NL-CONTINUITY-ATTRIBUTE")
-                    && Severity::Warning >= c.minimum_severity,
+                    && Severity::Warning >= c.minimum_severity
+                    || (c.nli != ModelPolicy::Disabled && c.selected("NL-CONTINUITY-NLI")),
                 object: c.selected("NL-CONTINUITY-OBJECT")
                     && Severity::Warning >= c.minimum_severity,
-                knowledge: c.chronology,
             },
         };
-        let grammar = self
-            .grammar
-            .as_ref()
+        let grammar = last_grammar
             .filter(|g| ***g == gram)
             .cloned()
             .unwrap_or_else(|| Arc::new(gram));
-        let world = self
-            .world
-            .as_ref()
+        let world = last_world
             .filter(|w| ***w == world)
             .cloned()
             .unwrap_or_else(|| Arc::new(world));
@@ -218,147 +410,382 @@ impl AnalysisContext {
             + std::mem::size_of::<GrammarDependencies>()
             + std::mem::size_of::<WorldDependencies>()
             + 64;
-        let ids: BTreeSet<_> = m.scenes.iter().map(|s| &s.id).collect();
-        self.entries.retain(|id, _| ids.contains(id));
-        self.stats = CacheStats {
-            budget_bytes: self.budget,
-            ..Default::default()
-        };
-        let mut parser = None;
-        let mut data = Vec::with_capacity(m.scenes.len());
-        for scene in &m.scenes {
-            let old = self
-                .entries
-                .get(&scene.id)
-                .filter(|e| e.text == scene.text)
-                .map(|e| e.data.clone());
-            let intentions = u8::from(scene.intentions.contains(&Intention::Repetition))
-                | (u8::from(scene.intentions.contains(&Intention::Dialect)) * 2);
-            let grammar_hit = old.as_ref().is_some_and(|d| {
-                Arc::ptr_eq(&d.grammar.dependencies, &grammar) && d.grammar.intentions == intentions
-            });
-            let world_hit = old
-                .as_ref()
-                .is_some_and(|d| Arc::ptr_eq(&d.world.dependencies, &world));
-            let grammar_data = if grammar_hit {
-                Arc::clone(&old.as_ref().expect("cached grammar").grammar)
-            } else {
-                let mut selection = grammar.selection.clone();
-                selection.repetition &= intentions & 1 == 0;
-                selection.spelling &= intentions & 2 == 0;
-                let (findings, limited) =
-                    grammar::check_selected(&scene.text, grammar.limit, &selection);
-                self.stats.recomputed_grammar_scenes += 1;
-                Arc::new(GrammarData {
-                    dependencies: Arc::clone(&grammar),
-                    intentions,
-                    findings,
-                    limited,
-                })
-            };
-            let (metrics, sentences) = if let Some(d) = &old {
-                (d.metrics.clone(), Arc::clone(&d.sentences))
-            } else {
-                self.stats.recomputed_metrics_scenes += 1;
-                let sentences = crate::substrate::utils::sentence_spans(&scene.text);
-                let sentence_count = sentences.len();
-                let (word_count, grade) = readability::scene_grade(&scene.text, sentence_count);
-                let ratio = |numerator, denominator| {
-                    crate::substrate::utils::round2(crate::substrate::utils::safe_div(
-                        numerator as f64,
-                        denominator as f64,
-                    ))
-                };
-                (
-                    SceneMetrics {
-                        scene_id: scene.id.clone(),
-                        word_count,
-                        sentence_count,
-                        grade,
-                        sentence_words: ratio(word_count, sentence_count),
-                        dialogue_ratio: ratio(
-                            crate::substrate::text::estimate_dialogue_tokens(&scene.text),
-                            word_count,
-                        ),
-                        tension: syntax_tension::analyze_scene_text(&scene.text).score,
-                    },
-                    Arc::new(sentences),
-                )
-            };
-            let world_data = if world_hit {
-                Arc::clone(&old.as_ref().expect("cached world").world)
-            } else {
-                let mut events = Vec::new();
-                if world.selection.enabled() {
-                    if parser.is_none() {
-                        parser = Some(continuity::Parser::new(
-                            &world.characters,
-                            &world.corrections,
-                        )?);
-                    }
-                    events = parser.as_ref().expect("world parser").extract_bounded(
-                        &scene.text,
-                        &sentences,
-                        world.limit,
-                        world.selection,
-                    );
-                }
-                let limited = events.len() > world.limit;
-                events.truncate(world.limit);
-                self.stats.recomputed_world_scenes += 1;
-                Arc::new(WorldData {
-                    dependencies: Arc::clone(&world),
-                    events,
-                    limited,
-                })
-            };
-            if old.is_some() && grammar_hit && world_hit {
-                self.stats.reused_scenes += 1;
-            } else {
-                self.stats.recomputed_scenes += 1;
-            }
-            let intermediate = Intermediate {
-                grammar: grammar_data,
-                world: world_data,
-                metrics,
-                sentences,
-            };
-            let charge = intermediate.retained_bytes()
-                + scene.text.len()
-                + scene.id.len()
-                + std::mem::size_of::<Entry>()
-                + 256;
-            if metadata.saturating_add(charge) <= self.budget {
-                self.entries.insert(
-                    scene.id.clone(),
-                    Entry {
-                        text: scene.text.clone(),
-                        data: intermediate.clone(),
-                        charge,
-                    },
-                );
-            } else {
-                self.entries.remove(&scene.id);
-            }
-            data.push(intermediate);
+        Self {
+            grammar,
+            world,
+            metadata,
+            parser: None,
+            lexicon: lexicon(c),
+            graph_options: None,
         }
-        self.stats.retained_bytes =
-            metadata + self.entries.values().map(|e| e.charge).sum::<usize>();
-        while self.stats.retained_bytes > self.budget && !self.entries.is_empty() {
-            let (_, entry) = self.entries.pop_first().expect("nonempty cache");
-            self.stats.retained_bytes -= entry.charge;
-        }
-        if self.entries.is_empty() {
-            self.grammar = None;
-            self.world = None;
-            self.stats.retained_bytes = 0;
-        } else {
-            self.grammar = Some(grammar);
-            self.world = Some(world);
-        }
-        self.stats.entries = self.entries.len();
-        build_report(m, &data, backend)
     }
+
+    pub(super) fn refresh(&mut self, m: &Manuscript) {
+        let mut next = Self::new(m, Some(&self.grammar), Some(&self.world));
+        if Arc::ptr_eq(&next.world, &self.world) {
+            next.parser = self.parser.take();
+            next.graph_options = self.graph_options.take();
+        }
+        *self = next;
+    }
+
+    fn graph_options(&mut self) -> &narrative_graph::Options {
+        self.graph_options.get_or_insert_with(|| {
+            let mut opts = narrative_graph::Options::default();
+            for name in &self.world.characters {
+                opts.aliases
+                    .insert(name.clone(), name.to_lowercase().replace(' ', "_"));
+            }
+            for c in &self.world.corrections {
+                match &c.action {
+                    crate::continuity::entity::CorrectionAction::Assign { canonical } => {
+                        opts.aliases.insert(
+                            c.surface.clone(),
+                            canonical.to_lowercase().replace(' ', "_"),
+                        );
+                    }
+                    crate::continuity::entity::CorrectionAction::Reject => {
+                        opts.aliases.remove(&c.surface);
+                    }
+                }
+            }
+            opts
+        })
+    }
+
+    pub(super) fn compute_upstream(
+        &mut self,
+        document: &str,
+        config: &Configuration,
+        scene: &Scene,
+        old: Option<&Intermediate>,
+        local_valid: bool,
+        stats: &mut CacheStats,
+        upstream: &UpstreamScene,
+    ) -> Result<Intermediate> {
+        let intentions = u8::from(scene.intentions.contains(&Intention::Repetition))
+            | (u8::from(scene.intentions.contains(&Intention::Dialect)) * 2);
+        let grammar_hit = old.as_ref().is_some_and(|d| {
+            Arc::ptr_eq(&d.grammar.dependencies, &self.grammar)
+                && d.grammar.intentions == intentions
+        });
+        let world_hit = old
+            .as_ref()
+            .is_some_and(|d| Arc::ptr_eq(&d.world.dependencies, &self.world));
+        if let Some(old) = old.filter(|d| {
+            grammar_hit && world_hit && local_valid && d.local.intentions == scene.intentions
+        }) {
+            stats.reused_scenes += 1;
+            return Ok(old.clone());
+        }
+        let grammar_data = if grammar_hit {
+            Arc::clone(&old.as_ref().expect("cached grammar").grammar)
+        } else {
+            let mut selection = self.grammar.selection.clone();
+            selection.repetition &= intentions & 1 == 0;
+            selection.spelling &= intentions & 2 == 0;
+            let (findings, limited) =
+                grammar::check_selected(&scene.text, self.grammar.limit, &selection);
+            stats.recomputed_grammar_scenes += 1;
+            Arc::new(GrammarData {
+                dependencies: Arc::clone(&self.grammar),
+                intentions,
+                findings,
+                limited,
+            })
+        };
+        let (metrics, sentences) = if let Some(d) = old {
+            (d.metrics.clone(), Arc::clone(&d.sentences))
+        } else {
+            stats.recomputed_metrics_scenes += 1;
+            let sentences = crate::substrate::utils::sentence_spans(&scene.text);
+            let sentence_count = upstream
+                .readability
+                .map_or(sentences.len(), |r| r.sentences);
+            let (word_count, grade) = upstream.readability.map_or_else(
+                || readability::scene_grade(&scene.text, sentence_count),
+                |r| (r.words, r.flesch_kincaid_grade),
+            );
+            let ratio = |numerator, denominator| {
+                crate::substrate::utils::round2(crate::substrate::utils::safe_div(
+                    numerator as f64,
+                    denominator as f64,
+                ))
+            };
+            (
+                SceneMetrics {
+                    scene_id: scene.id.clone(),
+                    word_count,
+                    sentence_count,
+                    grade,
+                    sentence_words: ratio(word_count, sentence_count),
+                    dialogue_ratio: ratio(
+                        crate::substrate::text::estimate_dialogue_tokens(&scene.text),
+                        word_count,
+                    ),
+                    tension: syntax_tension::analyze_scene_text(&scene.text).score,
+                },
+                Arc::new(sentences),
+            )
+        };
+        let world_data = if world_hit {
+            Arc::clone(&old.as_ref().expect("cached world").world)
+        } else {
+            let mut events = Vec::new();
+            if self.world.selection.enabled() {
+                if self.parser.is_none() {
+                    self.parser = Some(continuity::Parser::new(
+                        &self.world.characters,
+                        &self.world.corrections,
+                    )?);
+                }
+                events = self.parser.as_ref().expect("world parser").extract_bounded(
+                    &scene.text,
+                    &sentences,
+                    self.world.limit,
+                    self.world.selection,
+                );
+            }
+            let limited = events.len() > self.world.limit;
+            events.truncate(self.world.limit);
+            stats.recomputed_world_scenes += 1;
+            Arc::new(WorldData {
+                dependencies: Arc::clone(&self.world),
+                events,
+                limited,
+            })
+        };
+        if old.is_some() && grammar_hit && world_hit {
+            stats.reused_scenes += 1;
+        } else {
+            stats.recomputed_scenes += 1;
+        }
+        let retain_graph = config.chronology
+            || (config.nli != ModelPolicy::Disabled && config.selected("NL-CONTINUITY-NLI"));
+        let cached_projection = old.filter(|d| world_hit && d.local.narrative_selected);
+        let project_graph = config.selected(reasoning::RULE) && cached_projection.is_none();
+        let (graph, graph_bytes) = if upstream.narrative.is_some()
+            || scene.text.trim().is_empty()
+            || (!retain_graph && !project_graph)
+        {
+            (None, 0)
+        } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
+            (old.graph.clone(), old.graph_bytes)
+        } else {
+            let graph = narrative_graph::analyze_document(&scene.text, self.graph_options())
+                .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))?;
+            let charge = if retain_graph {
+                super::upstream::validate_graph(&graph, &scene.text)?
+            } else {
+                0
+            };
+            (Some(Arc::new(graph)), charge)
+        };
+        let projected = if !config.selected(reasoning::RULE) {
+            Arc::default()
+        } else if let Some(prior) = cached_projection {
+            Arc::clone(&prior.projected)
+        } else {
+            Arc::new(reasoning::project(
+                document,
+                scene,
+                upstream.narrative.as_deref().or(graph.as_deref()),
+                config.limits.scene_candidates,
+            )?)
+        };
+        static NEXT_EVIDENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let mut intermediate = Intermediate {
+            identity: NEXT_EVIDENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            grammar: grammar_data,
+            world: world_data,
+            metrics,
+            sentences,
+            local: Arc::default(),
+            graph: if retain_graph { graph } else { None },
+            graph_bytes,
+            projected,
+        };
+        intermediate.local = if let Some(old) =
+            old.filter(|d| grammar_hit && local_valid && d.local.intentions == scene.intentions)
+        {
+            Arc::clone(&old.local)
+        } else {
+            Arc::new(collect_local(
+                document,
+                config,
+                scene,
+                &intermediate,
+                &self.lexicon,
+            )?)
+        };
+        Ok(intermediate)
+    }
+}
+fn lexicon(config: &Configuration) -> WordMatcher {
+    let terms = config
+        .lexicon
+        .iter()
+        .map(|s| s.to_ascii_lowercase())
+        .collect::<BTreeSet<_>>();
+    WordMatcher::new(&terms.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+fn grammar_selected(config: &Configuration) -> bool {
+    [
+        "NL-GRAMMAR-REPETITION",
+        "NL-GRAMMAR-SPELLING",
+        "NL-GRAMMAR-WHITESPACE",
+    ]
+    .iter()
+    .any(|r| {
+        config.selected(r)
+            && match *r {
+                "NL-GRAMMAR-REPETITION" => Severity::Warning,
+                "NL-GRAMMAR-SPELLING" => Severity::Suggestion,
+                _ => Severity::Info,
+            } >= config.minimum_severity
+    })
+}
+
+#[derive(Debug, Default)]
+struct Local {
+    narrative_selected: bool,
+    intentions: Vec<Intention>,
+    nonempty: bool,
+    diagnostics: Vec<Diagnostic>,
+    findings: Vec<Finding>,
+}
+
+impl Intermediate {
+    pub(super) fn local_findings(&self) -> &[Finding] {
+        &self.local.findings
+    }
+    pub(super) fn local_diagnostics(&self) -> &[Diagnostic] {
+        &self.local.diagnostics
+    }
+    pub(super) fn graph(&self) -> Option<&narrative_graph::DocumentAnalysis> {
+        self.graph.as_deref()
+    }
+    pub(super) fn metrics(&self) -> &SceneMetrics {
+        &self.metrics
+    }
+}
+
+fn collect_local(
+    document: &str,
+    config: &Configuration,
+    scene: &Scene,
+    d: &Intermediate,
+    lexicon: &WordMatcher,
+) -> Result<Local> {
+    let mut local = Local {
+        narrative_selected: config.selected(reasoning::RULE),
+        intentions: scene.intentions.clone(),
+        nonempty: !scene.text.trim().is_empty(),
+        ..Local::default()
+    };
+    if grammar_selected(config) {
+        if d.grammar.limited {
+            local.diagnostics.push(Diagnostic {
+                code: "grammar_candidate_limit".into(),
+                message: format!(
+                    "Scene grammar candidates exceed {}.",
+                    config.limits.scene_candidates
+                ),
+                scene_ids: vec![scene.id.clone()],
+            });
+        }
+        if !d.grammar.findings.is_empty() {
+            let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
+            for g in &d.grammar.findings {
+                local.findings.push(finding::adapt_grammar_indexed(
+                    document, &scene.id, &offsets, g,
+                )?);
+            }
+        }
+    }
+    if d.metrics.word_count >= config.min_scene_words() {
+        if config.selected("NL-READABILITY-COMPLEX")
+            && d.metrics.grade > config.max_grade()
+            && !scene.intentions.contains(&Intention::ComplexProse)
+        {
+            local.findings.push(finding(
+                document,
+                "NL-READABILITY-COMPLEX",
+                "readability",
+                Severity::Suggestion,
+                format!(
+                    "Scene grade {:.1} exceeds the configured maximum {:.1}.",
+                    d.metrics.grade,
+                    config.max_grade()
+                ),
+                "Review sentence length and vocabulary against the intended audience.",
+                0.8,
+                Scope::Scene {
+                    scene_id: scene.id.clone(),
+                },
+                sample_evidence(document, scene, d),
+            ));
+        }
+        if config.selected("NL-PACING-LONG")
+            && d.metrics.sentence_words > config.max_sentence_words()
+            && !scene.intentions.contains(&Intention::LongSentences)
+        {
+            local.findings.push(finding(
+                document,
+                "NL-PACING-LONG",
+                "pacing",
+                Severity::Suggestion,
+                format!(
+                    "Scene averages {:.1} words per sentence, above {:.1}.",
+                    d.metrics.sentence_words,
+                    config.max_sentence_words()
+                ),
+                "Review sentence boundaries and the intended pace.",
+                0.8,
+                Scope::Scene {
+                    scene_id: scene.id.clone(),
+                },
+                sample_evidence(document, scene, d),
+            ));
+        }
+    }
+    if config.selected("NL-PROSE-LEXICON") && !config.lexicon.is_empty() {
+        for (index, word) in lexicon.find_iter(&scene.text).enumerate() {
+            if index == config.limits.scene_candidates {
+                local.diagnostics.push(Diagnostic {
+                    code: "lexicon_candidate_limit".into(),
+                    message: format!(
+                        "Scene editorial-term candidates exceed {}.",
+                        config.limits.scene_candidates
+                    ),
+                    scene_ids: vec![scene.id.clone()],
+                });
+                break;
+            }
+            local.findings.push(finding(
+                document,
+                "NL-PROSE-LEXICON",
+                "prose",
+                Severity::Suggestion,
+                "Author-configured editorial term.".into(),
+                "Review this term against your lexicon.",
+                0.8,
+                Scope::Passage {
+                    scene_id: scene.id.clone(),
+                },
+                vec![Evidence::new(
+                    document,
+                    &scene.id,
+                    &scene.text,
+                    word.start,
+                    word.end,
+                    EvidenceRole::Primary,
+                )?],
+            ));
+        }
+    }
+    Ok(local)
 }
 
 fn finding(
@@ -388,7 +815,7 @@ fn finding(
         fingerprint: String::new(),
     }
 }
-fn sample_evidence(m: &Manuscript, scene: &Scene, d: &Intermediate) -> Vec<Evidence> {
+fn sample_evidence(document: &str, scene: &Scene, d: &Intermediate) -> Vec<Evidence> {
     d.sentences
         .iter()
         .max_by_key(|(start, end)| end - start)
@@ -398,7 +825,7 @@ fn sample_evidence(m: &Manuscript, scene: &Scene, d: &Intermediate) -> Vec<Evide
                 .nth(512)
                 .map_or(end, |(offset, _)| start + offset);
             Evidence::new(
-                &m.document_id,
+                document,
                 &scene.id,
                 &scene.text,
                 start,
@@ -410,146 +837,34 @@ fn sample_evidence(m: &Manuscript, scene: &Scene, d: &Intermediate) -> Vec<Evide
         .into_iter()
         .collect()
 }
-fn build_report(
+pub(super) fn build_report(
     m: &Manuscript,
-    data: &[Intermediate],
+    data: &[semantic::SceneData<'_>],
+    annotations: &reasoning::Annotations,
+    reading_cache: &mut reasoning::ReasoningCache,
     backend: &dyn InferenceBackend,
+    deep: bool,
+    cancelled: &dyn Fn() -> bool,
+    continuity_cache: &mut continuity::Checkpoints,
+    model_cache: &mut semantic::ModelCache,
+    evidence_index: &mut semantic::EvidenceIndex,
 ) -> Result<Report> {
     let config = &m.configuration;
     let mut collector = super::collector::Collector::new(m);
     let mut diagnostics = Vec::new();
     let mut coverage = Vec::new();
-    let terms = config
-        .lexicon
-        .iter()
-        .map(|s| s.to_ascii_lowercase())
-        .collect::<BTreeSet<_>>();
-    let lexicon = WordMatcher::new(&terms.iter().map(String::as_str).collect::<Vec<_>>());
-    let grammar_selected = [
-        "NL-GRAMMAR-REPETITION",
-        "NL-GRAMMAR-SPELLING",
-        "NL-GRAMMAR-WHITESPACE",
-    ]
-    .iter()
-    .any(|r| {
-        config.selected(r)
-            && match *r {
-                "NL-GRAMMAR-REPETITION" => Severity::Warning,
-                "NL-GRAMMAR-SPELLING" => Severity::Suggestion,
-                _ => Severity::Info,
-            } >= config.minimum_severity
-    });
-    let nonempty = m
-        .scenes
-        .iter()
-        .filter(|s| !s.text.trim().is_empty())
-        .count();
+    let grammar_selected = grammar_selected(config);
+    let mut nonempty = 0;
     let mut sufficient = 0;
-    for (scene, d) in m.scenes.iter().zip(data) {
-        if grammar_selected {
-            if d.grammar.limited {
-                diagnostics.push(Diagnostic {
-                    code: "grammar_candidate_limit".into(),
-                    message: format!(
-                        "Scene grammar candidates exceed {}.",
-                        config.limits.scene_candidates
-                    ),
-                    scene_ids: vec![scene.id.clone()],
-                });
-            }
-            if !d.grammar.findings.is_empty() {
-                let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
-                for g in &d.grammar.findings {
-                    collector.emit(finding::adapt_grammar_indexed(
-                        &m.document_id,
-                        &scene.id,
-                        &offsets,
-                        g,
-                    )?);
-                }
-            }
+    for &(d, _) in data {
+        if cancelled() {
+            return Err(interrupted());
         }
-        if d.metrics.word_count >= config.min_scene_words() {
-            sufficient += 1;
-            if config.selected("NL-READABILITY-COMPLEX")
-                && d.metrics.grade > config.max_grade()
-                && !scene.intentions.contains(&Intention::ComplexProse)
-            {
-                collector.emit(finding(
-                    &m.document_id,
-                    "NL-READABILITY-COMPLEX",
-                    "readability",
-                    Severity::Suggestion,
-                    format!(
-                        "Scene grade {:.1} exceeds the configured maximum {:.1}.",
-                        d.metrics.grade,
-                        config.max_grade()
-                    ),
-                    "Review sentence length and vocabulary against the intended audience.",
-                    0.8,
-                    Scope::Scene {
-                        scene_id: scene.id.clone(),
-                    },
-                    sample_evidence(m, scene, d),
-                ));
-            }
-            if config.selected("NL-PACING-LONG")
-                && d.metrics.sentence_words > config.max_sentence_words()
-                && !scene.intentions.contains(&Intention::LongSentences)
-            {
-                collector.emit(finding(
-                    &m.document_id,
-                    "NL-PACING-LONG",
-                    "pacing",
-                    Severity::Suggestion,
-                    format!(
-                        "Scene averages {:.1} words per sentence, above {:.1}.",
-                        d.metrics.sentence_words,
-                        config.max_sentence_words()
-                    ),
-                    "Review sentence boundaries and the intended pace.",
-                    0.8,
-                    Scope::Scene {
-                        scene_id: scene.id.clone(),
-                    },
-                    sample_evidence(m, scene, d),
-                ));
-            }
-        }
-        if config.selected("NL-PROSE-LEXICON") && !config.lexicon.is_empty() {
-            for (index, word) in lexicon.find_iter(&scene.text).enumerate() {
-                if index == config.limits.scene_candidates {
-                    diagnostics.push(Diagnostic {
-                        code: "lexicon_candidate_limit".into(),
-                        message: format!(
-                            "Scene editorial-term candidates exceed {}.",
-                            config.limits.scene_candidates
-                        ),
-                        scene_ids: vec![scene.id.clone()],
-                    });
-                    break;
-                }
-                collector.emit(finding(
-                    &m.document_id,
-                    "NL-PROSE-LEXICON",
-                    "prose",
-                    Severity::Suggestion,
-                    "Author-configured editorial term.".into(),
-                    "Review this term against your lexicon.",
-                    0.8,
-                    Scope::Passage {
-                        scene_id: scene.id.clone(),
-                    },
-                    vec![Evidence::new(
-                        &m.document_id,
-                        &scene.id,
-                        &scene.text,
-                        word.start,
-                        word.end,
-                        EvidenceRole::Primary,
-                    )?],
-                ));
-            }
+        nonempty += usize::from(d.local.nonempty);
+        sufficient += usize::from(d.metrics.word_count >= config.min_scene_words());
+        diagnostics.extend(d.local.diagnostics.iter().cloned());
+        for f in &d.local.findings {
+            collector.emit(f.clone());
         }
     }
     for (analyzer, selected, analyzed) in [
@@ -592,7 +907,7 @@ fn build_report(
     if structure_selected && structure_available && !nonlinear {
         let report = crate::structure::structure::validate_structure(
             &config.structure_template,
-            data.iter().map(|d| d.metrics.tension).collect(),
+            data.iter().map(|(d, _)| d.metrics.tension).collect(),
             m.scenes.iter().map(|s| s.purpose.clone()).collect(),
         )?;
         for beat in report.missing_beats {
@@ -648,11 +963,11 @@ fn build_report(
     ]
     .iter()
     .any(|r| config.selected(r));
-    let events = data
+    let events = data.iter().map(|(d, _)| &d.world).collect::<Vec<_>>();
+    let limits = data
         .iter()
-        .map(|d| d.world.events.as_slice())
+        .map(|(d, _)| d.world.limited)
         .collect::<Vec<_>>();
-    let limits = data.iter().map(|d| d.world.limited).collect::<Vec<_>>();
     for (scene, limited) in m.scenes.iter().zip(&limits) {
         if *limited {
             diagnostics.push(Diagnostic {
@@ -669,125 +984,167 @@ fn build_report(
         m,
         &events,
         &limits,
+        &data
+            .iter()
+            .map(|(d, _)| d.local.nonempty)
+            .collect::<Vec<_>>(),
+        data,
         &mut |f| collector.emit(f),
         &mut diagnostics,
-    );
+        cancelled,
+        continuity_cache,
+    )?;
     if !physical {
         world_coverage.status = Status::Unavailable;
         world_coverage.analyzed_units = 0;
         world_coverage.diagnostics.push("rules_not_selected".into());
     }
     coverage.push(world_coverage);
-    let model_identities =
-        analyze_nli(m, data, backend, &mut |f| collector.emit(f), &mut coverage)?;
-    let (findings, suppressed, summary) = collector.finish();
+    let (reading, narrative_coverage) =
+        reasoning::analyze(m, data, annotations, reading_cache, cancelled, &mut |f| {
+            collector.emit(f)
+        })?;
+    coverage.push(narrative_coverage);
+    let model_identities = analyze_nli(
+        m,
+        &|index| data[index],
+        &chronology,
+        backend,
+        model_cache,
+        evidence_index,
+        deep,
+        cancelled,
+        &mut |f| collector.emit(f),
+        &mut coverage,
+    )?;
+    finish_report(
+        Report {
+            schema_version: "2".into(),
+            configuration: Some(config.clone()),
+            model_identities,
+            document_id: m.document_id.clone(),
+            scene_ids: m.scenes.iter().map(|s| s.id.clone()).collect(),
+            summary: ReportSummary::default(),
+            findings: Vec::new(),
+            suppressed: Vec::new(),
+            metrics: data.iter().map(|(d, _)| d.metrics.clone()).collect(),
+            coverage,
+            diagnostics,
+            chronology,
+            narrative: config.selected(reasoning::RULE).then_some(reading),
+        },
+        collector,
+    )
+}
+
+fn finish_report(mut report: Report, collector: super::collector::Collector<'_>) -> Result<Report> {
+    (report.findings, report.suppressed, report.summary) = collector.finish();
+    let summary = &report.summary;
     if summary.omitted_findings > 0 || summary.omitted_suppressed > 0 {
-        diagnostics.push(Diagnostic{code:"finding_limit".into(),message:format!("{} active and {} suppressed findings omitted; total severity counts remain available.",summary.omitted_findings,summary.omitted_suppressed),scene_ids:Vec::new()});
+        report.diagnostics.push(Diagnostic {
+            code: "finding_limit".into(),
+            message: format!("{} active and {} suppressed findings omitted; total severity counts remain available.",
+                summary.omitted_findings, summary.omitted_suppressed),
+            scene_ids: Vec::new(),
+        });
     }
-    for c in &mut coverage {
-        let partial = diagnostics.iter().any(|d| match d.code.as_str() {
+    for coverage in &mut report.coverage {
+        let partial = report.diagnostics.iter().any(|d| match d.code.as_str() {
             "finding_limit" => true,
-            "grammar_candidate_limit" => c.analyzer == "grammar",
-            "lexicon_candidate_limit" => c.analyzer == "prose",
+            "grammar_candidate_limit" => coverage.analyzer == "grammar",
+            "lexicon_candidate_limit" => coverage.analyzer == "prose",
             "world_candidate_limit" | "chronology_ambiguous" | "ambiguous_constraint" => {
-                c.analyzer == "continuity"
+                coverage.analyzer == "continuity"
             }
             _ => false,
         });
-        if partial && c.status == Status::Complete {
-            c.status = Status::HeuristicFallback;
+        if partial && coverage.status == Status::Complete {
+            coverage.status = Status::HeuristicFallback;
         }
     }
-    let report = Report {
-        schema_version: "2".into(),
-        configuration: Some(config.clone()),
-        model_identities,
-        document_id: m.document_id.clone(),
-        scene_ids: m.scenes.iter().map(|s| s.id.clone()).collect(),
-        summary,
-        findings,
-        suppressed,
-        metrics: data.iter().map(|d| d.metrics.clone()).collect(),
-        coverage,
-        diagnostics,
-        chronology,
-    };
     report.validate()?;
     Ok(report)
 }
 
-fn analyze_nli(
-    m: &Manuscript,
-    data: &[Intermediate],
+pub(super) fn deepen_report<'a>(
+    manuscript: &Manuscript,
+    data: &dyn Fn(usize) -> semantic::SceneData<'a>,
+    baseline: &Report,
     backend: &dyn InferenceBackend,
+    cancelled: &dyn Fn() -> bool,
+    model: &mut semantic::ModelCache,
+    evidence: &mut semantic::EvidenceIndex,
+) -> Result<Report> {
+    let seed = || {
+        let mut report = baseline.clone();
+        let mut collector = super::collector::Collector::new(manuscript);
+        collector.seed(&mut report);
+        report.diagnostics.retain(|d| d.code != "finding_limit");
+        (report, collector)
+    };
+    let mut coverage = baseline
+        .coverage
+        .iter()
+        .filter(|c| c.analyzer != "nli")
+        .cloned()
+        .collect();
+    let mut combined = None;
+    let model_identities = analyze_nli(
+        manuscript,
+        data,
+        &baseline.chronology,
+        backend,
+        model,
+        evidence,
+        true,
+        cancelled,
+        &mut |finding| combined.get_or_insert_with(seed).1.emit(finding),
+        &mut coverage,
+    )?;
+    let (mut report, collector) = combined.unwrap_or_else(seed);
+    report.coverage = coverage;
+    report.model_identities = model_identities;
+    finish_report(report, collector)
+}
+
+fn analyze_nli<'a>(
+    m: &Manuscript,
+    data: &dyn Fn(usize) -> semantic::SceneData<'a>,
+    chronology: &ChronologyReport,
+    backend: &dyn InferenceBackend,
+    cache: &mut semantic::ModelCache,
+    evidence_index: &mut semantic::EvidenceIndex,
+    deep: bool,
+    cancelled: &dyn Fn() -> bool,
     emit: &mut dyn FnMut(Finding),
     coverage: &mut Vec<Coverage>,
 ) -> Result<Vec<ModelIdentity>> {
     let config = &m.configuration;
     let disabled = config.nli == ModelPolicy::Disabled || !config.selected("NL-CONTINUITY-NLI");
-    if disabled {
+    if disabled || !deep {
         coverage.push(Coverage {
             analyzer: "nli".into(),
             status: Status::Unavailable,
             total_units: 0,
             analyzed_units: 0,
             unit: "candidate_pairs".into(),
-            diagnostics: vec!["model_analysis_disabled_or_rule_not_selected".into()],
+            diagnostics: vec![
+                if disabled {
+                    "model_analysis_disabled_or_rule_not_selected"
+                } else {
+                    "deep_analysis_pending"
+                }
+                .into(),
+            ],
         });
         return Ok(Vec::new());
     }
     let mut model_identities = Vec::new();
     let limits = &config.limits;
-    let mut oversized = 0usize;
-    let mut pairs = Vec::new();
-    let mut total_pairs = 0usize;
-    // A bounded adjacent-scene candidate window. Model findings are deliberately
-    // unavailable under chronology: semantic pairs have no reliable lane state.
-    if !config.chronology {
-        for i in 1..data.len() {
-            for previous in i.saturating_sub(limits.nli_window_scenes)..i {
-                if !m.scenes[previous]
-                    .intentions
-                    .contains(&Intention::Supernatural)
-                    && !m.scenes[i].intentions.contains(&Intention::Supernatural)
-                {
-                    total_pairs = total_pairs.saturating_add(
-                        data[previous]
-                            .sentences
-                            .len()
-                            .saturating_mul(data[i].sentences.len()),
-                    );
-                }
-                for &(a, b) in data[previous]
-                    .sentences
-                    .iter()
-                    .take(limits.nli_sentences_per_scene)
-                {
-                    for &(c, d) in data[i]
-                        .sentences
-                        .iter()
-                        .take(limits.nli_sentences_per_scene)
-                    {
-                        if pairs.len() == limits.nli_pairs {
-                            break;
-                        }
-                        if !m.scenes[previous]
-                            .intentions
-                            .contains(&Intention::Supernatural)
-                            && !m.scenes[i].intentions.contains(&Intention::Supernatural)
-                        {
-                            if b - a > limits.model_input_bytes || d - c > limits.model_input_bytes
-                            {
-                                oversized += 1;
-                                continue;
-                            }
-                            pairs.push((previous, a, b, i, c, d));
-                        }
-                    }
-                }
-            }
-        }
-    }
+    let selected = evidence_index.select(m, data, chronology, cancelled)?;
+    let total_pairs = selected.pairs.len() + selected.skipped;
+    let mut pairs = selected.pairs.iter().copied().collect::<Vec<_>>();
+    pairs.sort_unstable_by_key(|&(prior, current)| (current, prior));
     let mut cov = Coverage {
         analyzer: "nli".into(),
         status: Status::Unavailable,
@@ -796,30 +1153,21 @@ fn analyze_nli(
         unit: "candidate_pairs".into(),
         diagnostics: Vec::new(),
     };
-    if disabled {
-        cov.diagnostics
-            .push("model_analysis_disabled_or_rule_not_selected".into());
-    } else if pairs.is_empty() {
+    if pairs.is_empty() {
         cov.status = Status::InsufficientInput;
-        cov.diagnostics.push(
-            if config.chronology {
-                "nli_not_supported_with_chronology"
-            } else {
-                "no_adjacent_sentence_pairs"
-            }
-            .into(),
-        );
+        cov.diagnostics
+            .push("no_compatible_contradiction_candidates".into());
     } else {
-        let input = pairs
-            .iter()
-            .map(|(i, a, b, j, c, d)| (&m.scenes[*i].text[*a..*b], &m.scenes[*j].text[*c..*d]))
-            .collect::<Vec<_>>();
-        match nli_with_identity(backend, &input) {
+        let result = cache.infer(backend, m, data, &pairs, cancelled);
+        if cancelled() {
+            return Err(interrupted());
+        }
+        match result {
             Ok((output, identity)) => {
                 model_identities.push(identity);
                 cov.status = Status::Complete;
                 cov.analyzed_units = output.len();
-                for ((i, a, b, j, c, d), probs) in pairs.iter().zip(output) {
+                for (((i, a, b), (j, c, d)), probs) in pairs.iter().zip(output) {
                     if probs[0] >= config.thresholds.nli_contradiction.unwrap_or(0.8)
                         && probs[0] > probs[1]
                         && probs[0] > probs[2]
@@ -869,7 +1217,7 @@ fn analyze_nli(
                 if pairs.len() < total_pairs {
                     cov.status = Status::HeuristicFallback;
                     cov.diagnostics.push(format!(
-                        "candidate_limit; max_pairs={}, sentences_per_scene={}, window_scenes={}",
+                        "candidate_limit; max_pairs={}, candidates_per_scene={}, model_input_bytes={}",
                         limits.nli_pairs, limits.nli_sentences_per_scene, limits.nli_window_scenes
                     ));
                 }
@@ -882,13 +1230,6 @@ fn analyze_nli(
                 cov.diagnostics.push(error.code);
             }
         }
-    }
-    if oversized > 0 {
-        cov.diagnostics
-            .push(format!("model_input_too_long; {oversized} pairs skipped"));
-    }
-    if config.chronology {
-        cov.status = Status::Unavailable;
     }
     if config.nli == ModelPolicy::Required && cov.status != Status::Complete {
         return Err(Error::AnalysisFailed(format!(
@@ -909,21 +1250,4 @@ fn analyze_nli(
     }
     coverage.push(cov);
     Ok(model_identities)
-}
-
-fn nli_with_identity(
-    backend: &dyn InferenceBackend,
-    pairs: &[(&str, &str)],
-) -> std::result::Result<(Vec<Vec<f64>>, ModelIdentity), ModelFailure> {
-    let generation = onnx::model_generation();
-    let output = pairs
-        .chunks(256)
-        .map(|chunk| checked::nli(backend, chunk))
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let identity = backend.model_identity(ModelKind::Nli)?;
-    identity.validate(ModelKind::Nli)?;
-    if onnx::model_generation() != generation {
-        return Err(ModelFailure::execution("model_changed_during_inference"));
-    }
-    Ok((output.into_iter().flatten().collect(), identity))
 }

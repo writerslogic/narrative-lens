@@ -112,7 +112,7 @@ const samples = {
 };
 assert.ok(samples.TrackWorldStateResult.snapshots.some(s => s.facts.some(f => 'characterAt' in f)));
 assert.equal(samples.ValidateStructureResult.healthPct, 100);
-const schemas=JSON.parse(readFileSync(new URL('../docs/standalone.schema.json',import.meta.url),'utf8'));
+const schemas=JSON.parse(readFileSync(new URL('../contracts/standalone.schema.json',import.meta.url),'utf8'));
 assert.deepEqual(Object.keys(schemas).filter(name=>!(name in samples)),[],'Each generated public contract needs an actual populated runtime/input sample');
 const result = spawnSync('uv', ['run', '--locked', 'scripts/validate_sarif.py', '--standalone-contracts'], {
   cwd: new URL('..', import.meta.url), encoding: 'utf8', input: JSON.stringify(samples),

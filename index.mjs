@@ -12,6 +12,7 @@ export const {
   analyzeManuscriptAsync,
   compareManuscriptReports,
   ManuscriptContext,
+  ManuscriptSession,
   aggregatePacing,
   analyzeCausality,
   analyzeCharacterVoices,

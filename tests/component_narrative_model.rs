@@ -1,7 +1,7 @@
 //! End-to-end check of the narrative multi-task model on a locally exported
 //! artifact. Model weights are never in the repository, so the test only runs
 //! when `NARRATIVE_LENS_NARRATIVE_MODEL` names a directory written by
-//! `scripts/multitask_train.py export` (`manifest.json`, `model.onnx`,
+//! a caller-provided export (`manifest.json`, `model.onnx`,
 //! `tokenizer.adapted.json`).
 #![cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
 
@@ -96,8 +96,7 @@ fn local_narrative_model_drives_mentions_coreference_and_speakers() {
         );
     }
     // Which antecedent or speaker the model picks on a toy passage changes
-    // between exports (scripts/narrative_model_reference.py prints the
-    // onnxruntime decode of this passage for comparison); the contract checked
+    // between exports (independent decoding may vary between exports); the contract checked
     // here is that every decision is well-formed and traceable to the model.
     for (index, mention) in analysis.mentions.iter().enumerate() {
         assert!(mention.cluster < analysis.cluster_names.len());

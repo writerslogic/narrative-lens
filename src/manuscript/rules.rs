@@ -12,6 +12,7 @@ pub enum RuleMethod {
     AuthorLexicon,
     TemplateHeuristic,
     ExplicitStateMachine,
+    EvidenceDependency,
     ModelProbability,
     AdapterOnly,
 }
@@ -113,6 +114,10 @@ registry! {
         "Explicit supported-object locations disagree without an observed transfer.",
         "continuity", Warning, ExplicitStateMachine,
         "Absence of an observed transfer does not establish that no transfer occurred."),
+    NarrativeDependency => ("NL-NARRATIVE-DEPENDENCY", "Narrative evidence dependency",
+        "An explicit causal or epistemic requirement lacks earlier supporting evidence in its story frame.",
+        "narrative", Warning, EvidenceDependency,
+        "A gap concerns the supplied evidence. An implied or off-page event can explain the action."),
     ContinuityNli => ("NL-CONTINUITY-NLI", "Model contradiction",
         "Optional local NLI model flags a sentence pair; score is an uncalibrated model probability.",
         "nli", Warning, ModelProbability,

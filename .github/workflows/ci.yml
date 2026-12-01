@@ -121,12 +121,11 @@ jobs:
 
       - name: Verify generated manuscript contracts
         run: |
-          cargo run --locked --features bindings --example export_contracts -- --check
-          cargo run --locked --features bindings --example export_standalone_contracts -- --check
+          cargo run --locked --features bindings --bin export-contracts -- --check
+          cargo run --locked --features bindings --bin export-standalone-contracts -- --check
 
       - name: Executable Rust examples
         run: |
-          cargo run --example analyze_passage
           cargo run --example manuscript
 
       - name: Use Node.js

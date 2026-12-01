@@ -77,12 +77,17 @@ impl Report {
                 return Err(invalid("chronology refers to an unknown or repeated scene"));
             }
         }
+        let positions: BTreeMap<_, _> = self
+            .scene_ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id, i))
+            .collect();
         let mut previous = None;
         for reader in &self.chronology.reader_knowledge {
-            let position = self
-                .scene_ids
-                .iter()
-                .position(|id| id == &reader.after_scene_id)
+            let position = positions
+                .get(&reader.after_scene_id)
+                .copied()
                 .ok_or_else(|| invalid("reader knowledge refers to an unknown scene"))?;
             if previous.is_some_and(|p| p >= position)
                 || reader
@@ -103,6 +108,9 @@ impl Report {
             .any(|d| d.scene_ids.iter().any(|id| !ids.contains(id)))
         {
             return Err(invalid("diagnostic refers to an unknown scene"));
+        }
+        if let Some(reading) = &self.narrative {
+            reading.validate(&self.document_id, &ids, &positions)?;
         }
         let mut fingerprints = BTreeSet::new();
         for f in self
@@ -240,6 +248,12 @@ impl Report {
                     .iter()
                     .flat_map(|r| &r.introduced),
             )
+            .chain(self.narrative.iter().flat_map(|r| {
+                r.observations
+                    .iter()
+                    .map(|o| &o.source)
+                    .chain(r.inferences.iter().filter_map(|i| i.connective.as_ref()))
+            }))
         {
             let text = scenes[e.scene_id.as_str()];
             if !indices.contains_key(e.scene_id.as_str()) {
@@ -268,7 +282,11 @@ impl Report {
     }
 }
 
-fn validate_evidence(e: &Evidence, document: &str, ids: &BTreeSet<&String>) -> Result<()> {
+pub(super) fn validate_evidence(
+    e: &Evidence,
+    document: &str,
+    ids: &BTreeSet<&String>,
+) -> Result<()> {
     if e.document_id != document || !ids.contains(&e.scene_id) {
         return Err(invalid(
             "evidence refers to a foreign document or unknown scene",

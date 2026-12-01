@@ -30,6 +30,8 @@ mod craft;
 #[allow(dead_code)]
 mod manuscript;
 #[allow(dead_code)]
+mod session;
+#[allow(dead_code)]
 mod structure_bindings;
 #[allow(dead_code)]
 mod substrate;

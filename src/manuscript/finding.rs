@@ -48,25 +48,40 @@ impl TextRange {
         })
     }
     pub fn from_utf16(text: &str, start: u32, end: u32) -> Result<Self> {
-        let byte = |target: u32| {
-            let mut units = 0;
-            for (offset, ch) in text.char_indices() {
-                if units == target {
-                    return Some(offset);
-                }
-                units += ch.len_utf16() as u32;
+        if start > end {
+            return Err(Error::InvalidInput("UTF-16 start exceeds end".into()));
+        }
+        let mut units = 0;
+        let mut byte_start = None;
+        for (offset, len) in text
+            .char_indices()
+            .map(|(i, ch)| (i, ch.len_utf16() as u32))
+            .chain(std::iter::once((text.len(), 0)))
+        {
+            if units == start {
+                byte_start = Some(offset);
             }
-            (units == target).then_some(text.len())
-        };
-        Self::new(
-            text,
-            byte(start).ok_or_else(|| {
-                Error::InvalidInput("UTF-16 start splits a surrogate pair or exceeds text".into())
-            })?,
-            byte(end).ok_or_else(|| {
-                Error::InvalidInput("UTF-16 end splits a surrogate pair or exceeds text".into())
-            })?,
-        )
+            if units == end {
+                if let Some(byte_start) = byte_start {
+                    return Ok(Self {
+                        byte_start,
+                        byte_end: offset,
+                        utf16_start: start,
+                        utf16_end: end,
+                    });
+                }
+                break;
+            }
+            if units > end {
+                break;
+            }
+            units = units
+                .checked_add(len)
+                .ok_or_else(|| Error::InvalidInput("text exceeds UTF-16 offset limit".into()))?;
+        }
+        Err(Error::InvalidInput(
+            "UTF-16 range splits a surrogate pair or exceeds text".into(),
+        ))
     }
 }
 
@@ -299,4 +314,36 @@ pub(crate) fn context(text: &str, start: usize, end: usize) -> EvidenceContext {
         }
     }
     EvidenceContext { before, after }
+}
+
+pub(super) fn evidence_heap_bytes(e: &Evidence) -> usize {
+    e.document_id.capacity()
+        + e.scene_id.capacity()
+        + e.quote.capacity()
+        + e.context
+            .as_ref()
+            .map_or(0, |c| c.before.capacity() + c.after.capacity())
+}
+
+pub(super) fn finding_heap_bytes(f: &Finding) -> usize {
+    f.document_id.capacity()
+        + f.rule_id.capacity()
+        + f.analyzer.capacity()
+        + f.message.capacity()
+        + f.suggestion.capacity()
+        + f.fingerprint.capacity()
+        + f.confidence.method.capacity()
+        + f.confidence
+            .calibration_id
+            .as_ref()
+            .map_or(0, String::capacity)
+        + match &f.scope {
+            Scope::Passage { scene_id } | Scope::Scene { scene_id } => scene_id.capacity(),
+            Scope::Manuscript { scene_ids } => {
+                scene_ids.capacity() * size_of::<String>()
+                    + scene_ids.iter().map(String::capacity).sum::<usize>()
+            }
+        }
+        + f.evidence.capacity() * size_of::<Evidence>()
+        + f.evidence.iter().map(evidence_heap_bytes).sum::<usize>()
 }

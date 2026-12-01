@@ -1,0 +1,933 @@
+//! Evidence-linked interpretations. Observation indices address the same report's source table.
+mod cache;
+mod inference;
+pub(super) use cache::ReasoningCache;
+mod revision;
+pub(super) use revision::compare;
+pub use revision::{InferenceChange, InferenceImpact};
+
+use super::{Evidence, EvidenceRole, Manuscript, Scene, TextRange, config::validate_id, finding};
+use crate::{
+    Error, Result, manuscript::author_source::AuthorSource, substrate::offsets::OffsetIndex,
+};
+use narrative_graph::{DocumentAnalysis, EventKind, KnowledgeKind, Polarity, RelationshipState};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
+
+pub(super) type Annotations = BTreeMap<String, Vec<Arc<NarrativeObservation>>>;
+pub(super) const MAX_OBSERVATIONS: usize = 32_768;
+const MAX_QUOTE: usize = 8192;
+const MAX_PREMISES: usize = 8;
+pub(super) const RULE: &str = "NL-NARRATIVE-DEPENDENCY";
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NarrativeRole {
+    Truth,
+    Assertion,
+    Knowledge,
+    Belief,
+    Forget,
+    Intention,
+    Tell,
+    Conceal,
+    Decision,
+    Event,
+    Relationship,
+    Setup,
+    Question,
+    Signal,
+    Trigger,
+    Payoff,
+    Reversal,
+    Misdirection,
+    Abandonment,
+    Theme,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NarrativeFact {
+    pub role: NarrativeRole,
+    pub thread: String,
+    #[serde(default)]
+    pub actor: Option<String>,
+    #[serde(default)]
+    pub counterpart: Option<String>,
+    #[serde(default = "affirmative")]
+    pub value: bool,
+}
+fn affirmative() -> bool {
+    true
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DependencyKind {
+    ExplicitCause,
+    Prerequisite,
+    Enables,
+    Motivation,
+    Interpretation,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NarrativePremise {
+    pub relation: DependencyKind,
+    pub fact: NarrativeFact,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StoryInterval {
+    pub lane: String,
+    pub earliest: String,
+    pub latest: String,
+    #[serde(default)]
+    pub valid_through: Option<String>,
+    #[serde(default)]
+    pub perspective: Option<String>,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NarrativeAnnotation {
+    pub id: String,
+    #[serde(default)]
+    pub reader_visible: Option<bool>,
+    pub source: AuthorSource,
+    pub fact: NarrativeFact,
+    #[serde(default)]
+    pub interval: Option<StoryInterval>,
+    #[serde(default)]
+    pub premises: Vec<NarrativePremise>,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ObservationOrigin {
+    NarrativeGraph,
+    Author,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrativeObservation {
+    pub id: String,
+    pub origin: ObservationOrigin,
+    #[serde(default)]
+    pub trigger: Option<TextRange>,
+    pub reader_visible: bool,
+    pub source: Evidence,
+    pub fact: NarrativeFact,
+    pub interval: Option<StoryInterval>,
+    pub premises: Vec<NarrativePremise>,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InferenceKind {
+    Dependency,
+    TextualCause,
+    TemporalSequence,
+    Disclosure,
+    KnowledgeSource,
+    Misconception,
+    Testimony,
+    Subtext,
+    Trajectory,
+    Expectation,
+    ThematicDevelopment,
+    Anticipation,
+    Curiosity,
+    Suspense,
+    Surprise,
+    InformationAsymmetry,
+    Retrospective,
+    TemporalConstraint,
+    StateChange,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SupportStatus {
+    Established,
+    Plausible,
+    Unresolved,
+    Unsupported,
+    Contradicted,
+    Unknown,
+    Unassessed,
+    DeliberatelyOpen,
+    Abandoned,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrativeInference {
+    pub kind: InferenceKind,
+    pub anchor: u32,
+    pub premise: Option<u8>,
+    pub status: SupportStatus,
+    pub support: Vec<u32>,
+    /// Exclusive end of each required group of alternative witnesses. Trailing witnesses provide context.
+    /// An empty partition treats all witnesses as alternatives for one requirement.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub support_groups: Vec<u8>,
+    pub conflict: Vec<u32>,
+    pub explanation: String,
+    #[serde(default)]
+    pub connective: Option<Evidence>,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrativeReading {
+    pub observations: Vec<Arc<NarrativeObservation>>,
+    pub inferences: Vec<NarrativeInference>,
+    pub progression: BTreeMap<String, Vec<u32>>,
+    pub omitted_observations: usize,
+}
+
+impl StoryInterval {
+    fn validate(&self) -> Result<()> {
+        for key in [&self.lane, &self.earliest, &self.latest]
+            .into_iter()
+            .chain(&self.perspective)
+            .chain(&self.valid_through)
+        {
+            validate_id(key)?;
+        }
+        if self.latest < self.earliest
+            || self
+                .valid_through
+                .as_ref()
+                .is_some_and(|end| end < &self.latest)
+        {
+            return Err(Error::InvalidInput(
+                "reversed story interval or validity range".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl NarrativeFact {
+    fn validate(&self) -> Result<()> {
+        use NarrativeRole::*;
+        validate_id(&self.thread)?;
+        for s in self.actor.iter().chain(&self.counterpart) {
+            validate_id(s)?;
+        }
+        if matches!(
+            self.role,
+            Knowledge | Belief | Forget | Intention | Tell | Conceal | Decision | Relationship
+        ) && self.actor.is_none()
+            || self.role == Relationship && self.counterpart.is_none()
+        {
+            return Err(Error::InvalidInput(
+                "narrative observation requires a participant".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl NarrativeObservation {
+    pub(super) fn same_input(&self, next: &Self, include_context: bool) -> bool {
+        self.id == next.id
+            && self.origin == next.origin
+            && self.reader_visible == next.reader_visible
+            && self.fact == next.fact
+            && self.premises == next.premises
+            && self.interval == next.interval
+            && self.trigger == next.trigger
+            && self.source.document_id == next.source.document_id
+            && self.source.scene_id == next.source.scene_id
+            && self.source.range == next.source.range
+            && self.source.role == next.source.role
+            && self.source.quote == next.source.quote
+            && (!include_context || self.source.context == next.source.context)
+    }
+
+    pub(super) fn heap_bytes(&self) -> usize {
+        let fact_bytes = |f: &NarrativeFact| {
+            f.thread.capacity()
+                + f.actor.as_ref().map_or(0, String::capacity)
+                + f.counterpart.as_ref().map_or(0, String::capacity)
+        };
+        size_of::<Self>()
+            + self.id.capacity()
+            + finding::evidence_heap_bytes(&self.source)
+            + fact_bytes(&self.fact)
+            + self.premises.capacity() * size_of::<NarrativePremise>()
+            + self
+                .premises
+                .iter()
+                .map(|p| fact_bytes(&p.fact))
+                .sum::<usize>()
+            + self.interval.as_ref().map_or(0, |t| {
+                t.lane.capacity()
+                    + t.earliest.capacity()
+                    + t.latest.capacity()
+                    + t.valid_through.as_ref().map_or(0, String::capacity)
+                    + t.perspective.as_ref().map_or(0, String::capacity)
+            })
+            + 64
+    }
+}
+
+fn evidence(
+    document: &str,
+    scene: &Scene,
+    offsets: &OffsetIndex<'_>,
+    [start, end]: [usize; 2],
+) -> Evidence {
+    Evidence {
+        document_id: document.into(),
+        scene_id: scene.id.clone(),
+        role: EvidenceRole::Primary,
+        range: TextRange {
+            byte_start: start,
+            byte_end: end,
+            utf16_start: offsets.utf16(start).expect("validated span"),
+            utf16_end: offsets.utf16(end).expect("validated span"),
+        },
+        quote: scene.text[start..end].into(),
+        context: Some(finding::context(&scene.text, start, end)),
+    }
+}
+
+pub(super) fn annotated(
+    document: &str,
+    scene: &Scene,
+    cues: Vec<NarrativeAnnotation>,
+) -> Result<Vec<Arc<NarrativeObservation>>> {
+    if cues.len() > 4096 {
+        return Err(Error::InvalidInput(
+            "too many annotations in one scene".into(),
+        ));
+    }
+    let offsets = OffsetIndex::new(&scene.text)?;
+    let mut ids = BTreeSet::new();
+    let mut result = Vec::with_capacity(cues.len());
+    for cue in cues {
+        validate_id(&cue.id)?;
+        cue.fact.validate()?;
+        if !ids.insert(cue.id.clone()) || cue.premises.len() > MAX_PREMISES {
+            return Err(Error::InvalidInput(
+                "duplicate annotation ID or excessive premises".into(),
+            ));
+        }
+        if cue.premises.iter().collect::<BTreeSet<_>>().len() != cue.premises.len() {
+            return Err(Error::InvalidInput("duplicate narrative premise".into()));
+        }
+        for p in &cue.premises {
+            p.fact.validate()?;
+        }
+        if let Some(t) = &cue.interval {
+            t.validate()?;
+        }
+        let source = cue.source;
+        let span = offsets
+            .byte(source.utf16_start)
+            .zip(offsets.byte(source.utf16_end))
+            .filter(|&(a, b)| {
+                a < b
+                    && source.scene_id == scene.id
+                    && source.quote.len() <= MAX_QUOTE
+                    && !source.quote.trim().is_empty()
+                    && scene.text.get(a..b) == Some(&source.quote)
+            })
+            .ok_or_else(|| {
+                Error::InvalidInput("annotation does not match the original scene passage".into())
+            })?;
+        result.push(Arc::new(NarrativeObservation {
+            id: format!("author/{}", cue.id),
+            origin: ObservationOrigin::Author,
+            trigger: None,
+            reader_visible: cue
+                .reader_visible
+                .unwrap_or(cue.fact.role != NarrativeRole::Truth),
+            source: evidence(document, scene, &offsets, [span.0, span.1]),
+            fact: cue.fact,
+            interval: cue.interval,
+            premises: cue.premises,
+        }));
+    }
+    Ok(result)
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Projected {
+    pub observations: Vec<Arc<NarrativeObservation>>,
+    pub omitted: usize,
+    pub bytes: usize,
+}
+
+pub(super) fn project(
+    document: &str,
+    scene: &Scene,
+    graph: Option<&DocumentAnalysis>,
+    limit: usize,
+) -> Result<Projected> {
+    use NarrativeRole::*;
+    let mut out = Projected::default();
+    let Some(g) = graph else {
+        return Ok(out);
+    };
+    if g.knowledge.is_empty() && g.events.is_empty() && g.timeline.is_empty() {
+        return Ok(out);
+    }
+    let offsets = OffsetIndex::new(&scene.text)?;
+    let mut ordinals = BTreeMap::<[u8; 16], usize>::new();
+    let mut oversized = 0;
+    let mut push = |role,
+                    thread: &str,
+                    actor: Option<&str>,
+                    counterpart: Option<&str>,
+                    value,
+                    span: [usize; 2],
+                    trigger: Option<[usize; 2]>| {
+        if span[0] == span[1]
+            || span[1] - span[0] > MAX_QUOTE
+            || thread.trim().is_empty()
+            || thread.len() > 256
+            || [actor, counterpart]
+                .into_iter()
+                .flatten()
+                .any(|a| a.trim().is_empty() || a.len() > 256)
+            || out.observations.len() >= limit
+            || out.bytes >= 4 * 1024 * 1024
+        {
+            out.omitted += 1;
+            return;
+        }
+        let mut digest = Sha256::new();
+        digest.update([role as u8, u8::from(value)]);
+        for s in [
+            &scene.id,
+            thread,
+            actor.unwrap_or(""),
+            counterpart.unwrap_or(""),
+        ] {
+            digest.update((s.len() as u32).to_le_bytes());
+            digest.update(s.as_bytes());
+        }
+        let hash: [u8; 16] = digest.finalize()[..16].try_into().expect("128-bit digest");
+        let ordinal = ordinals.entry(hash).or_default();
+        let physical = actor.is_some()
+            && ((role == Event && matches!(thread, "journey" | "duel"))
+                || role == Setup && thread == "marriage");
+        let premises = if physical {
+            vec![NarrativePremise {
+                relation: DependencyKind::Prerequisite,
+                fact: NarrativeFact {
+                    role: Truth,
+                    thread: "alive".into(),
+                    actor: actor.map(str::to_owned),
+                    counterpart: None,
+                    value: true,
+                },
+            }]
+        } else {
+            Vec::new()
+        };
+        let obs = NarrativeObservation {
+            id: format!("graph/{:032x}/{}", u128::from_be_bytes(hash), *ordinal),
+            origin: ObservationOrigin::NarrativeGraph,
+            trigger: trigger.map(|[a, b]| TextRange {
+                byte_start: a,
+                byte_end: b,
+                utf16_start: offsets.utf16(a).expect("validated trigger"),
+                utf16_end: offsets.utf16(b).expect("validated trigger"),
+            }),
+            reader_visible: true,
+            fact: NarrativeFact {
+                role,
+                thread: thread.into(),
+                actor: actor.map(str::to_owned),
+                counterpart: counterpart.map(str::to_owned),
+                value,
+            },
+            source: evidence(document, scene, &offsets, span),
+            interval: None,
+            premises,
+        };
+        *ordinal += 1;
+        out.bytes += obs.heap_bytes();
+        out.observations.push(Arc::new(obs));
+    };
+    // Quoted and embedded assertions are attributed only by the upstream contract.
+    let quotation = |span: [usize; 2]| {
+        let pos = g.dialogue.lines.partition_point(|q| q.span[1] <= span[0]);
+        g.dialogue.lines.get(pos).filter(|q| q.span[0] < span[1])
+    };
+    for k in &g.knowledge {
+        if quotation(k.span).is_some() {
+            continue;
+        }
+        let content = &scene.text[k.content[0]..k.content[1]];
+        if content.len() > MAX_QUOTE {
+            oversized += 1;
+            continue;
+        }
+        let (topic, value) = proposition(content);
+        push(
+            if k.kind == KnowledgeKind::Told {
+                Tell
+            } else {
+                Knowledge
+            },
+            &topic,
+            Some(&k.actor),
+            k.recipient.as_deref(),
+            value,
+            k.span,
+            None,
+        );
+    }
+    let mut embedded: Vec<_> = g.knowledge.iter().map(|k| k.content).collect();
+    embedded.sort_unstable();
+    let mut furthest = 0;
+    for span in &mut embedded {
+        furthest = furthest.max(span[1]);
+        span[1] = furthest;
+    }
+    let in_content = |start| {
+        let i = embedded.partition_point(|s| s[0] <= start);
+        i > 0 && start < embedded[i - 1][1]
+    };
+    for e in &g.events {
+        if quotation(e.span).is_some() || in_content(e.span[0]) {
+            continue;
+        }
+        let (role, thread) = match e.kind {
+            EventKind::Proposal => (Setup, "marriage"),
+            EventKind::Duel => (Event, "duel"),
+            EventKind::Journey => (Event, "journey"),
+            EventKind::Death => (Event, "death"),
+        };
+        push(
+            role,
+            thread,
+            Some(&e.actor),
+            e.target.as_deref().or(e.location.as_deref()),
+            true,
+            e.span,
+            Some(e.trigger),
+        );
+    }
+    for f in &g.timeline {
+        let c = &f.candidate;
+        if in_content(c.span[0]) {
+            continue;
+        }
+        let utterance = quotation(c.span);
+        let value = !f.ends_state && f.polarity == Polarity::Asserted;
+        if utterance.is_some() || f.state.is_none() {
+            let (role, speaker, listener) = if let Some(line) = utterance {
+                let Some(speaker) = line.speaker.as_deref() else {
+                    continue;
+                };
+                if !line
+                    .spoken_spans
+                    .iter()
+                    .any(|s| s[0] <= c.span[0] && c.span[1] <= s[1])
+                {
+                    continue;
+                }
+                (Tell, Some(speaker), line.listener.as_deref())
+            } else {
+                (Assertion, None, None)
+            };
+            if c.subject.len() + c.relation.len() + c.object.len() + 2 > 256 {
+                oversized += 1;
+                continue;
+            }
+            let claim = format!(
+                "{} {} {}",
+                c.subject,
+                c.relation.replace('_', " "),
+                c.object
+            );
+            push(role, &claim, speaker, listener, value, c.span, None);
+        } else if let Some(state) = f.state {
+            let thread = match state {
+                RelationshipState::Engaged => "engagement",
+                RelationshipState::Married => "marriage",
+                RelationshipState::Widowed => "widowhood",
+                RelationshipState::Divorced => "divorce",
+                RelationshipState::Friends => "friendship",
+                RelationshipState::Enemies => "enmity",
+                RelationshipState::Allies => "alliance",
+            };
+            push(
+                Relationship,
+                thread,
+                Some(&c.subject),
+                Some(&c.object),
+                value,
+                c.span,
+                None,
+            );
+        }
+    }
+    out.omitted += oversized;
+    Ok(out)
+}
+
+pub(super) fn analyze(
+    m: &Manuscript,
+    local: &[super::semantic::SceneData<'_>],
+    annotations: &Annotations,
+    cache: &mut ReasoningCache,
+    cancel: &dyn Fn() -> bool,
+    emit: &mut dyn FnMut(super::Finding),
+) -> Result<(NarrativeReading, super::Coverage)> {
+    let mut reading = NarrativeReading::default();
+    let selected = m.configuration.selected(RULE);
+    let mut eligible = 0;
+    let mut assessed = 0;
+    let mut bytes = 0;
+    for (scene, (data, _)) in m.scenes.iter().zip(local) {
+        if cancel() {
+            return Err(super::context::interrupted());
+        }
+        if data.metrics().word_count > 0 {
+            eligible += 1;
+        }
+        if !selected {
+            continue;
+        }
+        let start = reading.observations.len();
+        let supplied = annotations.get(&scene.id).map_or(&[][..], Vec::as_slice);
+        let before = reading.omitted_observations;
+        reading.omitted_observations += data.projected.omitted;
+        for observation in supplied.iter().chain(&data.projected.observations) {
+            let charge = observation.heap_bytes();
+            if reading.observations.len() < MAX_OBSERVATIONS && bytes + charge <= 32 * 1024 * 1024 {
+                bytes += charge;
+                reading.observations.push(Arc::clone(observation));
+            } else {
+                reading.omitted_observations += 1;
+            }
+        }
+        reading.observations[start..].sort_by(|a, b| {
+            (a.source.range.byte_start, a.source.range.byte_end, &a.id).cmp(&(
+                b.source.range.byte_start,
+                b.source.range.byte_end,
+                &b.id,
+            ))
+        });
+        assessed += usize::from(
+            data.metrics().word_count > 0
+                && before == reading.omitted_observations
+                && reading.observations.len() > start,
+        );
+    }
+    cache.analyze(m, &mut reading, cancel, emit)?;
+    let mut coverage =
+        super::Coverage::scenes("narrative", selected, assessed, eligible, m.scenes.len());
+    if !selected {
+        coverage.diagnostics.push("rule_not_selected".into());
+    } else if reading.omitted_observations > 0 {
+        coverage.status = super::Status::HeuristicFallback;
+        coverage
+            .diagnostics
+            .push("narrative_candidate_limit".into());
+    }
+    if selected && assessed < eligible {
+        coverage
+            .diagnostics
+            .push(if reading.observations.is_empty() {
+                "no_supported_narrative_observations".into()
+            } else {
+                "narrative_scene_evidence_incomplete".into()
+            });
+    }
+    Ok((reading, coverage))
+}
+
+pub(super) fn prepare_annotations(
+    m: &Manuscript,
+    input: &[NarrativeAnnotation],
+) -> Result<Annotations> {
+    if input.len() > MAX_OBSERVATIONS {
+        return Err(Error::InvalidInput(
+            "too many manuscript annotations".into(),
+        ));
+    }
+    if input.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let mut groups = BTreeMap::<_, Vec<_>>::new();
+    let mut ids = BTreeSet::new();
+    for row in input {
+        if !ids.insert(&row.id) {
+            return Err(Error::InvalidInput(
+                "duplicate manuscript annotation ID".into(),
+            ));
+        }
+        groups.entry(&row.source.scene_id).or_default().push(row);
+    }
+    let mut prepared = BTreeMap::new();
+    let mut bytes = 0;
+    for scene in &m.scenes {
+        if let Some(group) = groups.remove(&scene.id) {
+            let rows = annotated(&m.document_id, scene, group.into_iter().cloned().collect())?;
+            bytes += rows.iter().map(|o| o.heap_bytes()).sum::<usize>();
+            if bytes > 16 * 1024 * 1024 {
+                return Err(Error::InvalidInput(
+                    "manuscript annotation limit exceeded".into(),
+                ));
+            }
+            prepared.insert(scene.id.clone(), rows);
+        }
+    }
+    if !groups.is_empty() {
+        return Err(Error::InvalidInput(
+            "annotation refers to an unknown scene".into(),
+        ));
+    }
+    Ok(prepared)
+}
+
+impl NarrativeReading {
+    pub(super) fn validate(
+        &self,
+        document: &str,
+        scenes: &BTreeSet<&String>,
+        positions: &BTreeMap<&String, usize>,
+    ) -> Result<()> {
+        let fail =
+            || Error::InvalidInput("invalid narrative evidence or inference reference".into());
+        let n = self.observations.len();
+        if n > MAX_OBSERVATIONS
+            || self.inferences.len() > n.saturating_mul(2 * MAX_PREMISES + 12)
+            || self.progression.len() > scenes.len()
+        {
+            return Err(fail());
+        }
+        let mut ids = BTreeSet::new();
+        let mut last = None;
+        for o in &self.observations {
+            if o.id.len() > 272
+                || o.id.is_empty()
+                || !ids.insert(&o.id)
+                || o.source.quote.len() > MAX_QUOTE
+                || o.source.quote.is_empty()
+                || o.premises.len() > MAX_PREMISES
+            {
+                return Err(fail());
+            }
+            super::validation::validate_evidence(&o.source, document, scenes)?;
+            if let Some(t) = &o.trigger {
+                let r = &o.source.range;
+                if t.byte_start < r.byte_start
+                    || t.byte_end > r.byte_end
+                    || t.byte_start >= t.byte_end
+                    || t.utf16_start < r.utf16_start
+                    || t.utf16_end > r.utf16_end
+                    || t.utf16_start >= t.utf16_end
+                {
+                    return Err(fail());
+                }
+                let q = &o.source.quote;
+                let a = t.byte_start - r.byte_start;
+                let b = t.byte_end - r.byte_start;
+                if q.get(..a).is_none_or(|v| {
+                    v.encode_utf16().count() != (t.utf16_start - r.utf16_start) as usize
+                }) || q.get(a..b).is_none_or(|v| {
+                    v.encode_utf16().count() != (t.utf16_end - t.utf16_start) as usize
+                }) {
+                    return Err(fail());
+                }
+            }
+            o.fact.validate()?;
+            for need in &o.premises {
+                need.fact.validate()?;
+            }
+            if let Some(t) = &o.interval {
+                t.validate()?;
+            }
+            let point = (
+                positions[&o.source.scene_id],
+                o.source.range.byte_start,
+                o.source.range.byte_end,
+            );
+            if last.is_some_and(|p| p > point) {
+                return Err(fail());
+            }
+            last = Some(point);
+        }
+        for row in &self.inferences {
+            let o = self
+                .observations
+                .get(row.anchor as usize)
+                .ok_or_else(fail)?;
+            if let Some(e) = &row.connective {
+                super::validation::validate_evidence(e, document, scenes)?;
+            }
+            if row.explanation.len() > 4096
+                || row.support.len() + row.conflict.len() > 64
+                || row.support_groups.first() == Some(&0)
+                || row.support_groups.windows(2).any(|w| w[0] >= w[1])
+                || row
+                    .support_groups
+                    .last()
+                    .is_some_and(|&end| usize::from(end) > row.support.len())
+                || row
+                    .premise
+                    .is_some_and(|p| usize::from(p) >= o.premises.len())
+                || row
+                    .support
+                    .iter()
+                    .chain(&row.conflict)
+                    .any(|&i| i as usize >= n || i == row.anchor)
+                || (row.kind == InferenceKind::Dependency && row.premise.is_none())
+            {
+                return Err(fail());
+            }
+            if row.kind.reader_signal()
+                && (!o.reader_visible
+                    || row
+                        .support
+                        .iter()
+                        .chain(&row.conflict)
+                        .any(|&i| i >= row.anchor || !self.observations[i as usize].reader_visible))
+            {
+                return Err(fail());
+            }
+        }
+        for (s, indices) in &self.progression {
+            if !scenes.contains(s)
+                || indices.len() > n
+                || !indices.windows(2).all(|w| w[0] < w[1])
+                || indices.iter().any(|&i| {
+                    self.observations
+                        .get(i as usize)
+                        .is_none_or(|o| &o.source.scene_id != s)
+                })
+            {
+                return Err(fail());
+            }
+        }
+        Ok(())
+    }
+}
+
+impl InferenceKind {
+    fn reader_signal(self) -> bool {
+        matches!(
+            self,
+            Self::Disclosure
+                | Self::Anticipation
+                | Self::Curiosity
+                | Self::Suspense
+                | Self::Surprise
+                | Self::InformationAsymmetry
+                | Self::Testimony
+                | Self::Retrospective
+        )
+    }
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReaderSignal {
+    pub kind: InferenceKind,
+    pub status: SupportStatus,
+    pub passage: Evidence,
+    pub antecedents: Vec<Evidence>,
+    pub explanation: String,
+}
+
+impl super::Report {
+    pub fn reader_through(&self, scene_id: &str) -> Result<Vec<ReaderSignal>> {
+        let end = self
+            .scene_ids
+            .iter()
+            .position(|id| id == scene_id)
+            .ok_or_else(|| Error::InvalidInput("unknown reader prefix scene".into()))?;
+        let reading = self
+            .narrative
+            .as_ref()
+            .ok_or_else(|| Error::InvalidInput("narrative analysis is unavailable".into()))?;
+        let prefix: BTreeSet<_> = self.scene_ids[..=end].iter().collect();
+        let mut signals = Vec::new();
+        for row in reading.inferences.iter().filter(|r| r.kind.reader_signal()) {
+            let anchor = reading
+                .observations
+                .get(row.anchor as usize)
+                .ok_or_else(|| Error::InvalidInput("invalid reader signal".into()))?;
+            if !prefix.contains(&anchor.source.scene_id) || !anchor.reader_visible {
+                continue;
+            }
+            let mut antecedents = Vec::new();
+            for &i in row.support.iter().chain(&row.conflict) {
+                let source = reading
+                    .observations
+                    .get(i as usize)
+                    .filter(|o| {
+                        i < row.anchor && o.reader_visible && prefix.contains(&o.source.scene_id)
+                    })
+                    .ok_or_else(|| {
+                        Error::InvalidInput("invalid reader signal antecedent".into())
+                    })?;
+                antecedents.push(source.source.clone());
+            }
+            signals.push(ReaderSignal {
+                kind: row.kind,
+                status: row.status,
+                passage: anchor.source.clone(),
+                antecedents,
+                explanation: row.explanation.clone(),
+            });
+        }
+        Ok(signals)
+    }
+}
+
+fn proposition(content: &str) -> (String, bool) {
+    let words = content
+        .trim()
+        .trim_end_matches(['.', '!', '?'])
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    // Only negate a single, unqualified locative complement. Other scopes retain their literal identity.
+    static NEGATIVE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^((?:(?:the|a|an) )?[\p{L}-]+(?: [\p{L}-]+){0,2} (?:is|was|are|were)) not ((?:in|inside|at|on|under|behind) (?:the |a |an )?[\p{L}-]+)$").expect("locative proposition")
+    });
+    if let Some(c) = NEGATIVE.captures(&words)
+        && !words.split_whitespace().any(|w| {
+            matches!(
+                w,
+                "no" | "nobody" | "nothing" | "neither" | "if" | "whether"
+            )
+        })
+    {
+        return (format!("{} {}", &c[1], &c[2]), false);
+    }
+    (words, true)
+}

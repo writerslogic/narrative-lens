@@ -1,4 +1,4 @@
-#[path = "../examples/support/evaluation.rs"]
+#[path = "support/evaluation.rs"]
 mod evaluation;
 #[test]
 fn held_out_accuracy_does_not_regress_against_frozen_legacy_baseline() {
@@ -7,7 +7,7 @@ fn held_out_accuracy_does_not_regress_against_frozen_legacy_baseline() {
     assert_eq!(corpus.version, "synthetic-fiction-v1");
     assert!(corpus.annotation_origin.contains("agent-authored"));
     let baseline: serde_json::Value =
-        serde_json::from_str(include_str!("../docs/evaluation-baseline.json")).unwrap();
+        serde_json::from_str(include_str!("fixtures/evaluation-baseline.json")).unwrap();
     let measured = evaluation::evaluate(&corpus, evaluation::facade);
     for (key, m) in measured {
         let b = &baseline["metrics"][&key];
