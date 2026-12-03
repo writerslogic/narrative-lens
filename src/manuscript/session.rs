@@ -104,6 +104,11 @@ impl Default for AnalysisRequest {
 #[derive(Clone, Default)]
 pub struct Cancellation(Arc<AtomicBool>);
 impl Cancellation {
+    /// Share the cancellation flag of a caller-owned background job.
+    pub fn from_flag(flag: Arc<AtomicBool>) -> Self {
+        Self(flag)
+    }
+
     pub fn cancel(&self) {
         self.0.store(true, Ordering::Release);
     }
@@ -219,6 +224,8 @@ pub struct ManuscriptSession {
     model: semantic::ModelCache,
     feedback: FeedbackMemory,
     annotations: reasoning::Annotations,
+    document_evidence: Option<reasoning::ProjectedDocument>,
+    continuity_evidence: Option<reasoning::ProjectedDocument>,
     annotation_ids: BTreeSet<String>,
     annotation_bytes: usize,
     semantic_index: semantic::EvidenceIndex,
@@ -254,6 +261,8 @@ impl ManuscriptSession {
             model: Default::default(),
             feedback: FeedbackMemory::default(),
             annotations: Default::default(),
+            document_evidence: None,
+            continuity_evidence: None,
             annotation_ids: Default::default(),
             annotation_bytes: 0,
             semantic_index: Default::default(),
@@ -407,6 +416,8 @@ impl ManuscriptSession {
         let next = self.next_revision(expected)?;
         let mut delta = self.delta(Assessment::Unassessed);
         let mut impact = None;
+        let mut invalidate_document = false;
+        let mut invalidate_continuity = false;
         match edit {
             ManuscriptEdit::Annotate {
                 scene_id,
@@ -473,6 +484,7 @@ impl ManuscriptSession {
                 check_length(self.text_bytes - text.len(), len)?;
                 self.text_bytes = self.text_bytes - text.len() + len;
                 text.replace_range(span.byte_start..span.byte_end, &replacement);
+                invalidate_document = true;
                 if self.annotations.contains_key(&scene_id) {
                     self.rebase_annotations(
                         i,
@@ -494,10 +506,12 @@ impl ManuscriptSession {
                 scene.validate()?;
                 check_length(self.text_bytes - before.text.len(), scene.text.len())?;
                 let text_changed = before.text != scene.text;
+                let chronology_changed = before.chronology != scene.chronology
+                    || before.chronology_lane != scene.chronology_lane;
+                invalidate_document = text_changed;
+                invalidate_continuity = chronology_changed;
                 let local_changed = text_changed || before.intentions != scene.intentions;
-                if before.chronology == scene.chronology
-                    && before.chronology_lane == scene.chronology_lane
-                {
+                if !chronology_changed {
                     impact = Some(i);
                 }
                 let splice = if text_changed && self.annotations.contains_key(&scene.id) {
@@ -536,6 +550,7 @@ impl ManuscriptSession {
                 self.remap(|i| Some(i + usize::from(i >= index)));
                 self.pending.insert(index);
                 self.recent = Some(index);
+                invalidate_document = true;
             }
             ManuscriptEdit::Remove { scene_id } => {
                 let i = self.position(&scene_id)?;
@@ -560,6 +575,7 @@ impl ManuscriptSession {
                 self.upstream_bytes -= slot.upstream_bytes;
                 self.text_bytes -= self.manuscript.scenes.remove(i).text.len();
                 self.remap(|j| (j != i).then(|| j - usize::from(j > i)));
+                invalidate_document = true;
             }
             ManuscriptEdit::Move { scene_id, index } => {
                 let from = self.position(&scene_id)?;
@@ -584,6 +600,7 @@ impl ManuscriptSession {
                         i
                     })
                 });
+                invalidate_document = true;
             }
             ManuscriptEdit::Controls {
                 configuration,
@@ -600,6 +617,9 @@ impl ManuscriptSession {
                 let identities_changed = self.manuscript.known_characters != known_characters
                     || self.manuscript.configuration.entity_corrections
                         != configuration.entity_corrections;
+                invalidate_document = identities_changed;
+                invalidate_continuity =
+                    self.manuscript.configuration.limits != configuration.limits;
                 self.manuscript.configuration = configuration;
                 self.manuscript.known_characters = known_characters;
                 if let Some(prepared) = &mut self.prepared {
@@ -623,8 +643,212 @@ impl ManuscriptSession {
                 }
             }
         }
+        let dropped_document = invalidate_document && self.document_evidence.take().is_some();
+        let dropped_continuity = (invalidate_document || invalidate_continuity)
+            && self.continuity_evidence.take().is_some();
+        if dropped_document || dropped_continuity {
+            self.mark_document_source(next);
+        }
         self.advance(next, impact, &mut delta);
         Ok(delta)
+    }
+
+    /// Get the scene owners and text revisions required for this revision's document extraction.
+    pub fn narrative_source_scenes(&self, expected: u32) -> Result<Vec<NarrativeSourceScene>> {
+        self.require_revision(expected)?;
+        Ok(self
+            .manuscript
+            .scenes
+            .iter()
+            .zip(&self.slots)
+            .map(|(scene, slot)| NarrativeSourceScene {
+                scene_id: scene.id.clone(),
+                text_revision: Some(slot.version.text_revision),
+            })
+            .collect())
+    }
+
+    /// Collect source passages and Graph hints for a revision-bound semantic projection.
+    pub fn continuity_source(
+        &mut self,
+        expected: u32,
+        cancellation: &Cancellation,
+    ) -> Result<ContinuitySource> {
+        if cancellation.is_cancelled() {
+            return Err(context::interrupted());
+        }
+        let started = Instant::now();
+        let scenes = self.narrative_source_scenes(expected)?;
+        let limits = &self.manuscript.configuration.limits;
+        let mut out = ContinuitySource {
+            source: NarrativeEvidenceSource {
+                extraction_id: "semantic-continuity-v1".into(),
+                sha256: NarrativeEvidenceSource::text_digest(&self.manuscript),
+                scenes,
+            },
+            passages: Vec::new(),
+            hints: Vec::new(),
+            model_input_bytes: limits.model_input_bytes,
+            pair_limit: limits.nli_pairs,
+            omitted_scenes: self.slots.len(),
+            omitted_hints: 0,
+            graph_runs: 0,
+            graph_ms: 0.0,
+            source_ms: 0.0,
+        };
+        let prepared = self
+            .prepared
+            .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
+        let mut offset = 0;
+        for (scene, slot) in self.manuscript.scenes.iter().zip(&self.slots) {
+            if cancellation.is_cancelled() {
+                return Err(context::interrupted());
+            }
+            if offset + scene.text.len() > limits.model_input_bytes * 32 {
+                break;
+            }
+            let spans_from_source;
+            let spans = if let Some(data) = &slot.data {
+                &data.sentences
+            } else {
+                spans_from_source = crate::substrate::utils::sentence_spans(&scene.text);
+                &spans_from_source
+            };
+            if out.passages.len() + spans.len() > projection_source::MAX_PASSAGES {
+                break;
+            }
+            if !spans.is_empty() {
+                let extracted;
+                let graph = if let Some(graph) = slot
+                    .upstream
+                    .narrative
+                    .as_deref()
+                    .or_else(|| slot.data.as_ref().and_then(Intermediate::graph))
+                {
+                    graph
+                } else {
+                    let graph_started = Instant::now();
+                    extracted = prepared.extract_graph(&scene.text)?;
+                    upstream::validate_graph(&extracted, &scene.text)?;
+                    out.graph_runs += 1;
+                    out.graph_ms += graph_started.elapsed().as_secs_f64() * 1000.0;
+                    &extracted
+                };
+                out.add_hints(graph, offset, &scene.text);
+                for &(start, end) in spans {
+                    out.passages.push(ContinuityPassage {
+                        scene_id: scene.id.clone(),
+                        lane: scene
+                            .chronology
+                            .as_ref()
+                            .map(|c| c.lane.clone())
+                            .or_else(|| scene.chronology_lane.clone()),
+                        chronology: scene.chronology.as_ref().map(|c| c.key.clone()),
+                        span: [start + offset, end + offset],
+                        text: scene.text[start..end].to_owned(),
+                    });
+                }
+            }
+            offset += scene.text.len() + 2;
+            out.omitted_scenes -= 1;
+        }
+        if cancellation.is_cancelled() {
+            return Err(context::interrupted());
+        }
+        out.source_ms = started.elapsed().as_secs_f64() * 1000.0;
+        Ok(out)
+    }
+
+    /// Replace or clear the source-validated extraction for the current manuscript revision.
+    /// A rejected replacement leaves both the revision and the previous extraction intact.
+    pub fn set_narrative_evidence(
+        &mut self,
+        expected: u32,
+        evidence: Option<NarrativeDocumentEvidence>,
+    ) -> Result<AnalysisDelta> {
+        self.replace_document_evidence(expected, evidence, None, Vec::new())
+    }
+
+    /// Install a semantic projection as additional evidence alongside scene Graph observations.
+    pub fn set_continuity_evidence(
+        &mut self,
+        expected: u32,
+        evidence: NarrativeDocumentEvidence,
+        cancellation: &Cancellation,
+    ) -> Result<AnalysisDelta> {
+        self.set_continuity_evidence_with_contexts(expected, evidence, Vec::new(), cancellation)
+    }
+
+    pub(crate) fn set_continuity_evidence_with_contexts(
+        &mut self,
+        expected: u32,
+        evidence: NarrativeDocumentEvidence,
+        contexts: Vec<reasoning::ContinuityContextInput>,
+        cancellation: &Cancellation,
+    ) -> Result<AnalysisDelta> {
+        self.replace_document_evidence(expected, Some(evidence), Some(cancellation), contexts)
+    }
+
+    /// Wall time for the solver of the current completed analysis.
+    pub fn continuity_solver_millis(&self, expected: u32) -> Option<f64> {
+        (expected == self.revision && self.stage == AnalysisPriority::Deep)
+            .then_some(self.reasoning.elapsed)
+            .flatten()
+            .map(|elapsed| elapsed.as_secs_f64() * 1000.0)
+    }
+
+    fn replace_document_evidence(
+        &mut self,
+        expected: u32,
+        evidence: Option<NarrativeDocumentEvidence>,
+        derived: Option<&Cancellation>,
+        contexts: Vec<reasoning::ContinuityContextInput>,
+    ) -> Result<AnalysisDelta> {
+        let cancelled = || derived.is_some_and(Cancellation::is_cancelled);
+        if cancelled() {
+            return Err(context::interrupted());
+        }
+        let next = self.next_revision(expected)?;
+        if evidence.is_none() && self.document_evidence.is_none() {
+            return Ok(self.delta(self.assessment()));
+        }
+        let document = evidence
+            .map(|d| {
+                if !d
+                    .source
+                    .scenes
+                    .iter()
+                    .map(|s| s.text_revision)
+                    .eq(self.slots.iter().map(|s| Some(s.version.text_revision)))
+                {
+                    return Err(invalid("document narrative source revision has changed"));
+                }
+                let namespace = if derived.is_some() {
+                    "continuity"
+                } else {
+                    "document"
+                };
+                reasoning::prepare_projection(&self.manuscript, d, namespace, contexts)
+            })
+            .transpose()?;
+        if cancelled() {
+            return Err(context::interrupted());
+        }
+        if derived.is_some() {
+            self.continuity_evidence = document;
+        } else {
+            self.document_evidence = document;
+        }
+        self.mark_document_source(next);
+        let mut delta = self.delta(Assessment::Unassessed);
+        self.advance(next, None, &mut delta);
+        Ok(delta)
+    }
+
+    fn mark_document_source(&mut self, revision: u32) {
+        for slot in &mut self.slots {
+            slot.version.evidence_revision = revision;
+        }
     }
 
     pub fn set_upstream(
@@ -640,13 +864,27 @@ impl ManuscriptSession {
         if slot.version.text_revision != text_revision {
             return Err(invalid("upstream source revision has changed"));
         }
-        let bytes = upstream.narrative.as_deref().map_or(Ok(0), |g| {
-            upstream::validate_graph(g, &self.manuscript.scenes[i].text)
-        })?;
+        let text = &self.manuscript.scenes[i].text;
+        let measure = upstream::measurement_key(upstream.readability, text.len())?;
+        let same_graph = match (&slot.upstream.narrative, &upstream.narrative) {
+            (Some(old), Some(new)) => Arc::ptr_eq(old, new),
+            (None, None) => true,
+            _ => false,
+        };
+        let bytes = if same_graph {
+            if measure == upstream::measurement_key(slot.upstream.readability, text.len())? {
+                return Ok(self.delta(self.assessment()));
+            }
+            slot.upstream_bytes
+        } else {
+            upstream
+                .narrative
+                .as_deref()
+                .map_or(Ok(0), |g| upstream::validate_graph(g, text))?
+        };
         if self.upstream_bytes - slot.upstream_bytes + bytes > 128 * 1024 * 1024 {
             return Err(invalid("upstream evidence exceeds session limit"));
         }
-        upstream::measurement_key(upstream.readability, self.manuscript.scenes[i].text.len())?;
         let slot = &mut self.slots[i];
         self.bytes = self.bytes - slot.upstream_bytes - slot.charge + bytes;
         self.upstream_bytes = self.upstream_bytes - slot.upstream_bytes + bytes;
@@ -662,6 +900,9 @@ impl ManuscriptSession {
         self.recent = Some(i);
         let mut delta = self.delta(Assessment::Unassessed);
         self.invalidate_local(i, &mut delta);
+        if !same_graph && self.continuity_evidence.take().is_some() {
+            self.mark_document_source(next);
+        }
         self.advance(next, Some(i), &mut delta);
         Ok(delta)
     }
@@ -731,6 +972,11 @@ impl ManuscriptSession {
             return Err(invalid("analysis request exceeds resource limits"));
         }
         let mut delta = self.delta(self.assessment());
+        let priority = if request.visible_only {
+            request.priority.min(AnalysisPriority::Local)
+        } else {
+            request.priority
+        };
         let generation = crate::onnx::model_generation();
         if self.generation != generation || self.backend_revision != backend_revision {
             self.generation = generation;
@@ -752,20 +998,21 @@ impl ManuscriptSession {
             self.model = Default::default();
             self.semantic_index = Default::default();
         }
-        if self.bytes + self.annotation_bytes > request.retained_bytes {
+        let supplied_bytes = self.supplied_bytes();
+        if self.bytes + supplied_bytes > request.retained_bytes {
             self.clear_cache();
         }
-        if self.bytes + self.annotation_bytes > request.retained_bytes {
+        if self.bytes + supplied_bytes > request.retained_bytes {
             delta.diagnostics.push(Diagnostic {
                 code: "retained_budget_exhausted".into(),
-                message: "Caller-supplied scene evidence exceeds the retained-byte budget.".into(),
+                message: "Caller-supplied evidence exceeds the retained-byte budget.".into(),
                 scene_ids: vec![],
             });
             let mut delta = self.finish_delta(delta);
             delta.assessment = Assessment::Incomplete;
             return Ok(delta);
         }
-        if request.priority == AnalysisPriority::Immediate {
+        if priority == AnalysisPriority::Immediate {
             return Ok(self.finish_delta(delta));
         }
         let mut visible = request
@@ -821,7 +1068,7 @@ impl ManuscriptSession {
             }
             let charge = data.retained_bytes();
             let charged = self.bytes - slot.charge + charge;
-            if charged + self.annotation_bytes > request.retained_bytes {
+            if charged + supplied_bytes > request.retained_bytes {
                 delta.diagnostics.push(Diagnostic {
                     code: "retained_budget_exhausted".into(),
                     message: "Scene evidence exceeds the current retained-byte budget.".into(),
@@ -830,7 +1077,7 @@ impl ManuscriptSession {
                 break;
             }
             if charged
-                + self.annotation_bytes
+                + supplied_bytes
                 + self.reasoning.bytes
                 + self.checkpoints.bytes
                 + self.model.bytes()
@@ -870,8 +1117,8 @@ impl ManuscriptSession {
         }
         if self.stage >= AnalysisPriority::Local
             && self.pending.is_empty()
-            && request.priority >= AnalysisPriority::Global
-            && self.stage < request.priority
+            && priority >= AnalysisPriority::Global
+            && self.stage < priority
             && delta.work_units == 0
             && request.max_work_units > 0
             && !stop()
@@ -879,7 +1126,7 @@ impl ManuscriptSession {
             let has_model = self.manuscript.configuration.nli != ModelPolicy::Disabled
                 && self.manuscript.configuration.selected("NL-CONTINUITY-NLI");
             let deep = !has_model || self.stage == AnalysisPriority::Global;
-            let spare = request.retained_bytes - self.bytes - self.annotation_bytes;
+            let spare = request.retained_bytes - self.bytes - supplied_bytes;
             let model_budget = if has_model { spare / 4 } else { 0 };
             let index_budget = if has_model { spare / 2 } else { 0 };
             let reading_budget = if self.manuscript.configuration.selected(reasoning::RULE) {
@@ -926,6 +1173,10 @@ impl ManuscriptSession {
                     &self.manuscript,
                     &data,
                     &self.annotations,
+                    reasoning::DocumentProjections {
+                        supplied: self.document_evidence.as_ref(),
+                        continuity: self.continuity_evidence.as_ref(),
+                    },
                     &mut self.reasoning,
                     backend,
                     deep,
@@ -962,7 +1213,7 @@ impl ManuscriptSession {
             delta.priority = self.stage;
             delta.coverage.clear();
             delta.assessment = Assessment::Superseded;
-        } else if self.stage < request.priority || !self.pending.is_empty() {
+        } else if self.stage < priority || !self.pending.is_empty() {
             delta.assessment = if delta.upserted.is_empty() && delta.metrics.is_empty() {
                 Assessment::Incomplete
             } else {
@@ -1080,17 +1331,26 @@ impl ManuscriptSession {
     ) -> Result<Vec<&NarrativeObservation>> {
         self.require_revision(expected)?;
         let i = self.position(id)?;
-        let projected = self.slots[i]
+        let scene_projected = self.slots[i]
             .data
             .as_ref()
             .filter(|_| !self.pending.contains(&i))
             .map_or(&[][..], |d| d.projected.observations.as_slice());
+        let projected = self
+            .document_evidence
+            .as_ref()
+            .map_or(scene_projected, |d| d.scene_observations(id));
+        let continuity = self
+            .continuity_evidence
+            .as_ref()
+            .map_or(&[][..], |d| d.scene_observations(id));
         Ok(self
             .annotations
             .get(id)
             .into_iter()
             .flatten()
             .chain(projected)
+            .chain(continuity)
             .map(Arc::as_ref)
             .collect())
     }
@@ -1221,11 +1481,16 @@ impl ManuscriptSession {
     }
     fn retained_bytes(&self) -> usize {
         self.bytes
-            + self.annotation_bytes
+            + self.supplied_bytes()
             + self.reasoning.bytes
             + self.checkpoints.bytes
             + self.model.bytes()
             + self.semantic_index.bytes()
+    }
+    fn supplied_bytes(&self) -> usize {
+        self.annotation_bytes
+            + self.document_evidence.as_ref().map_or(0, |d| d.bytes)
+            + self.continuity_evidence.as_ref().map_or(0, |d| d.bytes)
     }
     fn assessment(&self) -> Assessment {
         match self.stage {

@@ -90,6 +90,23 @@ const esmSource = `
   const input = { documentId: 'esm', scenes: [{ id: 'first', text: 'She saw saw the bird.' }], configuration: { rules: ['NL-GRAMMAR-REPETITION'] } };
   assert.equal(analyzeManuscript(input).findings.length, 1);
   assert.deepEqual(await analyzeManuscriptAsync(input), analyzeManuscript(input));
+  const session = new esm.ManuscriptSession();
+  const novel = { documentId: 'continuity', knownCharacters: ['Alice'],
+    scenes: [{ id: 'death', text: 'Alice died.' }, { id: 'journey', text: 'Alice went to London.' }],
+    configuration: { rules: ['NL-NARRATIVE-DEPENDENCY'] } };
+  const revision = await session.submit(novel);
+  const local = { visibleOnly: true, visibleScenes: ['death', 'journey'], maxMillis: 30000 };
+  assert.equal((await session.step(revision, local)).pendingScenes, 0);
+  assert.equal((await session.step(revision, local)).workUnits, 0);
+  assert.deepEqual(await session.currentReport(), [revision, null]);
+  const updates = await session.step(revision, { maxMillis: 30000 });
+  assert.ok(updates.upserted.some(f => f.ruleId === 'NL-NARRATIVE-DEPENDENCY' &&
+    f.evidence.some(e => e.role === 'conflict' && e.quote === 'Alice died')));
+  assert.deepEqual(await session.currentReport(), [revision, analyzeManuscript(novel)]);
+  const changed = await session.update(revision, { kind: 'text', sceneId: 'death', start: 0, end: 11,
+    replacement: 'Alice rested.' });
+  assert.equal(changed.removed.length, 1);
+  assert.deepEqual(await session.currentFindings(), [changed.revision, []]);
 `;
 function smoke(consumer, binary) {
   run(process.execPath, ['-e', smokeSource(binary)], consumer);

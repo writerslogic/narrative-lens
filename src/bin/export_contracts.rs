@@ -64,6 +64,16 @@ fn main() {
         StoryInterval,
         narrative_lens::structure::author_events::AuthorSource,
         NarrativeAnnotation,
+        AssertionScope,
+        StatementSemantics,
+        NarrativeSourceScene,
+        NarrativeEvidenceSource,
+        NarrativeStatement,
+        NarrativeRelationKind,
+        NarrativeRelationInput,
+        NarrativeDocumentEvidence,
+        NarrativeRelation,
+        NarrativeProof,
         ObservationOrigin,
         NarrativeObservation,
         InferenceKind,
@@ -98,7 +108,7 @@ fn main() {
         EditorialReview
     );
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let schemas = serde_json::json!({"Manuscript":schemars::schema_for!(Manuscript),"Report":schemars::schema_for!(Report),"RevisionComparison":schemars::schema_for!(RevisionComparison),"Configuration":schemars::schema_for!(Configuration)});
+    let schemas = serde_json::json!({"Manuscript":schemars::schema_for!(Manuscript),"Report":schemars::schema_for!(Report),"RevisionComparison":schemars::schema_for!(RevisionComparison),"Configuration":schemars::schema_for!(Configuration),"NarrativeDocumentEvidence":schemars::schema_for!(NarrativeDocumentEvidence)});
     for (path, contents) in [
         (
             root.join("contracts/types/manuscript.generated.d.ts"),

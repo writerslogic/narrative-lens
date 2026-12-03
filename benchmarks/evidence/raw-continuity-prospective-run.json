@@ -1,0 +1,1703 @@
+{
+  "state": "Completed. Quality objectives missed. The entire packet became development material once results were inspected.",
+  "outcomeGate": {
+    "precision": 0.9,
+    "recall": 0.5,
+    "pairedF1LowerBoundMustBePositive": true
+  },
+  "task": {
+    "path": "benchmarks/raw-continuity/task.json",
+    "sha256": "0bfa53b53eb8f976b8ddee0b477a10d41fa0d3fc8a84c391502d880bd8d0d5b4"
+  },
+  "confirmation": {
+    "kind": "Controlled fresh raw prose",
+    "works": 73,
+    "clusters": 30,
+    "positives": 30,
+    "controls": 43,
+    "manifest": {
+      "path": "benchmarks/raw-continuity/fresh-prose-manifest.json",
+      "sha256": "814b50b2c982fd345c63c2839b0b2982094ea151c1db70096b8a1f4edea8eae2"
+    },
+    "annotations": {
+      "path": "benchmarks/raw-continuity/fresh-prose-annotations.json",
+      "sha256": "4b0b053d251a1b4d29b1260e06a03ac1b3d2a854443d23e81cafb86782da9736"
+    },
+    "corpus": {
+      "path": "target/raw-continuity/fresh-prose-corpus.json",
+      "sha256": "c6700746c5447726e6051bc740b8b0b6544a406945e2c14a99388d464fbe3e14"
+    },
+    "reproducibility": "benchmarks/raw-continuity/fresh-prose-README.md",
+    "reviewer": "Development-independent model reviewer, prediction-blind through freeze. Ten positives per domain.",
+    "limit": "Controlled edits in original fiction with separate prediction-blind model annotation. This packet supplies no estimate of generalization to naturally occurring manuscript errors."
+  },
+  "candidate": {
+    "source": "target/raw-continuity/fresh-prose-gpu/source",
+    "sourceManifest": {
+      "path": "target/raw-continuity/fresh-prose-gpu/source-sha256.txt",
+      "sha256": "84981000639692cfa59667bed3e2d07aa00f0d5f14373078cef77b0f7d02abf6"
+    },
+    "addon": {
+      "path": "target/raw-continuity/public-reviewed.node",
+      "sha256": "d5ca6097b331187da2e92db42010d253858d4fde9d4706d068563c40614882fc"
+    },
+    "graph": "Registry narrative-graph 0.3.1. No dependency or registry replacement.",
+    "entry": "analyzeManuscriptContinuity -> ManuscriptSession.analyzeContinuity",
+    "mode": "public",
+    "runtime": "llama.cpp b12909 Windows Vulkan, 24576 context, parallel 2, reasoning off",
+    "port": 19086,
+    "predictions": {
+      "path": "target/raw-continuity/fresh-prose-gpu/candidate.jsonl",
+      "sha256": "fdd725a662c4af850a96a23a6f595c1c6169d91bfc0eda894aaa1cbb1873a6c8"
+    },
+    "log": "target/raw-continuity/fresh-prose-gpu/candidate.log",
+    "nativeSource": {
+      "path": "target/raw-continuity/public-reviewed-native-source.tar.gz",
+      "sha256": "517b626b25074c784258773fe9d0308095ac4b0c0168340479afb274dd598afe"
+    },
+    "experimentRevision": "3bf5a62a99e1580a76bac979f33f7071f3d8117b31a3c351ecd220b2384487e7",
+    "prompt": {
+      "path": "target/raw-continuity/fresh-prose-gpu/source/semantic-projection.cjs",
+      "sha256": "262f3a9d0dce53210d49e0a011c233f68b1e92481ff5faae8de6e10285af9d46"
+    },
+    "provider": {
+      "path": "target/raw-continuity/fresh-prose-gpu/source/benchmarks/raw-continuity/study-provider.mjs",
+      "sha256": "7a0581c322e1044be84fe836ea743de16e0735b0fedd05867f4508638a91e6ee"
+    },
+    "projection": "Graph hints, whole-window proposal, grounded typed endpoints and linked prerequisites and applicability, then Lens"
+  },
+  "direct": {
+    "source": "target/raw-continuity/fresh-prose-reviewed/source",
+    "mode": "direct",
+    "runtime": "llama.cpp b12909 Linux CPU, 24576 context, parallel 2, reasoning off",
+    "port": 19084,
+    "prompt": {
+      "path": "target/raw-continuity/fresh-prose-reviewed/source/benchmarks/raw-continuity/learned.mjs",
+      "sha256": "8833c718a9c2993f9daf637cd7d106297e25f0f51e105749b3ec15ee53c47dba"
+    },
+    "predictions": {
+      "path": "target/raw-continuity/fresh-prose-reviewed/direct.jsonl",
+      "sha256": "b7883c32b9d81a3756ac9fe9ff79b2deed6e60559b09924e5a922587c5e65814"
+    },
+    "log": "target/raw-continuity/fresh-prose-reviewed/direct.log",
+    "experimentRevision": "95572dc5466bfd8e96155ad732c084ea1f59d117b7ca3a12a7af9929e81d6dab",
+    "settings": {
+      "mode": "direct",
+      "model": "Qwen3.5-4B GGUF",
+      "responseFormat": "findings JSON schema",
+      "temperature": 0,
+      "seed": 20261202,
+      "maxTokens": 896
+    }
+  },
+  "model": {
+    "path": "target/raw-continuity/model/qwen35-4b.gguf",
+    "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "profile": "Qwen3.5-4B GGUF",
+    "temperature": 0,
+    "seed": 20261202
+  },
+  "comparison": {
+    "scorer": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source/benchmarks/raw-continuity/score.mjs",
+      "sha256": "df096411cbeaf0e8365257a21e7a4ab70e637125d700233d9d2aa16b778b0f23"
+    },
+    "runner": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source/benchmarks/raw-continuity/compare-public.mjs",
+      "sha256": "8627d6c5682bbc355bd21d37e33e5fbbba4b53ebd4954f1e7aae1ec2f1aecf6b"
+    },
+    "originalResultDirectory": "target/raw-continuity/fresh-prose-gpu/results",
+    "comparison": {
+      "path": "target/raw-continuity/fresh-prose-grounded/results/comparison.json",
+      "sha256": "945234aefc2bdc368c9e0bb94c0348956f87593155ca49d7522a4052c3fa5e3e"
+    },
+    "strongestComparison": {
+      "path": "target/raw-continuity/fresh-prose-grounded/results/paired-qwen38-text.json",
+      "sha256": "11ee9e18f2848f927cec31038b6754e4019bbd64ff9362b143cffe6c5150476a"
+    },
+    "graphAdapter": {
+      "path": "target/scoped-reasoning/graph-build/release/lens-research-graph-adapter",
+      "sha256": "09d33547d7e7733e4db66b0e934b1c4073e033453ab6d680288eea248f685c10"
+    },
+    "frozenLens": {
+      "base": "78a91c8",
+      "source": {
+        "path": "target/raw-continuity/incumbent-source.tar.gz",
+        "sha256": "26d505fdfd157fb2301b7dcf3d6d5cde52189e1c97dc931bddede93d49671e68"
+      },
+      "addon": {
+        "path": "target/raw-continuity/incumbent.node",
+        "sha256": "b1df6dfea1e1b4eb088818e44cad41a3c225f643b6b9db8952c1bce23362c2f6"
+      }
+    },
+    "clusterBootstrapSamples": 2000,
+    "reproducibleRunner": {
+      "path": "benchmarks/raw-continuity/compare-public.mjs",
+      "sha256": "f3148fa782db9fbd47a38ba9b4e2c343fb7a33d094bab504ca8051c71d79f1ac"
+    },
+    "reproducedSummary": {
+      "path": "target/raw-continuity/fresh-prose-reproduced/summary.json",
+      "sha256": "dc402c50264762566da78e2945ed6bf55e3088f6ac7f51925394047830f61ef3"
+    }
+  },
+  "existingEvidence": {
+    "original": "benchmarks/evidence/raw-continuity-original.json",
+    "frozenDirect": "benchmarks/evidence/raw-continuity-generative.json",
+    "developmentDiagnosis": "benchmarks/evidence/raw-continuity-checkpoint.json",
+    "publicReplay": "benchmarks/evidence/raw-continuity-public-replay.json",
+    "nliDevelopment": "benchmarks/evidence/raw-continuity-nli-development.json"
+  },
+  "retainedScopeLimit": "Raw text changes retract the semantic projection pending refresh, including otherwise unaffected learned findings. Fresh equality is verified after refresh.",
+  "replay": {
+    "sourceManifest": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source-sha256.txt",
+      "sha256": "fab8f578480ff179248485917598fb26985b7b0ea4bae5ec8fce7349353829f5"
+    },
+    "prompt": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source/semantic-projection.cjs",
+      "sha256": "c365e5aeddce46fbf93f44cb36dc0900b1d705561acc9b155816d0addfd596b5"
+    },
+    "runner": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source/benchmarks/raw-continuity/replay-predictions.mjs",
+      "sha256": "673ef6dbf0ac95a82dedefd4d152537c1d9d286facecb2a751cdb3ace0fe3764"
+    },
+    "originalPredictions": {
+      "path": "target/raw-continuity/fresh-prose-gpu/candidate.jsonl",
+      "sha256": "fdd725a662c4af850a96a23a6f595c1c6169d91bfc0eda894aaa1cbb1873a6c8"
+    },
+    "predictions": {
+      "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+      "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+    },
+    "experimentRevision": "f7cc3b6c86dc41aae9f4a64d18b2967e93fa3b42c515cbec6b7d90f7a853d826",
+    "projection": "The qualified projection revalidates identical Graph hints, pair selections, endpoint readings and link predictions. No fresh model calls."
+  },
+  "directQwen38": {
+    "model": "Qwen/Qwen3.8-Flash-Next",
+    "service": "Anonymous AI Horde Chat Completions",
+    "endpoint": "https://oai.aihorde.net/v1/chat/completions",
+    "temperature": 0,
+    "maxTokens": 1280,
+    "seed": null,
+    "responseFormat": "JSON schema appended to prompt as text",
+    "prompt": {
+      "base": "benchmarks/evidence/raw-continuity-generative.json",
+      "field": "effectivePrompt.text",
+      "schema": {
+        "path": "benchmarks/raw-continuity/direct-text.mjs",
+        "sha256": "31088ce6ed3a1d9a827730e6b7833718f3940984fdb8c10e36422cada49f90ed"
+      },
+      "adapter": {
+        "path": "benchmarks/raw-continuity/study-provider.mjs",
+        "sha256": "4c94572b0da0c1292d46ae874cf0b8c3fd3778a1b6802e57332eb30b3e217837"
+      }
+    },
+    "experimentRevision": "3aaec91c509b4679b72276a09c5ae82c713b8b7a25c820cfaeb38228f19f4aba",
+    "predictions": {
+      "path": "target/raw-continuity/fresh-prose-gpu/direct-qwen38-text.jsonl",
+      "sha256": "137e96ba9b0b0811600843a8f38b0243ea1882dfcea4f9a74f2dc6474bcaadeb"
+    },
+    "completionOutcomes": {
+      "stop": 58,
+      "provider_rejected": 6,
+      "invalid_output": 9
+    },
+    "attemptLogs": [
+      "target/raw-continuity/fresh-prose-gpu/direct-qwen38-text.log",
+      "target/raw-continuity/fresh-prose-gpu/direct-qwen38-text-resume.log"
+    ],
+    "projection": null,
+    "graph": null,
+    "solver": null
+  },
+  "competingScanners": {
+    "commit": "170dfbc7de74f71f5e0b9e5995cebcbcecae5869",
+    "files": [
+      {
+        "path": "target/raw-continuity/pagegod/scanner/experimental/LOCAL_ONLY__ANOMALY_ENGINE_V44_prose_tolerant.py",
+        "sha256": "0dcf66833f4e58d4a337ea117b7dd668bf0598841177fd0da8126459827c844a"
+      },
+      {
+        "path": "target/raw-continuity/pagegod/scanner/LOCAL_ONLY__ANOMALY_ENGINE_V38.py",
+        "sha256": "1c5d24f485871319ffe17d5c1c17cc0aebc8d3f16ec547ed7e1978fb6467b536"
+      }
+    ]
+  },
+  "arms": {
+    "public": {
+      "projection": "Qualified replay through the public API",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+        "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/public.json",
+        "sha256": "83ad03b2bb9cbf89b9416f7981a40a889297249bbf91ce97b95aa0056c175711"
+      },
+      "taskVersion": 1,
+      "mode": "public",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {
+        "graphMs": {
+          "n": 73,
+          "p50": 0.2956,
+          "p95": 0.4649,
+          "p99": 0.4982
+        },
+        "sourceMs": {
+          "n": 73,
+          "p50": 0.3329,
+          "p95": 0.5091,
+          "p99": 0.6037
+        },
+        "modelMs": {
+          "n": 73,
+          "p50": 0.0234,
+          "p95": 0.0784,
+          "p99": 0.1251
+        },
+        "originalModelMs": {
+          "n": 73,
+          "p50": 54045.0846,
+          "p95": 93869.7228,
+          "p99": 106018.0689
+        },
+        "projectionMs": {
+          "n": 73,
+          "p50": 0.083,
+          "p95": 0.6148,
+          "p99": 2.2552
+        },
+        "solverMs": {
+          "n": 73,
+          "p50": 0.0002,
+          "p95": 0.0007,
+          "p99": 0.0283
+        },
+        "retainedStepMs": {
+          "n": 73,
+          "p50": 0.6783,
+          "p95": 1.0731,
+          "p99": 2.1396
+        },
+        "totalMs": {
+          "n": 73,
+          "p50": 1.4905,
+          "p95": 2.8742,
+          "p99": 9.1971
+        }
+      },
+      "failures": {
+        "unsupported_assumptions": 39,
+        "interpretation_failed": 30,
+        "no_eligible_pairs": 4
+      },
+      "referenceWitnesses": {
+        "proposed": 11,
+        "interpreted": 3,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": 1796,
+        "p95": 2308,
+        "p99": 5736
+      }
+    },
+    "frozen_registry": {
+      "projection": "Frozen Lens and registry Graph 0.3.1",
+      "predictions": null,
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/frozen_registry.json",
+        "sha256": "e519d9374f05858d7efcb29b8f45ef423124c9cbe0796bf1ab0e7825bb4ccbf6"
+      },
+      "taskVersion": 1,
+      "mode": "frozen_registry",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": 0.0896,
+        "p95": 0.1678,
+        "p99": 3.6045
+      },
+      "stepMs": {
+        "p50": 0.568,
+        "p95": 1.0261,
+        "p99": 3.83
+      },
+      "retainedBytes": {
+        "p50": 1548,
+        "p95": 2060,
+        "p99": 5488
+      }
+    },
+    "frozen_public": {
+      "projection": "Frozen Lens on schema-compatible projected evidence",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+        "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/frozen_public.json",
+        "sha256": "f0924765a84887c06037719500a657358ca52da56fa90ad8dd263298a0f140a6"
+      },
+      "taskVersion": 1,
+      "mode": "frozen_public",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {},
+      "failures": {
+        "unsupported_assumptions": 39,
+        "interpretation_failed": 30,
+        "no_eligible_pairs": 4
+      },
+      "referenceWitnesses": {
+        "proposed": 11,
+        "interpreted": 3,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": 0.0825,
+        "p95": 0.1339,
+        "p99": 1.2749
+      },
+      "stepMs": {
+        "p50": 0.6159,
+        "p95": 1.3724,
+        "p99": 2.6913
+      },
+      "retainedBytes": {
+        "p50": 1791,
+        "p95": 2303,
+        "p99": 3336
+      }
+    },
+    "direct": {
+      "projection": "Direct Qwen3.5-4B",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-reviewed/direct.jsonl",
+        "sha256": "b7883c32b9d81a3756ac9fe9ff79b2deed6e60559b09924e5a922587c5e65814"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/direct.json",
+        "sha256": "530b68de22edf92d303afe372ed8182d24e0788c7f17504a80333fd597439402"
+      },
+      "taskVersion": 1,
+      "mode": "direct",
+      "works": 73,
+      "tp": 2,
+      "fp": 70,
+      "fn": 28,
+      "tn": 7,
+      "precision": 0.027777777777777776,
+      "recall": 0.06666666666666667,
+      "f1": 0.0392156862745098,
+      "precision95": [
+        0.00765102190449482,
+        0.09574175221437949
+      ],
+      "recall95": [
+        0.01847702379127096,
+        0.21323458362616382
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 62,
+      "invalidFindings": 0,
+      "stages": {
+        "modelMs": {
+          "n": 73,
+          "p50": 25674.3188,
+          "p95": 62973.2166,
+          "p99": 112552.6444
+        }
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 2,
+        "fp": 70,
+        "fn": 28,
+        "tn": 7,
+        "precision": 0.027777777777777776,
+        "recall": 0.06666666666666667,
+        "f1": 0.0392156862745098,
+        "precision95": [
+          0.00765102190449482,
+          0.09574175221437949
+        ],
+        "recall95": [
+          0.01847702379127096,
+          0.21323458362616382
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 10,
+          "precision": 0,
+          "recall": 0,
+          "precision95": [
+            0,
+            0.6576197724933345
+          ],
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 14,
+          "fn": 10,
+          "precision": 0,
+          "recall": 0,
+          "precision95": [
+            0,
+            0.2153108027376265
+          ],
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 2,
+          "fp": 54,
+          "fn": 8,
+          "precision": 0.03571428571428571,
+          "recall": 0.2,
+          "precision95": [
+            0.009849425148236696,
+            0.12118780180489769
+          ],
+          "recall95": [
+            0.05668215145437705,
+            0.5098375284633498
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    "pagegod_1": {
+      "projection": "PageGod V44",
+      "predictions": null,
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/pagegod_1.json",
+        "sha256": "e3eae739f7649cf1ee5a40fe990cbafd410cff2348d8ac9439c11464eec75269"
+      },
+      "taskVersion": 1,
+      "mode": "pagegod_1",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    "pagegod_2": {
+      "projection": "PageGod V38",
+      "predictions": null,
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/pagegod_2.json",
+        "sha256": "7f6690f0ba56302d38db5bdb4a3c9326c9597d324261be99568c9019c71b56ef"
+      },
+      "taskVersion": 1,
+      "mode": "pagegod_2",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    },
+    "public_before_qualification": {
+      "projection": "Live public package path",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-gpu/candidate.jsonl",
+        "sha256": "fdd725a662c4af850a96a23a6f595c1c6169d91bfc0eda894aaa1cbb1873a6c8"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/public_before_qualification.json",
+        "sha256": "2fb669ea3e31d07a077cfa2190f8cfb24c26d7f8081430718e36d253e29e6b03"
+      },
+      "taskVersion": 1,
+      "mode": "public_before_qualification",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {
+        "graphMs": {
+          "n": 73,
+          "p50": 0.5645,
+          "p95": 0.9605,
+          "p99": 1.3441
+        },
+        "sourceMs": {
+          "n": 73,
+          "p50": 0.6532,
+          "p95": 1.0666,
+          "p99": 1.4793
+        },
+        "modelMs": {
+          "n": 73,
+          "p50": 54045.0846,
+          "p95": 93869.7228,
+          "p99": 106018.0689
+        },
+        "projectionMs": {
+          "n": 73,
+          "p50": 0.4755,
+          "p95": 2.5749,
+          "p99": 4.7133
+        },
+        "solverMs": {
+          "n": 73,
+          "p50": 0.0011,
+          "p95": 0.0033,
+          "p99": 0.0725
+        },
+        "retainedStepMs": {
+          "n": 73,
+          "p50": 2.0588,
+          "p95": 3.6604,
+          "p99": 14.2253
+        },
+        "totalMs": {
+          "n": 73,
+          "p50": 54052.4776,
+          "p95": 93873.8523,
+          "p99": 106025.6195
+        }
+      },
+      "failures": {
+        "unsupported_assumptions": 39,
+        "interpretation_failed": 30,
+        "no_eligible_pairs": 4
+      },
+      "referenceWitnesses": {
+        "proposed": 11,
+        "interpreted": 3,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": 1796,
+        "p95": 2308,
+        "p99": 5736
+      }
+    },
+    "registry": {
+      "projection": "Candidate Lens and registry Graph 0.3.1",
+      "predictions": null,
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/registry.json",
+        "sha256": "71c67bb53cd3ea06fa8da2c86b1b1da73a72004750ae2b47c54a87e01c6e6441"
+      },
+      "taskVersion": 1,
+      "mode": "registry",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": 0.0872,
+        "p95": 0.1805,
+        "p99": 0.746
+      },
+      "stepMs": {
+        "p50": 0.5683,
+        "p95": 1.0005,
+        "p99": 1.8116
+      },
+      "retainedBytes": {
+        "p50": 1548,
+        "p95": 2060,
+        "p99": 5488
+      }
+    },
+    "public-identity": {
+      "projection": "Candidate solver consuming the same schema-compatible evidence as frozen Lens",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+        "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/public-identity.json",
+        "sha256": "b896791df8ab991798e08de20a2e4b2fd59cd9cf38d9ff22630667beab7de209"
+      },
+      "taskVersion": 1,
+      "mode": "public/identity",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {},
+      "failures": {
+        "unsupported_assumptions": 39,
+        "interpretation_failed": 30,
+        "no_eligible_pairs": 4
+      },
+      "referenceWitnesses": {
+        "proposed": 11,
+        "interpreted": 3,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": 0.0796,
+        "p95": 0.1393,
+        "p99": 5.6981
+      },
+      "stepMs": {
+        "p50": 0.5789,
+        "p95": 0.9542,
+        "p99": 1.6378
+      },
+      "retainedBytes": {
+        "p50": 1791,
+        "p95": 2303,
+        "p99": 3336
+      }
+    },
+    "public-no_alignment": {
+      "projection": "Semantic correspondence and exclusivity withheld",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+        "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/public-no_alignment.json",
+        "sha256": "f9f5d0578e22d6accbb0744e4b914066adb4e286ef9922eeba64017d64590daf"
+      },
+      "taskVersion": 1,
+      "mode": "public/no_alignment",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {},
+      "failures": {
+        "unsupported_assumptions": 39,
+        "interpretation_failed": 30,
+        "no_eligible_pairs": 4
+      },
+      "referenceWitnesses": {
+        "proposed": 11,
+        "interpreted": 3,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": 0.0806,
+        "p95": 0.1113,
+        "p99": 0.8571
+      },
+      "stepMs": {
+        "p50": 0.5725,
+        "p95": 0.8133,
+        "p99": 1.7395
+      },
+      "retainedBytes": {
+        "p50": 1791,
+        "p95": 2303,
+        "p99": 3336
+      }
+    },
+    "public-no_time": {
+      "projection": "Temporal coverage withheld",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+        "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/public-no_time.json",
+        "sha256": "25e00d33d20baf4a8543b7726e32963dd03a31074cbf509cf392d3f1767150e6"
+      },
+      "taskVersion": 1,
+      "mode": "public/no_time",
+      "works": 73,
+      "tp": 0,
+      "fp": 0,
+      "fn": 30,
+      "tn": 43,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.11351339317396321
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {},
+      "failures": {
+        "unsupported_assumptions": 39,
+        "interpretation_failed": 30,
+        "no_eligible_pairs": 4
+      },
+      "referenceWitnesses": {
+        "proposed": 11,
+        "interpreted": 3,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            2.7755575615628914e-17,
+            0.27753279986287815
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": 0.0833,
+        "p95": 0.1677,
+        "p99": 3.6611
+      },
+      "stepMs": {
+        "p50": 0.5917,
+        "p95": 0.9169,
+        "p99": 1.7916
+      },
+      "retainedBytes": {
+        "p50": 1791,
+        "p95": 2303,
+        "p99": 3336
+      }
+    },
+    "direct_qwen38_text": {
+      "projection": "Numbered raw prose sent directly to the model",
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-gpu/direct-qwen38-text.jsonl",
+        "sha256": "137e96ba9b0b0811600843a8f38b0243ea1882dfcea4f9a74f2dc6474bcaadeb"
+      },
+      "result": {
+        "path": "target/raw-continuity/fresh-prose-grounded/results/direct-qwen38-text.json",
+        "sha256": "0a504296da158c2ba4b7b0842ee021c5878b2fb41daa02f56f7e1527a80e257c"
+      },
+      "taskVersion": 1,
+      "mode": "direct_qwen38_text",
+      "works": 73,
+      "tp": 8,
+      "fp": 46,
+      "fn": 22,
+      "tn": 22,
+      "precision": 0.14814814814814814,
+      "recall": 0.26666666666666666,
+      "f1": 0.19047619047619047,
+      "precision95": [
+        0.07703063137605479,
+        0.2660011528360551
+      ],
+      "recall95": [
+        0.1418266331959657,
+        0.44447961695188376
+      ],
+      "invalid": 15,
+      "limited": 0,
+      "falseWarningWorks": 40,
+      "invalidFindings": 0,
+      "stages": {
+        "modelMs": {
+          "n": 73,
+          "p50": 25740.1977,
+          "p95": 77551.839,
+          "p99": 108894.803
+        }
+      },
+      "ambiguitySensitivity": {
+        "works": 73,
+        "tp": 8,
+        "fp": 46,
+        "fn": 22,
+        "tn": 22,
+        "precision": 0.14814814814814814,
+        "recall": 0.26666666666666666,
+        "f1": 0.19047619047619047,
+        "precision95": [
+          0.07703063137605479,
+          0.2660011528360551
+        ],
+        "recall95": [
+          0.1418266331959657,
+          0.44447961695188376
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 1,
+          "fp": 17,
+          "fn": 9,
+          "precision": 0.05555555555555555,
+          "recall": 0.1,
+          "precision95": [
+            0.009875190978303486,
+            0.25757300781871845
+          ],
+          "recall95": [
+            0.017876213095073618,
+            0.40415002679522893
+          ]
+        },
+        "possession": {
+          "tp": 3,
+          "fp": 23,
+          "fn": 7,
+          "precision": 0.11538461538461539,
+          "recall": 0.3,
+          "precision95": [
+            0.04003244623610726,
+            0.28975903211713055
+          ],
+          "recall95": [
+            0.10779126740630399,
+            0.6032218525388472
+          ]
+        },
+        "location": {
+          "tp": 4,
+          "fp": 6,
+          "fn": 6,
+          "precision": 0.4,
+          "recall": 0.4,
+          "precision95": [
+            0.1681803297062402,
+            0.6873262302663353
+          ],
+          "recall95": [
+            0.1681803297062402,
+            0.6873262302663353
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      }
+    }
+  },
+  "paired": {
+    "frozen_registry": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "frozen_public": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "direct": {
+      "clusters": 30,
+      "delta": -0.0392156862745098,
+      "interval95": [
+        -0.10309278350515463,
+        0
+      ]
+    },
+    "pagegod_1": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "pagegod_2": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "public_before_qualification": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "registry": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "public/identity": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "public/no_alignment": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "public/no_time": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    },
+    "direct_qwen38_text": {
+      "clusters": 30,
+      "delta": -0.19047619047619047,
+      "interval95": [
+        -0.30952380952380953,
+        -0.08602150537634409
+      ]
+    }
+  },
+  "sameEvidence": {
+    "frozen_public": {
+      "clusters": 30,
+      "delta": 0,
+      "interval95": [
+        0,
+        0
+      ]
+    }
+  },
+  "strongest": "direct_qwen38_text",
+  "costInterpretation": "Live model and total latency are in public_before_qualification. Public modelMs measures in-memory provider transport, and originalModelMs records actual provider time. Solver timings mostly reflect empty typed input.",
+  "stageDiagnosis": {
+    "positiveWorks": 30,
+    "necessaryPairProposed": 11,
+    "bothEndpointQuotesGrounded": 3,
+    "correctPairedInterpretations": 0,
+    "pairAdmitted": 0,
+    "findingEmitted": 0,
+    "note": "Grounded is span verification only. The three examples did not have correct interpretations of the relevant states."
+  }
+}

@@ -1,0 +1,1985 @@
+{
+  "status": "Development headroom only. Both model-driven conditions emitted zero findings. The typed condition emitted four findings, of which three pass the frozen scoring requirements.",
+  "fixedTask": {
+    "path": "benchmarks/raw-continuity/task.json",
+    "sha256": "0bfa53b53eb8f976b8ddee0b477a10d41fa0d3fc8a84c391502d880bd8d0d5b4"
+  },
+  "source": {
+    "path": "target/raw-continuity/fresh-prose-corpus.json",
+    "sha256": "c6700746c5447726e6051bc740b8b0b6544a406945e2c14a99388d464fbe3e14"
+  },
+  "selection": {
+    "ids": {
+      "path": "benchmarks/raw-continuity/controlled-development-ids.json",
+      "sha256": "b8e372c5e9a1d2d56c0f951339d51f40f7078a1d95d68a4196570fe2ae43c407"
+    },
+    "manifest": {
+      "path": "target/raw-continuity/controlled-development-oracle-manifest.json",
+      "sha256": "6aea087ffd5d4d636fb8d27f87fafa0155a7b8c379987657f737a03c61b7233e"
+    },
+    "witnesses": {
+      "path": "target/raw-continuity/controlled-development-oracle-locations.json",
+      "sha256": "03ea19922850f486ac34d4fbe40e1e425f0fcd0541901d55133bfd34ea50787c"
+    },
+    "reviewedManifest": {
+      "path": "target/raw-continuity/controlled-development-typed-manifest.json",
+      "sha256": "6cc019a8bdcbb0414b62ec052e3f07e34cbc63595b0e0c9597c65c7db64e44a9"
+    },
+    "typeReview": {
+      "path": "benchmarks/raw-continuity/controlled-typed.json",
+      "sha256": "c24ee7bfb0062326adad5507b3af23b3dfe303bb0a6edfadae8f0fbaee1b890e"
+    }
+  },
+  "runner": {
+    "witnessPredictions": {
+      "path": "benchmarks/raw-continuity/public-predict.mjs",
+      "sha256": "bea628eb793e47934617b86c8675b38860e89398e04bd37c53b807df961a77a2"
+    },
+    "witnessLocationBuilder": {
+      "path": "benchmarks/raw-continuity/diagnostic-witnesses.mjs",
+      "sha256": "99888fac7df1105468885e1abab3606fdc1e70e993d9d058e01c104306adcc1e"
+    },
+    "typed": {
+      "path": "benchmarks/raw-continuity/controlled-typed.mjs",
+      "sha256": "dd39f7e6a77e4ced58cd66232292401d78c387e81ae6d7c8455243a7ccf0aa8e"
+    },
+    "scorer": {
+      "path": "benchmarks/raw-continuity/score.mjs",
+      "sha256": "0af99474262d17a25ff8b08cbb8ad299f29f87524986109f5ea1b68c36538ce2"
+    },
+    "native": {
+      "path": "target/raw-continuity/public-reviewed.node",
+      "sha256": "d5ca6097b331187da2e92db42010d253858d4fde9d4706d068563c40614882fc"
+    }
+  },
+  "model": {
+    "path": "target/raw-continuity/model/qwen35-4b.gguf",
+    "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "profile": "Qwen3.5-4B GGUF",
+    "temperature": 0,
+    "seed": 20261202,
+    "runtime": "llama.cpp b12909 Windows Vulkan, 24576 context, parallel 2, reasoning off",
+    "baseInference": {
+      "path": "target/raw-continuity/fresh-prose-gpu/source/semantic-projection.cjs",
+      "sha256": "262f3a9d0dce53210d49e0a011c233f68b1e92481ff5faae8de6e10285af9d46"
+    },
+    "witnessInference": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source/semantic-projection.cjs",
+      "sha256": "c365e5aeddce46fbf93f44cb36dc0900b1d705561acc9b155816d0addfd596b5"
+    },
+    "notes": "The predicted arm reuses actual model decisions. The witness-only arm ran live with the same observe and link prompts, without proposing. The free remote model attempt is incomplete."
+  },
+  "fullDevelopmentSubset": {
+    "predicted": {
+      "result": {
+        "path": "target/raw-continuity/controlled-development-baseline-score.json",
+        "sha256": "8de711d086abd85f9670b987b47c423023cdc56dbf18bc1b9e50a5fb7f48f90c"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+        "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+      },
+      "taskVersion": 1,
+      "mode": "public",
+      "works": 18,
+      "tp": 0,
+      "fp": 0,
+      "fn": 12,
+      "tn": 6,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.24249400665523077
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {
+        "graphMs": {
+          "n": 18,
+          "p50": 0.2932,
+          "p95": 0.4982,
+          "p99": 0.4982
+        },
+        "sourceMs": {
+          "n": 18,
+          "p50": 0.3275,
+          "p95": 0.6037,
+          "p99": 0.6037
+        },
+        "modelMs": {
+          "n": 18,
+          "p50": 0.0232,
+          "p95": 0.1251,
+          "p99": 0.1251
+        },
+        "originalModelMs": {
+          "n": 18,
+          "p50": 52940.5778,
+          "p95": 89431.0811,
+          "p99": 89431.0811
+        },
+        "projectionMs": {
+          "n": 18,
+          "p50": 0.0714,
+          "p95": 2.2552,
+          "p99": 2.2552
+        },
+        "solverMs": {
+          "n": 18,
+          "p50": 0.0002,
+          "p95": 0.0007,
+          "p99": 0.0007
+        },
+        "retainedStepMs": {
+          "n": 18,
+          "p50": 0.6783,
+          "p95": 1.1865,
+          "p99": 1.1865
+        },
+        "totalMs": {
+          "n": 18,
+          "p50": 1.3992,
+          "p95": 9.1971,
+          "p99": 9.1971
+        }
+      },
+      "failures": {
+        "unsupported_assumptions": 6,
+        "interpretation_failed": 12
+      },
+      "referenceWitnesses": {
+        "proposed": 7,
+        "interpreted": 2,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 18,
+        "tp": 0,
+        "fp": 0,
+        "fn": 12,
+        "tn": 6,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.24249400665523077
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": 1796,
+        "p95": 2308,
+        "p99": 2308
+      }
+    },
+    "witnessLocations": {
+      "result": {
+        "path": "target/raw-continuity/controlled-development-witness-score.json",
+        "sha256": "f5b3a94bfee196dcabee45d08ab5c8c186929bc6ef4d1c8d7c43a4b9eb60a37d"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/controlled-development-oracle-local.jsonl",
+        "sha256": "fde6dafa8fe5944b73feaf5abe1c2d030f6fc2e481ab46e16ee1ce09a9bab841"
+      },
+      "taskVersion": 1,
+      "mode": "witness",
+      "works": 18,
+      "tp": 0,
+      "fp": 0,
+      "fn": 12,
+      "tn": 6,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.24249400665523077
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {
+        "graphMs": {
+          "n": 18,
+          "p50": 0.4746,
+          "p95": 1.0195,
+          "p99": 1.0195
+        },
+        "sourceMs": {
+          "n": 18,
+          "p50": 0.5658,
+          "p95": 1.2737,
+          "p99": 1.2737
+        },
+        "modelMs": {
+          "n": 18,
+          "p50": 27777.5155,
+          "p95": 57774.3198,
+          "p99": 57774.3198
+        },
+        "projectionMs": {
+          "n": 18,
+          "p50": 0.6863,
+          "p95": 2.9523,
+          "p99": 2.9523
+        },
+        "solverMs": {
+          "n": 18,
+          "p50": 0.0009,
+          "p95": 0.0016,
+          "p99": 0.0016
+        },
+        "retainedStepMs": {
+          "n": 18,
+          "p50": 1.8468,
+          "p95": 3.0654,
+          "p99": 3.0654
+        },
+        "totalMs": {
+          "n": 18,
+          "p50": 27782.6352,
+          "p95": 57782.6959,
+          "p99": 57782.6959
+        }
+      },
+      "failures": {
+        "interpretation_failed": 12,
+        "unsupported_assumptions": 6
+      },
+      "referenceWitnesses": {
+        "proposed": 12,
+        "interpreted": 5,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 18,
+        "tp": 0,
+        "fp": 0,
+        "fn": 12,
+        "tn": 6,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.24249400665523077
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": 1796,
+        "p95": 2308,
+        "p99": 2308
+      }
+    }
+  },
+  "commonReviewedSix": {
+    "predicted": {
+      "result": {
+        "path": "target/raw-continuity/controlled-development-baseline-same-six-score.json",
+        "sha256": "1bb35d00ffa9694b628e4e0bd549cf1cadc2714be94cc6c3dcda72ed4b343cbb"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh-prose-grounded/candidate.jsonl",
+        "sha256": "27b1dca60d25abaca212a82ca68be4b44b3e0bbc9dcc869fad3c88a96dcedff0"
+      },
+      "taskVersion": 1,
+      "mode": "public",
+      "works": 6,
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "tn": 2,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.48989083645458353
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {
+        "graphMs": {
+          "n": 6,
+          "p50": 0.2133,
+          "p95": 0.3675,
+          "p99": 0.3675
+        },
+        "sourceMs": {
+          "n": 6,
+          "p50": 0.2467,
+          "p95": 0.3994,
+          "p99": 0.3994
+        },
+        "modelMs": {
+          "n": 6,
+          "p50": 0.0221,
+          "p95": 0.1072,
+          "p99": 0.1072
+        },
+        "originalModelMs": {
+          "n": 6,
+          "p50": 49824.8911,
+          "p95": 69418.064,
+          "p99": 69418.064
+        },
+        "projectionMs": {
+          "n": 6,
+          "p50": 0.0652,
+          "p95": 0.1054,
+          "p99": 0.1054
+        },
+        "solverMs": {
+          "n": 6,
+          "p50": 0.0001,
+          "p95": 0.0002,
+          "p99": 0.0002
+        },
+        "retainedStepMs": {
+          "n": 6,
+          "p50": 0.6076,
+          "p95": 0.7673,
+          "p99": 0.7673
+        },
+        "totalMs": {
+          "n": 6,
+          "p50": 1.2714,
+          "p95": 1.6148,
+          "p99": 1.6148
+        }
+      },
+      "failures": {
+        "interpretation_failed": 3,
+        "unsupported_assumptions": 3
+      },
+      "referenceWitnesses": {
+        "proposed": 2,
+        "interpreted": 1,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 6,
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 2,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.48989083645458353
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.6576197724933345
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.7934506856227534
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.7934506856227534
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": 1796,
+        "p95": 2308,
+        "p99": 2308
+      }
+    },
+    "witnessLocations": {
+      "result": {
+        "path": "target/raw-continuity/controlled-development-witness-same-six-score.json",
+        "sha256": "1deb516d6d51b62afa962ba726c7a415363f7a5463421265dc1bc1ad46f3327e"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/controlled-development-oracle-local.jsonl",
+        "sha256": "fde6dafa8fe5944b73feaf5abe1c2d030f6fc2e481ab46e16ee1ce09a9bab841"
+      },
+      "taskVersion": 1,
+      "mode": "witness",
+      "works": 6,
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "tn": 2,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.48989083645458353
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {
+        "graphMs": {
+          "n": 6,
+          "p50": 0.4102,
+          "p95": 0.9627,
+          "p99": 0.9627
+        },
+        "sourceMs": {
+          "n": 6,
+          "p50": 0.4708,
+          "p95": 1.2296,
+          "p99": 1.2296
+        },
+        "modelMs": {
+          "n": 6,
+          "p50": 27777.5155,
+          "p95": 57774.3198,
+          "p99": 57774.3198
+        },
+        "projectionMs": {
+          "n": 6,
+          "p50": 0.6069,
+          "p95": 2.9523,
+          "p99": 2.9523
+        },
+        "solverMs": {
+          "n": 6,
+          "p50": 0.0009,
+          "p95": 0.0014,
+          "p99": 0.0014
+        },
+        "retainedStepMs": {
+          "n": 6,
+          "p50": 1.8468,
+          "p95": 2.5029,
+          "p99": 2.5029
+        },
+        "totalMs": {
+          "n": 6,
+          "p50": 27782.6352,
+          "p95": 57782.6959,
+          "p99": 57782.6959
+        }
+      },
+      "failures": {
+        "interpretation_failed": 3,
+        "unsupported_assumptions": 3
+      },
+      "referenceWitnesses": {
+        "proposed": 4,
+        "interpreted": 2,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 6,
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 2,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.48989083645458353
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 2,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.6576197724933345
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.7934506856227534
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.7934506856227534
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": 1796,
+        "p95": 2308,
+        "p99": 2308
+      }
+    },
+    "typed": {
+      "result": {
+        "path": "target/raw-continuity/controlled-development-typed-score.json",
+        "sha256": "98a3028d4a1c9e97549bae9d5c57cb02645934d905e380b4d99ea7d2c96a2510"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/controlled-development-typed.jsonl",
+        "sha256": "e134bf19c6af7b5fbecf3af4217b201fdbf256d72f667fac5a41241f5492857b"
+      },
+      "taskVersion": 1,
+      "mode": "typed",
+      "works": 6,
+      "tp": 3,
+      "fp": 1,
+      "fn": 1,
+      "tn": 2,
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1": 0.75,
+      "precision95": [
+        0.30064184258241056,
+        0.9544127391902976
+      ],
+      "recall95": [
+        0.30064184258241056,
+        0.9544127391902976
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 1,
+      "invalidFindings": 0,
+      "stages": {},
+      "ambiguitySensitivity": {
+        "works": 6,
+        "tp": 3,
+        "fp": 1,
+        "fn": 1,
+        "tn": 2,
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75,
+        "precision95": [
+          0.30064184258241056,
+          0.9544127391902976
+        ],
+        "recall95": [
+          0.30064184258241056,
+          0.9544127391902976
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.5,
+          "recall": 0.5,
+          "precision95": [
+            0.09453120573423457,
+            0.9054687942657654
+          ],
+          "recall95": [
+            0.09453120573423457,
+            0.9054687942657654
+          ]
+        },
+        "possession": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "precision95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ],
+          "recall95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ]
+        },
+        "location": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "precision95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ],
+          "recall95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": 1.7726,
+        "p95": 2.5082,
+        "p99": 2.5082
+      },
+      "retainedBytes": {
+        "p50": 8956,
+        "p95": 17001,
+        "p99": 17001
+      }
+    }
+  },
+  "firstFailedStage": "The full subset had five positives without the right proposed pair. Supplied witness locations restored proposal coverage on all 12 positives, but only five reference pairs had two grounded source quotes and none yielded a verified typed conflict. Verified typed inputs recovered proof. Semantic interpretation and applicability block recovery after nomination.",
+  "qualifications": [
+    "The fourth typed finding cites the two narrator passages establishing opposing awareness during the same visits. The frozen scorer also requires a third earlier contextual passage, so this is an unmatched warning and missed reference under the frozen metric.",
+    "The custody oracle records an inference that the search-room absence lasts through the same uninterrupted beat. Withholding that extension removes the finding.",
+    "Both checked controls stay quiet with narrated custody transitions and preserved speculative scope."
+  ],
+  "supplementalInputs": {
+    "remoteWitness": {
+      "path": "target/raw-continuity/controlled-development-oracle.jsonl",
+      "sha256": "ec260d43872d526bb25fc528bd858a1d864ba7fb52921411dcf67691c8f6f241"
+    },
+    "originalNaturalDiagnostic": "benchmarks/evidence/raw-continuity-checkpoint.json"
+  },
+  "recoverableStages": {
+    "pairCoverage": {
+      "allPositiveWorks": 30,
+      "pairQuotedExactly": 11,
+      "oneNeighborOnEitherSide": 11,
+      "twoNeighborsOnEitherSide": 13,
+      "scope": "Same-scene expansion around actual proposals, with no predicted additional endpoint or interpretation. This diagnostic is headroom, not measured recall."
+    },
+    "semanticProfiles": {
+      "independentFrames": {
+        "source": {
+          "path": "target/raw-continuity/witness-frames/source/semantic-projection.cjs",
+          "sha256": "be0eb83174378fb125438019b1f2429c1cf69677a282c6c1d3743bfa87a1bce1"
+        },
+        "purpose": "Transcribe per-passage state frames independently and assemble same-role pairs afterward.",
+        "livePredicted": {
+          "result": {
+            "path": "target/raw-continuity/witness-frames/predicted-score.json",
+            "sha256": "c5f1a9b5caf8d0c1f825d31e2cee7cc75fd1b828492a7d371e4ae7575619fe49"
+          },
+          "predictions": {
+            "path": "target/raw-continuity/witness-frames/predicted.jsonl",
+            "sha256": "6e1b406338f0d38e7832d7831bdfc773101ce448f5c2d23712af68c1fddfec69"
+          },
+          "taskVersion": 1,
+          "mode": "public",
+          "works": 18,
+          "tp": 0,
+          "fp": 0,
+          "fn": 12,
+          "tn": 6,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.24249400665523077
+          ],
+          "invalid": 0,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {
+            "graphMs": {
+              "n": 18,
+              "p50": 0.611,
+              "p95": 0.9622,
+              "p99": 0.9622
+            },
+            "sourceMs": {
+              "n": 18,
+              "p50": 0.6893,
+              "p95": 1.2076,
+              "p99": 1.2076
+            },
+            "modelMs": {
+              "n": 18,
+              "p50": 60078.088,
+              "p95": 105310.7787,
+              "p99": 105310.7787
+            },
+            "projectionMs": {
+              "n": 18,
+              "p50": 0.8703,
+              "p95": 6.8814,
+              "p99": 6.8814
+            },
+            "solverMs": {
+              "n": 18,
+              "p50": 0.0009,
+              "p95": 0.07,
+              "p99": 0.07
+            },
+            "retainedStepMs": {
+              "n": 18,
+              "p50": 1.9597,
+              "p95": 3.0439,
+              "p99": 3.0439
+            },
+            "totalMs": {
+              "n": 18,
+              "p50": 60084.0571,
+              "p95": 105314.3836,
+              "p99": 105314.3836
+            }
+          },
+          "failures": {
+            "unsupported_assumptions": 8,
+            "interpretation_failed": 10
+          },
+          "referenceWitnesses": {
+            "proposed": 7,
+            "interpreted": 1,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 18,
+            "tp": 0,
+            "fp": 0,
+            "fn": 12,
+            "tn": 6,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.24249400665523077
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 4,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.48989083645458353
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 4,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.48989083645458353
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 4,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.48989083645458353
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "stepMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "retainedBytes": {
+            "p50": 1796,
+            "p95": 8488,
+            "p99": 8488
+          }
+        },
+        "liveWitness": {
+          "result": {
+            "path": "target/raw-continuity/witness-frames/witness-score.json",
+            "sha256": "e7ce5e14dee63da6d3cc8ea33aafe8e8904bd00426441679350497b5162d9f8f"
+          },
+          "predictions": {
+            "path": "target/raw-continuity/witness-frames/witness.jsonl",
+            "sha256": "e4d59d4e56e65c2c6bcb4491e15014608920797623569bbf2991ac0e673d8b97"
+          },
+          "taskVersion": 1,
+          "mode": "witness",
+          "works": 18,
+          "tp": 0,
+          "fp": 0,
+          "fn": 12,
+          "tn": 6,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.24249400665523077
+          ],
+          "invalid": 0,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {
+            "graphMs": {
+              "n": 18,
+              "p50": 0.4802,
+              "p95": 1,
+              "p99": 1
+            },
+            "sourceMs": {
+              "n": 18,
+              "p50": 0.5636,
+              "p95": 1.2163,
+              "p99": 1.2163
+            },
+            "modelMs": {
+              "n": 18,
+              "p50": 37605.3604,
+              "p95": 110864.0067,
+              "p99": 110864.0067
+            },
+            "projectionMs": {
+              "n": 18,
+              "p50": 0.8768,
+              "p95": 5.3426,
+              "p99": 5.3426
+            },
+            "solverMs": {
+              "n": 18,
+              "p50": 0.0009,
+              "p95": 0.0481,
+              "p99": 0.0481
+            },
+            "retainedStepMs": {
+              "n": 18,
+              "p50": 2.1391,
+              "p95": 3.5454,
+              "p99": 3.5454
+            },
+            "totalMs": {
+              "n": 18,
+              "p50": 37624.3734,
+              "p95": 110869.6687,
+              "p99": 110869.6687
+            }
+          },
+          "failures": {
+            "interpretation_failed": 9,
+            "unsupported_assumptions": 9
+          },
+          "referenceWitnesses": {
+            "proposed": 12,
+            "interpreted": 1,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 18,
+            "tp": 0,
+            "fp": 0,
+            "fn": 12,
+            "tn": 6,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.24249400665523077
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 4,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.48989083645458353
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 4,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.48989083645458353
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 4,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.48989083645458353
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "stepMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "retainedBytes": {
+            "p50": 1796,
+            "p95": 8488,
+            "p99": 8488
+          }
+        }
+      },
+      "jsonObjectDecoding": {
+        "source": {
+          "path": "target/raw-continuity/witness-frames/json-source/semantic-projection.cjs",
+          "sha256": "be0eb83174378fb125438019b1f2429c1cf69677a282c6c1d3743bfa87a1bce1"
+        },
+        "transport": {
+          "path": "target/raw-continuity/witness-frames/json-source/benchmarks/raw-continuity/study-provider.mjs",
+          "sha256": "a5906419cdba3cd3105c9daa0da766df3c4f6fb7e8b1fa503ebe878a4b1d6316"
+        },
+        "purpose": "Use open JSON decoding with schema described in the prompt, rather than use the strict token grammar.",
+        "liveWitness": {
+          "result": {
+            "path": "target/raw-continuity/witness-frames/witness-json-score.json",
+            "sha256": "72e840f4d3c6082937950a9f404b74e22f84a56b96481664e19035b82e510226"
+          },
+          "predictions": {
+            "path": "target/raw-continuity/witness-frames/witness-json.jsonl",
+            "sha256": "8a92bb7633ed69aa48f767b9dbedd035ab086f511527ceb2dbd8a87db52a0aa6"
+          },
+          "taskVersion": 1,
+          "mode": "witness",
+          "works": 6,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 2,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 0,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {
+            "graphMs": {
+              "n": 6,
+              "p50": 0.5745,
+              "p95": 0.7806,
+              "p99": 0.7806
+            },
+            "sourceMs": {
+              "n": 6,
+              "p50": 0.6689,
+              "p95": 0.8771,
+              "p99": 0.8771
+            },
+            "modelMs": {
+              "n": 6,
+              "p50": 79334.833,
+              "p95": 105533.5967,
+              "p99": 105533.5967
+            },
+            "projectionMs": {
+              "n": 6,
+              "p50": 1.0218,
+              "p95": 5.7494,
+              "p99": 5.7494
+            },
+            "solverMs": {
+              "n": 6,
+              "p50": 0.0008,
+              "p95": 0.0012,
+              "p99": 0.0012
+            },
+            "retainedStepMs": {
+              "n": 6,
+              "p50": 2.1978,
+              "p95": 2.4767,
+              "p99": 2.4767
+            },
+            "totalMs": {
+              "n": 6,
+              "p50": 79351.2034,
+              "p95": 105539.0117,
+              "p99": 105539.0117
+            }
+          },
+          "failures": {
+            "unsupported_assumptions": 4,
+            "interpretation_failed": 2
+          },
+          "referenceWitnesses": {
+            "proposed": 4,
+            "interpreted": 1,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 6,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 2,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "stepMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "retainedBytes": {
+            "p50": 1796,
+            "p95": 2308,
+            "p99": 2308
+          }
+        }
+      },
+      "anchoredAwareness": {
+        "source": {
+          "path": "target/raw-continuity/witness-frames/anchored-source/semantic-projection.cjs",
+          "sha256": "ae164ea3732540a1163a786f394182d33daba94a73e13c653f4c428b2db8dd07"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/witness-frames/anchored-predicted.jsonl",
+          "sha256": "1a93bb6a175526238ea7ce63abacf0348d67cd4a5646acb3bbf0f9c6daf4fd09"
+        },
+        "findingCount": 0,
+        "observation": "The live model selected the correct actor and cognitive complement in the two relevant passages. Anchoring the explicit awareness predicates corrected both polarities. The full verifier rejected the negative endpoint reading and did not provide valid applicability evidence."
+      },
+      "recurrenceCheck": {
+        "source": {
+          "path": "target/raw-continuity/witness-frames/recurrence-source/semantic-projection.cjs",
+          "sha256": "46114e419c25035112b6698039e1876eee49d69d1563b07d02a30f3349d682d9"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/witness-frames/recurrence-predicted.jsonl",
+          "sha256": "45428a4f4d48ad218281f5157526bb7b90613e0e7983e534b242532a7867cc21"
+        },
+        "findingCount": 0,
+        "observation": "A separate recurring-event applicability question was available. The live observer returned unknown authority for both correct state meanings, so the intended timing qualification was not reached."
+      },
+      "reasoningProfile": {
+        "source": {
+          "path": "target/raw-continuity/think-product/source/semantic-projection.cjs",
+          "sha256": "2c1817dfa472884d2e8fdf443e4f4a3dbcb1e459bca09fff5b09aaf85f951b94"
+        },
+        "mode": "Qwen3.5-4B Q4_K_M Windows Vulkan, reasoning on, 320 reasoning tokens, two slots at 16384 context, temperature zero, strict schema",
+        "livePredicted": {
+          "result": {
+            "path": "target/raw-continuity/think-product/score.json",
+            "sha256": "0d77cf505aaa1dff2f1ba1c51c821b4334531f2bb7772673641e20cabb843a6a"
+          },
+          "predictions": {
+            "path": "target/raw-continuity/think-product/predicted.jsonl",
+            "sha256": "bcff22693ea41e5a5c2424f025efb23f7153bd92f260b26583253c46753209e3"
+          },
+          "taskVersion": 1,
+          "mode": "public",
+          "works": 6,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 2,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 0,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {
+            "graphMs": {
+              "n": 6,
+              "p50": 0.466,
+              "p95": 0.7479,
+              "p99": 0.7479
+            },
+            "sourceMs": {
+              "n": 6,
+              "p50": 0.6109,
+              "p95": 0.88,
+              "p99": 0.88
+            },
+            "modelMs": {
+              "n": 6,
+              "p50": 39680.1949,
+              "p95": 41772.6222,
+              "p99": 41772.6222
+            },
+            "projectionMs": {
+              "n": 6,
+              "p50": 0.158,
+              "p95": 0.8313,
+              "p99": 0.8313
+            },
+            "solverMs": {
+              "n": 6,
+              "p50": 0.0007,
+              "p95": 0.0012,
+              "p99": 0.0012
+            },
+            "retainedStepMs": {
+              "n": 6,
+              "p50": 1.7117,
+              "p95": 2.4356,
+              "p99": 2.4356
+            },
+            "totalMs": {
+              "n": 6,
+              "p50": 39687.7625,
+              "p95": 41832.8592,
+              "p99": 41832.8592
+            }
+          },
+          "failures": {
+            "no_eligible_pairs": 6
+          },
+          "referenceWitnesses": {
+            "proposed": 0,
+            "interpreted": 0,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 6,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 2,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "stepMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "retainedBytes": {
+            "p50": 1796,
+            "p95": 2308,
+            "p99": 2308
+          }
+        }
+      }
+    },
+    "remaining": "Proposals omit most reference pairs on the 73-work control packet. Once the correct passages are available, models still confuse their state roles or polarity and cannot reliably bind prior actions to described events, distinguish actual assertion from attributed or imagined content, or establish where a stated state applies. A worked enclosure contrast is recorded separately and does not establish raw-narrative accuracy.",
+    "updatedProjectionReplay": {
+      "predictions": {
+        "path": "target/raw-continuity/public-context-replay-73.jsonl",
+        "sha256": "5b47352c3cb03eed93eefc1f5cd0835a9e5f72e606435a0542ecb4d5223307d1"
+      },
+      "scoring": {
+        "path": "target/raw-continuity/public-context-replay-73-score.json",
+        "sha256": "8ca583bb7f37370690a1c1d909dfa531b928ab7786b17612262de387139dc8e2"
+      },
+      "runner": {
+        "path": "benchmarks/raw-continuity/replay-predictions.mjs",
+        "sha256": "07fb801a48bdf45143f7550da1519a44ef4aa686edbe3ea5fad7df036c02156f"
+      },
+      "profile": "Development replay of the latest projection on all 73 inspected excerpts. Graph, original proposals, and model decisions are reused. Two newly grounded pairs request a verifier response not present in the original predictions. Those stages are marked unrecorded and counted invalid. No live model calls.",
+      "metrics": {
+        "taskVersion": 1,
+        "mode": "public",
+        "works": 73,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 43,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.11351339317396321
+        ],
+        "invalid": 2,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {
+          "graphMs": {
+            "n": 73,
+            "p50": 0.613,
+            "p95": 0.9503,
+            "p99": 1.1899
+          },
+          "sourceMs": {
+            "n": 73,
+            "p50": 0.7077,
+            "p95": 1.0925,
+            "p99": 1.4598
+          },
+          "modelMs": {
+            "n": 73,
+            "p50": 0.1072,
+            "p95": 0.3404,
+            "p99": 0.4955
+          },
+          "originalModelMs": {
+            "n": 73,
+            "p50": 54045.0846,
+            "p95": 93869.7228,
+            "p99": 106018.0689
+          },
+          "projectionMs": {
+            "n": 73,
+            "p50": 0.4243,
+            "p95": 1.9236,
+            "p99": 5.6028
+          },
+          "solverMs": {
+            "n": 73,
+            "p50": 0.0012,
+            "p95": 0.0048,
+            "p99": 0.0721
+          },
+          "retainedStepMs": {
+            "n": 73,
+            "p50": 1.8197,
+            "p95": 3.2407,
+            "p99": 5.2436
+          },
+          "totalMs": {
+            "n": 73,
+            "p50": 4.4987,
+            "p95": 8.156,
+            "p99": 23.2358
+          }
+        },
+        "failures": {
+          "unsupported_assumptions": 41,
+          "interpretation_failed": 28,
+          "no_eligible_pairs": 4
+        },
+        "referenceWitnesses": {
+          "proposed": 11,
+          "interpreted": 4,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 73,
+          "tp": 0,
+          "fp": 0,
+          "fn": 30,
+          "tn": 43,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.11351339317396321
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 10,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              2.7755575615628914e-17,
+              0.27753279986287815
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 10,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              2.7755575615628914e-17,
+              0.27753279986287815
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 10,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              2.7755575615628914e-17,
+              0.27753279986287815
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": 1796,
+          "p95": 2308,
+          "p99": 5736
+        }
+      },
+      "interpretation": "The new grounding recovered one positive work’s reference pair. Its original model still describes a group of surrendered objects and the narrator’s pocket as two different spatial subjects. The corresponding clean control also has incorrect state arguments. Filling in only a temporal link would not fix either interpretation."
+    },
+    "checkedGroundedErrors": [
+      {
+        "id": "prose-47cb0bd22f679054ceb48cdc",
+        "issue": "The transfer of the replica and its narrated presence in the drawer receive different subjects and a testimony label."
+      },
+      {
+        "id": "prose-603231332209d27e7c6aa495",
+        "issue": "Turning the physical key in her hand is interpreted as the girl leaving a location. The soil placement is treated as testimony."
+      },
+      {
+        "id": "prose-9e2ef4a992b1d744bf74ecb2",
+        "issue": "Two narrated access states become movements involving adjacent nouns. The independent frame variant found the topic and negated predicate of the first endpoint, but still needed evidence of shared applicability."
+      },
+      {
+        "id": "prose-ed383424dc841bca267f7352",
+        "issue": "Both assertions of physical presence become departures. Common identity and story time remain unsupported."
+      },
+      {
+        "id": "prose-f982a04db481c5a78dba6fdb",
+        "issue": "The model grounded the source quotations but treats the same gold and gold-filled bags as unrelated spatial subjects. It left the possession and immediate co-location implications unresolved."
+      }
+    ],
+    "stateInventory": {
+      "source": {
+        "path": "target/raw-continuity/state-inventory/source/semantic-projection.cjs",
+        "sha256": "336066b7bee2d98a2abf5371a35f144c3b5236b2fc62398e8a1449405b544b72"
+      },
+      "objective": "Independently list source-backed states and retrieve suitable pairs by grounded entity and encoded state, then mix them with direct proposals.",
+      "positiveWorks": 12,
+      "coverage": {
+        "directProposals": 6,
+        "inventoryProposals": 0,
+        "pairs": 6
+      },
+      "livePredicted": {
+        "scoring": {
+          "path": "target/raw-continuity/state-inventory/dev-local-score.json",
+          "sha256": "bb9d89edcba6fb4b89ebb25d006130e97fe875862a0c99965b4a7b8cf5bd24fe"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/state-inventory/dev-local.jsonl",
+          "sha256": "4c6f5fe8be1b39968bc6bea4daa87dd18815bf6b8ffafaa95e3515174c8bfb4a"
+        },
+        "taskVersion": 1,
+        "mode": "public",
+        "works": 18,
+        "tp": 0,
+        "fp": 0,
+        "fn": 12,
+        "tn": 6,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.24249400665523077
+        ],
+        "invalid": 1,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {
+          "graphMs": {
+            "n": 18,
+            "p50": 0.5165,
+            "p95": 2.4715,
+            "p99": 2.4715
+          },
+          "sourceMs": {
+            "n": 18,
+            "p50": 0.5917,
+            "p95": 2.721,
+            "p99": 2.721
+          },
+          "modelMs": {
+            "n": 18,
+            "p50": 306670.8619,
+            "p95": 467582.98,
+            "p99": 467582.98
+          },
+          "projectionMs": {
+            "n": 18,
+            "p50": 1.7398,
+            "p95": 7.5031,
+            "p99": 7.5031
+          },
+          "solverMs": {
+            "n": 18,
+            "p50": 0.0013,
+            "p95": 0.0258,
+            "p99": 0.0258
+          },
+          "retainedStepMs": {
+            "n": 18,
+            "p50": 1.9993,
+            "p95": 21.2556,
+            "p99": 21.2556
+          },
+          "totalMs": {
+            "n": 18,
+            "p50": 306689.1551,
+            "p95": 467591.5332,
+            "p99": 467591.5332
+          }
+        },
+        "failures": {
+          "interpretation_failed": 6,
+          "unsupported_assumptions": 12
+        },
+        "referenceWitnesses": {
+          "proposed": 6,
+          "interpreted": 1,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 18,
+          "tp": 0,
+          "fp": 0,
+          "fn": 12,
+          "tn": 6,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.24249400665523077
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": 1796,
+          "p95": 2308,
+          "p99": 2308
+        }
+      },
+      "note": "The bounded state ledger produced no additional witness coverage in the stratified development subset. The alternative plain-text remote attempt was interrupted by provider rejections."
+    },
+    "largerLocalModel": {
+      "source": {
+        "path": "target/raw-continuity/9b-product/source/semantic-projection.cjs",
+        "sha256": "ba164c2f1f226bc2fa1ab021efa3962185d75fdde4b6ab05bfbb56eca99a643c"
+      },
+      "model": "Qwen3.5-9B Q4_K_M",
+      "digest": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+      "configuration": "llama.cpp b12909 Windows Vulkan, parallel 2, context 16384, reasoning on, thinking budget 384, strict schema, temperature zero, seed 20261202",
+      "livePredicted": {
+        "scoring": {
+          "path": "target/raw-continuity/9b-product/score.json",
+          "sha256": "960e95ed5d99c5a9d21424ea211c1f858653dbc533dac1f39b781dd7df95972e"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/9b-product/predicted.jsonl",
+          "sha256": "9bbc7855b4b48a9ecfb81fb610addc5830506841a5451a36df5da32124f0237d"
+        },
+        "taskVersion": 1,
+        "mode": "public",
+        "works": 6,
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 2,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.48989083645458353
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {
+          "graphMs": {
+            "n": 6,
+            "p50": 0.5509,
+            "p95": 0.9261,
+            "p99": 0.9261
+          },
+          "sourceMs": {
+            "n": 6,
+            "p50": 0.7596,
+            "p95": 1.1211,
+            "p99": 1.1211
+          },
+          "modelMs": {
+            "n": 6,
+            "p50": 78230.4782,
+            "p95": 182046.7981,
+            "p99": 182046.7981
+          },
+          "projectionMs": {
+            "n": 6,
+            "p50": 0.7966,
+            "p95": 6.4824,
+            "p99": 6.4824
+          },
+          "solverMs": {
+            "n": 6,
+            "p50": 0.0012,
+            "p95": 0.0014,
+            "p99": 0.0014
+          },
+          "retainedStepMs": {
+            "n": 6,
+            "p50": 2.7471,
+            "p95": 9.5341,
+            "p99": 9.5341
+          },
+          "totalMs": {
+            "n": 6,
+            "p50": 78247.1121,
+            "p95": 182058.9816,
+            "p99": 182058.9816
+          }
+        },
+        "failures": {
+          "no_eligible_pairs": 5,
+          "interpretation_failed": 1
+        },
+        "referenceWitnesses": {
+          "proposed": 0,
+          "interpreted": 0,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 6,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 2,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.6576197724933345
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.7934506856227534
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.7934506856227534
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": 1796,
+          "p95": 2308,
+          "p99": 2308
+        }
+      },
+      "note": "The larger model abstained on three of the four positives. On the fourth it chose a neighboring but different absence claim and did not ground both endpoint meanings."
+    }
+  }
+}

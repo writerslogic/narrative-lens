@@ -1,0 +1,2748 @@
+{
+  "task": {
+    "path": "benchmarks/raw-continuity/task.json",
+    "sha256": "0bfa53b53eb8f976b8ddee0b477a10d41fa0d3fc8a84c391502d880bd8d0d5b4"
+  },
+  "corpus": {
+    "path": "target/raw-continuity/fresh-prose-corpus.json",
+    "sha256": "c6700746c5447726e6051bc740b8b0b6544a406945e2c14a99388d464fbe3e14"
+  },
+  "annotations": {
+    "path": "benchmarks/raw-continuity/fresh-prose-annotations.json",
+    "sha256": "4b0b053d251a1b4d29b1260e06a03ac1b3d2a854443d23e81cafb86782da9736"
+  },
+  "scorer": {
+    "path": "benchmarks/raw-continuity/score.mjs",
+    "sha256": "37ee5da1c41b6c9526fc2d2f59795da1f0956a45b3938268fcbc11091b3617ba"
+  },
+  "graph": {
+    "release": "registry narrative-graph 0.3.1",
+    "scoringAdapter": {
+      "path": "target/scoped-reasoning/graph-build/release/lens-research-graph-adapter",
+      "sha256": "09d33547d7e7733e4db66b0e934b1c4073e033453ab6d680288eea248f685c10"
+    }
+  },
+  "baseCommit": "78a91c8752fc07170a767e4897d6a82ce2bc4a6e",
+  "candidate": {
+    "path": "target/qualification/release-0.2.1-context/narrative-lens.linux-x64-gnu.node",
+    "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+  },
+  "frozenLens": {
+    "addon": {
+      "path": "target/raw-continuity/incumbent.node",
+      "sha256": "b1df6dfea1e1b4eb088818e44cad41a3c225f643b6b9db8952c1bce23362c2f6"
+    },
+    "source": {
+      "path": "target/raw-continuity/incumbent-source.tar.gz",
+      "sha256": "26d505fdfd157fb2301b7dcf3d6d5cde52189e1c97dc931bddede93d49671e68"
+    }
+  },
+  "model": {
+    "alias": "qwen35-4b-compact",
+    "weights": {
+      "path": "target/raw-continuity/model/qwen35-4b.gguf",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "bytes": 2740937888
+    },
+    "windowsVulkan": {
+      "binary": {
+        "path": "target/raw-continuity/model/llama-b12909-winvk/llama-server.exe",
+        "sha256": "61a0cd449186462ea6b083bd7085cb97e45c63798696670a10ce3ed5c25782cf"
+      },
+      "launch": {
+        "path": "target/raw-continuity/compact-context-development/launch.json",
+        "sha256": "4e5dc14ef215a11066576209d5df70f4d2cce9e01853e3b76242e475fa7873ad"
+      }
+    },
+    "linuxCPU": {
+      "binary": {
+        "path": "target/scoped-reasoning/model/llama-b12909/llama-server",
+        "sha256": "412a1711a9d50284dd4fd36a699ea52932e90bf4d5d9a8dd60dd38c1e10202ec"
+      },
+      "launch": {
+        "path": "target/raw-continuity/compact-context-development/realignment-cpu-args.txt",
+        "sha256": "dffe1422a73a0615d8fe81c52cfbbce49e02b05155f3935a65700cdddf6b6a90"
+      }
+    },
+    "temperature": 0,
+    "requestSeed": 20261202,
+    "timeoutMs": 480000
+  },
+  "seven": {
+    "status": "Development. The location and two knowledge witness pairs were retrieved. The possession pair fell below the proposal budget. No interpretation of both reference passages reached either solver.",
+    "manifest": {
+      "path": "target/raw-continuity/compact-context-development/public-development-manifest.json",
+      "sha256": "133deb5c9d2880586b2eb65cb579bc1787dc5efd624b1a312eb0bf6d0fc4bb1b"
+    },
+    "publicSource": [
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/index.js",
+        "sha256": "453a84db1fbf87232ebeabf135b6fa66ad39f1c8b8c7c3a6b2ce6a547b1cb6e8"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/index.mjs",
+        "sha256": "796c7ee55264f501448d556aa4caf519ad39f06b7d720652f0cf0a5074303f11"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/semantic-projection.cjs",
+        "sha256": "04c600c7af13bd193c0d935bcc15af95f13cf1dfbdad3b8d7890639a06db28f9"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/benchmarks/raw-continuity/chronicle.mjs",
+        "sha256": "f9cea61552bc97f1629d92669501b614ba106f1678981f799e5ac17ca090eb2f"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/benchmarks/raw-continuity/corpus.mjs",
+        "sha256": "8a22961c6b2789e3e4481a6d51331cd73a83573d0d38b849508695fe1e05d763"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/benchmarks/raw-continuity/learned.mjs",
+        "sha256": "bddeacc39b824982b40c8804f11cc1a3d6304031f8e5f44e516a5300c9c7e291"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/benchmarks/raw-continuity/public-predict.mjs",
+        "sha256": "47de739bbdc0ec4663a605540afb9e5f872bc8604eba6b966f838330f687d4d3"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/benchmarks/raw-continuity/study-provider.mjs",
+        "sha256": "6895002e3d5f1127c637043382ee54f3b5a71b6910faea6d43d114c377dd8c70"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/public-source/benchmarks/raw-continuity/task.json",
+        "sha256": "0bfa53b53eb8f976b8ddee0b477a10d41fa0d3fc8a84c391502d880bd8d0d5b4"
+      }
+    ],
+    "runner": {
+      "path": "benchmarks/raw-continuity/compare-public.mjs",
+      "sha256": "f3148fa782db9fbd47a38ba9b4e2c343fb7a33d094bab504ca8051c71d79f1ac"
+    },
+    "arms": {
+      "public": {
+        "model": "qwen35-4b-compact",
+        "graph": "registry narrative-graph 0.3.1",
+        "projection": "observations",
+        "source": "seven.publicSource",
+        "native": {
+          "path": "target/qualification/release-0.2.1-context/narrative-lens.linux-x64-gnu.node",
+          "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/compact-context-development/public-development.jsonl",
+          "sha256": "55cf08c6f69b3071130ec7ded9ae3040e13890cfb8a4eb7fd335eca702e67321"
+        },
+        "capturedResponses": {
+          "path": "target/raw-continuity/compact-context-development/public-development-completions.jsonl",
+          "sha256": "91c75ca7551508a921c924f63b256048c1ebccbbba5a1e2cd689255a48160687"
+        },
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/public.json",
+          "sha256": "cb22f52c4b1f7e660ea8d13ce40e3ee0c9124efcd61d7e34088d065e79008ec4"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "public",
+          "works": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 3,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 1,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {
+            "graphMs": {
+              "n": 7,
+              "p50": 0.6141,
+              "p95": 2.0467,
+              "p99": 2.0467
+            },
+            "sourceMs": {
+              "n": 7,
+              "p50": 1.0817,
+              "p95": 3.6595,
+              "p99": 3.6595
+            },
+            "modelMs": {
+              "n": 7,
+              "p50": 261603.1461,
+              "p95": 356358.0934,
+              "p99": 356358.0934
+            },
+            "projectionMs": {
+              "n": 7,
+              "p50": 77.0596,
+              "p95": 195.7573,
+              "p99": 195.7573
+            },
+            "solverMs": {
+              "n": 7,
+              "p50": 0.0009,
+              "p95": 0.0013,
+              "p99": 0.0013
+            },
+            "retainedStepMs": {
+              "n": 7,
+              "p50": 14.4009,
+              "p95": 84.3398,
+              "p99": 84.3398
+            },
+            "totalMs": {
+              "n": 7,
+              "p50": 261667.9591,
+              "p95": 356568.6617,
+              "p99": 356568.6617
+            }
+          },
+          "failures": {
+            "interpretation_failed": 7
+          },
+          "referenceWitnesses": {
+            "proposed": 3,
+            "interpreted": 0,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 3,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "stepMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "retainedBytes": {
+            "p50": 1820,
+            "p95": 2332,
+            "p99": 2332
+          }
+        }
+      },
+      "registry": {
+        "model": null,
+        "prompts": null,
+        "projection": "registry Graph alone",
+        "native": {
+          "path": "target/qualification/release-0.2.1-context/narrative-lens.linux-x64-gnu.node",
+          "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+        },
+        "predictions": null,
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/registry.json",
+          "sha256": "e473aab6ce6ec1d87fc45b34fee997af4b1f9d701e5f2bd65b74796ae4600e31"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "registry",
+          "works": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 3,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 0,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 3,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": 0.2199,
+            "p95": 1.9968,
+            "p99": 1.9968
+          },
+          "stepMs": {
+            "p50": 1.0639,
+            "p95": 1.7417,
+            "p99": 1.7417
+          },
+          "retainedBytes": {
+            "p50": 1548,
+            "p95": 2060,
+            "p99": 2060
+          }
+        }
+      },
+      "frozen_registry": {
+        "model": null,
+        "prompts": null,
+        "projection": "registry Graph alone",
+        "native": {
+          "path": "target/raw-continuity/incumbent.node",
+          "sha256": "b1df6dfea1e1b4eb088818e44cad41a3c225f643b6b9db8952c1bce23362c2f6"
+        },
+        "predictions": null,
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/frozen_registry.json",
+          "sha256": "6b2a74b5cf771389d564432d81d6daca39342af33a277f9af15d93f38fc45478"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "frozen_registry",
+          "works": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 3,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 0,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 3,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": 0.156,
+            "p95": 29.2724,
+            "p99": 29.2724
+          },
+          "stepMs": {
+            "p50": 0.8854,
+            "p95": 1.7277,
+            "p99": 1.7277
+          },
+          "retainedBytes": {
+            "p50": 1548,
+            "p95": 2060,
+            "p99": 2060
+          }
+        }
+      },
+      "frozen_public": {
+        "model": "qwen35-4b-compact",
+        "source": "seven.publicSource",
+        "projection": "same admitted evidence as public with frozen compatibility lowering",
+        "native": {
+          "path": "target/raw-continuity/incumbent.node",
+          "sha256": "b1df6dfea1e1b4eb088818e44cad41a3c225f643b6b9db8952c1bce23362c2f6"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/compact-context-development/public-development.jsonl",
+          "sha256": "55cf08c6f69b3071130ec7ded9ae3040e13890cfb8a4eb7fd335eca702e67321"
+        },
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/frozen_public.json",
+          "sha256": "5a46d388928c7df7ca5b45f26159a8def28f1f3a47651d72edab0ccbbbca5f46"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "frozen_public",
+          "works": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 3,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 1,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {},
+          "failures": {
+            "interpretation_failed": 7
+          },
+          "referenceWitnesses": {
+            "proposed": 3,
+            "interpreted": 0,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 3,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": 0.286,
+            "p95": 8.9948,
+            "p99": 8.9948
+          },
+          "stepMs": {
+            "p50": 2.1394,
+            "p95": 10.1222,
+            "p99": 10.1222
+          },
+          "retainedBytes": {
+            "p50": 1791,
+            "p95": 2303,
+            "p99": 2303
+          }
+        }
+      },
+      "direct": {
+        "model": "qwen35-4b-compact",
+        "source": {
+          "path": "target/raw-continuity/compact-context-development/public-source/benchmarks/raw-continuity/learned.mjs",
+          "sha256": "bddeacc39b824982b40c8804f11cc1a3d6304031f8e5f44e516a5300c9c7e291"
+        },
+        "projection": null,
+        "native": null,
+        "predictions": {
+          "path": "target/raw-continuity/compact-context-development/direct-development.jsonl",
+          "sha256": "649aed6092fde9f7f4ad7fae597374b876a37e0a6f33ca1d356843d07be3a35c"
+        },
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/direct.json",
+          "sha256": "1a090dc02a42fd184cda933cac3366c979879b33019942063f622efd0f7adbf3"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "tn": 0
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 1,
+            "fn": 1,
+            "tn": 0
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "direct",
+          "works": 7,
+          "tp": 0,
+          "fp": 2,
+          "fn": 4,
+          "tn": 2,
+          "precision": 0,
+          "recall": 0,
+          "f1": 0,
+          "precision95": [
+            0,
+            0.6576197724933345
+          ],
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 0,
+          "limited": 0,
+          "falseWarningWorks": 2,
+          "invalidFindings": 0,
+          "stages": {
+            "modelMs": {
+              "n": 7,
+              "p50": 16199.9019,
+              "p95": 43397.8872,
+              "p99": 43397.8872
+            }
+          },
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 2,
+            "fn": 4,
+            "tn": 2,
+            "precision": 0,
+            "recall": 0,
+            "f1": 0,
+            "precision95": [
+              0,
+              0.6576197724933345
+            ],
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 2,
+              "fn": 1,
+              "precision": 0,
+              "recall": 0,
+              "precision95": [
+                0,
+                0.6576197724933345
+              ],
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "stepMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "retainedBytes": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        }
+      },
+      "public/identity": {
+        "model": "qwen35-4b-compact",
+        "source": "seven.publicSource",
+        "projection": "same admitted evidence as public, identity",
+        "native": {
+          "path": "target/qualification/release-0.2.1-context/narrative-lens.linux-x64-gnu.node",
+          "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/compact-context-development/public-development.jsonl",
+          "sha256": "55cf08c6f69b3071130ec7ded9ae3040e13890cfb8a4eb7fd335eca702e67321"
+        },
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/public-identity.json",
+          "sha256": "8b4f8dbff76ae6cb9c403cbf8e5440c97cd7c53178d162746e979038ecbf3afd"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "public/identity",
+          "works": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 3,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 1,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {},
+          "failures": {
+            "interpretation_failed": 7
+          },
+          "referenceWitnesses": {
+            "proposed": 3,
+            "interpreted": 0,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 3,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": 0.2779,
+            "p95": 1.8256,
+            "p99": 1.8256
+          },
+          "stepMs": {
+            "p50": 1.6699,
+            "p95": 8.9477,
+            "p99": 8.9477
+          },
+          "retainedBytes": {
+            "p50": 1815,
+            "p95": 2327,
+            "p99": 2327
+          }
+        }
+      },
+      "public/no_alignment": {
+        "model": "qwen35-4b-compact",
+        "source": "seven.publicSource",
+        "projection": "same admitted evidence as public, no_alignment",
+        "native": {
+          "path": "target/qualification/release-0.2.1-context/narrative-lens.linux-x64-gnu.node",
+          "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/compact-context-development/public-development.jsonl",
+          "sha256": "55cf08c6f69b3071130ec7ded9ae3040e13890cfb8a4eb7fd335eca702e67321"
+        },
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/public-no_alignment.json",
+          "sha256": "ce5c1247d33bd983b431c18345c6963ee83869bb181c728b049319bd3ee6afd7"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "public/no_alignment",
+          "works": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 3,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 1,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {},
+          "failures": {
+            "interpretation_failed": 7
+          },
+          "referenceWitnesses": {
+            "proposed": 3,
+            "interpreted": 0,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 3,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": 1.0095,
+            "p95": 4.7153,
+            "p99": 4.7153
+          },
+          "stepMs": {
+            "p50": 1.5525,
+            "p95": 4.0387,
+            "p99": 4.0387
+          },
+          "retainedBytes": {
+            "p50": 1815,
+            "p95": 2327,
+            "p99": 2327
+          }
+        }
+      },
+      "public/no_time": {
+        "model": "qwen35-4b-compact",
+        "source": "seven.publicSource",
+        "projection": "same admitted evidence as public, no_time",
+        "native": {
+          "path": "target/qualification/release-0.2.1-context/narrative-lens.linux-x64-gnu.node",
+          "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+        },
+        "predictions": {
+          "path": "target/raw-continuity/compact-context-development/public-development.jsonl",
+          "sha256": "55cf08c6f69b3071130ec7ded9ae3040e13890cfb8a4eb7fd335eca702e67321"
+        },
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/public-no_time.json",
+          "sha256": "2855657f775973ee588ac5c7c36b22f99de4b369bf814dec9bee4b72bcfb832e"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": true,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0,
+            "witnesses": {
+              "proposed": false,
+              "interpreted": false,
+              "admitted": false
+            },
+            "outcome": "interpretation_failed"
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "public/no_time",
+          "works": 7,
+          "tp": 0,
+          "fp": 0,
+          "fn": 4,
+          "tn": 3,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.48989083645458353
+          ],
+          "invalid": 1,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {},
+          "failures": {
+            "interpretation_failed": 7
+          },
+          "referenceWitnesses": {
+            "proposed": 3,
+            "interpreted": 0,
+            "admitted": 0
+          },
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "tn": 3,
+            "precision": null,
+            "recall": 0,
+            "f1": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.48989083645458353
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 2,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.6576197724933345
+              ]
+            },
+            "possession": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            },
+            "location": {
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "precision": null,
+              "recall": 0,
+              "precision95": null,
+              "recall95": [
+                0,
+                0.7934506856227534
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": 0.2828,
+            "p95": 8.2359,
+            "p99": 8.2359
+          },
+          "stepMs": {
+            "p50": 1.4775,
+            "p95": 1.9876,
+            "p99": 1.9876
+          },
+          "retainedBytes": {
+            "p50": 1815,
+            "p95": 2327,
+            "p99": 2327
+          }
+        }
+      },
+      "direct_stronger": {
+        "model": "Qwen/Qwen3.8-Flash-Next",
+        "prompt": {
+          "base": "benchmarks/evidence/raw-continuity-generative.json",
+          "field": "effectivePrompt.text",
+          "schema": {
+            "path": "benchmarks/raw-continuity/direct-text.mjs",
+            "sha256": "31088ce6ed3a1d9a827730e6b7833718f3940984fdb8c10e36422cada49f90ed"
+          },
+          "adapter": {
+            "path": "benchmarks/raw-continuity/study-provider.mjs",
+            "sha256": "4c94572b0da0c1292d46ae874cf0b8c3fd3778a1b6802e57332eb30b3e217837"
+          }
+        },
+        "sourceRevision": "3aaec91c509b4679b72276a09c5ae82c713b8b7a25c820cfaeb38228f19f4aba",
+        "projection": null,
+        "native": null,
+        "predictions": {
+          "path": "target/raw-continuity/fresh-prose-gpu/direct-qwen38-text.jsonl",
+          "sha256": "137e96ba9b0b0811600843a8f38b0243ea1882dfcea4f9a74f2dc6474bcaadeb"
+        },
+        "result": {
+          "path": "target/raw-continuity/compact-context-development/public-comparison/direct_stronger.json",
+          "sha256": "a5b3666a9697bd5ff0df589472303492cb69ad71a68cf787d5359bd9d2203098"
+        },
+        "rows": [
+          {
+            "id": "prose-1b30cf1494413cfadc6f46ba",
+            "cluster": "gutenberg-1400",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-258ffd0b09d6ec31c44225ce",
+            "cluster": "gutenberg-113",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-6b8b7d3a34be36fb622011ca",
+            "cluster": "gutenberg-1400",
+            "category": "location",
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "tn": 0
+          },
+          {
+            "id": "prose-71d3120871dcedbd67b8d920",
+            "cluster": "gutenberg-829",
+            "category": "negative",
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1
+          },
+          {
+            "id": "prose-9e2ef4a992b1d744bf74ecb2",
+            "cluster": "gutenberg-514",
+            "category": "knowledge",
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "tn": 0
+          },
+          {
+            "id": "prose-b33db4728ebcbb7af16aa802",
+            "cluster": "gutenberg-74",
+            "category": "knowledge",
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "tn": 0
+          },
+          {
+            "id": "prose-f982a04db481c5a78dba6fdb",
+            "cluster": "gutenberg-550",
+            "category": "possession",
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "tn": 0
+          }
+        ],
+        "metrics": {
+          "taskVersion": 1,
+          "mode": "direct_stronger",
+          "works": 7,
+          "tp": 3,
+          "fp": 0,
+          "fn": 1,
+          "tn": 3,
+          "precision": 1,
+          "recall": 0.75,
+          "f1": 0.8571428571428571,
+          "precision95": [
+            0.4385029682449681,
+            1
+          ],
+          "recall95": [
+            0.30064184258241056,
+            0.9544127391902976
+          ],
+          "invalid": 3,
+          "limited": 0,
+          "falseWarningWorks": 0,
+          "invalidFindings": 0,
+          "stages": {
+            "modelMs": {
+              "n": 7,
+              "p50": 5519.1755,
+              "p95": 68565.6934,
+              "p99": 68565.6934
+            }
+          },
+          "ambiguitySensitivity": {
+            "works": 7,
+            "tp": 3,
+            "fp": 0,
+            "fn": 1,
+            "tn": 3,
+            "precision": 1,
+            "recall": 0.75,
+            "f1": 0.8571428571428571,
+            "precision95": [
+              0.4385029682449681,
+              1
+            ],
+            "recall95": [
+              0.30064184258241056,
+              0.9544127391902976
+            ]
+          },
+          "byCategory": {
+            "knowledge": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 1,
+              "precision": 1,
+              "recall": 0.5,
+              "precision95": [
+                0.20654931437724644,
+                0.9999999999999999
+              ],
+              "recall95": [
+                0.09453120573423457,
+                0.9054687942657654
+              ]
+            },
+            "possession": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "precision95": [
+                0.20654931437724644,
+                0.9999999999999999
+              ],
+              "recall95": [
+                0.20654931437724644,
+                0.9999999999999999
+              ]
+            },
+            "location": {
+              "tp": 1,
+              "fp": 0,
+              "fn": 0,
+              "precision": 1,
+              "recall": 1,
+              "precision95": [
+                0.20654931437724644,
+                0.9999999999999999
+              ],
+              "recall95": [
+                0.20654931437724644,
+                0.9999999999999999
+              ]
+            }
+          },
+          "submitMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "stepMs": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          },
+          "retainedBytes": {
+            "p50": null,
+            "p95": null,
+            "p99": null
+          }
+        }
+      }
+    },
+    "paired": {
+      "registry": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "frozen_registry": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "frozen_public": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "direct": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "public/identity": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "public/no_alignment": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "public/no_time": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "direct_stronger": {
+        "clusters": 6,
+        "delta": -0.8571428571428571,
+        "interval95": [
+          -1,
+          -0.4
+        ]
+      }
+    },
+    "sameProjectedEvidence": {
+      "candidate": "public/identity",
+      "incumbent": "frozen_public",
+      "comparison": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "compatibility": "Frozen statement role and relation compatibility lowering as required by the incumbent schema"
+    },
+    "strongest": "direct_stronger",
+    "gate": {
+      "precision": false,
+      "recall": false,
+      "frozenLens": false,
+      "strongest": false
+    }
+  },
+  "gateReplay": {
+    "status": "Development. The ordinary API selected the witness pair from raw text. Earlier model outputs were reused only when the full request matched. The event-reference check ran live. The result covers one edited excerpt and is not a confirmation.",
+    "source": [
+      {
+        "path": "target/raw-continuity/compact-context-development/completion-bound-source/index.js",
+        "sha256": "453a84db1fbf87232ebeabf135b6fa66ad39f1c8b8c7c3a6b2ce6a547b1cb6e8"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/completion-bound-source/index.mjs",
+        "sha256": "796c7ee55264f501448d556aa4caf519ad39f06b7d720652f0cf0a5074303f11"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/completion-bound-source/package.json",
+        "sha256": "1641b66aae0dafa70538fdef91c704fd2d905850674cf20d5924405c8dca58a5"
+      },
+      {
+        "path": "target/raw-continuity/compact-context-development/completion-bound-source/semantic-projection.cjs",
+        "sha256": "4ba13e519fedc869ff0067c9c2c9fbc4747bee0e7e8895efd5728cfee9570734"
+      }
+    ],
+    "replay": {
+      "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate.mjs",
+      "sha256": "f04757dc77d0bd12bcc4f5c5a8c2a3b05c0a94a5fd51f5eda5a9d0f3e95580c0"
+    },
+    "selection": {
+      "path": "target/raw-continuity/placement-change-development/manifest.json",
+      "sha256": "ffcbf2587079e75f475bd467c5b2d169fa62d61d5f2bb49b00f8bb467bfe4d18"
+    },
+    "ordinaryResponses": {
+      "path": "target/raw-continuity/compact-context-development/public-development-completions.jsonl",
+      "sha256": "91c75ca7551508a921c924f63b256048c1ebccbbba5a1e2cd689255a48160687"
+    },
+    "previousRecoveryResponses": {
+      "path": "target/raw-continuity/compact-context-development/realigned-raw-completions.jsonl",
+      "sha256": "d0b8c73bbf3c7e3f12ffc312b2c31c0b0f672d6e69183d8b7bb5edcd9323d18f"
+    },
+    "newResponses": {
+      "path": "target/raw-continuity/compact-context-development/completion-bound-raw-completions.jsonl",
+      "sha256": "e82c1f7a03143d14a48ef511d033ffbdda66a5b39bedb16c7192afb634ef2121"
+    },
+    "predictions": {
+      "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate.jsonl",
+      "sha256": "fd26db3e078d5944d34ed1c86eef1fd1a99654316701036383856b3d522a118f"
+    },
+    "score": {
+      "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate-score.json",
+      "sha256": "72190363b96c6486346f65a8cad66dfd1de3444613f71476cf0fafe87dedbde6"
+    },
+    "sourceSha256": "b84a1087bb2773917ff218480a8fe9cdec188b26e1cf091c27255fef7a166f02",
+    "mode": "observations",
+    "witnessesSupplied": false,
+    "reused": {
+      "lens_observations": 3,
+      "lens_support": 1,
+      "lens_clause_observations": 2,
+      "lens_movement_support": 1
+    },
+    "findings": [
+      {
+        "documentId": "prose-6b8b7d3a34be36fb622011ca",
+        "ruleId": "NL-NARRATIVE-DEPENDENCY",
+        "analyzer": "narrative",
+        "severity": "warning",
+        "message": "The passage asserts that “first-person narrator inside Miss Havisham’s courtyard” holds. The cited state makes the opposite commitment at the same story time in every recorded reading. This depends on the inferred correspondence between the cited descriptions.",
+        "suggestion": "Revise the conflicting passage, establish the necessary access or state at this story time, or clarify which reading applies.",
+        "confidence": {
+          "score": 1,
+          "source": "heuristic",
+          "method": "The cited typed evidence violates a declared story constraint.",
+          "calibrationId": null
+        },
+        "scope": {
+          "kind": "passage",
+          "sceneId": "p0"
+        },
+        "evidence": [
+          {
+            "documentId": "prose-6b8b7d3a34be36fb622011ca",
+            "sceneId": "p0",
+            "range": {
+              "byteStart": 988,
+              "byteEnd": 1101,
+              "utf16Start": 968,
+              "utf16End": 1077
+            },
+            "quote": "At the very instant the lock clicked I stood inside Miss Havisham’s courtyard, enclosed behind Estella’s gate",
+            "role": "primary",
+            "context": {
+              "before": " ",
+              "after": "."
+            }
+          },
+          {
+            "documentId": "prose-6b8b7d3a34be36fb622011ca",
+            "sceneId": "p0",
+            "range": {
+              "byteStart": 944,
+              "byteEnd": 986,
+              "utf16Start": 924,
+              "utf16End": 966
+            },
+            "quote": "pushed me out, and locked the gate upon me",
+            "role": "conflict",
+            "context": {
+              "before": "” She laughed contemptuously, ",
+              "after": "."
+            }
+          },
+          {
+            "documentId": "prose-6b8b7d3a34be36fb622011ca",
+            "sceneId": "p0",
+            "range": {
+              "byteStart": 1040,
+              "byteEnd": 1067,
+              "utf16Start": 1020,
+              "utf16End": 1045
+            },
+            "quote": "Miss Havisham’s courtyard",
+            "role": "conflict",
+            "context": {
+              "before": " At the very instant the lock clicked I stood inside ",
+              "after": ", enclosed behind Estella’s gate."
+            }
+          },
+          {
+            "documentId": "prose-6b8b7d3a34be36fb622011ca",
+            "sceneId": "p0",
+            "range": {
+              "byteStart": 988,
+              "byteEnd": 1024,
+              "utf16Start": 968,
+              "utf16End": 1004
+            },
+            "quote": "At the very instant the lock clicked",
+            "role": "conflict",
+            "context": {
+              "before": " ",
+              "after": " I stood inside Miss Havisham’s courtyard, enclosed behind Estel"
+            }
+          },
+          {
+            "documentId": "prose-6b8b7d3a34be36fb622011ca",
+            "sceneId": "p0",
+            "range": {
+              "byteStart": 963,
+              "byteEnd": 986,
+              "utf16Start": 943,
+              "utf16End": 966
+            },
+            "quote": "locked the gate upon me",
+            "role": "context",
+            "context": {
+              "before": "” She laughed contemptuously, pushed me out, and ",
+              "after": "."
+            }
+          },
+          {
+            "documentId": "prose-6b8b7d3a34be36fb622011ca",
+            "sceneId": "p0",
+            "range": {
+              "byteStart": 1069,
+              "byteEnd": 1101,
+              "utf16Start": 1047,
+              "utf16End": 1077
+            },
+            "quote": "enclosed behind Estella’s gate",
+            "role": "context",
+            "context": {
+              "before": "tant the lock clicked I stood inside Miss Havisham’s courtyard, ",
+              "after": "."
+            }
+          }
+        ],
+        "fingerprint": "nl-v2-b878b517e167a7a9-0"
+      }
+    ],
+    "proof": {
+      "retrieved": [
+        10,
+        11
+      ],
+      "assumptions": {
+        "identity": "same",
+        "identityCue": {
+          "passage": 11,
+          "quote": "I",
+          "span": [
+            1025,
+            1026
+          ],
+          "sceneId": "p0"
+        },
+        "alignment": "same",
+        "alignmentCue": {
+          "passage": 11,
+          "quote": "Miss Havisham’s courtyard",
+          "span": [
+            1040,
+            1067
+          ],
+          "sceneId": "p0"
+        },
+        "authorityA": "narration",
+        "authorityB": "narration",
+        "meaningA": "supported",
+        "meaningB": "supported",
+        "timing": "same_instant",
+        "clock": "simultaneity",
+        "clockCue": {
+          "passage": 11,
+          "quote": "At the very instant the lock clicked",
+          "span": [
+            988,
+            1024
+          ],
+          "sceneId": "p0"
+        },
+        "interference": "none",
+        "interferenceCue": null,
+        "basis": "verified_movement_and_enclosure",
+        "identityBasis": "narrating_subject",
+        "spatialBasis": "same_named_enclosure",
+        "coverageBasis": "transition_completion",
+        "completionEvent": {
+          "passage": 10,
+          "quote": "locked the gate upon me",
+          "span": [
+            963,
+            986
+          ],
+          "sceneId": "p0"
+        },
+        "timeResolutions": [
+          {
+            "query": 1,
+            "relation": "same_event"
+          }
+        ],
+        "linkBasis": "verified_movement_and_enclosure"
+      }
+    },
+    "diagnostics": {
+      "retrieval_distance": 28,
+      "retrieval_no_context": 66,
+      "retrieval_short_passage": 18,
+      "pair_budget": 70,
+      "clause_budget": 7,
+      "interpretation_failed": 7
+    },
+    "costsMs": {
+      "graphMs": 0.5166,
+      "sourceMs": 0.6677,
+      "modelMs": 83449.915,
+      "originalModelMs": 505111.5931,
+      "projectionMs": 43.4099,
+      "solverMs": 0.1923,
+      "retainedStepMs": 2.9113,
+      "totalMs": 83515.4873,
+      "previousAndLiveModelMs": 588561.508087
+    },
+    "results": {
+      "public": {
+        "score": {
+          "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate-score.json",
+          "sha256": "72190363b96c6486346f65a8cad66dfd1de3444613f71476cf0fafe87dedbde6"
+        },
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "invalid": 0,
+        "precision95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ],
+        "recall95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ]
+      },
+      "incumbent": {
+        "score": {
+          "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate-incumbent.json",
+          "sha256": "f4e1ee16ae174ade9f4c49cb3fcde07e9a71293dcd6d6b9daa052e3863f1a2e0"
+        },
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "invalid": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.7934506856227534
+        ]
+      },
+      "identity": {
+        "score": {
+          "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate-identity.json",
+          "sha256": "825fc5d43d27ca85a59d598cec6d93db0110cddb9ace04a3e132c8c94c8f9f71"
+        },
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "invalid": 0,
+        "precision95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ],
+        "recall95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ]
+      },
+      "no_alignment": {
+        "score": {
+          "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate-no_alignment.json",
+          "sha256": "029a7defc0700dfab1c508069e03ba771a0e171a364362775d6755999ddcb94d"
+        },
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "invalid": 0,
+        "precision95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ],
+        "recall95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ]
+      },
+      "no_time": {
+        "score": {
+          "path": "target/raw-continuity/compact-context-development/completion-bound-raw-gate-no_time.json",
+          "sha256": "316322cec6ddf0fd6e932e0b7a07f355c2498e48babfd5b3c8cba49e0615e122"
+        },
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "invalid": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.7934506856227534
+        ]
+      }
+    }
+  },
+  "installedDevelopment": {
+    "status": "Cold installed Linux package with a local model and no witness locations. The inserted conflict was found and withdrawn. Relocation failed when the support stage omitted a grounded placement. A later unit-tested fallback still needs a live revision replay.",
+    "archive": {
+      "path": "target/qualification/anchored-observation-package/narrative-lens-0.2.1.tgz",
+      "sha256": "65c4212dabb8dc0c84cd6871181e4abf7aa306725c7701e6d1c9d6f32ebd90cb"
+    },
+    "consumer": {
+      "path": "target/qualification/anchored-observation-package/linux-install/live-motion-revision.mjs",
+      "sha256": "eefe70634b1def0de3698c6819584a733c70826a475927391a2ddf870e9e4dba"
+    },
+    "source": {
+      "path": "target/qualification/installed-motion-revision/inspected-gate.txt",
+      "sha256": "b84a1087bb2773917ff218480a8fe9cdec188b26e1cf091c27255fef7a166f02"
+    },
+    "insertion": {
+      "path": "target/qualification/installed-motion-revision/edited-sentence.txt",
+      "sha256": "5b9450bac1c22ddb1d10f154474e42cdd7dd0f7ac98cad3221c78f0261c4f3fe"
+    },
+    "semanticSource": {
+      "path": "target/qualification/anchored-observation-package/payload/semantic-projection.cjs",
+      "sha256": "acc7556d66cebd4b10d6a4a6c4040ff51860335493cc8a4a462faaadc35099bf"
+    },
+    "traces": {
+      "path": "target/qualification/anchored-observation-package/live-motion-revision.jsonl",
+      "sha256": "c1909344656f0574d6637d5c961c1569ad2fcac122d564b9d77bdc0ef98c5adb"
+    },
+    "providerResponses": {
+      "path": "target/qualification/anchored-observation-package/live-motion-revision.jsonl.model",
+      "sha256": "458a2cd305d16dad613862804b8935e3b9a0699fdecb23c0177245f9817cecff"
+    },
+    "model": "qwen35-4b-compact",
+    "providerSettings": {
+      "binary": {
+        "path": "target/raw-continuity/model/llama-b12909-winvk/llama-server.exe",
+        "sha256": "61a0cd449186462ea6b083bd7085cb97e45c63798696670a10ce3ed5c25782cf"
+      },
+      "launch": {
+        "path": "target/raw-continuity/compact-context-development/launch.json",
+        "sha256": "4e5dc14ef215a11066576209d5df70f4d2cce9e01853e3b76242e475fa7873ad"
+      }
+    },
+    "phases": [
+      {
+        "phase": "opened",
+        "revision": 2,
+        "outcome": "finding_emitted",
+        "findings": [
+          {
+            "documentId": "gate-revision",
+            "ruleId": "NL-NARRATIVE-DEPENDENCY",
+            "analyzer": "narrative",
+            "severity": "warning",
+            "message": "The passage asserts that “first-person narrator inside Miss Havisham’s courtyard” holds. The cited state makes the opposite commitment at the same story time in every recorded reading. This depends on the inferred correspondence between the cited descriptions.",
+            "suggestion": "Revise the conflicting passage, establish the necessary access or state at this story time, or clarify which reading applies.",
+            "confidence": {
+              "score": 1,
+              "source": "heuristic",
+              "method": "The cited typed evidence violates a declared story constraint.",
+              "calibrationId": null
+            },
+            "scope": {
+              "kind": "passage",
+              "sceneId": "excerpt"
+            },
+            "evidence": [
+              {
+                "documentId": "gate-revision",
+                "sceneId": "excerpt",
+                "range": {
+                  "byteStart": 988,
+                  "byteEnd": 1102,
+                  "utf16Start": 968,
+                  "utf16End": 1078
+                },
+                "quote": "At the very instant the lock clicked I stood inside Miss Havisham’s courtyard, enclosed behind Estella’s gate.",
+                "role": "primary",
+                "context": {
+                  "before": " ",
+                  "after": " I went straight to Mr."
+                }
+              },
+              {
+                "documentId": "gate-revision",
+                "sceneId": "excerpt",
+                "range": {
+                  "byteStart": 944,
+                  "byteEnd": 986,
+                  "utf16Start": 924,
+                  "utf16End": 966
+                },
+                "quote": "pushed me out, and locked the gate upon me",
+                "role": "conflict",
+                "context": {
+                  "before": "” She laughed contemptuously, ",
+                  "after": "."
+                }
+              },
+              {
+                "documentId": "gate-revision",
+                "sceneId": "excerpt",
+                "range": {
+                  "byteStart": 1040,
+                  "byteEnd": 1067,
+                  "utf16Start": 1020,
+                  "utf16End": 1045
+                },
+                "quote": "Miss Havisham’s courtyard",
+                "role": "conflict",
+                "context": {
+                  "before": " At the very instant the lock clicked I stood inside ",
+                  "after": ", enclosed behind Estella’s gate."
+                }
+              },
+              {
+                "documentId": "gate-revision",
+                "sceneId": "excerpt",
+                "range": {
+                  "byteStart": 988,
+                  "byteEnd": 1024,
+                  "utf16Start": 968,
+                  "utf16End": 1004
+                },
+                "quote": "At the very instant the lock clicked",
+                "role": "conflict",
+                "context": {
+                  "before": " ",
+                  "after": " I stood inside Miss Havisham’s courtyard, enclosed behind Estel"
+                }
+              },
+              {
+                "documentId": "gate-revision",
+                "sceneId": "excerpt",
+                "range": {
+                  "byteStart": 963,
+                  "byteEnd": 986,
+                  "utf16Start": 943,
+                  "utf16End": 966
+                },
+                "quote": "locked the gate upon me",
+                "role": "context",
+                "context": {
+                  "before": "” She laughed contemptuously, pushed me out, and ",
+                  "after": "."
+                }
+              },
+              {
+                "documentId": "gate-revision",
+                "sceneId": "excerpt",
+                "range": {
+                  "byteStart": 1069,
+                  "byteEnd": 1101,
+                  "utf16Start": 1047,
+                  "utf16End": 1077
+                },
+                "quote": "enclosed behind Estella’s gate",
+                "role": "context",
+                "context": {
+                  "before": "tant the lock clicked I stood inside Miss Havisham’s courtyard, ",
+                  "after": "."
+                }
+              }
+            ],
+            "fingerprint": "nl-v2-88d5239b8bb3ddb8-0"
+          }
+        ],
+        "withdrawn": [],
+        "costsMs": {
+          "graphMs": 1.394911,
+          "sourceMs": 3.372538,
+          "modelMs": 315373.22089299996,
+          "projectionMs": 58.23616300005233,
+          "solverMs": 0.137634,
+          "retainedStepMs": 2.7673399999621324
+        },
+        "retainedBytes": 13910,
+        "modelResponseCacheBytes": 18494
+      },
+      {
+        "phase": "withdrawn",
+        "revision": 4,
+        "outcome": "interpretation_failed",
+        "findings": [],
+        "withdrawn": [
+          "nl-v2-88d5239b8bb3ddb8-0"
+        ],
+        "costsMs": {
+          "graphMs": 0.432748,
+          "sourceMs": 0.47897,
+          "modelMs": 155684.93720399996,
+          "projectionMs": 9.68933400005335,
+          "solverMs": 0.019614,
+          "retainedStepMs": 1.7237629999872297
+        },
+        "retainedBytes": 1835,
+        "modelResponseCacheBytes": 28732
+      },
+      {
+        "phase": "relocated",
+        "revision": 6,
+        "outcome": "interpretation_failed",
+        "findings": [],
+        "withdrawn": [],
+        "costsMs": {
+          "graphMs": 0.487112,
+          "sourceMs": 0.535369,
+          "modelMs": 211302.603215,
+          "projectionMs": 28.818690999993123,
+          "solverMs": 0.016614999999999998,
+          "retainedStepMs": 16.502894000033848
+        },
+        "retainedBytes": 1835,
+        "modelResponseCacheBytes": 42418
+      }
+    ],
+    "runtimeParity": "Unexecuted after the relocated case missed its expected finding."
+  },
+  "retrievalDevelopment": {
+    "status": "Actual public API and registry Graph, with a stub completion provider. Proposal coverage only.",
+    "output": {
+      "path": "target/raw-continuity/retrieval-qualification/actual-api-results.json",
+      "sha256": "16d26d951345b2d94ced8af5cba45399aa0724aa80e2f4dd1301052fb7b9fa96"
+    },
+    "source": {
+      "path": "target/raw-continuity/retrieval-qualification/actual-api.mjs",
+      "sha256": "5243af664ae1feb4f67fd83fabd28d48c5e00a1a401282a714c2f31a710735b3"
+    },
+    "summary": {
+      "first": {
+        "positive": 30,
+        "previous": 11,
+        "candidate": 12,
+        "byCategory": {
+          "knowledge": {
+            "n": 10,
+            "previous": 3,
+            "candidate": 3
+          },
+          "possession": {
+            "n": 10,
+            "previous": 5,
+            "candidate": 6
+          },
+          "location": {
+            "n": 10,
+            "previous": 3,
+            "candidate": 3
+          }
+        }
+      },
+      "second": {
+        "positive": 45,
+        "previous": 31,
+        "candidate": 31,
+        "byCategory": {
+          "possession": {
+            "n": 15,
+            "previous": 9,
+            "candidate": 9
+          },
+          "location": {
+            "n": 15,
+            "previous": 12,
+            "candidate": 12
+          },
+          "knowledge": {
+            "n": 15,
+            "previous": 10,
+            "candidate": 10
+          }
+        }
+      },
+      "original": {
+        "positive": 14,
+        "previous": 0,
+        "candidate": 0,
+        "byCategory": {
+          "location": {
+            "n": 9,
+            "previous": 0,
+            "candidate": 0
+          },
+          "knowledge": {
+            "n": 2,
+            "previous": 0,
+            "candidate": 0
+          },
+          "possession": {
+            "n": 3,
+            "previous": 0,
+            "candidate": 0
+          }
+        }
+      }
+    },
+    "rejectedSelection": {
+      "path": "target/raw-continuity/diverse-retrieval-development.json",
+      "sha256": "14d9c765e5f43dd61a9e8a0fb7c521e6c44d960c90ed4d9251e9cc33e7ea5236"
+    }
+  },
+  "awarenessDevelopment": {
+    "status": "Exact ordinary local model responses were replayed. Grammar recovered the relative-clause endpoint. The other endpoint remained unbound because a repeated time phrase with no comma and an unrecognized complement subject did not match the current grammar.",
+    "predictions": {
+      "path": "target/raw-continuity/compact-context-development/anchored-awareness.jsonl",
+      "sha256": "28769569112b1818ddab22aadf26d08508f9e95edff0c152a44e2ea3f64cbfdd"
+    },
+    "promptSnapshot": {
+      "path": "target/raw-continuity/compact-context-development/anchored-awareness-source/semantic-projection.cjs",
+      "sha256": "c745a740ff87a4943ce250721898e1739aaa5372314e45377e2634125eec57d5"
+    }
+  }
+}

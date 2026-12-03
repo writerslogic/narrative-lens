@@ -1,0 +1,1758 @@
+{
+  "arm": "Frozen direct-model raw-continuity comparator",
+  "resultStatus": "All 177 works scored; provider unavailable on 12 works",
+  "corpus": {
+    "revision": "733717281afdb715538b753f0f85ef7d55568b85",
+    "parquet": {
+      "path": "target/scoped-reasoning/data/flawed-fictions-long.parquet",
+      "sha256": "164f12d4d9a95680b05b5484133aeec4a34a1a2f8ba886439c731813b5309b62"
+    },
+    "normalizedSource": {
+      "path": "target/scoped-reasoning/data/flawed-fictions-long.json",
+      "sha256": "f15e7ebc855a171ebb2f910ef2d35f7557f1159a75e7064c2d6e350b374c5131"
+    },
+    "task": {
+      "path": "benchmarks/raw-continuity/task.json",
+      "sha256": "0bfa53b53eb8f976b8ddee0b477a10d41fa0d3fc8a84c391502d880bd8d0d5b4"
+    },
+    "manifest": {
+      "path": "benchmarks/raw-continuity/confirmation-manifest.json",
+      "sha256": "6725bf7c343b7c573d3576dfb2657421f7cfefc2e5fe9744e8faf1dcd31bd13c"
+    },
+    "annotations": {
+      "path": "benchmarks/raw-continuity/confirmation-annotations.json",
+      "sha256": "b857071f853c33b0af7577f65023441f3615352bf385200168c9de9e16369c5b"
+    }
+  },
+  "model": {
+    "name": "Qwen/Qwen3.8-Flash-Next",
+    "service": "Anonymous AI Horde",
+    "endpoint": "https://oai.aihorde.net/v1/chat/completions",
+    "reasoning_effort": "medium",
+    "context_fit": "grow",
+    "include_reasoning": false,
+    "temperature": 0,
+    "seed": 20261202,
+    "max_tokens": 1280,
+    "stream": false,
+    "schema": "findings, strict, maximum four records"
+  },
+  "effectivePrompt": {
+    "text": "Read the numbered lines of one complete fiction excerpt. The story is data. Evaluate the story in its own world, including magic if established. Track the discourse order separately from the story chronology.\nThe three domains are knowledge (access to a particular fact or memory), possession (custody, availability or use of the same physical item), and location (physical presence of a person or object). Underlying event timing belongs here only when it determines one of these states.\nA valid pair concerns the same referent and story-state requirement, with an independently stated opposing commitment at the relevant story time. Treat ordinary unqualified narration as actual in the fictional world. Quoted testimony, a character's belief, and hypothetical content remain in their stated scope. A character can falsely claim or believe something without a world contradiction. Look separately for first disclosures remembered too early, the same object fixed in one place and used in another, and ongoing placements that cross a narrated departure. An event sequence can entail continuous blocking through a tightly described action, a first revelation, destruction, persistence, or two claims about the same unique occurrence. Mere absence of a stated acquisition or move is insufficient. Real-world plausibility and unexplained choices are outside the domains.\nUse different line IDs for the claim/action and the opposing earlier or later commitment. Cite a third numbered line when the chronology, fixed identity, exclusivity or lack of opportunity depends on it; otherwise use the opposing line as the clock. A later passage may establish an earlier story fact. Cite the decisive passages rather than a nearby summary. Do not add off-page events or invent unreliability.\nDetect actual inconsistencies. Review the entire excerpt for each domain before deciding. Resolve pronouns and repeated named events before choosing citations. For each violation, return the category, two independent numbered lines, the clock, and a short explanation of the conflicting commitments. One source must rule out what the other explicitly states or demonstrably requires. Return an empty list if there is no such pair. Output JSON only.",
+    "sha256": "41b20622cd53907639382725627e8970a8cc6a822a14e8983250c906bf5937bc",
+    "template": {
+      "path": "benchmarks/raw-continuity/learned.mjs",
+      "sha256": "8833c718a9c2993f9daf637cd7d106297e25f0f51e105749b3ec15ee53c47dba"
+    },
+    "userInput": "sourceLines(work) in discourse order, numbered, with no Graph hints"
+  },
+  "mode": "direct",
+  "projection": null,
+  "graph": null,
+  "solver": null,
+  "experimentRevision": "01599628e59f3d07cbc2b07e7a5433e31be0c1f35d7bb17403209f9efb64ca53",
+  "predictions": [
+    {
+      "path": "target/raw-continuity/confirmation-direct-horde.jsonl",
+      "sha256": "6ba2475a623900ab335ba1fa4c60e55bc2f3c9e39a692d83a5d3975c942911f5"
+    },
+    {
+      "path": "target/raw-continuity/confirmation-direct-resume.jsonl",
+      "sha256": "3cb5c0e5f32479388a04fa126dfc6409e79125f117512d83068cff3d41347c6a"
+    },
+    {
+      "path": "target/raw-continuity/confirmation-direct-combined.jsonl",
+      "sha256": "3f61e8411c58b1f4e9b97ba195ac25c1f96eb9563c9a658ce723f0dbefd99cbd"
+    }
+  ],
+  "commands": [
+    {
+      "path": "benchmarks/raw-continuity/predict.mjs",
+      "sha256": "21810c7d7d3f6998f430cbbe9c87db38154b85b4f8eb979af1ecc449ddc46445"
+    },
+    {
+      "path": "benchmarks/raw-continuity/resume-direct.mjs",
+      "sha256": "67ad631d7d43d62b1b0ed415099fe20dc8ab0cb73ddc6920d80ab9e40d2e2865"
+    }
+  ],
+  "scorer": {
+    "path": "benchmarks/raw-continuity/score.mjs",
+    "sha256": "a30cd0ba51f80c13bac7d6915a14e4e45e8c62f94ea6b39c7779cfcc04ad7785"
+  },
+  "output": {
+    "path": "target/raw-continuity/results/frozen-direct.json",
+    "sha256": "ecd02350b44625b68993b9cabbfff0707d760b1e574a2d240e773caf845d1da7"
+  },
+  "pairedOutput": {
+    "path": "target/raw-continuity/results/frozen-direct-paired.json",
+    "sha256": "d7376d3c7fb86666f5f2b15eceee6444adc8055c663cbabb9c65986914e04a36"
+  },
+  "invalids": [
+    {
+      "id": "flawed_fictions_long_188",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_189",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_190",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_191",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_192",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_193",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_194",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_195",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_196",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_197",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_198",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    },
+    {
+      "id": "flawed_fictions_long_199",
+      "finish": "provider_rejected",
+      "error": {
+        "status": 404,
+        "code": "no_worker_supports_features"
+      }
+    }
+  ],
+  "providerInterruption": {
+    "originalRecords": 165,
+    "initialError": "403 KudosUpfront",
+    "sameSettingsRetry": "404 no_worker_supports_features",
+    "resumedRows": 12
+  },
+  "score": {
+    "taskVersion": 1,
+    "mode": "direct",
+    "works": 177,
+    "tp": 3,
+    "fp": 189,
+    "fn": 11,
+    "tn": 20,
+    "precision": 0.015625,
+    "recall": 0.21428571428571427,
+    "f1": 0.02912621359223301,
+    "precision95": [
+      0.005327893387868328,
+      0.04492427936429869
+    ],
+    "recall95": [
+      0.07571386712693395,
+      0.4758923058659955
+    ],
+    "invalid": 12,
+    "limited": 0,
+    "falseWarningWorks": 155,
+    "invalidFindings": 7,
+    "stages": {
+      "modelMs": {
+        "n": 165,
+        "p50": 10470.2216,
+        "p95": 37850.5438,
+        "p99": 50815.8472
+      }
+    },
+    "ambiguitySensitivity": {
+      "works": 161,
+      "tp": 3,
+      "fp": 170,
+      "fn": 11,
+      "tn": 20,
+      "precision": 0.017341040462427744,
+      "recall": 0.21428571428571427,
+      "f1": 0.03208556149732621,
+      "precision95": [
+        0.0059147528052229704,
+        0.049736557053471034
+      ],
+      "recall95": [
+        0.07571386712693395,
+        0.4758923058659955
+      ]
+    },
+    "byCategory": {
+      "knowledge": {
+        "tp": 1,
+        "fp": 69,
+        "fn": 1,
+        "precision": 0.014285714285714285,
+        "recall": 0.5,
+        "precision95": [
+          0.002526246457890409,
+          0.07658187131208052
+        ],
+        "recall95": [
+          0.09453120573423457,
+          0.9054687942657654
+        ]
+      },
+      "possession": {
+        "tp": 1,
+        "fp": 99,
+        "fn": 2,
+        "precision": 0.01,
+        "recall": 0.3333333333333333,
+        "precision95": [
+          0.0017674320641407164,
+          0.05448619617870333
+        ],
+        "recall95": [
+          0.061491944720398706,
+          0.7923403991979452
+        ]
+      },
+      "location": {
+        "tp": 1,
+        "fp": 21,
+        "fn": 8,
+        "precision": 0.045454545454545456,
+        "recall": 0.1111111111111111,
+        "precision95": [
+          0.008069427621264141,
+          0.21798045838656666
+        ],
+        "recall95": [
+          0.019890887638545657,
+          0.43499970557664625
+        ]
+      }
+    },
+    "submitMs": {
+      "p50": null,
+      "p95": null,
+      "p99": null
+    },
+    "stepMs": {
+      "p50": null,
+      "p95": null,
+      "p99": null
+    },
+    "retainedBytes": {
+      "p50": null,
+      "p95": null,
+      "p99": null
+    }
+  },
+  "workClusters": {
+    "full": {
+      "clusters": 118,
+      "delta": 0.02912621359223301,
+      "interval95": [
+        0,
+        0.06306306306306306
+      ]
+    },
+    "frozen_graph": {
+      "clusters": 118,
+      "delta": 0.02912621359223301,
+      "interval95": [
+        0,
+        0.06306306306306306
+      ]
+    },
+    "pagegod_1": {
+      "clusters": 118,
+      "delta": 0.02912621359223301,
+      "interval95": [
+        0,
+        0.06306306306306306
+      ]
+    },
+    "pagegod_2": {
+      "clusters": 118,
+      "delta": 0.02912621359223301,
+      "interval95": [
+        0,
+        0.06306306306306306
+      ]
+    }
+  },
+  "scoredWorks": [
+    {
+      "id": "flawed_fictions_long_0",
+      "cluster": "flawed_fictions_long_0",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_1",
+      "cluster": "flawed_fictions_long_1",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_2",
+      "cluster": "flawed_fictions_long_2",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_3",
+      "cluster": "flawed_fictions_long_3",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_5",
+      "cluster": "flawed_fictions_long_5",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_6",
+      "cluster": "flawed_fictions_long_6",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_7",
+      "cluster": "flawed_fictions_long_7",
+      "category": "location",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_8",
+      "cluster": "flawed_fictions_long_8",
+      "category": "negative",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_9",
+      "cluster": "flawed_fictions_long_9",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_11",
+      "cluster": "flawed_fictions_long_11",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_12",
+      "cluster": "flawed_fictions_long_2",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_13",
+      "cluster": "flawed_fictions_long_13",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_14",
+      "cluster": "flawed_fictions_long_14",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_15",
+      "cluster": "flawed_fictions_long_15",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_17",
+      "cluster": "flawed_fictions_long_17",
+      "category": "location",
+      "tp": 0,
+      "fp": 4,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_19",
+      "cluster": "flawed_fictions_long_19",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_20",
+      "cluster": "flawed_fictions_long_2",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_21",
+      "cluster": "flawed_fictions_long_21",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_22",
+      "cluster": "flawed_fictions_long_22",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_23",
+      "cluster": "flawed_fictions_long_23",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_24",
+      "cluster": "flawed_fictions_long_24",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_25",
+      "cluster": "flawed_fictions_long_25",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_26",
+      "cluster": "flawed_fictions_long_26",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_27",
+      "cluster": "flawed_fictions_long_27",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_28",
+      "cluster": "flawed_fictions_long_28",
+      "category": "other",
+      "tp": 0,
+      "fp": 3,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_29",
+      "cluster": "flawed_fictions_long_29",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_30",
+      "cluster": "flawed_fictions_long_2",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_31",
+      "cluster": "flawed_fictions_long_31",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_32",
+      "cluster": "flawed_fictions_long_8",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_33",
+      "cluster": "flawed_fictions_long_33",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_34",
+      "cluster": "flawed_fictions_long_34",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_35",
+      "cluster": "flawed_fictions_long_35",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_36",
+      "cluster": "flawed_fictions_long_36",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_38",
+      "cluster": "flawed_fictions_long_38",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_40",
+      "cluster": "flawed_fictions_long_40",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_42",
+      "cluster": "flawed_fictions_long_42",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_43",
+      "cluster": "flawed_fictions_long_5",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_45",
+      "cluster": "flawed_fictions_long_45",
+      "category": "negative",
+      "tp": 0,
+      "fp": 3,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_46",
+      "cluster": "flawed_fictions_long_46",
+      "category": "negative",
+      "tp": 0,
+      "fp": 4,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_47",
+      "cluster": "flawed_fictions_long_46",
+      "category": "knowledge",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_48",
+      "cluster": "flawed_fictions_long_40",
+      "category": "location",
+      "tp": 0,
+      "fp": 2,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_49",
+      "cluster": "flawed_fictions_long_49",
+      "category": "negative",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_50",
+      "cluster": "flawed_fictions_long_50",
+      "category": "location",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_51",
+      "cluster": "flawed_fictions_long_51",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_52",
+      "cluster": "flawed_fictions_long_3",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_53",
+      "cluster": "flawed_fictions_long_50",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_54",
+      "cluster": "flawed_fictions_long_29",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_55",
+      "cluster": "flawed_fictions_long_23",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_56",
+      "cluster": "flawed_fictions_long_56",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_58",
+      "cluster": "flawed_fictions_long_58",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_59",
+      "cluster": "flawed_fictions_long_51",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_60",
+      "cluster": "flawed_fictions_long_60",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_61",
+      "cluster": "flawed_fictions_long_23",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_62",
+      "cluster": "flawed_fictions_long_62",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_63",
+      "cluster": "flawed_fictions_long_63",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_64",
+      "cluster": "flawed_fictions_long_64",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_65",
+      "cluster": "flawed_fictions_long_3",
+      "category": "other",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_66",
+      "cluster": "flawed_fictions_long_66",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_67",
+      "cluster": "flawed_fictions_long_42",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_68",
+      "cluster": "flawed_fictions_long_62",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_69",
+      "cluster": "flawed_fictions_long_23",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_70",
+      "cluster": "flawed_fictions_long_70",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_71",
+      "cluster": "flawed_fictions_long_71",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_72",
+      "cluster": "flawed_fictions_long_72",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_73",
+      "cluster": "flawed_fictions_long_73",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_75",
+      "cluster": "flawed_fictions_long_75",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_76",
+      "cluster": "flawed_fictions_long_25",
+      "category": "possession",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_77",
+      "cluster": "flawed_fictions_long_77",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_78",
+      "cluster": "flawed_fictions_long_34",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_79",
+      "cluster": "flawed_fictions_long_3",
+      "category": "other",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_80",
+      "cluster": "flawed_fictions_long_51",
+      "category": "location",
+      "tp": 0,
+      "fp": 2,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_81",
+      "cluster": "flawed_fictions_long_60",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_82",
+      "cluster": "flawed_fictions_long_82",
+      "category": "other",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_84",
+      "cluster": "flawed_fictions_long_84",
+      "category": "negative",
+      "tp": 0,
+      "fp": 4,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_85",
+      "cluster": "flawed_fictions_long_85",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_86",
+      "cluster": "flawed_fictions_long_86",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_87",
+      "cluster": "flawed_fictions_long_87",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_88",
+      "cluster": "flawed_fictions_long_88",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_89",
+      "cluster": "flawed_fictions_long_89",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_90",
+      "cluster": "flawed_fictions_long_90",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_91",
+      "cluster": "flawed_fictions_long_91",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_92",
+      "cluster": "flawed_fictions_long_51",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_94",
+      "cluster": "flawed_fictions_long_94",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_95",
+      "cluster": "flawed_fictions_long_50",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_96",
+      "cluster": "flawed_fictions_long_96",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_97",
+      "cluster": "flawed_fictions_long_97",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_98",
+      "cluster": "flawed_fictions_long_31",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_99",
+      "cluster": "flawed_fictions_long_62",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_100",
+      "cluster": "flawed_fictions_long_100",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_101",
+      "cluster": "flawed_fictions_long_101",
+      "category": "location",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_102",
+      "cluster": "flawed_fictions_long_102",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_104",
+      "cluster": "flawed_fictions_long_96",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_105",
+      "cluster": "flawed_fictions_long_105",
+      "category": "location",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_106",
+      "cluster": "flawed_fictions_long_31",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_107",
+      "cluster": "flawed_fictions_long_23",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_108",
+      "cluster": "flawed_fictions_long_108",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_109",
+      "cluster": "flawed_fictions_long_23",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_110",
+      "cluster": "flawed_fictions_long_110",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_111",
+      "cluster": "flawed_fictions_long_19",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_112",
+      "cluster": "flawed_fictions_long_112",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_113",
+      "cluster": "flawed_fictions_long_28",
+      "category": "possession",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_114",
+      "cluster": "flawed_fictions_long_114",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_115",
+      "cluster": "flawed_fictions_long_115",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_117",
+      "cluster": "flawed_fictions_long_117",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_118",
+      "cluster": "flawed_fictions_long_118",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_119",
+      "cluster": "flawed_fictions_long_119",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_120",
+      "cluster": "flawed_fictions_long_120",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_122",
+      "cluster": "flawed_fictions_long_122",
+      "category": "knowledge",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_123",
+      "cluster": "flawed_fictions_long_123",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_124",
+      "cluster": "flawed_fictions_long_124",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_125",
+      "cluster": "flawed_fictions_long_125",
+      "category": "location",
+      "tp": 0,
+      "fp": 1,
+      "fn": 1
+    },
+    {
+      "id": "flawed_fictions_long_126",
+      "cluster": "flawed_fictions_long_126",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_127",
+      "cluster": "flawed_fictions_long_127",
+      "category": "negative",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_128",
+      "cluster": "flawed_fictions_long_100",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_129",
+      "cluster": "flawed_fictions_long_129",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_130",
+      "cluster": "flawed_fictions_long_130",
+      "category": "negative",
+      "tp": 0,
+      "fp": 3,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_131",
+      "cluster": "flawed_fictions_long_2",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_133",
+      "cluster": "flawed_fictions_long_133",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_135",
+      "cluster": "flawed_fictions_long_2",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_136",
+      "cluster": "flawed_fictions_long_136",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_138",
+      "cluster": "flawed_fictions_long_138",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_139",
+      "cluster": "flawed_fictions_long_139",
+      "category": "negative",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_140",
+      "cluster": "flawed_fictions_long_140",
+      "category": "possession",
+      "tp": 1,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_141",
+      "cluster": "flawed_fictions_long_141",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_142",
+      "cluster": "flawed_fictions_long_142",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_143",
+      "cluster": "flawed_fictions_long_143",
+      "category": "other",
+      "tp": 0,
+      "fp": 4,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_144",
+      "cluster": "flawed_fictions_long_29",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_145",
+      "cluster": "flawed_fictions_long_38",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_146",
+      "cluster": "flawed_fictions_long_146",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_147",
+      "cluster": "flawed_fictions_long_147",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_148",
+      "cluster": "flawed_fictions_long_148",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_149",
+      "cluster": "flawed_fictions_long_85",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_150",
+      "cluster": "flawed_fictions_long_150",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_151",
+      "cluster": "flawed_fictions_long_14",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_153",
+      "cluster": "flawed_fictions_long_153",
+      "category": "negative",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_154",
+      "cluster": "flawed_fictions_long_154",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_155",
+      "cluster": "flawed_fictions_long_23",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_156",
+      "cluster": "flawed_fictions_long_51",
+      "category": "location",
+      "tp": 1,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_157",
+      "cluster": "flawed_fictions_long_157",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 3,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_158",
+      "cluster": "flawed_fictions_long_158",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_160",
+      "cluster": "flawed_fictions_long_160",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_162",
+      "cluster": "flawed_fictions_long_158",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_163",
+      "cluster": "flawed_fictions_long_163",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_164",
+      "cluster": "flawed_fictions_long_133",
+      "category": "other",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_165",
+      "cluster": "flawed_fictions_long_165",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_166",
+      "cluster": "flawed_fictions_long_166",
+      "category": "other",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_167",
+      "cluster": "flawed_fictions_long_167",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_168",
+      "cluster": "flawed_fictions_long_15",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_169",
+      "cluster": "flawed_fictions_long_169",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_170",
+      "cluster": "flawed_fictions_long_170",
+      "category": "negative",
+      "tp": 0,
+      "fp": 2,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_171",
+      "cluster": "flawed_fictions_long_171",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_172",
+      "cluster": "flawed_fictions_long_23",
+      "category": "ambiguous",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_173",
+      "cluster": "flawed_fictions_long_173",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_174",
+      "cluster": "flawed_fictions_long_174",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_175",
+      "cluster": "flawed_fictions_long_2",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_176",
+      "cluster": "flawed_fictions_long_140",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_177",
+      "cluster": "flawed_fictions_long_177",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_178",
+      "cluster": "flawed_fictions_long_28",
+      "category": "negative",
+      "tp": 0,
+      "fp": 3,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_179",
+      "cluster": "flawed_fictions_long_124",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_180",
+      "cluster": "flawed_fictions_long_23",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_181",
+      "cluster": "flawed_fictions_long_2",
+      "category": "other",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_183",
+      "cluster": "flawed_fictions_long_183",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_184",
+      "cluster": "flawed_fictions_long_2",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_185",
+      "cluster": "flawed_fictions_long_185",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_186",
+      "cluster": "flawed_fictions_long_186",
+      "category": "negative",
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_188",
+      "cluster": "flawed_fictions_long_3",
+      "category": "other",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_189",
+      "cluster": "flawed_fictions_long_157",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_190",
+      "cluster": "flawed_fictions_long_190",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_191",
+      "cluster": "flawed_fictions_long_191",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_192",
+      "cluster": "flawed_fictions_long_17",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_193",
+      "cluster": "flawed_fictions_long_108",
+      "category": "other",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_194",
+      "cluster": "flawed_fictions_long_194",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_195",
+      "cluster": "flawed_fictions_long_23",
+      "category": "other",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_196",
+      "cluster": "flawed_fictions_long_97",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_197",
+      "cluster": "flawed_fictions_long_197",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_198",
+      "cluster": "flawed_fictions_long_198",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    },
+    {
+      "id": "flawed_fictions_long_199",
+      "cluster": "flawed_fictions_long_120",
+      "category": "negative",
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+    }
+  ]
+}

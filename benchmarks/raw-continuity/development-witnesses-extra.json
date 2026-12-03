@@ -1,0 +1,10 @@
+{
+  "provenance": "Previously inspected short works, independently reviewed witness locations in sourceLines numbering. Triple fields are claim, opposing passage, and context.",
+  "items": [
+    {"id":"flawed_fictions_192","witnesses":[[11,3,4]]},
+    {"id":"flawed_fictions_244","witnesses":[[15,3,14]]},
+    {"id":"flawed_fictions_250","witnesses":[[21,4,19]]},
+    {"id":"flawed_fictions_272","witnesses":[[10,4,8]]},
+    {"id":"flawed_fictions_322","witnesses":[[17,8,15],[17,3,14]]}
+  ]
+}

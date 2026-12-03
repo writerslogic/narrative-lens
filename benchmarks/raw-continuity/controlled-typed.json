@@ -1,0 +1,173 @@
+{
+  "provenance": "Development only. A separate reviewer checked the original passages and their scopes without seeing predictions or annotations. Interpretive notes are reported separately and excluded from the Lens input. Equal interval labels identify narrated event anchors. No conflict verdict or opposition relation is supplied.",
+  "items": [
+    {
+      "id": "prose-6b8b7d3a34be36fb622011ca",
+      "review": "The narrator uses 'I' and 'me' for the same character. Lines 2, 4 and 5 establish the opened courtyard gate as the exit. Pushing him out followed by locking this same gate keeps him outside at the lock action in line 10. Line 11 anchors his being inside to that same lock click. Later travel is separate.",
+      "statements": [
+        {
+          "id": "exit",
+          "line": 10,
+          "span": [916, 987],
+          "fact": { "role": "presence", "actor": "first-person narrator", "thread": "inside the gated courtyard", "value": false },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null }, "replaces": { "role": "presence", "actor": "first-person narrator", "thread": "inside the gated courtyard", "value": true } },
+          "interval": { "lane": "courtyard", "earliest": "01 pushed through gate", "latest": "01 pushed through gate", "validThrough": "02 gate lock clicked" }
+        },
+        {
+          "id": "standing",
+          "line": 11,
+          "span": [988, 1102],
+          "fact": { "role": "presence", "actor": "first-person narrator", "thread": "inside the gated courtyard", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } },
+          "interval": { "lane": "courtyard", "earliest": "02 gate lock clicked", "latest": "02 gate lock clicked" }
+        }
+      ]
+    },
+    {
+      "id": "prose-9e2ef4a992b1d744bf74ecb2",
+      "review": "The narrator states John's unawareness during his regular visits to discuss politics with Scott. 'Every one of those visits' in the adjacent sentence refers to the same visits and affirms awareness of the same proposition. Meg's suspicions in dialogue are immaterial.",
+      "statements": [
+        {
+          "id": "unaware",
+          "line": 10,
+          "span": [1646, 1804],
+          "fact": { "role": "access", "actor": "John", "thread": "Meg missed John", "value": false },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } },
+          "interval": { "lane": "political discussions", "earliest": "same Scott visit", "latest": "same Scott visit" }
+        },
+        {
+          "id": "aware",
+          "line": 11,
+          "span": [1805, 1870],
+          "fact": { "role": "access", "actor": "John", "thread": "Meg missed John", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } },
+          "interval": { "lane": "political discussions", "earliest": "same Scott visit", "latest": "same Scott visit" }
+        }
+      ]
+    },
+    {
+      "id": "prose-b33db4728ebcbb7af16aa802",
+      "review": "Tom did not hear the eleven chimes. The literal narrated memory describes counting those specific chimes in the dark, which requires his prior perception of them. Tom's earlier hearing of ten and the subsequent dreamlike caterwauling are distinct. The counted action is indexed to the recalled time, and the memory is a later narration.",
+      "statements": [
+        {
+          "id": "unheard",
+          "line": 19,
+          "span": [1142, 1295],
+          "fact": { "role": "access", "actor": "Tom", "thread": "the eleven chimes as they sounded", "value": false },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } },
+          "interval": { "lane": "in bed", "earliest": "eleven strokes", "latest": "eleven strokes" }
+        },
+        {
+          "id": "remembered count",
+          "line": 22,
+          "span": [1438, 1517],
+          "fact": { "role": "event", "actor": "Tom", "thread": "counted those eleven chimes", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } },
+          "interval": { "lane": "in bed", "earliest": "eleven strokes", "latest": "eleven strokes" },
+          "premises": [
+            { "relation": "prerequisite", "fact": { "role": "access", "actor": "Tom", "thread": "the eleven chimes as they sounded", "value": true } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prose-f982a04db481c5a78dba6fdb",
+      "review": "The same gold searched for in bags in line 13 is asserted absent from the entire cottage in line 14. Silas is present in the cottage, so he cannot be holding that gold there. The bags he carries in line 16 contain that gold. Only the uninterrupted search, scream and standing across lines 14–17 suggest a brief continued absence. That inferred extension is tested separately.",
+      "withoutContinuation": "empty cottage",
+      "statements": [
+        {
+          "id": "empty cottage",
+          "line": 14,
+          "span": [1873, 1943],
+          "fact": { "role": "custody", "actor": "Silas's gold", "thread": "held by Silas in his cottage", "value": false },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } },
+          "interval": { "lane": "cottage search", "earliest": "looked all around", "latest": "looked all around", "validThrough": "stood after the scream" }
+        },
+        {
+          "id": "carried in cottage",
+          "line": 16,
+          "span": [2045, 2123],
+          "fact": { "role": "custody", "actor": "Silas's gold", "thread": "held by Silas in his cottage", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } },
+          "interval": { "lane": "cottage search", "earliest": "stood after the scream", "latest": "stood after the scream" }
+        }
+      ]
+    },
+    {
+      "id": "prose-258ffd0b09d6ec31c44225ce",
+      "review": "The thing partly buried in line 14 is the ring-like key identified in line 16. Actual pickup in line 15 ends its placement before she holds it in line 17. Line 27 describes what other people would think, within Mary's imagined future. Earlier reaching toward the robin is an unrelated action.",
+      "statements": [
+        {
+          "id": "partly buried",
+          "line": 14,
+          "span": [1312, 1449],
+          "fact": { "role": "presence", "actor": "old key", "thread": "partly buried in the mound", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } }
+        },
+        {
+          "id": "pickup",
+          "line": 15,
+          "span": [1450, 1592],
+          "fact": { "role": "presence", "actor": "old key", "thread": "partly buried in the mound", "value": false },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null }, "replaces": { "role": "presence", "actor": "old key", "thread": "partly buried in the mound", "value": true } }
+        },
+        {
+          "id": "held",
+          "line": 17,
+          "span": [1696, 1794],
+          "fact": { "role": "custody", "actor": "old key", "thread": "held by Mary", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } }
+        },
+        {
+          "id": "imagined assumption",
+          "line": 27,
+          "span": [2585, 2864],
+          "fact": { "role": "presence", "actor": "old key", "thread": "partly buried in the mound", "value": true },
+          "semantics": { "scope": { "kind": "possible" } }
+        }
+      ],
+      "relations": [
+        { "id": "find then lift", "kind": "before", "from": "partly buried", "to": "pickup", "cue": [1450, 1592] },
+        { "id": "lift then inspect", "kind": "before", "from": "pickup", "to": "held", "cue": [1696, 1794] }
+      ]
+    },
+    {
+      "id": "prose-71d3120871dcedbd67b8d920",
+      "review": "The narrator's demonstration of a pistol precedes handing over both. They go to the emperor's stores while the remainder is returned. His retrospective private pocket contains different objects. An ownership possessive does not establish retained custody.",
+      "statements": [
+        {
+          "id": "demonstrated",
+          "line": 8,
+          "span": [1098, 1458],
+          "fact": { "role": "custody", "actor": "pocket pistols", "thread": "in the narrator's custody", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } }
+        },
+        {
+          "id": "handed over",
+          "line": 11,
+          "span": [1677, 1938],
+          "fact": { "role": "custody", "actor": "pocket pistols", "thread": "in the narrator's custody", "value": false },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null }, "replaces": { "role": "custody", "actor": "pocket pistols", "thread": "in the narrator's custody", "value": true } }
+        },
+        {
+          "id": "sent to stores",
+          "line": 15,
+          "span": [2700, 2829],
+          "fact": { "role": "custody", "actor": "pocket pistols", "thread": "held in the emperor's stores", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } }
+        },
+        {
+          "id": "hidden belongings",
+          "line": 16,
+          "span": [2830, 3243],
+          "fact": { "role": "custody", "actor": "spectacles and pocket perspective", "thread": "in the narrator's custody", "value": true },
+          "semantics": { "scope": { "kind": "narrated", "viewpoint": null } }
+        }
+      ],
+      "relations": [
+        { "id": "demonstrate then surrender", "kind": "before", "from": "demonstrated", "to": "handed over", "cue": [1677, 1938] },
+        { "id": "surrender then sent", "kind": "before", "from": "handed over", "to": "sent to stores", "cue": [2700, 2829] }
+      ]
+    }
+  ]
+}

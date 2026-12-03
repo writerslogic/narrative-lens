@@ -1,0 +1,663 @@
+{
+  "scope": "Inspected development example and its wording-matched control. The whole controlled confirmation packet remains development for these changes.",
+  "endpoint": "analyzeManuscriptContinuity invokes ManuscriptSession.analyzeContinuity through the supported Node package.",
+  "model": {
+    "profile": "Qwen3.5-4B Q4_K_M, temperature 0, seed 20261202, structured completions",
+    "runtime": "llama.cpp b12909 Windows Vulkan, reasoning off",
+    "modelSha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "provider": {
+      "path": "benchmarks/raw-continuity/study-provider.mjs",
+      "sha256": "4c94572b0da0c1292d46ae874cf0b8c3fd3778a1b6802e57332eb30b3e217837"
+    }
+  },
+  "native": {
+    "path": "target/raw-continuity/public-reviewed.node",
+    "sha256": "d5ca6097b331187da2e92db42010d253858d4fde9d4706d068563c40614882fc"
+  },
+  "graph": "Registry narrative-graph =0.3.1",
+  "sourceFiles": {
+    "currentProjection": {
+      "path": "semantic-projection.cjs",
+      "sha256": "ba164c2f1f226bc2fa1ab021efa3962185d75fdde4b6ab05bfbb56eca99a643c"
+    },
+    "currentEntry": {
+      "path": "index.js",
+      "sha256": "bceeee8ad7e8860abfd568fc952e10f488e1ea7f27def7f6c9ffcdfebf087091"
+    },
+    "previousProjection": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source/semantic-projection.cjs",
+      "sha256": "c365e5aeddce46fbf93f44cb36dc0900b1d705561acc9b155816d0addfd596b5"
+    },
+    "previousEntry": {
+      "path": "target/raw-continuity/fresh-prose-grounded/source/index.js",
+      "sha256": "72e77649ef0d99636b9d0af9a40ffcbdfb7ffbb761ccf1ff502e00d9f661750c"
+    }
+  },
+  "outcomes": [
+    {
+      "source": "At noon, I stood inside Nora’s archive. At that same moment, I stood outside Nora’s archive.",
+      "originalOutcome": "finding_emitted",
+      "previous": "interpretation_failed",
+      "current": "finding_emitted",
+      "previousFindings": 0,
+      "currentFindings": 1,
+      "liveCostsMs": {
+        "total": 88703.395296,
+        "graph": 0.173585,
+        "model": 88673.732635,
+        "projection": 14.110049000009894,
+        "solver": 0.14987099999999998,
+        "retainedStep": 4.117536999998265
+      }
+    },
+    {
+      "source": "At noon, I stood inside Nora’s archive. At that same moment, I stood at Nora’s archive.",
+      "originalOutcome": "unsupported_assumptions",
+      "previous": "interpretation_failed",
+      "current": "unsupported_assumptions",
+      "previousFindings": 0,
+      "currentFindings": 0,
+      "liveCostsMs": {
+        "total": 138206.65128599998,
+        "graph": 0.154859,
+        "model": 138199.417195,
+        "projection": 1.5523750000284053,
+        "solver": 0.000747,
+        "retainedStep": 3.1099149999790825
+      }
+    }
+  ],
+  "trace": {
+    "live": {
+      "path": "target/raw-continuity/public-enclosure-live.jsonl",
+      "sha256": "5dbb8aca09b5e1f1b20f319a113b04e67e3519544685af855a34e5120345084d"
+    },
+    "replay": {
+      "path": "target/raw-continuity/public-enclosure-current.jsonl",
+      "sha256": "77739036ee916651dea5207503e09779116cfa0be9a63b8f3dbb10015b6f32b6"
+    },
+    "completeCandidateExample": {
+      "passages": [
+        {
+          "sceneId": "entry",
+          "lane": null,
+          "chronology": null,
+          "span": [
+            0,
+            41
+          ],
+          "text": "At noon, I stood inside Nora’s archive."
+        },
+        {
+          "sceneId": "entry",
+          "lane": null,
+          "chronology": null,
+          "span": [
+            42,
+            96
+          ],
+          "text": "At that same moment, I stood outside Nora’s archive."
+        }
+      ],
+      "observations": [],
+      "pairs": [
+        {
+          "a": 1,
+          "b": 2,
+          "domain": "presence",
+          "interpretations": [
+            {
+              "a": {
+                "source": {
+                  "passage": 1,
+                  "quote": "At noon, I stood inside Nora’s archive.",
+                  "sceneId": "entry",
+                  "span": [
+                    0,
+                    41
+                  ]
+                },
+                "subject": {
+                  "passage": 1,
+                  "quote": "I",
+                  "span": [
+                    9,
+                    10
+                  ],
+                  "sceneId": "entry"
+                },
+                "assignment": {
+                  "passage": 1,
+                  "quote": "inside Nora’s archive",
+                  "span": [
+                    17,
+                    40
+                  ],
+                  "sceneId": "entry"
+                },
+                "role": "presence",
+                "authority": "narration",
+                "speaker": null,
+                "actor": "i",
+                "value": "nora s archive",
+                "entities": [],
+                "span": [
+                  0,
+                  41
+                ],
+                "effect": "holds",
+                "stateCue": {
+                  "passage": 1,
+                  "quote": "At noon, I stood inside Nora’s archive.",
+                  "sceneId": "entry",
+                  "span": [
+                    0,
+                    41
+                  ]
+                },
+                "placement": "inside"
+              },
+              "b": {
+                "source": {
+                  "passage": 2,
+                  "quote": "At that same moment, I stood outside Nora’s archive.",
+                  "sceneId": "entry",
+                  "span": [
+                    42,
+                    96
+                  ]
+                },
+                "subject": {
+                  "passage": 2,
+                  "quote": "I",
+                  "span": [
+                    63,
+                    64
+                  ],
+                  "sceneId": "entry"
+                },
+                "assignment": {
+                  "passage": 2,
+                  "quote": "outside Nora’s archive",
+                  "span": [
+                    71,
+                    95
+                  ],
+                  "sceneId": "entry"
+                },
+                "role": "presence",
+                "authority": "narration",
+                "speaker": null,
+                "actor": "i",
+                "value": "nora s archive",
+                "entities": [],
+                "span": [
+                  42,
+                  96
+                ],
+                "effect": "denies",
+                "stateCue": {
+                  "passage": 2,
+                  "quote": "At that same moment, I stood outside Nora’s archive.",
+                  "sceneId": "entry",
+                  "span": [
+                    42,
+                    96
+                  ]
+                },
+                "placement": "outside"
+              },
+              "raw": {
+                "pair": 1,
+                "a": {
+                  "source": "Source A",
+                  "subject": "I",
+                  "assignment": "inside Nora's archive",
+                  "role": "presence",
+                  "phase": "transition_origin",
+                  "value": "absent",
+                  "authority": "narration"
+                },
+                "b": {
+                  "source": "Source B",
+                  "subject": "I",
+                  "assignment": "outside Nora's archive",
+                  "role": "presence",
+                  "phase": "transition_destination",
+                  "value": "present",
+                  "authority": "narration"
+                }
+              },
+              "grounding": {
+                "a": {
+                  "source": {
+                    "passage": 1,
+                    "quote": "At noon, I stood inside Nora’s archive.",
+                    "sceneId": "entry",
+                    "span": [
+                      0,
+                      41
+                    ]
+                  },
+                  "subject": {
+                    "passage": 1,
+                    "quote": "I",
+                    "span": [
+                      9,
+                      10
+                    ],
+                    "sceneId": "entry"
+                  },
+                  "assignment": {
+                    "passage": 1,
+                    "quote": "inside Nora’s archive",
+                    "span": [
+                      17,
+                      40
+                    ],
+                    "sceneId": "entry"
+                  },
+                  "speech": null
+                },
+                "b": {
+                  "source": {
+                    "passage": 2,
+                    "quote": "At that same moment, I stood outside Nora’s archive.",
+                    "sceneId": "entry",
+                    "span": [
+                      42,
+                      96
+                    ]
+                  },
+                  "subject": {
+                    "passage": 2,
+                    "quote": "I",
+                    "span": [
+                      63,
+                      64
+                    ],
+                    "sceneId": "entry"
+                  },
+                  "assignment": {
+                    "passage": 2,
+                    "quote": "outside Nora’s archive",
+                    "span": [
+                      71,
+                      95
+                    ],
+                    "sceneId": "entry"
+                  },
+                  "speech": null
+                }
+              }
+            }
+          ],
+          "links": [
+            {
+              "pair": 1,
+              "identity": "same",
+              "identityCue": {
+                "passage": 1,
+                "quote": "I stood inside Nora's archive."
+              },
+              "alignment": "exclusive",
+              "alignmentCue": {
+                "passage": 1,
+                "quote": "inside Nora's archive"
+              },
+              "authorityA": "narration",
+              "authorityB": "narration",
+              "meaningA": "supported",
+              "meaningB": "supported",
+              "timing": "same_instant",
+              "clock": "continuation",
+              "clockCue": {
+                "passage": 1,
+                "quote": "At noon"
+              },
+              "interference": "none",
+              "interferenceCue": {
+                "passage": 0,
+                "quote": ""
+              }
+            }
+          ],
+          "assumptions": {
+            "pair": 1,
+            "identity": "same",
+            "identityCue": {
+              "passage": 1,
+              "quote": "I stood inside Nora’s archive.",
+              "span": [
+                9,
+                41
+              ],
+              "sceneId": "entry"
+            },
+            "alignment": "same",
+            "alignmentCue": {
+              "passage": 1,
+              "quote": "inside Nora’s archive",
+              "span": [
+                17,
+                40
+              ],
+              "sceneId": "entry"
+            },
+            "authorityA": "narration",
+            "authorityB": "narration",
+            "meaningA": "supported",
+            "meaningB": "supported",
+            "timing": "same_instant",
+            "clock": "simultaneity",
+            "clockCue": {
+              "passage": 2,
+              "quote": "At that same moment",
+              "span": [
+                42,
+                61
+              ],
+              "sceneId": "entry"
+            },
+            "interference": "none",
+            "interferenceCue": null,
+            "identityBasis": "narrating_subject",
+            "spatialBasis": "same_named_enclosure",
+            "modelAlignment": "exclusive",
+            "modelClock": "continuation"
+          },
+          "admitted": {
+            "statements": [
+              "semantic/1/2/a",
+              "semantic/1/2/b"
+            ],
+            "relations": [
+              "semantic/1/2/a/during",
+              "semantic/1/2/a/correspondence"
+            ]
+          },
+          "outcome": "admitted"
+        }
+      ],
+      "filters": {},
+      "models": [
+        {
+          "stage": "propose",
+          "ms": 0.12667599999997492,
+          "invalid": false
+        },
+        {
+          "stage": "observe",
+          "ms": 0.06361300000003212,
+          "invalid": false
+        },
+        {
+          "stage": "link",
+          "ms": 0.07755699999995613,
+          "invalid": false
+        }
+      ],
+      "omittedScenes": 0,
+      "omittedHints": 0,
+      "graphRuns": 1,
+      "graphMs": 0.121736,
+      "sourceMs": 0.485421,
+      "projectionMs": 18.993763000000058,
+      "modelMs": 0.26784599999996317,
+      "admitted": {
+        "statements": [
+          {
+            "id": "semantic/1/2/a",
+            "span": [
+              0,
+              41
+            ],
+            "trigger": [
+              0,
+              41
+            ],
+            "semantics": {
+              "scope": {
+                "kind": "narrated",
+                "viewpoint": null
+              }
+            },
+            "fact": {
+              "role": "presence",
+              "actor": "first-person narrator",
+              "thread": "first-person narrator inside Nora’s archive",
+              "value": true
+            },
+            "premises": []
+          },
+          {
+            "id": "semantic/1/2/b",
+            "span": [
+              42,
+              96
+            ],
+            "trigger": [
+              42,
+              96
+            ],
+            "semantics": {
+              "scope": {
+                "kind": "narrated",
+                "viewpoint": null
+              }
+            },
+            "fact": {
+              "role": "presence",
+              "actor": "first-person narrator",
+              "thread": "first-person narrator inside Nora’s archive",
+              "value": false
+            },
+            "premises": []
+          }
+        ],
+        "relations": [
+          {
+            "id": "semantic/1/2/a/during",
+            "kind": "during",
+            "from": "semantic/1/2/a",
+            "to": "semantic/1/2/b",
+            "cue": [
+              42,
+              61
+            ]
+          },
+          {
+            "id": "semantic/1/2/a/correspondence",
+            "kind": "correspondence",
+            "from": "semantic/1/2/a",
+            "to": "semantic/1/2/b",
+            "cue": [
+              17,
+              40
+            ]
+          }
+        ]
+      },
+      "outcome": "finding_emitted",
+      "inferences": [
+        {
+          "kind": "state_consistency",
+          "anchor": 1,
+          "premise": null,
+          "status": "unresolved",
+          "support": [
+            0
+          ],
+          "conflict": [],
+          "explanation": "“first-person narrator inside Nora’s archive” has opposing assertions whose story times do not establish whether a change separates them.",
+          "connective": null
+        },
+        {
+          "kind": "history_conflict",
+          "anchor": 1,
+          "premise": null,
+          "status": "contradicted",
+          "support": [],
+          "conflict": [
+            0
+          ],
+          "explanation": "The passage asserts that “first-person narrator inside Nora’s archive” is false. The cited state makes the opposite commitment at the same story time in every recorded reading. This depends on the inferred correspondence between the cited descriptions.",
+          "connective": null,
+          "counterproofs": [
+            {
+              "observations": [
+                0
+              ],
+              "relations": [
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "documentId": "enclosure-public-development",
+          "ruleId": "NL-NARRATIVE-DEPENDENCY",
+          "analyzer": "narrative",
+          "severity": "warning",
+          "message": "The passage asserts that “first-person narrator inside Nora’s archive” is false. The cited state makes the opposite commitment at the same story time in every recorded reading. This depends on the inferred correspondence between the cited descriptions.",
+          "suggestion": "Revise the conflicting passage, establish the necessary access or state at this story time, or clarify which reading applies.",
+          "confidence": {
+            "score": 1,
+            "source": "heuristic",
+            "method": "The cited typed evidence violates a declared story constraint.",
+            "calibrationId": null
+          },
+          "scope": {
+            "kind": "passage",
+            "sceneId": "entry"
+          },
+          "evidence": [
+            {
+              "documentId": "enclosure-public-development",
+              "sceneId": "entry",
+              "range": {
+                "byteStart": 42,
+                "byteEnd": 96,
+                "utf16Start": 40,
+                "utf16End": 92
+              },
+              "quote": "At that same moment, I stood outside Nora’s archive.",
+              "role": "primary",
+              "context": {
+                "before": " ",
+                "after": ""
+              }
+            },
+            {
+              "documentId": "enclosure-public-development",
+              "sceneId": "entry",
+              "range": {
+                "byteStart": 0,
+                "byteEnd": 41,
+                "utf16Start": 0,
+                "utf16End": 39
+              },
+              "quote": "At noon, I stood inside Nora’s archive.",
+              "role": "conflict",
+              "context": {
+                "before": "",
+                "after": " At that same moment, I stood outside Nora’s archive."
+              }
+            },
+            {
+              "documentId": "enclosure-public-development",
+              "sceneId": "entry",
+              "range": {
+                "byteStart": 17,
+                "byteEnd": 40,
+                "utf16Start": 17,
+                "utf16End": 38
+              },
+              "quote": "inside Nora’s archive",
+              "role": "conflict",
+              "context": {
+                "before": "At noon, I stood ",
+                "after": "."
+              }
+            },
+            {
+              "documentId": "enclosure-public-development",
+              "sceneId": "entry",
+              "range": {
+                "byteStart": 42,
+                "byteEnd": 61,
+                "utf16Start": 40,
+                "utf16End": 59
+              },
+              "quote": "At that same moment",
+              "role": "conflict",
+              "context": {
+                "before": " ",
+                "after": ", I stood outside Nora’s archive."
+              }
+            }
+          ],
+          "fingerprint": "nl-v2-db55158029d39d8e-0"
+        }
+      ],
+      "solverMs": 0.872162,
+      "retainedStepMs": 5.657705000000021,
+      "retainedBytes": 9924
+    }
+  },
+  "attributionOfGain": "The replay supplied identical actual model decisions to both APIs. The old projection could not ground the straight-apostrophe quotes. The new projection retains the original curved apostrophes, requires one directly grounded first-person voice and one exact enclosing place, and binds each preposition to its quoted noun phrase. The baseline stopped after observation. The candidate used the saved link evidence.",
+  "independentReview": "The reviewer rechecked the genuine conflict, compatible at-location control, exact byte and UTF-16 coordinates, and two adversarial counterexamples. The current path withholds a vault placement misattached to its enclosing archive and withholds identity between two explicitly distinct writers. Two same-message native findings at separate byte offsets remain distinguishable in the scope of the continuity trace.",
+  "revisionParity": {
+    "exactTrace": {
+      "path": "target/raw-continuity/public-replay-enclosure.jsonl",
+      "sha256": "409af8c6da831d29836d02e13720bfdca11a90e8247dbeb5cad72f6ff6a41d86"
+    },
+    "summary": {
+      "path": "target/raw-continuity/public-replay-enclosure.log",
+      "sha256": "bd3636b612fa079550966cc7934ba70e87ffba7dd37ea0d267eb2907a113bb12"
+    },
+    "source": "Earlier measured live model predictions replayed on create, attribution withdrawal, relocation and correction. Source mapping and agreement with fresh analysis checked after each edit. Node tests add move and negation.",
+    "limit": "Text changes retract learned evidence pending semantic reanalysis, including learned findings unaffected by the text change."
+  },
+  "reproduction": {
+    "path": "benchmarks/raw-continuity/enclosure-replay.mjs",
+    "sha256": "3795736704264957808fc834722b1eb34802b522db2a21d210188b7f45e4a73a"
+  },
+  "installedConsumer": {
+    "package": {
+      "path": "target/raw-continuity/package-current/narrative-lens-0.2.0.tgz",
+      "sha256": "306c454fb9d7753a52decaccd4e5f7e5c368baaf2f98cd18d2b0a88c34b6e3bb"
+    },
+    "manifest": {
+      "path": "target/raw-continuity/package-current/pack.json",
+      "sha256": "20dc387eb35256decd42e71a1469cbb3706d457b9ae9a456e271d1856e5f3068"
+    },
+    "script": {
+      "path": "target/raw-continuity/package-current/consumer/continuity.mjs",
+      "sha256": "5dba3bc45aba2f713db0a726a0ec1a26f78d3a925d01da1e37c000fa5a1e015a"
+    },
+    "trace": {
+      "path": "target/raw-continuity/package-current/live.json",
+      "sha256": "587ebbf1298362b38a8ae5b29e42c2546b7b47cf51afdc9ce527742dc9942bbe"
+    },
+    "result": {
+      "outcome": "finding_emitted",
+      "findings": 1,
+      "byteOffsetsVerified": true,
+      "utf16OffsetsVerified": true
+    },
+    "latencyMs": {
+      "total": 134269.915066,
+      "graph": 0.23319399999999998,
+      "source": 0.510757,
+      "model": 134235.980546,
+      "projection": 18.01741800000309,
+      "solver": 0.146465,
+      "retainedStep": 3.4608969999826513
+    },
+    "setup": "Offline local npm install. The ordinary ESM consumer imported narrative-lens from node_modules, loaded the bundled native addon, and called a local completion endpoint with raw source."
+  }
+}
