@@ -51,6 +51,21 @@ const countWarnings: number | undefined = manuscriptReport.summary.severityCount
 const invalidLimits: Configuration = { limits: { typo: 4 } };
 void [authorSettings, chronologyHint, requiredDefault, knownCatalogId, importedReport, countWarnings, invalidLimits];
 
+import type { DocumentEvidenceInput } from '../../contracts/types/session.js';
+import type { AnalysisDelta } from '../../contracts/types/manuscript.js';
+async function attachDocumentEvidence(session: ManuscriptSession, revision: number, sha256: string): Promise<AnalysisDelta> {
+  const evidence: DocumentEvidenceInput = {
+    source: { extractionId: 'extract-1', sha256, scenes: await session.narrativeSourceScenes(revision) },
+    statements: [{
+      id: 'signature', span: [10, 31], fact: { role: 'event', thread: 'signed form' },
+      semantics: { scope: { kind: 'narrated', viewpoint: null } },
+    }],
+    relations: [],
+  };
+  return session.setNarrativeEvidence(revision, evidence);
+}
+void attachDocumentEvidence;
+
 import { trackWorldState, buildPromisePayoffLedger } from '../../index.js';
 import type { WorldFact, PayoffStatus } from '../../contracts/types/standalone.generated.js';
 const currentFact = trackWorldState(['Alice was in the cellar.'], ['Alice']).snapshots[0]!.facts[0]!;

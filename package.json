@@ -1,6 +1,6 @@
 {
   "name": "narrative-lens",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "Apache-2.0",
   "author": "WritersLogic, Inc. <david@writerslogic.com>",
   "description": "Local, deterministic prose and narrative-craft analysis -- readability, pacing, voice, foreshadowing, continuity -- extracted from Emathy's meaning engine.",
@@ -35,6 +35,7 @@
     "index.js",
     "index.mjs",
     "index.d.ts",
+    "semantic-projection.cjs",
     "contracts/types/manuscript.d.ts",
     "contracts/types/manuscript.generated.d.ts",
     "contracts/types/session.d.ts",

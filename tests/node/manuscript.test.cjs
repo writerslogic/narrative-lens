@@ -1,10 +1,51 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { analyzeManuscript, analyzeManuscriptAsync, compareManuscriptReports, ManuscriptContext, ManuscriptSession } = require('../../index.js');
 const input = () => ({ documentId: 'novel', knownCharacters: ['Zoë'], scenes: [
   { id: 'cellar', text: '😀 Zoë was in the cellar. Someone locked the door.' },
   { id: 'garden', text: 'Zoë entered the garden. Zoë saw saw the bird.' },
 ], configuration: { rules: ['NL-CONTINUITY-LOCKED', 'NL-GRAMMAR-REPETITION'] } });
+
+test('document relations bind current source versions and map cross-scene spans', async () => {
+  const scenes = [
+    { id: 'filing', text: 'The clerk filed it.' },
+    { id: 'record', text: '🧭 Record A. Zoë signed it.' },
+  ];
+  const manuscript = { documentId: 'mapped', scenes, configuration: { rules: ['NL-NARRATIVE-DEPENDENCY'] } };
+  const s = new ManuscriptSession();
+  let revision = await s.submit(manuscript);
+  const text = scenes.map(scene => scene.text).join('\n\n');
+  const span = quote => {
+    const start = Buffer.byteLength(text.slice(0, text.indexOf(quote)));
+    return [start, start + Buffer.byteLength(quote)];
+  };
+  const semantics = { scope: { kind: 'narrated' } };
+  const evidence = {
+    source: { extractionId: 'current-extraction', sha256: createHash('sha256').update(text).digest('hex'),
+      scenes: await s.narrativeSourceScenes(revision) },
+    statements: [['file', 'The clerk filed it.'], ['sign', 'Zoë signed it.']].map(([id, quote]) => ({
+      id, span: span(quote), fact: { role: 'event', thread: id }, semantics,
+    })),
+    relations: [{ id: 'typed-before', kind: 'before', from: 'sign', to: 'file', cue: span('Record A.') }],
+  };
+  revision = (await s.setNarrativeEvidence(revision, evidence)).revision;
+  for (let i = 0; i < 5; i++) if ((await s.step(revision)).priority === 'deep') break;
+  const [, report] = await s.currentReport();
+  const { relations, inferences, observations } = report.narrative;
+  assert.equal(relations[0].cue.quote, 'Record A.');
+  assert.equal(relations[0].cue.range.byteStart, 5);
+  assert.equal(relations[0].cue.range.utf16Start, 3);
+  assert.equal(observations[relations[0].from].source.sceneId, 'record');
+  assert.equal(observations[relations[0].to].source.sceneId, 'filing');
+  assert.equal(inferences[0].kind, 'temporal_sequence');
+  assert.equal(inferences[0].status, 'established');
+  assert.deepEqual(inferences[0].proofs[0].relations, [0]);
+  assert.deepEqual(require('../../index.js').parseManuscriptReport(report), report);
+  revision = (await s.update(revision, { kind: 'text', sceneId: 'record', start: 0, end: 2, replacement: '🚦' })).revision;
+  await assert.rejects(s.setNarrativeEvidence(revision, evidence), /source revision/);
+  assert.equal((await s.currentReport())[1], null);
+});
 
 test('manuscript evidence, async results, and cache mutations match fresh results', async () => {
   const m = input();

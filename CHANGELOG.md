@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+### Added
+
+- Attach source-bound document evidence to retained manuscript sessions, including typed continuity states, temporal applicability, and alternative readings.
+- Offer an optional source-to-finding continuity pass for Node callers with a completion provider. Its trace records grounding, semantic decisions, solver inputs, and uncertainty.
+- Extract source-grounded state readings independently of a proposed conflict. Retained sessions can reuse completions bound to an explicit model revision.
+- Ground completed movement, references to places, and the stated event that links a location change to another passage.
+
 ### Changed
 - Clarify capability ownership: Narrative Graph extracts, BluePencil measures, and Narrative Lens interprets manuscript structure and continuity. Compatibility adapters remain where the pinned dependencies lack reusable extraction APIs.
 - Consolidate human documentation, move contracts and retained verification evidence out of `docs/`, and keep consumer examples separate from internal tools.

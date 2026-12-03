@@ -1,0 +1,195 @@
+{
+  "status": "Development evidence from previously inspected prose. The unchanged 90% grounded precision and 50% recall requirements remain open.",
+  "frozenTask": {
+    "path": "benchmarks/raw-continuity/task.json",
+    "sha256": "0bfa53b53eb8f976b8ddee0b477a10d41fa0d3fc8a84c391502d880bd8d0d5b4"
+  },
+  "independentComparisons": [
+    {
+      "path": "benchmarks/evidence/raw-continuity-original.json",
+      "sha256": "670af4321fa5f9219aeb7af5d8c36e11eae0e9184a305b8daf9a628c67b200d4"
+    },
+    {
+      "path": "benchmarks/evidence/raw-continuity-fresh2-results.json",
+      "sha256": "7dcda02d86e4dbf38c543a9ffed21d8c1e35f1010f7e4da1470d1c8ac8e6327d"
+    }
+  ],
+  "retrieval": {
+    "originalRelevantPairs": 16,
+    "shortlistRelevantPairs": 31,
+    "positiveCases": 45,
+    "excerpts": 103,
+    "controlsWithCandidatePairs": 57,
+    "scope": "This public API probe measured only retrieval. Its completion stub supplies no observations. Candidate pairs and warnings are different outputs.",
+    "prediction": {
+      "path": "target/raw-continuity/retrieval-public-probe.json",
+      "sha256": "b9019b0636e8a18bda5b11964941111811dcdcd33d9b3afe05eddc72285514bb"
+    },
+    "temporalAcquisition": {
+      "code": {
+        "path": "target/raw-continuity/temporal-retrieval-development.mjs",
+        "sha256": "fb95a8d0e91d289e8a1d2fa582347e5afe7ac8efc567c4e1eb4e127bf0a33442"
+      },
+      "result": {
+        "path": "target/raw-continuity/temporal-retrieval-development.json",
+        "sha256": "ab2e2cebab12e7b7dc9c93291bd6603312cba43663702ff763dc8fcaa95542a5"
+      },
+      "metrics": {
+        "first": {
+          "works": 73,
+          "metrics": {
+            "contextual": {
+              "positives": 30,
+              "top4": 8,
+              "top8": 10,
+              "top12": 12,
+              "cleanWithPairs": 43,
+              "location": 2,
+              "knowledge": 3,
+              "possession": 5
+            },
+            "adjacent": {
+              "positives": 30,
+              "top4": 8,
+              "top8": 11,
+              "top12": 14,
+              "cleanWithPairs": 43,
+              "location": 2,
+              "knowledge": 3,
+              "possession": 6
+            },
+            "tight_temporal": {
+              "positives": 30,
+              "top4": 10,
+              "top8": 11,
+              "top12": 14,
+              "cleanWithPairs": 43,
+              "location": 3,
+              "knowledge": 3,
+              "possession": 5
+            }
+          },
+          "coveredGate": {
+            "contextual": -1,
+            "adjacent": 10,
+            "tight_temporal": 1
+          }
+        },
+        "second": {
+          "works": 103,
+          "metrics": {
+            "contextual": {
+              "positives": 45,
+              "top4": 23,
+              "top8": 31,
+              "top12": 36,
+              "cleanWithPairs": 57,
+              "location": 12,
+              "knowledge": 10,
+              "possession": 9
+            },
+            "adjacent": {
+              "positives": 45,
+              "top4": 22,
+              "top8": 31,
+              "top12": 36,
+              "cleanWithPairs": 57,
+              "location": 12,
+              "knowledge": 10,
+              "possession": 9
+            },
+            "tight_temporal": {
+              "positives": 45,
+              "top4": 24,
+              "top8": 31,
+              "top12": 36,
+              "cleanWithPairs": 57,
+              "location": 12,
+              "knowledge": 10,
+              "possession": 9
+            }
+          },
+          "coveredGate": {}
+        }
+      }
+    },
+    "learnedRanker": {
+      "code": {
+        "path": "target/raw-continuity/learned-retrieval-development/fit.py",
+        "sha256": "9f59328739e309db3de9c4dcb814c708a4bc8bb855d80f22ad7946ff8c66878f"
+      },
+      "features": {
+        "path": "target/raw-continuity/learned-retrieval-development/features.mjs",
+        "sha256": "f6957be8dc94923b4aced33cec198d13421d14dd8983f018585baba7ee994c0f"
+      },
+      "result": {
+        "path": "target/raw-continuity/learned-retrieval-development/cross-study.json",
+        "sha256": "d24a2e790016cf274673583b36303fa0b102fb2b4e16f828f6363b947dd828ca"
+      },
+      "scope": "Listwise retrieval trained on each development packet and tested on the other. Top-eight witness coverage tied the contextual score in both directions. The learned weights were excluded from the product."
+    }
+  },
+  "observedReadings": {
+    "unfocusedQuoteExtraction": {
+      "model": "Qwen3.5-4B at 19086",
+      "evidence": {
+        "path": "target/raw-continuity/quoted-observations/qwen4b.jsonl",
+        "sha256": "27adf069c6beacdfbb45651f8d230ae3edb6449ca103baf66d40ab5da9b8f3f9"
+      },
+      "examples": 6,
+      "modelMs": [
+        111098.61,
+        134926.28,
+        79728.47,
+        103303.34,
+        114053.82,
+        95882.19
+      ],
+      "findings": 0,
+      "readings": 48,
+      "supportedReadings": 0,
+      "classifications": {
+        "interpretation_failed": 6
+      }
+    },
+    "compactRaw": {
+      "model": "Qwen/Qwen3.8-Flash-Next via anonymous plain-text provider",
+      "evidence": {
+        "path": "target/raw-continuity/compact-observation-development/qwen38-predicted.jsonl",
+        "sha256": "97363f3d85d58d00279b99165de3ce1b792008a1e0585123ae17922cc5e26651"
+      },
+      "examples": 4,
+      "modelMs": [
+        48383.06,
+        50894.57,
+        49357.31,
+        59055.72
+      ],
+      "findings": 0,
+      "readings": 55,
+      "supportedReadings": 6,
+      "classifications": {
+        "interpretation_failed": 4
+      }
+    },
+    "compactWitnessOnly": {
+      "model": "Qwen/Qwen3.8-Flash-Next via anonymous plain-text provider",
+      "evidence": {
+        "path": "target/raw-continuity/compact-observation-development/qwen38-witness.jsonl",
+        "sha256": "cad15c5a36fcefca1ee4540cf7d18a254b08d5b873fb523c3c94f7da3835f274"
+      },
+      "examples": 1,
+      "modelMs": [
+        13123.64
+      ],
+      "findings": 0,
+      "readings": 2,
+      "supportedReadings": 1,
+      "classifications": {
+        "interpretation_failed": 1
+      }
+    },
+    "findingsFromDevelopmentInspection": "The compact model grounded one correct endpoint in the gate location inconsistency and one in the repeated-visit knowledge inconsistency. Supplied gate witnesses still yielded an erroneous custody reading of the compound exit and lock action. On the knowledge case, the proposed pair was correct. The negative awareness statement used either a relative pronoun or a named antecedent outside the selected clause."
+  },
+  "boundaries": "The remote model returned HTTP 403 KudosUpfront on a further developmental verification request. The new structural scope checks and recurrence resolver are under local evaluation."
+}

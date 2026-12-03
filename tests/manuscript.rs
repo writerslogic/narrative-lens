@@ -644,6 +644,7 @@ fn session_matches_fresh_across_edits_and_invalidates_only_intersecting_physical
 
 #[test]
 fn session_cooperates_with_cancellation_memory_and_backend_revision() {
+    use std::sync::atomic::{AtomicBool, Ordering};
     let mut m = manuscript(
         &[
             "Zoë had blue eyes.",
@@ -658,8 +659,9 @@ fn session_cooperates_with_cancellation_memory_and_backend_revision() {
         max_millis: 60_000,
         ..Default::default()
     };
-    let cancelled = Cancellation::default();
-    cancelled.cancel();
+    let job_cancelled = std::sync::Arc::new(AtomicBool::new(false));
+    let cancelled = Cancellation::from_flag(job_cancelled.clone());
+    job_cancelled.store(true, Ordering::Relaxed);
     assert_eq!(
         session.step(1, &request, &cancelled).unwrap().assessment,
         Assessment::Cancelled
@@ -726,6 +728,31 @@ fn session_cooperates_with_cancellation_memory_and_backend_revision() {
 }
 
 #[test]
+fn visible_only_step_leaves_the_global_report_pending_when_all_scenes_are_local() {
+    let mut session = ManuscriptSession::new(manuscript(
+        &["The glass fell.", "The porter ran."],
+        &["NL-NARRATIVE-DEPENDENCY"],
+    ))
+    .unwrap();
+    let request = AnalysisRequest {
+        visible_only: true,
+        visible_scenes: vec!["s0".into(), "s1".into()],
+        max_millis: 30_000,
+        ..Default::default()
+    };
+    let stop = Cancellation::default();
+    let local = session.step(1, &request, &stop).unwrap();
+    assert_eq!(local.work_units, 2);
+    assert_eq!(local.pending_scenes, 0);
+    let idle = session.step(1, &request, &stop).unwrap();
+    assert_eq!(idle.work_units, 0);
+    assert_eq!(idle.priority, AnalysisPriority::Local);
+    assert!(session.report().is_none());
+    let fresh = analyze_manuscript(session.manuscript()).unwrap();
+    assert_eq!(finish(&mut session), &fresh);
+}
+
+#[test]
 fn upstream_evidence_is_shared_and_bound_to_the_exact_scene_revision() {
     use std::sync::Arc;
     let mut m = manuscript(&["Zoë learned that the bridge had fallen."], &[]);
@@ -737,6 +764,12 @@ fn upstream_evidence_is_shared_and_bound_to_the_exact_scene_revision() {
     let graph = Arc::new(
         narrative_graph::analyze_document(&m.scenes[0].text, &Default::default()).unwrap(),
     );
+    let measurement = BluePencilReadability {
+        words: 7,
+        sentences: 1,
+        flesch_kincaid_grade: 9.5,
+        ..Default::default()
+    };
     let mut session = ManuscriptSession::new(m).unwrap();
     session
         .set_upstream(
@@ -745,12 +778,7 @@ fn upstream_evidence_is_shared_and_bound_to_the_exact_scene_revision() {
             1,
             UpstreamScene {
                 narrative: Some(Arc::clone(&graph)),
-                readability: Some(BluePencilReadability {
-                    words: 7,
-                    sentences: 1,
-                    flesch_kincaid_grade: 9.5,
-                    ..Default::default()
-                }),
+                readability: Some(measurement),
             },
         )
         .unwrap();
@@ -759,6 +787,20 @@ fn upstream_evidence_is_shared_and_bound_to_the_exact_scene_revision() {
         Arc::as_ptr(&graph)
     ));
     assert_eq!(finish(&mut session).metrics[0].grade, 9.5);
+    let repeated = session
+        .set_upstream(
+            2,
+            "s0",
+            1,
+            UpstreamScene {
+                narrative: Some(Arc::clone(&graph)),
+                readability: Some(measurement),
+            },
+        )
+        .unwrap();
+    assert_eq!(repeated.revision, 2);
+    assert_eq!(repeated.pending_scenes, 0);
+    assert!(session.report().is_some());
     session
         .update(
             2,

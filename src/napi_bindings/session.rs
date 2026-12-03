@@ -1,5 +1,6 @@
 use crate::manuscript::{
-    AnalysisRequest, Cancellation, Manuscript, ManuscriptEdit, ManuscriptSession, UpstreamScene,
+    AnalysisRequest, Cancellation, ContinuityContextInput, Manuscript, ManuscriptEdit,
+    ManuscriptSession, NarrativeDocumentEvidence, UpstreamScene,
 };
 use napi::{
     Env, ScopedTask,
@@ -80,6 +81,16 @@ struct EvidenceInput {
     narrative: Option<crate::manuscript::NarrativeGraphAnalysis>,
     narrative_utf16: Option<serde_json::Value>,
     readability: Option<crate::manuscript::BluePencilReadability>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum ContinuityInput {
+    WithContext {
+        evidence: NarrativeDocumentEvidence,
+        contexts: Vec<ContinuityContextInput>,
+    },
+    Evidence(NarrativeDocumentEvidence),
 }
 
 fn parse<T: DeserializeOwned>(value: &str) -> napi::Result<T> {
@@ -249,6 +260,38 @@ impl SessionTask {
                         .map_err(super::reason)?,
                 )
             }
+            15 => encode(
+                session
+                    .set_narrative_evidence(self.expected, parse(&self.payload)?)
+                    .map_err(super::reason)?,
+            ),
+            16 => encode(
+                session
+                    .narrative_source_scenes(self.expected)
+                    .map_err(super::reason)?,
+            ),
+            17 => encode(
+                session
+                    .continuity_source(self.expected, &self.cancellation)
+                    .map_err(super::reason)?,
+            ),
+            18 => {
+                let (evidence, contexts) = match parse(&self.payload)? {
+                    ContinuityInput::WithContext { evidence, contexts } => (evidence, contexts),
+                    ContinuityInput::Evidence(evidence) => (evidence, Vec::new()),
+                };
+                encode(
+                    session
+                        .set_continuity_evidence_with_contexts(
+                            self.expected,
+                            evidence,
+                            contexts,
+                            &self.cancellation,
+                        )
+                        .map_err(super::reason)?,
+                )
+            }
+            19 => encode(session.continuity_solver_millis(self.expected)),
             _ => Err(super::reason("unknown manuscript session operation")),
         }
     }

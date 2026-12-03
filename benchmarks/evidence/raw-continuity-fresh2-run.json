@@ -1,0 +1,157 @@
+{
+  "state": "Frozen 103-excerpt confirmation. Public and both direct predictions are running. Outcome files stay unopened until the runs cover the manifest.",
+  "gate": {
+    "precision": 0.9,
+    "recall": 0.5,
+    "requireGroundedEvidence": true,
+    "pairedPositiveLowerBoundAgainstFrozenLensAndStrongestComparator": true
+  },
+  "confirmation": {
+    "corpus": {
+      "path": "target/raw-continuity/fresh2-corpus.json",
+      "sha256": "5980fc165d176acc404c474aeb5a32ca7abb8d608c8b5d8ce018f75bef60e05e"
+    },
+    "manifest": {
+      "path": "benchmarks/raw-continuity/fresh2-manifest.json",
+      "sha256": "0085cdbf457e6d67f5fbdaf6ef8a0a9fe9b47f8bd6318ee6edac6982a39e5cb8"
+    },
+    "annotations": {
+      "path": "benchmarks/raw-continuity/fresh2-annotations.json",
+      "sha256": "45679f061cda99acd7f15e5bf70204e9c90f3168cbbd98327963d161b009432f"
+    },
+    "task": {
+      "path": "benchmarks/raw-continuity/task.json",
+      "sha256": "0bfa53b53eb8f976b8ddee0b477a10d41fa0d3fc8a84c391502d880bd8d0d5b4"
+    },
+    "works": 103,
+    "clusters": 45,
+    "positives": 45,
+    "controls": 58,
+    "provenance": "benchmarks/raw-continuity/fresh2-README.md"
+  },
+  "public": {
+    "mode": "public",
+    "entry": "analyzeManuscriptContinuity",
+    "source": {
+      "projector": {
+        "path": "target/raw-continuity/fresh2-comparison/source/semantic-projection.cjs",
+        "sha256": "ba164c2f1f226bc2fa1ab021efa3962185d75fdde4b6ab05bfbb56eca99a643c"
+      },
+      "cjs": {
+        "path": "target/raw-continuity/fresh2-comparison/source/index.js",
+        "sha256": "bceeee8ad7e8860abfd568fc952e10f488e1ea7f27def7f6c9ffcdfebf087091"
+      },
+      "esm": {
+        "path": "target/raw-continuity/fresh2-comparison/source/index.mjs",
+        "sha256": "9ebacd9530357791ff21bb7ac89f8eb8cd5c2a5cf1594a115163c39a55c8ce43"
+      },
+      "runner": {
+        "path": "target/raw-continuity/fresh2-comparison/source/benchmarks/raw-continuity/public-predict.mjs",
+        "sha256": "bea628eb793e47934617b86c8675b38860e89398e04bd37c53b807df961a77a2"
+      }
+    },
+    "native": {
+      "path": "target/raw-continuity/public-reviewed.node",
+      "sha256": "d5ca6097b331187da2e92db42010d253858d4fde9d4706d068563c40614882fc"
+    },
+    "graph": "Published narrative-graph =0.3.1",
+    "model": {
+      "name": "qwen35-4b",
+      "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "runtime": "llama.cpp b12909 Windows Vulkan, 24576 context, GPU layers 99, parallel 2, reasoning off",
+      "settings": {
+        "temperature": 0,
+        "seed": 20261202
+      }
+    },
+    "predictions": "target/raw-continuity/fresh2-comparison/public.jsonl",
+    "logs": [
+      "target/raw-continuity/fresh2-comparison/public-attempt-1.log",
+      "target/raw-continuity/fresh2-comparison/public-attempt-2.log",
+      "target/raw-continuity/fresh2-comparison/public-attempt-3.log"
+    ],
+    "modelLog": "target/raw-continuity/fresh2-comparison/model-qwen4b-winvk.log",
+    "deployedReplay": "The benchmark uses the exact snapshot above. The subsequent package-only guard against embedded attributions and overlong display labels will be replayed against these same raw model decisions separately."
+  },
+  "directQwen4B": {
+    "mode": "direct",
+    "program": {
+      "path": "target/raw-continuity/fresh2-comparison/source/benchmarks/raw-continuity/public-predict.mjs",
+      "sha256": "bea628eb793e47934617b86c8675b38860e89398e04bd37c53b807df961a77a2"
+    },
+    "prompt": {
+      "path": "target/raw-continuity/fresh2-comparison/source/benchmarks/raw-continuity/learned.mjs",
+      "sha256": "8833c718a9c2993f9daf637cd7d106297e25f0f51e105749b3ec15ee53c47dba"
+    },
+    "sameWeightsAsPublic": true,
+    "runtime": "llama.cpp b12909 Linux CPU, 24576 context, parallel 2, reasoning off",
+    "settings": {
+      "temperature": 0,
+      "seed": 20261202,
+      "maxTokens": 896,
+      "responseFormat": "JSON schema"
+    },
+    "predictions": "target/raw-continuity/fresh2-comparison/direct-qwen4b.jsonl",
+    "log": "target/raw-continuity/fresh2-comparison/direct-qwen4b.log"
+  },
+  "directQwen38": {
+    "mode": "direct_stronger",
+    "program": {
+      "path": "target/raw-continuity/fresh2-comparison/source/benchmarks/raw-continuity/direct-text.mjs",
+      "sha256": "31088ce6ed3a1d9a827730e6b7833718f3940984fdb8c10e36422cada49f90ed"
+    },
+    "prompt": {
+      "path": "target/raw-continuity/fresh2-comparison/source/benchmarks/evidence/raw-continuity-generative.json",
+      "sha256": "8f5a390f9a38cc356798034f7890703f86076740f614f46269856b2259d4ca5e"
+    },
+    "promptField": "effectivePrompt.text",
+    "provider": {
+      "path": "target/raw-continuity/fresh2-comparison/source/benchmarks/raw-continuity/study-provider.mjs",
+      "sha256": "4c94572b0da0c1292d46ae874cf0b8c3fd3778a1b6802e57332eb30b3e217837"
+    },
+    "model": "Qwen/Qwen3.8-Flash-Next via anonymous AI Horde",
+    "settings": {
+      "temperature": 0,
+      "maxTokens": 1280,
+      "responseFormat": "JSON schema supplied in text"
+    },
+    "predictions": "target/raw-continuity/fresh2-comparison/direct-qwen38.jsonl",
+    "logs": [
+      "target/raw-continuity/fresh2-comparison/direct-qwen38-attempt-1.log",
+      "target/raw-continuity/fresh2-comparison/direct-qwen38-attempt-2.log",
+      "target/raw-continuity/fresh2-comparison/direct-qwen38-attempt-3.log"
+    ]
+  },
+  "comparison": {
+    "runner": {
+      "path": "benchmarks/raw-continuity/compare-public.mjs",
+      "sha256": "f3148fa782db9fbd47a38ba9b4e2c343fb7a33d094bab504ca8051c71d79f1ac"
+    },
+    "scorer": {
+      "path": "benchmarks/raw-continuity/score.mjs",
+      "sha256": "0af99474262d17a25ff8b08cbb8ad299f29f87524986109f5ea1b68c36538ce2"
+    },
+    "frozenNative": {
+      "path": "target/raw-continuity/incumbent.node",
+      "sha256": "b1df6dfea1e1b4eb088818e44cad41a3c225f643b6b9db8952c1bce23362c2f6"
+    },
+    "frozenSource": {
+      "path": "target/raw-continuity/incumbent-source.tar.gz",
+      "sha256": "26d505fdfd157fb2301b7dcf3d6d5cde52189e1c97dc931bddede93d49671e68"
+    },
+    "scanners": "PageGod commit 170dfbc7de74f71f5e0b9e5995cebcbcecae5869, V44 and V38",
+    "sameEvidenceAblations": [
+      "identity",
+      "no_alignment",
+      "no_time"
+    ],
+    "output": "target/raw-continuity/fresh2-comparison/results",
+    "reproduction": {
+      "path": "target/raw-continuity/fresh2-comparison/reproduce.sh",
+      "sha256": "cbe12966472b90146b1236b9ed6a4f3fe412b3b8f899355c820c5ac13b955ac1"
+    },
+    "watch": "target/raw-continuity/fresh2-comparison/watch.log"
+  },
+  "qualification": "The independent model reviewer authored and checked controlled insertions and plausible controls from previously unused published fiction. A separate human annotation is unavailable. This packet compares controlled raw-text detection, with dependence accounted for at the original work level."
+}

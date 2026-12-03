@@ -1,0 +1,442 @@
+{
+  "taskVersion": 1,
+  "classification": "Inspected development. Witness locations provided to the public API without a verdict.",
+  "example": "prose-6b8b7d3a34be36fb622011ca",
+  "model": {
+    "id": "qwen35-4b-compact",
+    "artifact": {
+      "path": "target/raw-continuity/model/qwen35-4b.gguf",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "bytes": 2740937888
+    },
+    "binary": {
+      "path": "target/raw-continuity/model/llama-b12909-winvk/llama-server.exe",
+      "sha256": "61a0cd449186462ea6b083bd7085cb97e45c63798696670a10ce3ed5c25782cf"
+    },
+    "settings": {
+      "path": "target/raw-continuity/compact-context-development/launch.json",
+      "sha256": "4e5dc14ef215a11066576209d5df70f4d2cce9e01853e3b76242e475fa7873ad"
+    }
+  },
+  "corpus": {
+    "path": "target/raw-continuity/fresh-prose-corpus.json",
+    "sha256": "c6700746c5447726e6051bc740b8b0b6544a406945e2c14a99388d464fbe3e14"
+  },
+  "annotation": {
+    "path": "benchmarks/raw-continuity/fresh-prose-annotations.json",
+    "sha256": "4b0b053d251a1b4d29b1260e06a03ac1b3d2a854443d23e81cafb86782da9736"
+  },
+  "selection": {
+    "path": "target/raw-continuity/placement-change-development/manifest.json",
+    "sha256": "ffcbf2587079e75f475bd467c5b2d169fa62d61d5f2bb49b00f8bb467bfe4d18"
+  },
+  "scorer": {
+    "path": "benchmarks/raw-continuity/score.mjs",
+    "sha256": "37ee5da1c41b6c9526fc2d2f59795da1f0956a45b3938268fcbc11091b3617ba"
+  },
+  "addon": {
+    "path": "target/qualification/release-0.2.1-context/narrative-lens.linux-x64-gnu.node",
+    "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+  },
+  "projection": {
+    "mode": "observations",
+    "promptsAndSchema": {
+      "path": "target/raw-continuity/compact-context-development/movement-support-source/semantic-projection.cjs",
+      "sha256": "04c600c7af13bd193c0d935bcc15af95f13cf1dfbdad3b8d7890639a06db28f9"
+    },
+    "predictions": {
+      "path": "target/raw-continuity/compact-context-development/movement-support-witness.jsonl",
+      "sha256": "1240ef23563b79cd41ea23d093758af8e9f24aa145f2fba28e0d80221e4d8a68"
+    },
+    "originalCompletions": {
+      "path": "target/raw-continuity/compact-context-development/gate-witness-completions.jsonl",
+      "sha256": "3033f22fb674c0f72fa0b90539dd57f01b7c556d94c19eab0712e53d555215d4"
+    },
+    "clauseCompletions": {
+      "path": "target/raw-continuity/compact-context-development/recovery-completions.jsonl",
+      "sha256": "8b92de6f47bfa7556774443dcbe012afa14f0920366d7eccd317bdd7494ab039"
+    },
+    "liveCompletions": {
+      "path": "target/raw-continuity/compact-context-development/movement-support-completions.jsonl",
+      "sha256": "704917e7b5608ee2b0a852ddedb3aee1f6f5c6206f01ed9267a470addd39b523"
+    },
+    "replay": {
+      "path": "target/raw-continuity/compact-context-development/check-movement-gate.mjs",
+      "sha256": "b9e8ea8ee567f0e5380614e8406c52333934d16fbfcfdddba5dea600dc4411c7"
+    }
+  },
+  "measuredCosts": {
+    "originalReusedModelMs": 93129.407384,
+    "newModelMs": 71131.77085200002,
+    "totalObservedModelMs": 164261.178236,
+    "totalThisReplayMs": 71212.52379,
+    "graphMs": 0.6642170000000001,
+    "sourceMs": 0.893732,
+    "projectionMs": 37.43001200001163,
+    "solverMs": 0.16085,
+    "retainedStepMs": 6.570010999988881,
+    "retainedBytes": 13819
+  },
+  "witness": {
+    "artifact": {
+      "path": "target/raw-continuity/compact-context-development/movement-support-witness-score.json",
+      "sha256": "a890b20ac9f115fefd21de4ae2f91d8420b254e23b27fab68f983507346bd719"
+    },
+    "tp": 1,
+    "fp": 0,
+    "fn": 0,
+    "invalid": 0,
+    "precision95": [
+      0.20654931437724644,
+      0.9999999999999999
+    ],
+    "recall95": [
+      0.20654931437724644,
+      0.9999999999999999
+    ],
+    "categories": {
+      "knowledge": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "precision95": null,
+        "recall95": null
+      },
+      "possession": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "precision95": null,
+        "recall95": null
+      },
+      "location": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "precision95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ],
+        "recall95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ]
+      }
+    }
+  },
+  "sameEvidence": {
+    "frozenCompatible": {
+      "artifact": {
+        "path": "target/raw-continuity/compact-context-development/movement-support-incumbent-score.json",
+        "sha256": "862571afad018a3e3899a5a1e485d74157357a291c9843eedd1b3f8e36cee9e2"
+      },
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "invalid": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.7934506856227534
+      ],
+      "categories": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.7934506856227534
+          ]
+        }
+      }
+    },
+    "candidateIdentity": {
+      "artifact": {
+        "path": "target/raw-continuity/compact-context-development/gate-identity.json",
+        "sha256": "54b7e81a639773f4c8c46043171c33a3b5d5ee0dbb68702a0c408d39d1cd00b0"
+      },
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "invalid": 0,
+      "precision95": [
+        0.20654931437724644,
+        0.9999999999999999
+      ],
+      "recall95": [
+        0.20654931437724644,
+        0.9999999999999999
+      ],
+      "categories": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "location": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "precision95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ],
+          "recall95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ]
+        }
+      }
+    },
+    "withoutExplicitAlignment": {
+      "artifact": {
+        "path": "target/raw-continuity/compact-context-development/gate-no_alignment.json",
+        "sha256": "d151eec9afad9830ee96fc9c8b7f7d0bc357c5727a408c9240cfde7d31a49d7a"
+      },
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "invalid": 0,
+      "precision95": [
+        0.20654931437724644,
+        0.9999999999999999
+      ],
+      "recall95": [
+        0.20654931437724644,
+        0.9999999999999999
+      ],
+      "categories": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "location": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "precision95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ],
+          "recall95": [
+            0.20654931437724644,
+            0.9999999999999999
+          ]
+        }
+      }
+    },
+    "withoutTemporalSupport": {
+      "artifact": {
+        "path": "target/raw-continuity/compact-context-development/gate-no_time.json",
+        "sha256": "f9d668bdeaeaa4106c735c30271e5f52fb188d1e3cdf860827060d31f7b0a0a3"
+      },
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "invalid": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.7934506856227534
+      ],
+      "categories": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "precision95": null,
+          "recall95": null
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.7934506856227534
+          ]
+        }
+      }
+    }
+  },
+  "finding": {
+    "documentId": "prose-6b8b7d3a34be36fb622011ca",
+    "ruleId": "NL-NARRATIVE-DEPENDENCY",
+    "analyzer": "narrative",
+    "severity": "warning",
+    "message": "The passage asserts that “first-person narrator inside Miss Havisham’s courtyard” holds. The cited state makes the opposite commitment at the same story time in every recorded reading. This depends on the inferred correspondence between the cited descriptions.",
+    "suggestion": "Revise the conflicting passage, establish the necessary access or state at this story time, or clarify which reading applies.",
+    "confidence": {
+      "score": 1,
+      "source": "heuristic",
+      "method": "The cited typed evidence violates a declared story constraint.",
+      "calibrationId": null
+    },
+    "scope": {
+      "kind": "passage",
+      "sceneId": "p0"
+    },
+    "evidence": [
+      {
+        "documentId": "prose-6b8b7d3a34be36fb622011ca",
+        "sceneId": "p0",
+        "range": {
+          "byteStart": 988,
+          "byteEnd": 1101,
+          "utf16Start": 968,
+          "utf16End": 1077
+        },
+        "quote": "At the very instant the lock clicked I stood inside Miss Havisham’s courtyard, enclosed behind Estella’s gate",
+        "role": "primary",
+        "context": {
+          "before": " ",
+          "after": "."
+        }
+      },
+      {
+        "documentId": "prose-6b8b7d3a34be36fb622011ca",
+        "sceneId": "p0",
+        "range": {
+          "byteStart": 944,
+          "byteEnd": 986,
+          "utf16Start": 924,
+          "utf16End": 966
+        },
+        "quote": "pushed me out, and locked the gate upon me",
+        "role": "conflict",
+        "context": {
+          "before": "” She laughed contemptuously, ",
+          "after": "."
+        }
+      },
+      {
+        "documentId": "prose-6b8b7d3a34be36fb622011ca",
+        "sceneId": "p0",
+        "range": {
+          "byteStart": 1069,
+          "byteEnd": 1101,
+          "utf16Start": 1047,
+          "utf16End": 1077
+        },
+        "quote": "enclosed behind Estella’s gate",
+        "role": "conflict",
+        "context": {
+          "before": "tant the lock clicked I stood inside Miss Havisham’s courtyard, ",
+          "after": "."
+        }
+      },
+      {
+        "documentId": "prose-6b8b7d3a34be36fb622011ca",
+        "sceneId": "p0",
+        "range": {
+          "byteStart": 988,
+          "byteEnd": 1024,
+          "utf16Start": 968,
+          "utf16End": 1004
+        },
+        "quote": "At the very instant the lock clicked",
+        "role": "conflict",
+        "context": {
+          "before": " ",
+          "after": " I stood inside Miss Havisham’s courtyard, enclosed behind Estel"
+        }
+      },
+      {
+        "documentId": "prose-6b8b7d3a34be36fb622011ca",
+        "sceneId": "p0",
+        "range": {
+          "byteStart": 963,
+          "byteEnd": 986,
+          "utf16Start": 943,
+          "utf16End": 966
+        },
+        "quote": "locked the gate upon me",
+        "role": "context",
+        "context": {
+          "before": "” She laughed contemptuously, pushed me out, and ",
+          "after": "."
+        }
+      }
+    ],
+    "fingerprint": "nl-v2-a42bb85957c90911-0"
+  },
+  "limitations": [
+    "This result evaluates interpretation and inference after witness selection.",
+    "The initial reading selected the action of locking the gate. Reading an overlooked segment located the push with incorrect arguments.",
+    "The repaired frame retained the motion and boundary excerpts. Independent movement support verified the origin and completion. A separate decision grounded the event reference.",
+    "The frozen solver uses its compatible lowering. Removing explicit alignment leaves the two identical state keys comparable for this example."
+  ]
+}

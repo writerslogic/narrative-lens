@@ -10,6 +10,8 @@ export const {
   loadVerifiedModel,
   analyzeManuscript,
   analyzeManuscriptAsync,
+  analyzeManuscriptContinuity,
+  extractContinuityObservations,
   compareManuscriptReports,
   ManuscriptContext,
   ManuscriptSession,

@@ -20,8 +20,10 @@ class ManuscriptSession {
   #queue = []
   #running = false
   #bytes = 0
+  #continuity
+  #completionCache
 
-  #work(kind, expected, input, mutates = false, raw = false, texts) {
+  #work(kind, expected, input, mutates = false, raw = false, texts, signal) {
     if (!Number.isInteger(expected) || expected < 0 || expected > 0xffffffff) {
       return Promise.reject(new RangeError('Revision must be an unsigned 32-bit integer'))
     }
@@ -39,7 +41,7 @@ class ManuscriptSession {
     }
     this.#bytes += bytes
     return new Promise((resolve, reject) => {
-      this.#queue.push({ kind, expected, payload, texts, bytes, raw, resolve, reject })
+      this.#queue.push({ kind, expected, payload, texts, bytes, raw, resolve, reject, signal })
       if (this.#running) return
       this.#running = true
       queueMicrotask(() => this.#drain())
@@ -49,12 +51,16 @@ class ManuscriptSession {
   async #drain() {
     while (this.#queue.length) {
       const job = this.#queue.shift()
+      const onAbort = () => this.#worker.cancel()
       try {
+        job.signal?.throwIfAborted()
+        job.signal?.addEventListener('abort', onAbort, { once: true })
         const result = await this.#worker.work(job.kind, job.expected, job.payload, job.texts)
         job.resolve(job.raw ? result : JSON.parse(result))
       } catch (error) {
-        job.reject(error)
+        job.reject(job.signal?.aborted ? job.signal.reason : error)
       } finally {
+        job.signal?.removeEventListener('abort', onAbort)
         this.#bytes -= job.bytes
       }
     }
@@ -62,6 +68,7 @@ class ManuscriptSession {
   }
 
   submit(manuscript) {
+    this.#completionCache = undefined
     try {
       const scenes = manuscript?.scenes
       if (Array.isArray(scenes) && scenes.length <= 10000 &&
@@ -84,12 +91,115 @@ class ManuscriptSession {
   update(revision, edit) { return this.#work(1, revision, edit, true) }
   step(revision, request = {}) { return this.#work(2, revision, request) }
   setUpstream(revision, evidence) { return this.#work(3, revision, evidence, true) }
+  setNarrativeEvidence(revision, evidence) { return this.#work(15, revision, evidence, true) }
+  narrativeSourceScenes(revision) { return this.#work(16, revision, null) }
+  async #withContinuitySource(revision, provider, options, run) {
+    const model = options?.model
+    if (typeof provider !== 'function' || typeof model !== 'string' ||
+        !model.trim() || model.length > 256) throw new TypeError('Continuity requires a completion provider and a model ID')
+    const modelRevision = options.modelRevision
+    if (modelRevision !== undefined && (typeof modelRevision !== 'string' ||
+        !modelRevision.trim() || modelRevision.length > 256)) throw new TypeError('Invalid continuity model revision')
+    const external = options.signal
+    if (external !== undefined && (typeof external?.aborted !== 'boolean' ||
+        typeof external?.addEventListener !== 'function' || typeof external?.removeEventListener !== 'function')) {
+      throw new TypeError('Continuity requires an AbortSignal for cancellation')
+    }
+    this.#continuity?.abort()
+    const controller = new AbortController()
+    this.#continuity = controller
+    const { signal } = controller
+    const forwardAbort = () => controller.abort(external.reason)
+    try {
+      if (external?.aborted) forwardAbort()
+      else external?.addEventListener('abort', forwardAbort, { once: true })
+      signal.throwIfAborted()
+      const source = await this.#work(17, revision, null, false, false, undefined, signal)
+      signal.throwIfAborted()
+      if (modelRevision === undefined) this.#completionCache = undefined
+      else if (this.#completionCache?.provider !== provider || this.#completionCache?.model !== model ||
+          this.#completionCache?.modelRevision !== modelRevision) {
+        this.#completionCache = { provider, model, modelRevision, entries: new Map(), bytes: 0 }
+      }
+      return await run(source, signal, model, this.#completionCache)
+    } finally {
+      external?.removeEventListener('abort', forwardAbort)
+      if (this.#continuity === controller) this.#continuity = undefined
+    }
+  }
+  extractContinuityObservations(revision, provider, options) {
+    const { extractObservations } = require('./semantic-projection.cjs')
+    return this.#withContinuitySource(revision, provider, options, async (source, signal, model, cache) => {
+      const observations = await extractObservations(source, provider, model, signal, cache)
+      signal.throwIfAborted()
+      return { revision, ...observations }
+    })
+  }
+  async analyzeContinuity(revision, provider, options) {
+    const { project, projectObservations } = require('./semantic-projection.cjs')
+    const pairs = options?.witnessPairs
+    const strategy = options?.strategy ?? 'paired'
+    if (strategy !== 'paired' && strategy !== 'observations') throw new TypeError('Invalid continuity strategy')
+    if (pairs !== undefined && (!Array.isArray(pairs) || pairs.length > 128 ||
+        pairs.some(p => !Number.isInteger(p?.a) || !Number.isInteger(p?.b) || p.a < 1 || p.a >= p.b || p.b > 8192))) {
+      throw new TypeError('Invalid continuity witness locations')
+    }
+    return this.#withContinuitySource(revision, provider, options, async (source, signal, model, cache) => {
+      const { evidence, trace, contexts } = strategy === 'observations'
+        ? await projectObservations(source, provider, model, signal, cache, pairs)
+        : await project(source, provider, model, signal, pairs, cache)
+      signal.throwIfAborted()
+      const projected = await this.#work(18, revision, contexts?.length ? { evidence, contexts } : evidence,
+        false, false, undefined, signal)
+      signal.throwIfAborted()
+      const current = projected.revision
+      const solveStarted = performance.now()
+      let analyzed
+      for (let i = 0; i < 128; i += 1) {
+        signal.throwIfAborted()
+        analyzed = await this.#work(2, current, {}, false, false, undefined, signal)
+        if (analyzed.priority === 'deep' || analyzed.assessment === 'superseded' ||
+            analyzed.diagnostics?.some(d => d.code === 'retained_budget_exhausted')) break
+      }
+      signal.throwIfAborted()
+      const [reported, report] = await this.currentReport()
+      if (reported !== current) throw new DOMException('Manuscript revision has changed', 'AbortError')
+      const solverMs = await this.#work(19, current, null)
+      signal.throwIfAborted()
+      const reading = report?.narrative
+      trace.inferences = analyzed?.priority === 'deep' ? (reading?.inferences ?? []).filter(inference =>
+        ['history_conflict', 'state_consistency', 'dependency'].includes(inference.kind) &&
+        reading.observations[inference.anchor].id.startsWith('continuity/')) : []
+      trace.findings = (report?.findings ?? []).filter(f => {
+        if (f.ruleId !== 'NL-NARRATIVE-DEPENDENCY') return false
+        const anchor = f.evidence.find(e => e.role === 'primary')
+        return anchor && trace.inferences.some(i => {
+          if (i.status !== 'contradicted' || i.explanation !== f.message) return false
+          const source = reading.observations[i.anchor].source
+          return source.sceneId === anchor.sceneId && source.range.byteStart === anchor.range.byteStart &&
+            source.range.byteEnd === anchor.range.byteEnd
+        })
+      })
+      if (trace.outcome === 'admitted') {
+        trace.outcome = trace.findings.length ? 'finding_emitted' :
+          analyzed?.priority !== 'deep' || reading?.reasoningLimited ? 'solver_incomplete' : 'reasoner_found_no_conflict'
+      }
+      trace.solverMs = solverMs
+      trace.retainedStepMs = performance.now() - solveStarted
+      trace.retainedBytes = analyzed?.retainedBytes ?? projected.retainedBytes
+      trace.modelCacheBytes = cache?.bytes ?? 0
+      return { revision: current, report, projectionDelta: projected, analysisDelta: analyzed, trace }
+    })
+  }
   sceneObservations(revision, sceneId) { return this.#work(13, revision, JSON.stringify(sceneId)) }
   readerThrough(revision, sceneId) { return this.#work(14, revision, JSON.stringify(sceneId)) }
   currentReportJson() { return this.#work(5, 0, null, false, true) }
   currentFindings() { return this.#work(4, 0, null) }
   currentReport() { return this.#work(5, 0, null) }
-  clearCache() { return this.#work(6, 0, null, true).then(() => undefined) }
+  clearCache() {
+    this.#completionCache = undefined
+    return this.#work(6, 0, null, true).then(() => undefined)
+  }
   compareCurrent(baseline) { return this.#work(7, 0, baseline) }
   editorialReview(revision, request = {}) { return this.#work(8, revision, request) }
   recordFeedback(revision, feedback) { return this.#work(9, revision, feedback) }
@@ -97,14 +207,26 @@ class ManuscriptSession {
   restoreFeedback(revision, snapshot) { return this.#work(11, revision, snapshot).then(() => undefined) }
   forgetFeedback(revision, sequence) { return this.#work(12, revision, sequence) }
   cancel() {
+    this.#continuity?.abort()
     this.#queue = this.#queue.filter(job => {
-      if (job.kind !== 2) return true
+      if (![2, 17, 18].includes(job.kind)) return true
       this.#bytes -= job.bytes
-      job.resolve({ revision: job.expected, assessment: 'superseded' })
+      if (job.kind === 2) job.resolve({ revision: job.expected, assessment: 'superseded' })
+      else job.reject(new DOMException('The continuity analysis was superseded', 'AbortError'))
       return false
     })
     this.#worker.cancel()
   }
 }
 
-module.exports = Object.assign(nativeBinding, { ManuscriptSession })
+async function analyzeManuscriptContinuity(manuscript, provider, options) {
+  const session = new ManuscriptSession()
+  return session.analyzeContinuity(await session.submit(manuscript), provider, options)
+}
+
+async function extractContinuityObservations(manuscript, provider, options) {
+  const session = new ManuscriptSession()
+  return session.extractContinuityObservations(await session.submit(manuscript), provider, options)
+}
+
+module.exports = Object.assign(nativeBinding, { ManuscriptSession, analyzeManuscriptContinuity, extractContinuityObservations })
