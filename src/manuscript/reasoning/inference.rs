@@ -177,7 +177,7 @@ impl Match {
             Unassessed
         } else if !self.conflict.is_empty() {
             Contradicted
-        } else if self.elsewhere {
+        } else if self.expired.is_some() || self.elsewhere {
             Unknown
         } else {
             Unsupported
@@ -289,18 +289,6 @@ impl<'a> History<'a> {
             {
                 continue;
             }
-            if let Some(end) = item
-                .interval
-                .as_ref()
-                .and_then(|t| t.valid_through.as_deref())
-                && Tick::Label(end) < now.hi.0
-            {
-                if polarity.is_none() {
-                    found.uncertain = true;
-                    found.expired = Some(i);
-                }
-                break;
-            }
             let present = if k.0 == NarrativeRole::Truth
                 && k.1 == "alive"
                 && item.fact.role == NarrativeRole::Event
@@ -311,6 +299,23 @@ impl<'a> History<'a> {
                 item.fact.value
             };
             let agrees = item.fact.role != NarrativeRole::Forget && present == value;
+            if let Some(end) = item
+                .interval
+                .as_ref()
+                .and_then(|t| t.valid_through.as_deref())
+                && Tick::Label(end) < now.hi.0
+            {
+                if polarity.is_none() {
+                    found.expired.get_or_insert(i);
+                }
+                if !agrees || polarity == Some(false) {
+                    break;
+                }
+                continue;
+            }
+            if polarity.is_none() && found.expired.is_some() && !agrees {
+                break;
+            }
             if previous.hi > now.lo {
                 found.uncertain = true;
                 found.conflict.push(i);
@@ -379,6 +384,9 @@ fn output(
         conflict,
         explanation,
         connective: None,
+        relation: None,
+        proofs: vec![],
+        counterproofs: vec![],
     }
 }
 
@@ -410,6 +418,7 @@ pub(super) fn derive(
     let history = History::new(obs, spans);
     let mut promises = BTreeMap::<(&str, Pair<'_>), Promise>::new();
     let mut beliefs = BTreeMap::<Key<'_>, Index>::new();
+    let mut testimony = BTreeMap::<(&str, bool), BTreeSet<(usize, usize, Index)>>::new();
     let mut themes = BTreeMap::<&str, (Vec<Index>, Vec<Index>)>::new();
     let mut previous_relationship = BTreeMap::<Pair<'_>, Index>::new();
     let mut previous_occurrence: Option<Index> = None;
@@ -558,7 +567,7 @@ pub(super) fn derive(
                 ),
             );
             row.premise = Some(number as u8);
-            if let Some(expired) = found.expired {
+            if let Some(expired) = found.expired.filter(|_| status == Unknown) {
                 let source = &obs[expired as usize];
                 let end = source
                     .interval
@@ -803,15 +812,47 @@ pub(super) fn derive(
             ));
         }
         if role == Tell {
-            let k = (Tell, p, None, None);
-            if let Some(&j) = beliefs.get(&k)
-                && earlier(j)
-                && obs[j as usize].fact.value != v
-            {
+            let position = |q: &NarrativeObservation, j| {
+                (
+                    scenes[q.source.scene_id.as_str()],
+                    q.source.range.byte_end,
+                    j,
+                )
+            };
+            if let Some(j) = beliefs.insert((Tell, p, a, None), i) {
+                let q = &obs[j as usize];
+                if let Some(older) = testimony.get_mut(&(p, q.fact.value)) {
+                    older.remove(&position(q, j));
+                }
+            }
+            let boundary = (
+                scenes[scene.id.as_str()],
+                o.source.range.byte_start,
+                Index::MAX,
+            );
+            if let Some((_, _, j)) = testimony.get(&(p, !v)).and_then(|opposing| {
+                opposing
+                    .range(..=boundary)
+                    .rev()
+                    .take(WITNESSES)
+                    .find(
+                        |&&(_, _, j)| match (&obs[j as usize].interval, &o.interval) {
+                            (None, None) => true,
+                            (Some(a), Some(b)) => {
+                                a.lane == b.lane
+                                    && a.perspective == b.perspective
+                                    && a.earliest <= *b.valid_through.as_ref().unwrap_or(&b.latest)
+                                    && b.earliest <= *a.valid_through.as_ref().unwrap_or(&a.latest)
+                            }
+                            _ => false,
+                        },
+                    )
+                    .copied()
+            }) {
                 inf.push(output(InferenceKind::Testimony,i,Contradicted,vec![],vec![j],
                     format!("{} and {} give incompatible accounts of “{p}”. Their testimony leaves the underlying fact open.",actor(&obs[j as usize]),actor(o))));
             }
-            beliefs.insert(k, i);
+            testimony.entry((p, v)).or_default().insert(position(o, i));
         }
         if role == Decision {
             let goal = history.prior((Intention, p, a, None), v, i);
@@ -824,7 +865,12 @@ pub(super) fn derive(
         match role {
             Setup | Question => {
                 let track = promises.entry(expectation_key).or_default();
-                let prior = track.setups.clone();
+                let prior = track
+                    .setups
+                    .iter()
+                    .copied()
+                    .filter(|&j| earlier(j))
+                    .collect();
                 retain_recent(&mut track.setups, i);
                 inf.push(output(
                     if role == Question {
@@ -983,48 +1029,47 @@ pub(super) fn derive(
             ));
         }
     }
-    emit_roots(m, &history, inf, emit);
-    Ok(())
+    emit_roots(m, &history, inf, cancel, emit)
 }
 
 fn emit_roots(
     m: &Manuscript,
     history: &History<'_>,
     rows: &[NarrativeInference],
+    cancel: &dyn Fn() -> bool,
     emit: &mut dyn FnMut(Finding),
-) {
+) -> Result<()> {
     let obs = history.obs;
-    let mut dependents = BTreeMap::<Index, Vec<Index>>::new();
+    let mut dependents = BTreeMap::<Index, Vec<(Index, usize, usize)>>::new();
     let mut gaps = BTreeMap::new();
+    let mut group = 0;
     for r in rows {
-        if r.kind != InferenceKind::Dependency {
-            if matches!(
-                r.kind,
-                InferenceKind::TextualCause | InferenceKind::KnowledgeSource
-            ) {
-                for &s in &r.support {
-                    dependents.entry(s).or_default().push(r.anchor);
-                }
-            }
+        let o = &obs[r.anchor as usize];
+        if !r.carries_consequences(o) {
             continue;
         }
-        let o = &obs[r.anchor as usize];
-        let premise =
-            &o.premises[usize::from(r.premise.expect("dependency identifies its premise"))];
         if matches!(
             r.status,
             SupportStatus::Established | SupportStatus::Plausible
         ) {
-            for &s in &r.support {
-                dependents.entry(s).or_default().push(r.anchor);
+            for alternatives in r.required_support() {
+                for &s in alternatives {
+                    dependents
+                        .entry(s)
+                        .or_default()
+                        .push((r.anchor, group, alternatives.len()));
+                }
+                group += 1;
             }
         } else if matches!(
             r.status,
             SupportStatus::Unsupported | SupportStatus::Contradicted
-        ) && matches!(
-            premise.relation,
-            DependencyKind::Prerequisite | DependencyKind::ExplicitCause
-        ) {
+        ) && let Some(premise) = r.premise.map(|p| &o.premises[usize::from(p)])
+            && matches!(
+                premise.relation,
+                DependencyKind::Prerequisite | DependencyKind::ExplicitCause
+            )
+        {
             gaps.entry((
                 &premise.fact,
                 r.conflict.first().copied(),
@@ -1035,16 +1080,22 @@ fn emit_roots(
         }
     }
     for ((premise, _, _), group) in gaps {
+        if cancel() {
+            return Err(crate::manuscript::context::interrupted());
+        }
         let root = group[0];
         let at = &obs[root.anchor as usize];
         let mut reachable: BTreeSet<_> = group.iter().map(|r| r.anchor).collect();
         let mut queue: VecDeque<_> = reachable.iter().copied().collect();
+        let mut missing = BTreeMap::new();
         while let Some(i) = queue.pop_front() {
             if reachable.len() >= 64 {
                 break;
             }
-            for &j in dependents.get(&i).into_iter().flatten() {
-                if reachable.insert(j) {
+            for &(j, group, witnesses) in dependents.get(&i).into_iter().flatten() {
+                let removed = missing.entry(group).or_insert(0);
+                *removed += 1;
+                if *removed == witnesses && reachable.insert(j) {
                     queue.push_back(j);
                     if reachable.len() >= 64 {
                         break;
@@ -1102,6 +1153,7 @@ fn emit_roots(
             fingerprint: String::new(),
         });
     }
+    Ok(())
 }
 
 pub(super) fn retrospectives(
@@ -1111,7 +1163,7 @@ pub(super) fn retrospectives(
 ) {
     let mut previous: Option<(Index, Span<'_>)> = None;
     for (i, (o, &span)) in obs.iter().zip(spans).enumerate() {
-        if !o.reader_visible {
+        if !o.reader_visible || o.semantics.is_some() {
             continue;
         }
         if let Some((j, prev)) = previous

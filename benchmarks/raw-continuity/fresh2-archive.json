@@ -1,0 +1,668 @@
+[
+  {
+    "ebook": 863,
+    "title": "The Mysterious Affair at Styles",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/8/6/863/863-0.txt",
+    "sha256": "44c9f22e82f2ba1d059aad2472ab3159788f2affb2a0e1755209b223437856bd",
+    "status": "included",
+    "lines": [
+      4961,
+      5003
+    ],
+    "reason": "Hastings includes himself in the household that lacks the investigators’ objective. His added memory places an explicit explanation to the same household before breakfast and keeps it available during the account of questioning."
+  },
+  {
+    "ebook": 1155,
+    "title": "The Secret Adversary",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/1/5/1155/1155-0.txt",
+    "sha256": "d8fd0679c1fe2ef0a2215a27e50cafcb4df548df046a149e3535b213ba4a5a77",
+    "status": "included",
+    "lines": [
+      256,
+      306
+    ],
+    "reason": "Tuppence candidly dates the ward meeting as her first visual contact with Tommy in five years. The added sentence in her account supplies a distinct sight of him in person within that period, with no confusion of their childhood acquaintance and the ward reunion."
+  },
+  {
+    "ebook": 161,
+    "title": "Sense and Sensibility",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/6/161/161-0.txt",
+    "sha256": "89e6cad82ad01d8c220d0e22ccb9c3cd8e03b9f334b86dc693310c9796280a5e",
+    "status": "included",
+    "lines": [
+      10246,
+      10285
+    ],
+    "reason": "The narrator gives incompatible accounts of Marianne’s actual awareness of her own role in the Palmers’ departure. The new statement covers the exact departure period for which arrangements were withheld."
+  },
+  {
+    "ebook": 141,
+    "title": "Mansfield Park",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/4/141/141-0.txt",
+    "sha256": "32ea953359f98a8a1d1057154729502044a35768510c781cc957c1a93372bb18",
+    "status": "included",
+    "lines": [
+      1944,
+      1986
+    ],
+    "reason": "Previously hearing Miss Crawford’s live harp playing is necessary for Fanny’s added concrete auditory recollection. The narrator denies that Fanny has ever heard any harp by the time she hears the instrument discussed."
+  },
+  {
+    "ebook": 121,
+    "title": "Northanger Abbey",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/2/121/121-0.txt",
+    "sha256": "a62ac35ff64087e5670efa91f15cc5724bd393cd1fa54c3e019a00048d30321a",
+    "status": "included",
+    "lines": [
+      5633,
+      5685
+    ],
+    "reason": "Catherine’s memory of hearing Eleanor speak of Eleanor’s own mother that morning conflicts with the narrator’s identification of the grove conversation as Catherine’s first family reference to Mrs. Tilney."
+  },
+  {
+    "ebook": 284,
+    "title": "The House of Mirth",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/8/284/284-0.txt",
+    "sha256": "98d9d185b33a02c39624e3ddbc36ff69d8a1ccc2af7441823df05814b32c31a2",
+    "status": "included",
+    "lines": [
+      12434,
+      12477
+    ],
+    "reason": "Lily names the misconception she sincerely explains to Rosedale. The narration now assigns her exact contrary knowledge before spending, where the revelation is placed after spending."
+  },
+  {
+    "ebook": 541,
+    "title": "The Age of Innocence",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/5/4/541/541-0.txt",
+    "sha256": "41b20a636f18552c76659cc76eca6824159864d03b32509b0481f29aa4ed9995",
+    "status": "included",
+    "lines": [
+      2816,
+      2847
+    ],
+    "reason": "Both assertions come from narration. The proposed second discussion of the specific divorce falls in the narrated period with no further mention before Letterblair brings it up."
+  },
+  {
+    "ebook": 29452,
+    "title": "The Wings of the Dove",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/9/4/5/29452/29452.txt",
+    "sha256": "1aee69dc21c7f53e0530865debe6e037d0823a18ad922e6b2bafbdf6ee225e97",
+    "status": "included",
+    "lines": [
+      1518,
+      1558
+    ],
+    "reason": "The remembered personal exchange requires access to Kate’s words through an encounter. The narrator explicitly starts their acquaintance a year ago, ruling out the recorded two-year-old encounter."
+  },
+  {
+    "ebook": 974,
+    "title": "The Secret Agent",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/9/7/974/974-0.txt",
+    "sha256": "52b362785e2073922d26580924dea4f7c7550366110075ee85b516d703cf6e6c",
+    "status": "included",
+    "lines": [
+      8594,
+      8644
+    ],
+    "reason": "The added memory gives Ossipon actual prior knowledge that Mrs Verloc had heard other people use this nickname. Her present use is precisely the surprise described by the narration."
+  },
+  {
+    "ebook": 209,
+    "title": "The Turn of the Screw",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/0/209/209-0.txt",
+    "sha256": "61322be20e42a3263e0f884f10c2571a4c547f9f038cadebaf0a1771e3ec396d",
+    "status": "included",
+    "lines": [
+      793,
+      849
+    ],
+    "reason": "The actual narrator’s account both rules out previous sight of the face and grounds a vivid recognition in having seen this exact face in Harley Street. Whether the encounter has a supernatural explanation is separate from her own asserted prior access."
+  },
+  {
+    "ebook": 174,
+    "title": "The Picture of Dorian Gray",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/7/174/174-0.txt",
+    "sha256": "7782dd93e6a457979ef451735c9fe4bd666968c314859d545f0d27a8c9b86aa2",
+    "status": "included",
+    "lines": [
+      275,
+      312
+    ],
+    "reason": "The firsthand account puts the first sight of Dorian at Lady Brandon’s and also acquires an earlier visual memory from a specific prior face-to-face encounter. Henry is the listener for both statements, not their source."
+  },
+  {
+    "ebook": 2641,
+    "title": "A Room with a View",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/6/4/2641/2641-0.txt",
+    "sha256": "52b872ada2c2ee80ef30a29fb722964e38cce8af710ed2982151e28ab853564a",
+    "status": "included",
+    "lines": [
+      1969,
+      2021
+    ],
+    "reason": "Charlotte Bartlett is the person who has never heard of the painter just mentioned. Recollection of the chaplain’s much earlier lecture at which she learned about that same painter requires prior access, unrelated to her knowledge of the chaplain’s social standing."
+  },
+  {
+    "ebook": 64317,
+    "title": "The Great Gatsby",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/6/4/3/1/64317/64317-0.txt",
+    "sha256": "4a1d4acb31593be9582b392572b08f7aa9f5ee0587ad50b2a0adbcc3712a951a",
+    "status": "included",
+    "lines": [
+      1580,
+      1642
+    ],
+    "reason": "The narrator’s exact early recognition is incompatible with his sincere contemporary belief that he has not seen the host and his surprise when his conversation partner supplies the identity. Prior contact in the army need not supply the man’s identity as Gatsby."
+  },
+  {
+    "ebook": 4517,
+    "title": "Ethan Frome",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/4/5/1/4517/4517-0.txt",
+    "sha256": "137ea940bb298bf522c49b4d8a561fe92503cdf7e6eb7715d6bc4ecc8a984fbc",
+    "status": "included",
+    "lines": [
+      2969,
+      3010
+    ],
+    "reason": "The narrator gives incompatible accounts of receiving the exact low call from the landing. His later touch is a separate sensory event and cannot restore her access to the earlier sounded words."
+  },
+  {
+    "ebook": 558,
+    "title": "The Thirty-Nine Steps",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/5/5/558/558-0.txt",
+    "sha256": "8f5267eec3bb743178cd3713bc08b5df940de6d5330dc49d450d5e2a5d7d6257",
+    "status": "included",
+    "lines": [
+      1576,
+      1611
+    ],
+    "reason": "The added assertion gives Harry access to the full story from an earlier narration by Hannay. Hannay states that this particular account is his first disclosure of that full substance to anyone."
+  },
+  {
+    "ebook": 2948,
+    "title": "Where Angels Fear to Tread",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/9/4/2948/2948-0.txt",
+    "sha256": "770fa2fa3302bf09e4d0657b8e19e2a77308e13f8564accbf72b430f10a11bef",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 3797,
+    "title": "In the Days of the Comet",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/3/7/9/3797/3797-0.txt",
+    "sha256": "a26b0c3b5512b0930f1b510b66a5ac9bde88d807e1b86837a5544784a20835df",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 84,
+    "title": "Frankenstein",
+    "domain": "knowledge",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/8/84/84-0.txt",
+    "sha256": "06c37d2c52d208d3d81eb12c3b10b5edbd7728b73554325ddceadbe2fb427e77",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 730,
+    "title": "Oliver Twist",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/7/3/730/730-0.txt",
+    "sha256": "f5006caff629ad7aafc624462993406ee444935533e57b27b9825324cb6cf209",
+    "status": "included",
+    "lines": [
+      12946,
+      12997
+    ],
+    "reason": "The narrator follows that specific packet from Monks’s breast into the water. The additional state denies it ever entered the water during that disposal and gives him continuous custody, independently of what might be recovered later."
+  },
+  {
+    "ebook": 521,
+    "title": "Robinson Crusoe",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/5/2/521/521-0.txt",
+    "sha256": "002583057540107369da5b13c57c5f6aee09253576e62d4b4aee8f9b30249966",
+    "status": "included",
+    "lines": [
+      1536,
+      1575
+    ],
+    "reason": "Crusoe’s self-inventory explicitly exhausts his supplies immediately after coming ashore. Drinking then from a flask retained through the wreck conflicts with no drinkable supplies. The search finds water afterward."
+  },
+  {
+    "ebook": 11703,
+    "title": "The Swiss Family Robinson",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/1/7/0/11703/11703-0.txt",
+    "sha256": "3831ff209b68cf4857963f6e426d0fd88ad19e4917fcd221daf789d889484aaf",
+    "status": "included",
+    "lines": [
+      8121,
+      8157
+    ],
+    "reason": "Both assertions concern the gun Ernest brought, not the replacement Fritz offers. It falls into the abyss during the crossing in the original, while the edit has Ernest retain it through the entire crossing."
+  },
+  {
+    "ebook": 164,
+    "title": "Twenty Thousand Leagues under the Sea",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/6/164/164-0.txt",
+    "sha256": "841074c9e2df544892e27249652828ed90c951640634bd928646785b8a112b2a",
+    "status": "included",
+    "lines": [
+      1483,
+      1520
+    ],
+    "reason": "Conseil’s narrated removal of the narrator’s same already-torn clothing cannot coexist with the added unbroken custody and integrity through their continued swim. Doing the same for Conseil concerns a second garment."
+  },
+  {
+    "ebook": 103,
+    "title": "Around the World in Eighty Days",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/0/103/103-0.txt",
+    "sha256": "a73965045f232079c03497d17262b7a8f6e1e4fcba94dd0fbadfd2b94c5f38a9",
+    "status": "included",
+    "lines": [
+      1082,
+      1126
+    ],
+    "reason": "The narrator traces the one passport handed over to be stamped. It has to be available at the consul’s desk for that stamping. The change keeps it in Fogg’s buttoned pocket during the same stamping and denies the preceding transfer."
+  },
+  {
+    "ebook": 83,
+    "title": "From the Earth to the Moon",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/8/83/83-0.txt",
+    "sha256": "30f8d5569cf98e6801761845f235e1d53bd6bc20a54a600e138488a2ba1c613a",
+    "status": "included",
+    "lines": [
+      4335,
+      4372
+    ],
+    "reason": "The edit makes a tangible object pass directly between people on opposite sides of a hermetic barrier during its closed interval. The date of the recorded opening is later. The ordinary setting gives no other route for the tray."
+  },
+  {
+    "ebook": 646,
+    "title": "The Coral Island",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/6/4/646/646-0.txt",
+    "sha256": "0639b2b053dafb725ba41393926bac749ce235014b4d6c894defc5840135b25d",
+    "status": "included",
+    "lines": [
+      550,
+      635
+    ],
+    "reason": "The same narrator inventories Peterkin’s present clothing on the beach. It both excludes his old jacket because he discarded it before the swim and has him retaining that same jacket throughout."
+  },
+  {
+    "ebook": 73,
+    "title": "The Red Badge of Courage",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/7/73/73-0.txt",
+    "sha256": "f1090437f963254072cad152ba95f310bbdb9605079570358b6a5e9714e25601",
+    "status": "included",
+    "lines": [
+      2574,
+      2615
+    ],
+    "reason": "The added physical holding covers the same narrated hesitation in which Henry is explicitly without a rifle. The possibility of finding one later is not an actual acquisition."
+  },
+  {
+    "ebook": 1074,
+    "title": "The Sea-Wolf",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/0/7/1074/1074-0.txt",
+    "sha256": "2b56760e95b0a3f0cd512dd9eeb2ac88012fa28a11afd345d59ef166c791c097",
+    "status": "included",
+    "lines": [
+      9524,
+      9556
+    ],
+    "reason": "The unique named knife cannot remain ashore while the narrator removes it from Larsen’s pocket aboard. The departure for shore is later and supplies no simultaneous restoration."
+  },
+  {
+    "ebook": 1837,
+    "title": "The Prince and the Pauper",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/8/3/1837/1837-0.txt",
+    "sha256": "3c930441aa9f69a101f6ce773cbf45e7da6bd8b190592de991116194fc380ce4",
+    "status": "included",
+    "lines": [
+      7433,
+      7485
+    ],
+    "reason": "The Great Seal is a single named artifact. Its display by St. John follows the instruction for lawful retrieval. The inserted assertion closes that route through the actual display and places the same Seal still in concealment."
+  },
+  {
+    "ebook": 864,
+    "title": "The Master of Ballantrae",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/8/6/864/864-0.txt",
+    "sha256": "a188091edc1d0353fdd0c2434e563108aa0fba9e81a61cd7fadb5e2228e37334",
+    "status": "included",
+    "lines": [
+      4475,
+      4538
+    ],
+    "reason": "Mackellar’s inventory names the missing set of letters. The ashes and first-hand admission explain its unavailability. The change gives him exact physical custody of that same set intact while he confirms their absence."
+  },
+  {
+    "ebook": 848,
+    "title": "The Black Arrow",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/8/4/848/848-0.txt",
+    "sha256": "8d21578febb3cb39dbdfd3b223d2c579fb4ff0f441b065d5d8358ff312f6cb95",
+    "status": "included",
+    "lines": [
+      6054,
+      6100
+    ],
+    "reason": "The letter from Shoreby is opened, annotated, then secured to the body. The edit asserts uninterrupted keeping in Dick’s own wallet and handling it there while the physical fastening takes place."
+  },
+  {
+    "ebook": 146,
+    "title": "A Little Princess",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/4/146/146-0.txt",
+    "sha256": "dcc3e1b9be9cdb56f2ffc57bc588271639710becbba6248e4bbebf133e120145",
+    "status": "included",
+    "lines": [
+      6036,
+      6076
+    ],
+    "reason": "Miss Minchin removes the remaining real food and leaves Sara alone with a bare table. The added use of that same feast as if it had remained there contradicts this. The golden plates and princess are elements of make-believe."
+  },
+  {
+    "ebook": 2360,
+    "title": "The Riddle of the Sands",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/3/6/2360/2360-0.txt",
+    "sha256": "527f6326286b13adc73c205444ee2452509b4d19538553ad8807c18e6a438bea",
+    "status": "included",
+    "lines": [
+      9779,
+      9827
+    ],
+    "reason": "The narrator’s awakening fixes one instant and one note. The same sheet cannot have remained clenched in his hand and already be on the floor at that start. The subsequent retrieval is a distinct act."
+  },
+  {
+    "ebook": 965,
+    "title": "The Black Tulip",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/9/6/965/965-0.txt",
+    "sha256": "4419ec4cb5f72ec3ed1824ab62e591f39cbb0f84797478e1300e22ab3266b1d4",
+    "status": "included",
+    "lines": [
+      8511,
+      8551
+    ],
+    "reason": "The narrator distinguishes the only surviving unplanted bulb from its wrapper. The bulb leaves Rosa’s hand for the prince and then Van Systens; the added continuous grasp prevents both transfers during the same reading."
+  },
+  {
+    "ebook": 3608,
+    "title": "The Ragged Trousered Philanthropists",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/3/6/0/3608/3608-0.txt",
+    "sha256": "ac23197760303340a58f329a557afe91dddaec60a60133053241aa379a17ebd0",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 394,
+    "title": "Cranford",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/3/9/394/394-0.txt",
+    "sha256": "3d1071a1b6e18b01d395c7514e34aa3103f58d14b0b581e421ecea8045ca1f32",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 1695,
+    "title": "The Man Who Was Thursday",
+    "domain": "possession",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/6/9/1695/1695-0.txt",
+    "sha256": "edc6825a7a97223f06da3f5e7b17d5ed9e7f28b07e149f952efa90bccfdcf005",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 1013,
+    "title": "The First Men in the Moon",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/0/1/1013/1013-0.txt",
+    "sha256": "960bc5dc4af4ad74589bf2b1178c3629e2610a4ae52eb9a462dc92c651db2348",
+    "status": "included",
+    "lines": [
+      6129,
+      6182
+    ],
+    "reason": "The continuous outburst follows the narrator locking his hotel room and lying down there. The same outburst now occupies a sustained walk on the beach. His subsequent encounter with the waiter does not supply a path during that interval."
+  },
+  {
+    "ebook": 5230,
+    "title": "The Invisible Man",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/5/2/3/5230/5230-0.txt",
+    "sha256": "83a222d7e8f52ca2a5d8e8575fc6532782ae87f1d65d03df7749a96afe1b1ea4",
+    "status": "included",
+    "lines": [
+      650,
+      685
+    ],
+    "reason": "The narrator situates the visitor’s afternoon work and the intervening outburst inside the locked room. The added sustained absence excludes the entire work period, without assuming the listener could see the man through the door."
+  },
+  {
+    "ebook": 60,
+    "title": "The Scarlet Pimpernel",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/6/60/60-0.txt",
+    "sha256": "115611380f6f55eb185b70b5fcdb340a77e9bfa0f18a239999578adfbbd92143",
+    "status": "included",
+    "lines": [
+      5452,
+      5495
+    ],
+    "reason": "Marguerite reaches the barred front door from the hall and works its bolts before opening it. The edit simultaneously stations her in the drive beside the horses at the very first bolt movement."
+  },
+  {
+    "ebook": 95,
+    "title": "The Prisoner of Zenda",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/9/95/95-0.txt",
+    "sha256": "584840a48a573370f6f63b4e0167803c839135494470f4dd28d59ebaa0b499f6",
+    "status": "included",
+    "lines": [
+      1141,
+      1177
+    ],
+    "reason": "The edited statement supplies a second simultaneous location for the genuine sovereign whom Sapt physically lifts. The narrator is changing into the sovereign’s clothes, which explains a later impostor without relocating the genuine man."
+  },
+  {
+    "ebook": 2610,
+    "title": "The Hunchback of Notre Dame",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/6/1/2610/2610-0.txt",
+    "sha256": "8daaf155967d29125fa57164b54304d34580b3743b21c8094706ad2e86d19f20",
+    "status": "included",
+    "lines": [
+      10936,
+      10980
+    ],
+    "reason": "The episode distinguishes the cell behind the closed door from the place on the open top where the archdeacon looks down over Paris. He has not entered the retreat before going to the top. The inserted claim places him in the closed cell at that viewing."
+  },
+  {
+    "ebook": 1023,
+    "title": "Bleak House",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/0/2/1023/1023-0.txt",
+    "sha256": "0313655355bf9f900c6dde9211d4cc2d48a8a71ea95477da4a3e88ffd45e7496",
+    "status": "included",
+    "lines": [
+      9406,
+      9449
+    ],
+    "reason": "The little boy with Emma calls from inside and is observed there with the child immediately as the visitor unlocks their door. The new placement puts that same pair on the street at the unlocking."
+  },
+  {
+    "ebook": 963,
+    "title": "Little Dorrit",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/9/6/963/963-0.txt",
+    "sha256": "dd53370f34ca2bbd9451feae035cd95df5a7371bc489b79feb62e7730804eada",
+    "status": "included",
+    "lines": [
+      3985,
+      4027
+    ],
+    "reason": "The same exchange with Tip follows Clennam’s inability to get past the locked gate and occurs in the prison yard. The edit makes that exchange occur after departure to the public street while the text expressly places both men inside."
+  },
+  {
+    "ebook": 766,
+    "title": "David Copperfield",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/7/6/766/766-0.txt",
+    "sha256": "cb0364984b922f4d72a3935a8eec0a77c37411b1d072123017787080ee88531d",
+    "status": "included",
+    "lines": [
+      2638,
+      2674
+    ],
+    "reason": "The child’s position on the room floor at the first locking is distinct from the yard under that room’s window. Later unlocking by Miss Murdstone does not change the position claimed for the earlier click."
+  },
+  {
+    "ebook": 1952,
+    "title": "The Yellow Wallpaper",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/9/5/1952/1952-0.txt",
+    "sha256": "a40cdaa300cd6850f2c18c2c8fd027339e53c9ed5ac0c01fe9cfe3b57cbca898",
+    "status": "included",
+    "lines": [
+      797,
+      843
+    ],
+    "reason": "The account describes John actually obtaining the key and entering the room, where he is seen and then lies in the narrator’s path. The added direct statement puts that same John back in the street at his entry, before he could move back outside."
+  },
+  {
+    "ebook": 62,
+    "title": "A Princess of Mars",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/6/62/62-0.txt",
+    "sha256": "35a49c2d5e27788b51f4ab1ef29716900f66a9d2d1b0084f7d5b03a6366fbbb9",
+    "status": "included",
+    "lines": [
+      4090,
+      4137
+    ],
+    "reason": "The narrator visually identifies Dejah in Tal Hajus’s hall while she addresses him without being able to make out the words. The added actual placement is physically elsewhere during that exact speaking."
+  },
+  {
+    "ebook": 123,
+    "title": "At the Earth's Core",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/2/123/123-0.txt",
+    "sha256": "fc21ffd9b6743ab0df8e3e9406f4cb1ae0244eb93ec1267ecc0545214a77ab56",
+    "status": "included",
+    "lines": [
+      4052,
+      4106
+    ],
+    "reason": "The narrator prepares his bed, blocks the cave entrance, settles to sleep inside it, and first leaves after waking and shifting the boulder. The altered assertion puts his body in another location for that very sleep span."
+  },
+  {
+    "ebook": 219,
+    "title": "Heart of Darkness",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/1/219/219-0.txt",
+    "sha256": "e6ceaf2ba7cafd3973b58719983d75b444d65dff5c94462c1a0b88947f62c581",
+    "status": "included",
+    "lines": [
+      2705,
+      2746
+    ],
+    "reason": "Marlow’s direct narrative about the one glance into the lit cabin both denies Kurtz’s presence and physically identifies him on the bunk. The frame story and Marlow’s momentary disbelief about what he observes do not assert that either placement belongs to a dream."
+  },
+  {
+    "ebook": 5658,
+    "title": "Lord Jim",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/5/6/5/5658/5658-0.txt",
+    "sha256": "554e1ce7cf66515240b89b389f1b534e38437dffac7d9e2bd9c578a384a6e27f",
+    "status": "included",
+    "lines": [
+      3020,
+      3105
+    ],
+    "reason": "Jim’s recovered sight of the steamer towering over him from the boat and Marlow’s account of landing on a thwart follow a single jump out of the ship. The new statement keeps Jim on the ship at the boat landing, despite his uncertainty about the moment he jumped."
+  },
+  {
+    "ebook": 220,
+    "title": "The Secret Sharer",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/2/220/220-0.txt",
+    "sha256": "b6ff35d92e3db513f8db610ab9a8660662a90988cb2941af000bcd70e07ce35a",
+    "status": "included",
+    "lines": [
+      444,
+      492
+    ],
+    "reason": "The captain distinguishes his own trip back on deck from the placement of his hidden passenger within the stateroom. The new account denies the passenger went below and puts that actual person beside him on deck at the same time."
+  },
+  {
+    "ebook": 86,
+    "title": "A Connecticut Yankee in King Arthur's Court",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/8/86/86-0.txt",
+    "sha256": "f411aa83887dfe7df2e8c22478372dd7a305c01732617a63152636962c9d2307",
+    "status": "included",
+    "lines": [
+      10608,
+      10655
+    ],
+    "reason": "The narrator explicitly exits the house and locks the door from the outside. The added state puts the same narrator still inside at that same locking and denies crossing out. His later mistaken prediction about the officer’s route does not change his own exit."
+  },
+  {
+    "ebook": 786,
+    "title": "Hard Times",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/7/8/786/786-0.txt",
+    "sha256": "e591cb660cfa8b4426ab58ac113433a03d9b18b7dee3d709afc977b41ddcf691",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 2554,
+    "title": "Crime and Punishment",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/5/5/2554/2554-0.txt",
+    "sha256": "440dae3c3b6a4f749623ab5cc05ba492cc27f6e705fa9675e0b87568e21586dd",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  },
+  {
+    "ebook": 696,
+    "title": "The Castle of Otranto",
+    "domain": "location",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/6/9/696/696-0.txt",
+    "sha256": "ba3e74316ca6eff61602fe1c43b19e7d20fbff5166ca31b4c8d1a781b368c9ae",
+    "status": "reserve",
+    "reason": "The first fifteen works in the category met the inclusion rule."
+  }
+]

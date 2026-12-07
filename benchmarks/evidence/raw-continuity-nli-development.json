@@ -1,0 +1,57 @@
+{
+  "status": "Development diagnostics. Unused by the deployed projector.",
+  "model": "cross-encoder/nli-deberta-v3-small@fa2804872c3b4bd748f38c0185cc85775361e735, ONNX QInt8 AVX2",
+  "format": {
+    "kind": "Directional evidence-to-hypothesis inference",
+    "canonicalOutput": [
+      "contradiction",
+      "entailment",
+      "neutral"
+    ]
+  },
+  "artifacts": [
+    {
+      "path": "target/raw-continuity/nli-hypothesis-dev.jsonl",
+      "sha256": "79af407c379b5e78183a27efafefdf8d34107bd0f6ca5220b4078dec0417d9dd"
+    },
+    {
+      "path": "target/raw-continuity/nli-hypothesis-predicted.jsonl",
+      "sha256": "47db2f760c03535a9d3674f9d690d1975a691ce2efd37dc89f0f353ba67883b1"
+    }
+  ],
+  "oracleHypotheses": {
+    "n": 23,
+    "topClassMatches": 22,
+    "entailmentAtHalf": {
+      "tp": 13,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "predictedHypotheses": {
+    "n": 24,
+    "examples": [
+      {
+        "effect": "holds",
+        "textB": "spirit of creation was at heaven.",
+        "entailment": 0.996268630027771
+      },
+      {
+        "effect": "denies",
+        "textB": "spirit of creation was not at heaven.",
+        "entailment": 0.0002711687993723899
+      },
+      {
+        "effect": "starts",
+        "textB": "spirit of creation arrived at heaven.",
+        "entailment": 0.9920469522476196
+      },
+      {
+        "effect": "ends",
+        "textB": "spirit of creation left heaven.",
+        "entailment": 0.3349266052246094
+      }
+    ],
+    "finding": "The generated departure hypotheses ranked a location snapshot and arrival over the actual departure. Hand-written directional wording supplied the meaning each model needed to infer."
+  }
+}

@@ -127,6 +127,27 @@ test('native modules must match the target container, CPU and N-API registration
   assert.equal(inspectNative(native('x86_64-unknown-linux-gnu'), 'x86_64-unknown-linux-gnu').glibcMax, '2.28');
 });
 
+test('native inspection checks both the configured Cargo directory and its physical path', async () => {
+  const { inspectNative } = await scripts();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'narrative-lens-cargo-'));
+  const previous = process.env.CARGO_HOME;
+  try {
+    const physical = fs.realpathSync.native(root);
+    const alias = path.join(root, 'cache');
+    fs.mkdirSync(path.join(root, 'registry'));
+    fs.symlinkSync(path.join(root, 'registry'), alias, 'junction');
+    process.env.CARGO_HOME = alias;
+    for (const directory of [alias, path.join(physical, 'registry')]) {
+      const buffer = native('x86_64-apple-darwin', path.join(directory, 'src', 'lib.rs'));
+      assert.throws(() => inspectNative(buffer, 'x86_64-apple-darwin'), /local build path/);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.CARGO_HOME;
+    else process.env.CARGO_HOME = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('tar reader rejects traversal, links and corrupt archives', async () => {
   const { readTarball } = await scripts();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'narrative-lens-tar-'));

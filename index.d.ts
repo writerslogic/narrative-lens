@@ -1,5 +1,7 @@
 export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'
 export { ManuscriptSession } from './contracts/types/session'
+export type { ContinuityEndpoint, ContinuityGrounding, ContinuityObservation, ContinuityObservationResult, ContinuityOptions, ContinuityProvider,
+  ContinuityResult, ContinuityTrace, ContinuityWitness } from './contracts/types/session'
 
 export declare class __ManuscriptSessionWorker {
   constructor()
@@ -54,6 +56,18 @@ export declare function analyzeHistoricalCatalogue(manuscript: import('./contrac
 export declare function analyzeManuscript(manuscript: import('./contracts/types/manuscript').Manuscript): import('./contracts/types/manuscript').Report
 
 export declare function analyzeManuscriptAsync(manuscript: import('./contracts/types/manuscript').Manuscript): Promise<import('./contracts/types/manuscript').Report>
+
+export declare function analyzeManuscriptContinuity(
+  manuscript: import('./contracts/types/manuscript').Manuscript,
+  provider: import('./contracts/types/session').ContinuityProvider,
+  options: import('./contracts/types/session').ContinuityOptions,
+): Promise<import('./contracts/types/session').ContinuityResult>
+
+export declare function extractContinuityObservations(
+  manuscript: import('./contracts/types/manuscript').Manuscript,
+  provider: import('./contracts/types/session').ContinuityProvider,
+  options: Pick<import('./contracts/types/session').ContinuityOptions, 'model' | 'modelRevision' | 'signal'>,
+): Promise<import('./contracts/types/session').ContinuityObservationResult>
 
 /** Analyze the opening pages of a manuscript for hook strength and agent appeal. */
 export declare function analyzeOpening(text: string, genre: string, fullManuscriptVoiceFingerprint?: Array<number> | undefined | null): import('./contracts/types/standalone.generated').AnalyzeOpeningResult

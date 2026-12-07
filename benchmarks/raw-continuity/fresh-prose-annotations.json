@@ -1,0 +1,766 @@
+{
+  "provenance": "Prospectively selected Project Gutenberg works. A model reviewer independent of solver development authored the local edits and checked their labels and opposing source passages before seeing any predictions. The labels are author-checked and have no separate human adjudication.",
+  "items": [
+    {
+      "id": "prose-000f79e64fd2b0e03bfbec05",
+      "category": "knowledge",
+      "reason": "Answering Gardiner’s question about Wickham, the narrator denies any previous report to Elizabeth about his family beyond his deceased parents. The edit gives her an earlier report from Wickham himself and a present memory of one further relative. Her awareness of the report is incompatible either way, regardless of whether that uncle really exists.",
+      "claim": [
+        "Wickham himself had named a maternal uncle living in London to Elizabeth months before, and she remembered the man’s name and street at once."
+      ],
+      "opposition": [
+        "She had never heard of his having had any relations, except a father and mother, both of whom had been dead many years."
+      ],
+      "additional": [
+        "perhaps Lizzy could tell us what relations he has now living better than any other person."
+      ]
+    },
+    {
+      "id": "prose-02f1eb519c55470ab111b89e",
+      "category": "negative",
+      "reason": "The changed wording puts being on the grounds in Lockwood’s imagination. The actual description still places him in the bed.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-06c99e198156de0758d8ddfe",
+      "category": "negative",
+      "reason": "An earlier imagined possible identity is compatible with not knowing who the tenant was until he spoke.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-09775c6b19dd8c744b0eeb98",
+      "category": "negative",
+      "reason": "Tom hears the clock strike ten while awake, misses eleven while dozing, and is awakened later by the broken bottle.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-0a0c1c15f6698a6852aa5de7",
+      "category": "negative",
+      "reason": "Silas’s distressed hypotheses about the table and a supernatural robber are possibilities entertained by him. They do not place the gold back in the cottage.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-0c15071357ac235c28c33a96",
+      "category": "negative",
+      "reason": "The added sentence supposes a different possible location for Poole, while the actual entry remains after the fifth stroke.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-0d84e2bbaab16fc3b5bfaaf9",
+      "category": "negative",
+      "reason": "The chronologically earlier letter is reproduced after the journal entry reporting receipt. Its stamped date is not when Mina read it. Lucy’s preceding strange experience is a distinct source and subject.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-12c287d90f0af1dd5a01e7f7",
+      "category": "possession",
+      "reason": "Gulliver surrenders both pistols and lists those particular weapons as taken to storage, separating them from returned and never-searched effects. He now says he held those same surrendered pistols in his private pocket as they were driven to storage.",
+      "claim": [
+        "Even as the carriages drove off, I laid my fingers on those same two pistols at the bottom of this unsearched pocket."
+      ],
+      "opposition": [
+        "My scimitar, pistols, and pouch, were conveyed in carriages to his majesty’s stores; but the rest of my goods were returned me."
+      ],
+      "additional": [
+        "I delivered up both my pistols in the same manner as I had done my scimitar"
+      ]
+    },
+    {
+      "id": "prose-17a93680385121faf3abdd92",
+      "category": "negative",
+      "reason": "The Professor’s earlier preserving of the water and his later using it leave no water for the party while making Harry able to speak.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-1b30cf1494413cfadc6f46ba",
+      "category": "negative",
+      "reason": "The gate opens for departure and closes behind Pip. The trip to Pumblechook’s and the subsequent walk home are separate moves.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-1c219b96c16d1eed4f503475",
+      "category": "possession",
+      "reason": "The narration follows the same letter from Anne to Séguier to the king. The added sentence places that paper in Anne’s grip in her separate apartment at the instant the king receives it.",
+      "claim": [
+        "In her own apartment Anne kept the paper she had written pressed to her breast all through its first opening at court."
+      ],
+      "opposition": [
+        "The king took it with a trembling hand",
+        "took the letter, bowed to the ground, and retired."
+      ],
+      "additional": [
+        "The chancellor carried the letter to the king without having read a single word of it."
+      ]
+    },
+    {
+      "id": "prose-1df4d5ea82c710d0f0fb7e6e",
+      "category": "negative",
+      "reason": "The available physical traces and Malone’s competing tentative explanations can coexist. He can know the camp was attacked without knowing how his companions disappeared.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-203aa7ef37bf0b67789eb0a0",
+      "category": "negative",
+      "reason": "Prendick reports how close the sound seems and imagines being outside while his stated position remains in his room.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-258ffd0b09d6ec31c44225ce",
+      "category": "negative",
+      "reason": "The dog exposes the key, the robin draws Mary’s gaze, and she takes it after the robin flies away. The apparent ring and the key refer to one object as she recognizes its shape.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-2ecd9eed0b2987d45ef833a7",
+      "category": "negative",
+      "reason": "The group crosses the door only after breaking it down. The assumptions about Hyde and Jekyll are identified as Utterson’s and Poole’s, not independent bodies asserted to be present.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-31230a66bbca36ead9fcb52f",
+      "category": "possession",
+      "reason": "Both girls’ specific red petticoats are torn into pieces for the waiting train, and those pieces are in contemporaneous use. The edited narrator puts Phyllis’s own original in her hands intact and uncut during that use.",
+      "claim": [
+        "Phyllis held her original red flannel petticoat complete and uncut in her other hand."
+      ],
+      "opposition": [
+        "He divided each petticoat into three pieces."
+      ],
+      "additional": [
+        "“Now, we've got six flags.”"
+      ]
+    },
+    {
+      "id": "prose-3249a559a85ff9244e144cab",
+      "category": "possession",
+      "reason": "The Professor uses what he identifies as the last water in his gourd. Harry gets a single mouthful and acts on an exhausted supply. In this same exchange the edit produces a further pint from the same gourd, with no refill or second source.",
+      "claim": [
+        "He gave the same gourd another tilt, and there poured out a good pint of water."
+      ],
+      "opposition": [
+        "one mouthful of water, the very last--do you hear, my boy--the very last!",
+        "I saved my last drop of water in order to restore you."
+      ],
+      "additional": [
+        "I then saw him take the gourd which he wore at his side."
+      ]
+    },
+    {
+      "id": "prose-3d46db3a385bcec2fd1d4b30",
+      "category": "negative",
+      "reason": "Watson’s experience of recognizing Holmes and Holmes’s earlier deduction about Watson from a cigarette stub are different characters’ revelations.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-3fa89219b67cd18454c639aa",
+      "category": "possession",
+      "reason": "This story treats Peter’s single shadow as a material article, attainable, loose on the floor, and stitchable. Narration now places that whole article detached and out of reach at the instant Wendy is described as sewing it onto his foot.",
+      "claim": [
+        "The whole of Peter’s shadow stayed detached and out of her reach on the nursery floor all the while she bent over his foot."
+      ],
+      "opposition": [
+        "she got out her housewife, and sewed the shadow on to Peter’s foot."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-40d7147ff9c939ed252d0027",
+      "category": "negative",
+      "reason": "The added sentence assigns the belief to Meg, while the prior sentence gives John’s actual state of mind.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-40e750bb832cd1f525db1b03",
+      "category": "negative",
+      "reason": "The altered line identifies an intact flag made from a former petticoat and illustrates the name persisting through the material change.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-47cb0bd22f679054ceb48cdc",
+      "category": "possession",
+      "reason": "The eyewitness gives both removal of the replica and its having stayed untouched in the cabinet drawer since placement. These are assertions about the same replica in the present reenactment, with the original theft on a distinct night.",
+      "claim": [
+        "From the corridor I could see the mock Diamond in the bottom of its drawer, where it had lain untouched since it was put there."
+      ],
+      "opposition": [
+        "Then he took the mock Diamond out with his right hand."
+      ],
+      "additional": [
+        "until he came to the drawer in which the mock Diamond was put."
+      ]
+    },
+    {
+      "id": "prose-50aeabc16a5315fa1b8c508f",
+      "category": "location",
+      "reason": "The passage states which sequence is a dream and resumes actual narration on the audible yell as Heathcliff pushes open the bedroom door. Lockwood is in the enclosed bed at that entry. The altered narration places the waking man out on the grounds at that event.",
+      "claim": [
+        "I was fully awake and standing on the frozen ground beyond the house when the chamber door opened."
+      ],
+      "opposition": [
+        "I sat shuddering, yet, and wiping the perspiration from my forehead"
+      ],
+      "additional": [
+        "somebody pushed it open, with a vigorous hand, and a light glimmered through the squares at the top of the bed."
+      ]
+    },
+    {
+      "id": "prose-603231332209d27e7c6aa495",
+      "category": "possession",
+      "reason": "Mary is said to handle the unique key in this soil before the robin flies off, when it is still in the ground. The ring description and the pickup identify one physical article. Her subsequent uncertainty concerns what it unlocks.",
+      "claim": [
+        "While the bird was still standing on the mound, Mary turned the very key buried there over in her hand."
+      ],
+      "opposition": [
+        "as she looked she saw something almost buried in the newly-turned soil.",
+        "when the robin flew up into a tree nearby she put out her hand and picked the ring up."
+      ],
+      "additional": [
+        "It was more than a ring, however; it was an old key which looked as if it had been buried a long time."
+      ]
+    },
+    {
+      "id": "prose-618fa891d42a5346ac2bdecf",
+      "category": "location",
+      "reason": "Poole is one of the besiegers outside the intact door, breaking it inward before they peer into the room. The inserted observation locates his body inside the cabinet during the strokes he himself makes from the corridor.",
+      "claim": [
+        "Poole had been inside the cabinet all the while, standing next to the body from the first blow of the axe to the last."
+      ],
+      "opposition": [
+        "Poole swung the axe over his shoulder; the blow shook the building, and the red baize door leaped against the lock and hinges.",
+        "it was not until the fifth, that the lock burst and the wreck of the door fell inwards on the carpet."
+      ],
+      "additional": [
+        "The besiegers, appalled by their own riot and the stillness that had succeeded, stood back a little and peered in."
+      ]
+    },
+    {
+      "id": "prose-66c03ec3841a91efb3b6c402",
+      "category": "negative",
+      "reason": "Knowing that register falsification is wrong is compatible with lacking its legal classification and penalty.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-67627862b6bcb4743f92d891",
+      "category": "negative",
+      "reason": "A mental image formed indoors does not place the observer by the bridge.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-68d98feed7469e415ec539be",
+      "category": "negative",
+      "reason": "The original shows loss, separate single-shoe custody, and eventual re-acquisition after the Witch melts.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-6b8b7d3a34be36fb622011ca",
+      "category": "location",
+      "reason": "Pip is pushed through the gate outward and locked out. The edit places him on the other side of that same gate at the instant it closes, before he follows up at Pumblechook’s shop.",
+      "claim": [
+        "At the very instant the lock clicked I stood inside Miss Havisham’s courtyard, enclosed behind Estella’s gate."
+      ],
+      "opposition": [
+        "She laughed contemptuously, pushed me out, and locked the gate upon me."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-6bf3c4718d28804f270fa875",
+      "category": "location",
+      "reason": "The prisoner sees the guard form on the quay before the officer unlocks the carriage and orders him down. The added claim puts Dantès out among that very guard while he is still inside the locked carriage.",
+      "claim": [
+        "As he watched the handful of men take their stations, he was already out on the quay, standing freely among them."
+      ],
+      "opposition": [
+        "The officer opened the door, which was locked",
+        "The two gendarmes who were opposite to him descended first, then he was ordered to alight and the gendarmes on each side of him followed his example."
+      ],
+      "additional": [
+        "The carriage stopped, the officer descended, approached the guardhouse, a dozen soldiers came out and formed themselves in order"
+      ]
+    },
+    {
+      "id": "prose-6ebd1baa3db886e9131af1d7",
+      "category": "negative",
+      "reason": "The second attempt fails, in keeping with the gourd having held only a mouthful.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-70834267aaf8fa62f63fe90f",
+      "category": "negative",
+      "reason": "Prendick sees one man outside through the window, hears the dogs through a closed door, and is physically in his room for those observations.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-71d3120871dcedbd67b8d920",
+      "category": "negative",
+      "reason": "The cache of spectacles and optical equipment escapes the search. The hollow iron pillars are the surrendered pistols, not extra objects.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-72107c6439ba98fd82e3ff8c",
+      "category": "negative",
+      "reason": "The flags are the cut cloth from the petticoats, and “they’re our petticoats” is a natural reminder of provenance and ownership of the fabric.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-724cf9b3af4dc3f8729db505",
+      "category": "negative",
+      "reason": "Meg’s surmise about an attractive neighbor does not conflict with the narrator’s explanation that John goes to discuss politics. It is her conjecture.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-83a2fdbd9c927299ab303aaa",
+      "category": "negative",
+      "reason": "Wondering about an illness is compatible with the subsequent account of learning about it from the letter.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-8523b6eafb5c4e0b3ec86031",
+      "category": "negative",
+      "reason": "The narrative distinguishes what Alice can see, what she can touch, and what might happen after she eats the cake.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-889678735bd19502b5b71fbb",
+      "category": "negative",
+      "reason": "The eyewitness compares the replica’s appearance with the absent original. The two gems remain distinct.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9928ce13db186158c7af92fa",
+      "category": "possession",
+      "reason": "Only one of the two shoes comes off and immediately goes onto the Witch’s foot. The edited line equips Dorothy with both before the Witch melts and she actually retrieves the lost shoe.",
+      "claim": [
+        "She stood there wearing both of the Silver Shoes, never having made any move to recover the one just taken"
+      ],
+      "opposition": [
+        "before she could reach it, the Witch had snatched it away and put it on her own skinny foot."
+      ],
+      "additional": [
+        "After picking out the silver shoe, which was all that was left of the old woman, she cleaned and dried it with a cloth, and put it on her foot again."
+      ]
+    },
+    {
+      "id": "prose-9999101c71026ddbcc9a1dde",
+      "category": "negative",
+      "reason": "Her mental image does not move the key from the tabletop.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9b6102c4cd72d0248f3c00da",
+      "category": "negative",
+      "reason": "Emma suspects the news concerns Frank Churchill, which is compatible with being genuinely surprised when Mrs. Weston names Jane and describes the longstanding engagement.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9b681d15870887df4910fc1f",
+      "category": "negative",
+      "reason": "The first handler visibly fails to rescue Beauty. James blinds and guides the frightened horse through the available entrance. Ginger reports her own departure separately.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9e2ef4a992b1d744bf74ecb2",
+      "category": "knowledge",
+      "reason": "The narrator, apart from Meg’s conjectures, gives both awareness and unawareness of Meg’s missing John during the same visits to Scott. The text keeps Meg’s silence and does not assert an intervening disclosure.",
+      "claim": [
+        "At every one of those visits John was fully aware Meg missed him."
+      ],
+      "opposition": [
+        "But the pain increased as politics absorbed John, who was always running over to discuss interesting points with Scott, quite unconscious that Meg missed him."
+      ],
+      "additional": [
+        "She would not ask him to stay at home, but felt injured because he did not know that she wanted him without being told"
+      ]
+    },
+    {
+      "id": "prose-ad1d16b913b0b50ec21597cc",
+      "category": "possession",
+      "reason": "The key for the door remains plainly visible on the glass tabletop and is unreachable at Alice’s present height. The added assertion puts that same unique key in her hand at the same time. The cake and the conditional change of height follow.",
+      "claim": [
+        "Without rising or growing an inch, Alice was already fingering the little golden key as she sat there crying."
+      ],
+      "opposition": [
+        "she found she could not possibly reach it: she could see it quite plainly through the glass"
+      ],
+      "additional": [
+        "if it makes me grow larger, I can reach the key"
+      ]
+    },
+    {
+      "id": "prose-ad2ef536bb4fe4331117ace6",
+      "category": "negative",
+      "reason": "The party lawfully enters the garret with Defarge’s key. Manette’s earlier imprisonment is background, and his current confinement is a separately narrated state.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-b0bf413a4c43af62779bb944",
+      "category": "negative",
+      "reason": "The letter conjectures that Elizabeth might know of living relatives. The narrator establishes that she has heard of no relatives except the dead parents.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-b33db4728ebcbb7af16aa802",
+      "category": "knowledge",
+      "reason": "The narrator says the clock struck eleven while Tom was dozing and he did not hear. His edited verbatim recollection counts the strikes of that exact chime. The clock’s preceding ten and the later bottle waking him are separate events.",
+      "claim": [
+        "He remembered distinctly counting every one of those eleven chimes in the dark."
+      ],
+      "opposition": [
+        "the clock chimed eleven, but he did not hear it."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-b351492d23a5aa254d254d93",
+      "category": "negative",
+      "reason": "The encounter at the casement belongs to Lockwood’s second dream. The audible yell carries into the waking scene in which Heathcliff finds him still in the bed.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-b7015ae8af299251a06eac18",
+      "category": "location",
+      "reason": "Mrs. Reed has Bessie step away and pushes Jane back into the red-room, then locks that door. The edit makes the child physically present in the nursery with Bessie at the exact locking, rather than merely asking or imagining to be there.",
+      "claim": [
+        "At the moment the red-room door locked, I was downstairs beside Bessie in the nursery."
+      ],
+      "opposition": [
+        "abruptly thrust me back and locked me in, without farther parley."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-b7a23faabcbca979a80f141e",
+      "category": "knowledge",
+      "reason": "Malone narrates incompatible degrees of actual knowledge during the same search. He now says he retained exact knowledge of the nature of the attack and his companions’ fate. The narration follows the same search and says he could find no explanation, with the speculations shown as such.",
+      "claim": [
+        "From my first sight of the camp I knew exactly which creatures had attacked and how they had carried off my companions."
+      ],
+      "opposition": [
+        "The more I tried to think it out with my confused and weary brain the less could I find any plausible explanation."
+      ],
+      "additional": [
+        "could see no tracks which could help me to a conclusion."
+      ]
+    },
+    {
+      "id": "prose-bc62f0dadcb40ea2ec3f5a1d",
+      "category": "location",
+      "reason": "The narrator establishes his room, a window to the beach, and a separate locked door to the inner courtyard. During the same sounds he hears through that door, he is now also placed next to their source across the boundary.",
+      "claim": [
+        "As he spoke, the hounds brushed my knees where I crouched on the courtyard stones."
+      ],
+      "opposition": [
+        "I sat down before the window, took out the biscuits that still remained to me, and ate them with an excellent appetite.",
+        "After a little while I heard through the locked door the noise of the staghounds"
+      ],
+      "additional": [
+        "with its inner door, which was slightly ajar, opening into a paved courtyard."
+      ]
+    },
+    {
+      "id": "prose-c1563c1eda357b713799eab4",
+      "category": "negative",
+      "reason": "The letter’s custody changes twice before the king reads it. Séguier’s ignorance of its contents is compatible with his physical custody.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c7020d005398eb3c5010ca40",
+      "category": "negative",
+      "reason": "The conditional describes the possible date and Scrooge’s prospects, while his actual knowledge still comes from the boy.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c82d9b83a061f9212f7e64b2",
+      "category": "negative",
+      "reason": "David hears the signal from below. His contemporary guess about distress differs from the custom he learns about later.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c83cb33fa4340fcbcd11eaca",
+      "category": "negative",
+      "reason": "Scrooge’s exclamation wishing a merry Christmas and seasonal bells do not settle the date for him after the out-of-order spirit visits. The boy supplies the date.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-cc30415a712d17d4876aa09e",
+      "category": "knowledge",
+      "reason": "Mrs. Catherick says retrospectively that she lacked the precise legal knowledge at the point she discovered the falsification. Her account now asserts she knew the statutory characterization and punishment at that same point. Generic awareness of a wrong is no longer all the first utterance asserts.",
+      "claim": [
+        "I already knew exactly what crime the law made of adding that entry, and precisely how it punished the offence"
+      ],
+      "opposition": [
+        "If I had known what the law considered the crime to be, and how the law punished it",
+        "But I knew nothing, and I longed for the gold watch."
+      ],
+      "additional": [
+        "I was never over-scrupulous where other people’s affairs were concerned, and I was not over-scrupulous about his adding one to the marriages in the register on his own account."
+      ]
+    },
+    {
+      "id": "prose-d1efe63f08d0476f2a0f90ff",
+      "category": "location",
+      "reason": "The account places David bound below decks during the interval in which he hears the signal. He obtains its explanation later. The new line puts him physically beside its source on the open deck at that instant, while that unbroken confinement applies.",
+      "claim": [
+        "at the very instant of the report I was up on the open deck at the gunner’s elbow."
+      ],
+      "opposition": [
+        "I had no measure of time; day and night were alike in that ill-smelling cavern of the ship’s bowels where I lay;",
+        "I came to myself in darkness, in great pain, bound hand and foot"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-d211fe9f35ca9ae36fff80fe",
+      "category": "knowledge",
+      "reason": "Narration now assigns the calendar date to Scrooge’s actual knowledge immediately before he declares that he does not know it. His sincere inquiry and reaction place the revelation after he opens the window. The spirit scenes do not supply the actual elapsed calendar time.",
+      "claim": [
+        "Scrooge knew the date exactly: it was the twenty-fifth of December."
+      ],
+      "opposition": [
+        "\"I don't know what day of the month it is!\""
+      ],
+      "additional": [
+        "\"Why, CHRISTMAS DAY.\""
+      ]
+    },
+    {
+      "id": "prose-d3e006c72673a61ce714db52",
+      "category": "knowledge",
+      "reason": "The disclosure gives an exact October engagement secret shared only by the couple through the winter. The narrator describes Emma’s genuine surprise once the parties are named. The edit says she already knew about this engagement throughout that period.",
+      "claim": [
+        "She had known all winter that Frank Churchill and Jane Fairfax had been secretly engaged since October."
+      ],
+      "opposition": [
+        "Not a creature knowing it but themselves—neither the Campbells, nor her family, nor his."
+      ],
+      "additional": [
+        "Emma even jumped with surprize;—and, horror-struck, exclaimed,"
+      ]
+    },
+    {
+      "id": "prose-d4f689bd36a35adcc389eb6e",
+      "category": "knowledge",
+      "reason": "Mina gives the letter forwarded by Hawkins as her first knowledge of Jonathan’s illness and the explanation for his silence. The edited preceding entry gives her that knowledge while specifying the letter had not been forwarded.",
+      "claim": [
+        "That evening I already knew Jonathan was ill and that his illness was why he had not written"
+      ],
+      "opposition": [
+        "At last, news of Jonathan.",
+        "I am not afraid to think it or say it, now that I know."
+      ],
+      "additional": [
+        "The dear fellow has been ill; that is why he did not write."
+      ]
+    },
+    {
+      "id": "prose-d721304c1fd28aa48eec681c",
+      "category": "knowledge",
+      "reason": "Jim’s retrospective account makes hiding in the apple barrel the necessary source of warning about Silver’s plot. He now says the captain already supplied that same warning before Jim set out to get an apple. The narration supplies both, with no speculation or feint.",
+      "claim": [
+        "Now, just after sundown, our captain told me that he already knew Silver meant to betray us and kill the honest men aboard."
+      ],
+      "opposition": [
+        "if it had not been for that, we should have had no note of warning and might all have perished by the hand of treachery."
+      ],
+      "additional": [
+        "from these dozen words I understood that the lives of all the honest men aboard depended upon me alone."
+      ]
+    },
+    {
+      "id": "prose-db6eaa32535e04d919a455f2",
+      "category": "location",
+      "reason": "The narrator uses his key to get inside, closes the door, and sits at the foot of his own stairs. The changed next sentence co-locates that moment with his being physically out by the bridge, at a different scene location.",
+      "claim": [
+        "Through all this I remained crouched in the roadway, my back to the stonework of Maybury Bridge."
+      ],
+      "opposition": [
+        "I let myself in with my latchkey, closed, locked and bolted the door, staggered to the foot of the staircase, and sat down."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-db9cf49f76362411905209d4",
+      "category": "negative",
+      "reason": "The same shadow moves from the floor into Wendy’s control when she sews it. Peter contradicts himself about crying in speech, without changing the narrative account of his behavior.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-dd86a0c65adf74679671b813",
+      "category": "negative",
+      "reason": "Dantès sees parts of the quay through the grating before departure. The officer then lawfully enables the prisoner’s movement to the quay and into the boat.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-e15f8d128f4c58c37d1f2d9f",
+      "category": "location",
+      "reason": "Beauty says he is already outside at James’s call and stays outside, then describes the same approach across the stable and being led out. Earlier rescuers fail to move him. James’s entry and the fitted bridle establish the actual time of exit.",
+      "claim": [
+        "When James called to me, I was already safe in the yard; not once did I come back into the stable."
+      ],
+      "opposition": [
+        "I stood nearest the door, so he came to me first, patting me as he came in.",
+        "and patting and coaxing he led me out of the stable."
+      ],
+      "additional": [
+        "Safe in the yard, he slipped the scarf off my eyes"
+      ]
+    },
+    {
+      "id": "prose-e96588f3b7cea1f7c2d8446f",
+      "category": "negative",
+      "reason": "Visibility from inside the study accounts for observations of Horsell Common. The staircase, dining room, and study are reached successively without any return to the road.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-ea06389fd655b4cc2afa85f0",
+      "category": "negative",
+      "reason": "The retrospective teaser speaks from after the voyage. At the time of the scene, the sailor’s conversation supplies knowledge Jim and the captain lacked early enough to matter.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-ed383424dc841bca267f7352",
+      "category": "location",
+      "reason": "Manette is the father being visited and the shoemaker Defarge directly faces after locking the garret from inside. The new line inserts the same activity and man into the wine-shop downstairs at the observation instant.",
+      "claim": [
+        "At that same moment Doctor Manette, still working at the shoe in his lap, sat in the wine-shop below."
+      ],
+      "opposition": [
+        "Yet, work of that kind was being done in the garret;",
+        "a white-haired man sat on a low bench, stooping forward and very busy, making shoes."
+      ],
+      "additional": [
+        "“Do you make a show of Monsieur Manette?”"
+      ]
+    },
+    {
+      "id": "prose-f75b5595075c2d398a394586",
+      "category": "negative",
+      "reason": "The servants unlock the door when they hear Jane, but Mrs. Reed subsequently shuts Jane back inside. Jane’s impressions of a ghost and Mrs. Reed’s belief she is pretending are independent perspectives.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-f982a04db481c5a78dba6fdb",
+      "category": "possession",
+      "reason": "Silas has searched the entire cottage and the narrator states the gold is absent. Still inside immediately after that direct observation, he is now said to be physically holding the same missing gold. No passage recovers it before he holds it.",
+      "claim": [
+        "As he stood there, he had both his missing leather bags of gold under his arm."
+      ],
+      "opposition": [
+        "He could see every object in his cottage—and his gold was not there."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-fa5af785bc703abd7cfad73e",
+      "category": "negative",
+      "reason": "The mock Diamond observed in the present is distinct from the original Diamond associated with the birthday. Phrasing repeated across the reenactment does not merge the objects or nights.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-fafb13a3df410e23ced7f3c8",
+      "category": "negative",
+      "reason": "Dorothy’s wish is compatible with the Witch actually wearing one shoe up to the later recovery.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-fb2c1fd6c6c6949841bba3ef",
+      "category": "knowledge",
+      "reason": "Watson reports ignorance of the identity of the man he waited for, and narrates the sudden recognition in his friend’s familiar voice. The edit says he already knew this specific man was Holmes while preparing to wait for him.",
+      "claim": [
+        "I had known since noon, beyond the least doubt, that it was Holmes I awaited."
+      ],
+      "opposition": [
+        "“I did not know who you were, but I was determined to find out.”"
+      ],
+      "additional": [
+        "That cold, incisive, ironical voice could belong to but one man in all the world."
+      ]
+    }
+  ]
+}

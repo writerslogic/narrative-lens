@@ -19,6 +19,8 @@ pub struct InferenceImpact {
     pub anchor: String,
     pub kind: InferenceKind,
     pub premise: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relation: Option<String>,
     pub change: InferenceChange,
     pub before: Option<SupportStatus>,
     pub after: Option<SupportStatus>,
@@ -32,7 +34,30 @@ fn grounded(s: SupportStatus) -> bool {
     matches!(s, SupportStatus::Established | SupportStatus::Plausible)
 }
 
-type Identity<'a> = (&'a str, InferenceKind, Option<&'a NarrativePremise>);
+type Identity<'a> = (
+    &'a str,
+    InferenceKind,
+    Option<&'a NarrativePremise>,
+    Option<&'a str>,
+);
+
+fn relation<'a>(
+    r: &'a NarrativeReading,
+    row: &NarrativeInference,
+) -> Option<&'a NarrativeRelation> {
+    row.relation.and_then(|i| r.relations.get(i as usize))
+}
+
+fn causal(r: &NarrativeReading, row: &NarrativeInference) -> bool {
+    row.carries_consequences(&r.observations[row.anchor as usize])
+        || relation(r, row).is_some_and(|link| link.kind == NarrativeRelationKind::Prerequisite)
+}
+
+fn determinate(r: &NarrativeReading, row: &NarrativeInference) -> bool {
+    grounded(row.status)
+        || row.status == SupportStatus::Contradicted
+            && r.observations[row.anchor as usize].semantics.is_some()
+}
 
 fn identity<'a>(r: &'a NarrativeReading, link: &NarrativeInference, id: &'a str) -> Identity<'a> {
     (
@@ -43,7 +68,25 @@ fn identity<'a>(r: &'a NarrativeReading, link: &NarrativeInference, id: &'a str)
                 .premises
                 .get(usize::from(p))
         }),
+        relation(r, link).map(|r| r.id.as_str()),
     )
+}
+
+fn same_passage(before: &Evidence, after: &Evidence) -> bool {
+    before.scene_id == after.scene_id && before.quote == after.quote
+}
+
+fn unique_graph_passages(r: &NarrativeReading) -> BTreeMap<(&NarrativeFact, &str), Option<&str>> {
+    let mut passages = BTreeMap::new();
+    for o in &r.observations {
+        if o.origin == ObservationOrigin::NarrativeGraph {
+            passages
+                .entry((&o.fact, o.source.quote.as_str()))
+                .and_modify(|id| *id = None)
+                .or_insert_with(|| Some(o.id.as_str()));
+        }
+    }
+    passages
 }
 
 pub(in crate::manuscript) fn compare(
@@ -51,27 +94,21 @@ pub(in crate::manuscript) fn compare(
     after: &NarrativeReading,
 ) -> Vec<InferenceImpact> {
     let mut aliases = BTreeMap::new();
-    // A single occurrence of the same upstream fact can survive a move between scenes.
-    let unique = |r: &NarrativeReading| {
-        let mut facts = BTreeMap::new();
-        for o in &r.observations {
-            if o.origin == ObservationOrigin::NarrativeGraph {
-                facts
-                    .entry(o.fact.clone())
-                    .and_modify(|id| *id = None)
-                    .or_insert_with(|| Some(o.id.clone()));
-            }
-        }
-        facts
-    };
-    let old_names = unique(before);
-    for (fact, new) in unique(after) {
-        if let (Some(old), Some(new)) = (old_names.get(&fact).and_then(Option::as_ref), new)
-            && old != &new
+    let old_names = unique_graph_passages(before);
+    for (passage, new) in unique_graph_passages(after) {
+        if let (Some(Some(old)), Some(new)) = (old_names.get(&passage), new)
+            && *old != new
         {
-            aliases.insert(new, old.clone());
+            aliases.insert(new, *old);
         }
     }
+    let old_name = |id: &str| aliases.get(id).copied();
+    let after_names: BTreeMap<_, _> = after
+        .observations
+        .iter()
+        .enumerate()
+        .map(|(i, o)| (old_name(&o.id).unwrap_or(&o.id), i as u32))
+        .collect();
     let mut prev = BTreeMap::<_, VecDeque<_>>::new();
     for link in &before.inferences {
         if let Some(o) = before.observations.get(link.anchor as usize) {
@@ -85,17 +122,36 @@ pub(in crate::manuscript) fn compare(
     let mut downstream = BTreeMap::<u32, Vec<(usize, Option<usize>)>>::new();
     let mut remaining = Vec::new();
     let ids = |r: &NarrativeReading, row: &NarrativeInference| {
+        let mut seen = BTreeSet::new();
         row.support
             .iter()
             .chain(&row.conflict)
-            .filter_map(|&i| r.observations.get(i as usize).map(|o| o.id.clone()))
+            .chain(
+                row.proofs
+                    .iter()
+                    .chain(&row.counterproofs)
+                    .flat_map(|p| &p.observations),
+            )
+            .map(|&i| r.observations[i as usize].id.clone())
+            .chain(
+                row.relation
+                    .into_iter()
+                    .chain(
+                        row.proofs
+                            .iter()
+                            .chain(&row.counterproofs)
+                            .flat_map(|p| p.relations.iter().copied()),
+                    )
+                    .map(|i| format!("relation/{}", r.relations[i as usize].id)),
+            )
+            .filter(|id| seen.insert(id.clone()))
             .collect::<Vec<_>>()
     };
     for (i, link) in after.inferences.iter().enumerate() {
         let Some(o) = after.observations.get(link.anchor as usize) else {
             continue;
         };
-        let name = aliases.get(&o.id).unwrap_or(&o.id);
+        let name = old_name(&o.id).unwrap_or(&o.id);
         let old = prev
             .get_mut(&identity(after, link, name))
             .and_then(VecDeque::pop_front);
@@ -109,81 +165,99 @@ pub(in crate::manuscript) fn compare(
                 | InferenceKind::Trajectory
         ) && grounded(link.status)
         {
-            let all = [link.support.len() as u8];
-            let ends = if link.support_groups.is_empty() {
-                &all[..]
-            } else {
-                &link.support_groups
-            };
-            let mut start = 0;
-            for &end in ends {
-                let end = usize::from(end);
-                let group = remaining.len();
-                remaining.push(end - start);
-                for &s in &link.support[start..end] {
-                    downstream.entry(s).or_default().push((i, Some(group)));
+            if link.proofs.is_empty() {
+                let mut required = 0;
+                for alternatives in link.required_support() {
+                    let group = remaining.len();
+                    remaining.push(alternatives.len());
+                    for &s in alternatives {
+                        downstream.entry(s).or_default().push((i, Some(group)));
+                    }
+                    required += alternatives.len();
                 }
-                start = end;
-            }
-            for &s in &link.support[start..] {
-                downstream.entry(s).or_default().push((i, None));
+                for &s in &link.support[required..] {
+                    downstream.entry(s).or_default().push((i, None));
+                }
+            } else {
+                let witnesses: BTreeSet<_> = link
+                    .proofs
+                    .iter()
+                    .flat_map(|p| p.observations.iter().copied())
+                    .collect();
+                for s in witnesses {
+                    downstream.entry(s).or_default().push((i, None));
+                }
             }
         }
-        let old_ids = old.map_or_else(Vec::new, |r| ids(before, r));
-        let new_ids = ids(after, link);
-        let change = if old.is_some_and(|r| grounded(r.status))
+        let change = if old.is_some_and(|r| determinate(before, r))
             && link.status == SupportStatus::Unassessed
         {
             InferenceChange::Unassessed
-        } else if old.is_some_and(|r| grounded(r.status)) && !grounded(link.status) {
-            if link.kind == InferenceKind::Dependency
-                && link.premise.is_some_and(|p| {
-                    matches!(
-                        o.premises[usize::from(p)].relation,
-                        DependencyKind::Prerequisite
-                            | DependencyKind::ExplicitCause
-                            | DependencyKind::Enables
-                    )
-                })
-            {
+        } else if old.is_some_and(|r| determinate(before, r)) && !determinate(after, link) {
+            if old.is_some_and(|r| grounded(r.status)) && causal(after, link) {
                 weakened.insert(link.anchor);
             }
             InferenceChange::Lost
-        } else if grounded(link.status) && old.is_none_or(|r| !grounded(r.status)) {
+        } else if determinate(after, link) && old.is_none_or(|r| !determinate(before, r)) {
             InferenceChange::Gained
         } else if old.is_none_or(|r| r.status != link.status) {
+            if old.is_some_and(|r| grounded(r.status))
+                && !grounded(link.status)
+                && causal(after, link)
+            {
+                weakened.insert(link.anchor);
+            }
             InferenceChange::Revised
         } else {
-            let old_anchor = &before.observations[old.expect("matched row").anchor as usize];
-            let same_witnesses = old_ids
-                .iter()
-                .eq(new_ids.iter().map(|id| aliases.get(id).unwrap_or(id)));
-            let sources_equal = old_anchor.source == o.source
-                && old.is_some_and(|prior| {
-                    prior
-                        .support
-                        .iter()
-                        .chain(&prior.conflict)
-                        .zip(link.support.iter().chain(&link.conflict))
-                        .all(|(&a, &b)| {
-                            before
-                                .observations
-                                .get(a as usize)
-                                .zip(after.observations.get(b as usize))
-                                .is_some_and(|(x, y)| {
-                                    x.source == y.source
-                                        && x.fact == y.fact
-                                        && x.interval == y.interval
-                                })
-                        })
-                });
-            if same_witnesses
-                && old.is_some_and(|r| {
-                    r.connective == link.connective && r.support_groups == link.support_groups
-                })
-                && sources_equal
+            let prior = old.expect("matched row");
+            let old_anchor = &before.observations[prior.anchor as usize];
+            let same_witnesses = |a: &[u32], b: &[u32]| {
+                a.len() == b.len()
+                    && a.iter().zip(b).all(|(&a, &b)| {
+                        let x = &before.observations[a as usize];
+                        let y = &after.observations[b as usize];
+                        x.id == old_name(&y.id).unwrap_or(&y.id)
+                            && same_passage(&x.source, &y.source)
+                            && x.fact == y.fact
+                            && x.interval == y.interval
+                            && x.semantics == y.semantics
+                    })
+            };
+            let same_connective = match (&prior.connective, &link.connective) {
+                (Some(a), Some(b)) => same_passage(a, b),
+                (None, None) => true,
+                _ => false,
+            };
+            let same_relations = |a: &[u32], b: &[u32]| {
+                a.len() == b.len()
+                    && a.iter().zip(b).all(|(&a, &b)| {
+                        let x = &before.relations[a as usize];
+                        let y = &after.relations[b as usize];
+                        x.id == y.id
+                            && x.kind == y.kind
+                            && same_passage(&x.cue, &y.cue)
+                            && same_witnesses(&[x.from], &[y.from])
+                            && same_witnesses(&[x.to], &[y.to])
+                    })
+            };
+            let same_proofs = |a: &[NarrativeProof], b: &[NarrativeProof]| {
+                a.len() == b.len()
+                    && a.iter().zip(b).all(|(a, b)| {
+                        same_witnesses(&a.observations, &b.observations)
+                            && same_relations(&a.relations, &b.relations)
+                    })
+            };
+            if same_witnesses(&prior.support, &link.support)
+                && same_witnesses(&prior.conflict, &link.conflict)
+                && same_connective
+                && prior.support_groups == link.support_groups
+                && same_passage(&old_anchor.source, &o.source)
                 && old_anchor.fact == o.fact
                 && old_anchor.interval == o.interval
+                && old_anchor.semantics == o.semantics
+                && same_relations(prior.relation.as_slice(), link.relation.as_slice())
+                && same_proofs(&prior.proofs, &link.proofs)
+                && same_proofs(&prior.counterproofs, &link.counterproofs)
             {
                 continue;
             }
@@ -193,23 +267,37 @@ pub(in crate::manuscript) fn compare(
             anchor: o.id.clone(),
             kind: link.kind,
             premise: link.premise,
+            relation: relation(after, link).map(|r| r.id.clone()),
             change,
             before: old.map(|r| r.status),
             after: Some(link.status),
-            before_evidence: old_ids,
-            after_evidence: new_ids,
+            before_evidence: old.map_or_else(Vec::new, |r| ids(before, r)),
+            after_evidence: ids(after, link),
             via: None,
         });
     }
-    for ((id, kind, _), r) in prev
+    for ((id, kind, _, relation), r) in prev
         .into_iter()
         .flat_map(|(k, rows)| rows.into_iter().map(move |r| (k, r)))
     {
+        if !determinate(before, r) {
+            continue;
+        }
+        if grounded(r.status)
+            && causal(before, r)
+            && let Some(&i) = after_names.get(id)
+        {
+            weakened.insert(i);
+        }
         impacts.push(InferenceImpact {
             anchor: id.into(),
             kind,
             premise: r.premise,
-            change: if after.omitted_observations != 0 {
+            relation: relation.map(str::to_owned),
+            change: if after.omitted_observations != 0
+                || after.omitted_relations != 0
+                || after.reasoning_limited
+            {
                 InferenceChange::Unassessed
             } else {
                 InferenceChange::Lost
@@ -225,15 +313,20 @@ pub(in crate::manuscript) fn compare(
     let mut affected = BTreeMap::new();
     while let Some(parent) = queue.pop_front() {
         for &(row, group) in downstream.get(&parent).into_iter().flatten() {
+            let dependent = &after.inferences[row];
             let lost = group.is_some_and(|g| {
                 remaining[g] -= 1;
                 remaining[g] == 0
-            });
+            }) || !dependent.proofs.is_empty()
+                && dependent
+                    .proofs
+                    .iter()
+                    .all(|proof| proof.observations.iter().any(|i| weakened.contains(i)));
             let entry = affected.entry(row).or_insert((parent, false));
             if lost && !entry.1 {
                 *entry = (parent, true);
-                if weakened.insert(after.inferences[row].anchor) {
-                    queue.push_back(after.inferences[row].anchor);
+                if causal(after, dependent) && weakened.insert(dependent.anchor) {
+                    queue.push_back(dependent.anchor);
                 }
             }
         }
@@ -244,6 +337,7 @@ pub(in crate::manuscript) fn compare(
             anchor: after.observations[link.anchor as usize].id.clone(),
             kind: link.kind,
             premise: link.premise,
+            relation: relation(after, link).map(|r| r.id.clone()),
             change: if lost {
                 InferenceChange::Revised
             } else {

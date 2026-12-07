@@ -49,11 +49,16 @@ impl Report {
         {
             return Err(invalid("report exceeds collection limits"));
         }
-        let ids = self.scene_ids.iter().collect::<BTreeSet<_>>();
+        let ids: BTreeMap<_, _> = self
+            .scene_ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (id.as_str(), i))
+            .collect();
         if ids.len() != self.scene_ids.len() {
             return Err(invalid("duplicate report scene IDs"));
         }
-        for id in &ids {
+        for id in ids.keys() {
             config::validate_id(id)?;
         }
         if self.coverage.len() > 128
@@ -63,7 +68,7 @@ impl Report {
                 .chronology
                 .ambiguous_scene_ids
                 .iter()
-                .any(|id| !ids.contains(id))
+                .any(|id| !ids.contains_key(id.as_str()))
         {
             return Err(invalid("invalid report coverage or chronology"));
         }
@@ -72,21 +77,15 @@ impl Report {
             config::validate_id(lane)?;
             if scenes
                 .iter()
-                .any(|id| !ids.contains(id) || !ordered.insert(id))
+                .any(|id| !ids.contains_key(id.as_str()) || !ordered.insert(id))
             {
                 return Err(invalid("chronology refers to an unknown or repeated scene"));
             }
         }
-        let positions: BTreeMap<_, _> = self
-            .scene_ids
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id, i))
-            .collect();
         let mut previous = None;
         for reader in &self.chronology.reader_knowledge {
-            let position = positions
-                .get(&reader.after_scene_id)
+            let position = ids
+                .get(reader.after_scene_id.as_str())
                 .copied()
                 .ok_or_else(|| invalid("reader knowledge refers to an unknown scene"))?;
             if previous.is_some_and(|p| p >= position)
@@ -105,12 +104,12 @@ impl Report {
         if self
             .diagnostics
             .iter()
-            .any(|d| d.scene_ids.iter().any(|id| !ids.contains(id)))
+            .any(|d| d.scene_ids.iter().any(|id| !ids.contains_key(id.as_str())))
         {
             return Err(invalid("diagnostic refers to an unknown scene"));
         }
         if let Some(reading) = &self.narrative {
-            reading.validate(&self.document_id, &ids, &positions)?;
+            reading.validate(&self.document_id, &ids)?;
         }
         let mut fingerprints = BTreeSet::new();
         for f in self
@@ -155,12 +154,12 @@ impl Report {
             }
             match &f.scope {
                 Scope::Scene { scene_id } | Scope::Passage { scene_id } => {
-                    if !ids.contains(scene_id) {
+                    if !ids.contains_key(scene_id.as_str()) {
                         return Err(invalid("finding refers to unknown scene"));
                     }
                 }
                 Scope::Manuscript { scene_ids } => {
-                    if scene_ids.iter().any(|id| !ids.contains(id)) {
+                    if scene_ids.iter().any(|id| !ids.contains_key(id.as_str())) {
                         return Err(invalid("aggregate scope refers to unknown scene"));
                     }
                 }
@@ -184,20 +183,18 @@ impl Report {
                 return Err(invalid("coverage exceeds input units"));
             }
         }
-        let metric_ids = self
-            .metrics
-            .iter()
-            .map(|m| &m.scene_id)
-            .collect::<BTreeSet<_>>();
-        if metric_ids.len() != self.metrics.len()
-            || metric_ids.iter().any(|id| !ids.contains(*id))
-            || self.metrics.iter().any(|m| {
-                [m.grade, m.sentence_words, m.dialogue_ratio, m.tension]
+        let mut seen = vec![false; ids.len()];
+        for m in &self.metrics {
+            let Some(&index) = ids.get(m.scene_id.as_str()) else {
+                return Err(invalid("invalid or duplicate scene metrics"));
+            };
+            if std::mem::replace(&mut seen[index], true)
+                || [m.grade, m.sentence_words, m.dialogue_ratio, m.tension]
                     .iter()
                     .any(|v| !v.is_finite())
-            })
-        {
-            return Err(invalid("invalid or duplicate scene metrics"));
+            {
+                return Err(invalid("invalid or duplicate scene metrics"));
+            }
         }
         if self.schema_version == "2" {
             let s = &self.summary;
@@ -236,6 +233,13 @@ impl Report {
             .iter()
             .map(|s| (s.id.as_str(), s.text.as_str()))
             .collect();
+        if let Some(source) = self
+            .narrative
+            .as_ref()
+            .and_then(|r| r.evidence_source.as_ref())
+        {
+            source.validate_text(manuscript)?;
+        }
         let mut indices = BTreeMap::new();
         for e in self
             .findings
@@ -253,6 +257,7 @@ impl Report {
                     .iter()
                     .map(|o| &o.source)
                     .chain(r.inferences.iter().filter_map(|i| i.connective.as_ref()))
+                    .chain(r.relations.iter().map(|relation| &relation.cue))
             }))
         {
             let text = scenes[e.scene_id.as_str()];
@@ -285,9 +290,9 @@ impl Report {
 pub(super) fn validate_evidence(
     e: &Evidence,
     document: &str,
-    ids: &BTreeSet<&String>,
+    ids: &BTreeMap<&str, usize>,
 ) -> Result<()> {
-    if e.document_id != document || !ids.contains(&e.scene_id) {
+    if e.document_id != document || !ids.contains_key(e.scene_id.as_str()) {
         return Err(invalid(
             "evidence refers to a foreign document or unknown scene",
         ));
@@ -304,7 +309,8 @@ pub(super) fn validate_evidence(
         return Err(invalid("evidence range and quote lengths disagree"));
     }
     if let Some(c) = &e.context
-        && (c.before.chars().count() > 64 || c.after.chars().count() > 64)
+        && ((c.before.len() > 64 && c.before.chars().count() > 64)
+            || (c.after.len() > 64 && c.after.chars().count() > 64))
     {
         return Err(invalid("evidence context exceeds 64 characters"));
     }

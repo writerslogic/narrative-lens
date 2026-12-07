@@ -245,6 +245,44 @@ fn irreversible_disclosures_competing_accounts_and_reader_prefix_are_independent
 }
 
 #[test]
+fn a_speakers_retraction_replaces_their_account_without_inventing_a_second_witness() {
+    let m = book(&[
+        "Alice said the lamp was lit.",
+        "Alice corrected herself. The lamp was dark.",
+        "Robert insisted the lamp was lit.",
+    ]);
+    let report = |cues: &[NarrativeAnnotation]| {
+        snapshot(&m, cues)
+            .reader_through("s2")
+            .unwrap()
+            .into_iter()
+            .filter(|signal| signal.kind == InferenceKind::Testimony)
+            .collect::<Vec<_>>()
+    };
+    let lamp = |voice, v| fact(NarrativeRole::Tell, "the lamp was lit", Some(voice), v);
+    let mut cues = [
+        cue(&m, 0, "claim", lamp("alice", true), vec![]),
+        cue(&m, 1, "retraction", lamp("alice", false), vec![]),
+        cue(&m, 2, "reply", lamp("robert", true), vec![]),
+    ];
+    assert!(report(&cues[..2]).is_empty());
+    let signals = report(&cues);
+    assert_eq!(signals.len(), 1);
+    assert_eq!(signals[0].passage.scene_id, "s2");
+    assert_eq!(signals[0].antecedents[0].scene_id, "s1");
+    for (cue, time) in cues.iter_mut().zip(["01", "02", "03"]) {
+        cue.interval = Some(StoryInterval {
+            lane: "story".into(),
+            earliest: time.into(),
+            latest: time.into(),
+            valid_through: None,
+            perspective: None,
+        });
+    }
+    assert!(report(&cues).is_empty());
+}
+
+#[test]
 fn chronology_intervals_overlap_later_explanation_forgetting_and_subjective_time() {
     use NarrativeRole::*;
     let m = book(&[
@@ -322,6 +360,152 @@ fn chronology_intervals_overlap_later_explanation_forgetting_and_subjective_time
     );
     cues[0].interval.as_mut().unwrap().perspective = Some("dream".into());
     assert_eq!(status(&cues, "author/turn"), SupportStatus::Unknown);
+}
+
+#[test]
+fn time_limited_corroboration_preserves_independent_applicable_support() {
+    use NarrativeRole::*;
+    let m = book(&[
+        "The recorded deed gave Alice passage for the season.",
+        "Her day pass also opened the northern gate.",
+        "She crossed the gate at the end of the week.",
+    ]);
+    let permit = fact(Truth, "Alice has passage", None, true);
+    let at = |start: &str, end: &str| StoryInterval {
+        lane: "gate".into(),
+        earliest: start.into(),
+        latest: start.into(),
+        valid_through: Some(end.into()),
+        perspective: None,
+    };
+    let mut deed = cue(&m, 0, "deed", permit.clone(), vec![]);
+    deed.interval = Some(at("01", "09"));
+    let mut pass = cue(&m, 1, "pass", permit.clone(), vec![]);
+    pass.interval = Some(at("02", "03"));
+    let mut crossing = cue(
+        &m,
+        2,
+        "crossing",
+        fact(Event, "cross the gate", Some("alice"), true),
+        vec![permit],
+    );
+    let assess = |rows: &[NarrativeAnnotation]| {
+        let reading = snapshot(&m, rows).narrative.unwrap();
+        let row = reading
+            .inferences
+            .iter()
+            .find(|r| r.kind == InferenceKind::Dependency)
+            .unwrap();
+        let witnesses = row
+            .support
+            .iter()
+            .map(|&i| reading.observations[i as usize].id.clone())
+            .collect::<Vec<_>>();
+        (row.status, witnesses)
+    };
+    for (time, expected) in [
+        ("03", vec!["author/pass", "author/deed"]),
+        ("04", vec!["author/deed"]),
+        ("09", vec!["author/deed"]),
+    ] {
+        crossing.interval = Some(at(time, time));
+        assert_eq!(
+            assess(&[deed.clone(), pass.clone(), crossing.clone()]),
+            (
+                SupportStatus::Established,
+                expected.iter().map(|s| s.to_string()).collect()
+            )
+        );
+    }
+    crossing.interval = Some(at("10", "10"));
+    assert_eq!(
+        assess(&[deed.clone(), pass.clone(), crossing.clone()]),
+        (SupportStatus::Unknown, vec![])
+    );
+    crossing.interval = Some(at("04", "04"));
+    pass.fact.value = false;
+    assert_eq!(
+        assess(&[deed, pass, crossing]),
+        (SupportStatus::Unknown, vec![])
+    );
+}
+
+#[test]
+fn root_finding_excludes_outcomes_with_an_independent_witness() {
+    use NarrativeRole::*;
+    let m = book(&[
+        "Alice left a note without learning where Robert was.",
+        "At the far bank, she sent the porter with a second note.",
+        "Robert got word to wait on the shore.",
+    ]);
+    let warning = fact(Event, "send a warning", Some("alice"), true);
+    let first = cue(
+        &m,
+        0,
+        "loose-note",
+        warning.clone(),
+        vec![fact(Knowledge, "where Robert waits", Some("alice"), true)],
+    );
+    let second = cue(&m, 1, "porter", warning.clone(), vec![]);
+    let outcome = cue(
+        &m,
+        2,
+        "receives-word",
+        fact(Event, "receive the warning", Some("robert"), true),
+        vec![warning],
+    );
+    let report = snapshot(&m, &[first.clone(), second, outcome.clone()]);
+    assert_eq!(report.findings.len(), 1);
+    assert!(
+        report.findings[0]
+            .evidence
+            .iter()
+            .all(|e| e.scene_id != "s2")
+    );
+    let single_route = snapshot(&m, &[first, outcome]);
+    assert!(
+        single_route.findings[0]
+            .evidence
+            .iter()
+            .any(|e| e.scene_id == "s2")
+    );
+}
+
+#[test]
+fn reader_openings_require_earlier_passages_and_revisions_ignore_coordinate_rebases() {
+    use NarrativeRole::*;
+    let m = book(&["Who moved the lamp?", "It was still warm."]);
+    let question = fact(Question, "who moved the lamp", None, true);
+    let first = cue(&m, 0, "first", question.clone(), vec![]);
+    let duplicate = cue(&m, 0, "second", question.clone(), vec![]);
+    let payoff = cue(
+        &m,
+        1,
+        "payoff",
+        fact(Payoff, &question.thread, None, true),
+        vec![],
+    );
+    let before = snapshot(&m, &[first.clone(), duplicate.clone(), payoff.clone()]);
+    let prefix = before.reader_through("s0").unwrap();
+    assert!(!prefix.is_empty());
+    assert!(prefix.iter().all(|s| s.antecedents.is_empty()));
+
+    let mut edited = m;
+    let insert = "⛴ A gust shook the ferry. ";
+    edited.scenes[0].text.insert_str(0, insert);
+    let shift = insert.encode_utf16().count() as u32;
+    let rebase = |mut o: NarrativeAnnotation| {
+        o.source.utf16_start += shift;
+        o.source.utf16_end += shift;
+        o
+    };
+    let after = snapshot(&edited, &[rebase(first), rebase(duplicate), payoff]);
+    assert!(
+        try_compare_reports(&before, &after)
+            .unwrap()
+            .narrative_impacts
+            .is_empty()
+    );
 }
 
 #[test]

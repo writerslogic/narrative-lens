@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
@@ -58,15 +58,25 @@ export function packagePayload(root) {
   return Object.fromEntries(payloadFiles(pkg).map(filename => [filename, textDigest(readFileSync(join(root, filename)))]));
 }
 
+function buildPaths(root, env) {
+  const prefixes = new Map();
+  for (const [directory, to] of [[homedir(), '/builder'], [env.CARGO_HOME || join(homedir(), '.cargo'), '/cargo'],
+    [root, '/narrative-lens'], [env.CARGO_TARGET_DIR || env.CARGO_BUILD_TARGET_DIR || join(root, 'target'), '/build']]) {
+    const from = resolve(root, directory);
+    prefixes.set(from, to);
+    if (existsSync(from)) prefixes.set(realpathSync.native(from), to);
+  }
+  return prefixes;
+}
+
 function buildRelease(root, args) {
   const manifest = createRequire(import.meta.url).resolve('@napi-rs/cli/package.json');
   const cli = resolve(dirname(manifest), readJson(manifest).bin.napi);
   const env = { ...process.env };
   const flags = env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f') ?? (env.RUSTFLAGS || '').split(/\s+/);
-  const prefixes = new Map([[homedir(), '/builder'], [env.CARGO_HOME || join(homedir(), '.cargo'), '/cargo'],
-    [root, '/narrative-lens'], [env.CARGO_TARGET_DIR || join(root, 'target'), '/build']]);
-  for (const [from, to] of [...prefixes].sort((a,b) => a[0].length - b[0].length)) {
-    flags.push('--remap-path-prefix=' + resolve(from) + '=' + to);
+  const prefixes = buildPaths(root, env);
+  for (const [from, to] of [...prefixes].sort((a, b) => a[0].length - b[0].length)) {
+    flags.push('--remap-path-prefix=' + from + '=' + to);
   }
   env.CARGO_ENCODED_RUSTFLAGS = flags.filter(Boolean).join('\x1f');
   const result = spawnSync(process.execPath, [cli, 'build', '--platform', '--no-js', '--release', '--features', 'node-api', ...args],
@@ -99,9 +109,9 @@ export function inspectNative(buffer, target) {
   }
   if (format !== host.format || machine !== host.machine) reject(`${format} machine 0x${machine.toString(16)} does not match ${host.format} 0x${host.machine.toString(16)}`);
   if (!buffer.includes('napi_register_module_v1')) reject('missing N-API module registration');
-  for (const prefix of [homedir(), fileURLToPath(new URL('..', import.meta.url)), process.env.CARGO_TARGET_DIR].filter(Boolean)) {
-    const directory = resolve(prefix);
-    if (['/', String.fromCharCode(92)].some(separator => buffer.includes(Buffer.from(directory + separator)))) {
+  for (const directory of buildPaths(fileURLToPath(new URL('..', import.meta.url)), process.env).keys()) {
+    const variants = [directory + '/', directory + '\\', directory.replaceAll('\\', '/') + '/'];
+    if (variants.some(prefix => buffer.includes(Buffer.from(prefix)))) {
       reject('contains a local build path');
     }
   }

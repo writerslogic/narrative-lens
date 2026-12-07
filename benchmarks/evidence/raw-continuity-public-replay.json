@@ -1,0 +1,797 @@
+{
+  "purpose": "Development reproduction of the supported package and retained session",
+  "model": {
+    "family": "Qwen3.5-4B",
+    "format": "local GGUF",
+    "path": "target/raw-continuity/model/qwen35-4b.gguf",
+    "server": "llama.cpp HTTP at 127.0.0.1:19084",
+    "settings": "reasoning off, temperature 0, seed 20261202"
+  },
+  "fullRaw": {
+    "source": "target/raw-continuity/public-replay-local-v6.jsonl",
+    "sha256": "72e53a939cb3d8f2a69193010e4961960946c3e03684abf54b1fd7340168f7e9",
+    "exactReports": 5,
+    "modelCalls": 9,
+    "costs": {
+      "graphMs": {
+        "n": 5,
+        "p50": 0.138778,
+        "p95": 0.217285
+      },
+      "sourceMs": {
+        "n": 5,
+        "p50": 0.15256699999999998,
+        "p95": 0.37432600000000005
+      },
+      "modelMs": {
+        "n": 5,
+        "p50": 81895.118362,
+        "p95": 90789.151506
+      },
+      "projectionMs": {
+        "n": 5,
+        "p50": 1.5750340000231517,
+        "p95": 5.1099149999790825
+      },
+      "solverMs": {
+        "n": 5,
+        "p50": 0.006692,
+        "p95": 0.18262
+      },
+      "retainedStepMs": {
+        "n": 5,
+        "p50": 2.4966079999576323,
+        "p95": 4.834497999996529
+      },
+      "retainedBytes": {
+        "n": 5,
+        "p50": 1915,
+        "p95": 10754
+      }
+    },
+    "edits": [
+      {
+        "label": "chronological movement",
+        "expected": 0,
+        "found": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 3,
+        "submitMs": 0
+      },
+      {
+        "label": "create the simultaneous placement",
+        "expected": 1,
+        "found": 1,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 3,
+        "submitMs": 0.3524299999990035
+      },
+      {
+        "label": "change the second assertion to testimony",
+        "expected": 0,
+        "found": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 3,
+        "submitMs": 0.2753730000113137
+      },
+      {
+        "label": "relocate the disagreement",
+        "expected": 1,
+        "found": 1,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.20026999997207895
+      },
+      {
+        "label": "restore ordinary travel after the relocate",
+        "expected": 0,
+        "found": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.24119299999438226
+      }
+    ]
+  },
+  "reviewedReplay": {
+    "source": "target/raw-continuity/public-replay-reviewed-cached.jsonl",
+    "sha256": "bd8f674ea319bd60d8b30164d93bbd1150e16aefc33860b66d18d0a2ef27c285",
+    "exactReports": 5,
+    "modelCalls": 0,
+    "costs": {
+      "graphMs": {
+        "n": 5,
+        "p50": 0.168217,
+        "p95": 0.25195
+      },
+      "sourceMs": {
+        "n": 5,
+        "p50": 0.18256899999999998,
+        "p95": 0.404417
+      },
+      "modelMs": {
+        "n": 5,
+        "p50": 0.2313829999999939,
+        "p95": 0.4757449999999892
+      },
+      "projectionMs": {
+        "n": 5,
+        "p50": 1.6855680000000035,
+        "p95": 6.786031000000008
+      },
+      "solverMs": {
+        "n": 5,
+        "p50": 0.010152999999999999,
+        "p95": 0.10349900000000001
+      },
+      "retainedStepMs": {
+        "n": 5,
+        "p50": 1.0142540000000082,
+        "p95": 2.0119339999999966
+      },
+      "retainedBytes": {
+        "n": 5,
+        "p50": 1907,
+        "p95": 10616
+      }
+    },
+    "edits": [
+      {
+        "label": "chronological movement",
+        "expected": 0,
+        "found": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0
+      },
+      {
+        "label": "create the simultaneous placement",
+        "expected": 1,
+        "found": 1,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.3262769999999904
+      },
+      {
+        "label": "change the second assertion to testimony",
+        "expected": 0,
+        "found": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.21323999999999899
+      },
+      {
+        "label": "relocate the disagreement",
+        "expected": 1,
+        "found": 1,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.186909
+      },
+      {
+        "label": "restore ordinary travel after the relocate",
+        "expected": 0,
+        "found": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.23634800000000666
+      }
+    ]
+  },
+  "trace": {
+    "passages": [
+      {
+        "sceneId": "office",
+        "lane": null,
+        "chronology": null,
+        "span": [
+          0,
+          21
+        ],
+        "text": "The noon bell chimed."
+      },
+      {
+        "sceneId": "office",
+        "lane": null,
+        "chronology": null,
+        "span": [
+          22,
+          101
+        ],
+        "text": "At noon on Tuesday, Mara sat inside the shuttered ticket office at the station."
+      },
+      {
+        "sceneId": "office",
+        "lane": null,
+        "chronology": null,
+        "span": [
+          102,
+          143
+        ],
+        "text": "She was reading an invoice by the window."
+      },
+      {
+        "sceneId": "watch",
+        "lane": null,
+        "chronology": null,
+        "span": [
+          145,
+          244
+        ],
+        "text": "At that same moment on Tuesday, Mara stood in the tower of a lighthouse two miles from the station."
+      },
+      {
+        "sceneId": "watch",
+        "lane": null,
+        "chronology": null,
+        "span": [
+          245,
+          283
+        ],
+        "text": "She watched the fishing boats come in."
+      }
+    ],
+    "observations": [
+      {
+        "kind": "mention",
+        "span": [
+          42,
+          46
+        ],
+        "quote": "Mara",
+        "actor": "mara",
+        "predicate": null,
+        "argument": null
+      },
+      {
+        "kind": "mention",
+        "span": [
+          177,
+          181
+        ],
+        "quote": "Mara",
+        "actor": "mara",
+        "predicate": null,
+        "argument": null
+      }
+    ],
+    "pairs": [
+      {
+        "a": 2,
+        "b": 4,
+        "domain": "presence",
+        "interpretations": [
+          {
+            "a": {
+              "source": {
+                "passage": 2,
+                "quote": "At noon on Tuesday, Mara sat inside the shuttered ticket office at the station.",
+                "sceneId": "office",
+                "span": [
+                  22,
+                  101
+                ]
+              },
+              "subject": {
+                "passage": 2,
+                "quote": "Mara",
+                "span": [
+                  42,
+                  46
+                ],
+                "sceneId": "office"
+              },
+              "assignment": {
+                "passage": 2,
+                "quote": "inside the shuttered ticket office at the station",
+                "span": [
+                  51,
+                  100
+                ],
+                "sceneId": "office"
+              },
+              "role": "presence",
+              "authority": "narration",
+              "speaker": null,
+              "actor": "mara",
+              "value": "shuttered ticket office at the station",
+              "entities": [
+                "mara"
+              ],
+              "span": [
+                22,
+                101
+              ],
+              "effect": "holds",
+              "stateCue": {
+                "passage": 2,
+                "quote": "At noon on Tuesday, Mara sat inside the shuttered ticket office at the station.",
+                "sceneId": "office",
+                "span": [
+                  22,
+                  101
+                ]
+              }
+            },
+            "b": {
+              "source": {
+                "passage": 4,
+                "quote": "At that same moment on Tuesday, Mara stood in the tower of a lighthouse two miles from the station.",
+                "sceneId": "watch",
+                "span": [
+                  145,
+                  244
+                ]
+              },
+              "subject": {
+                "passage": 4,
+                "quote": "Mara",
+                "span": [
+                  177,
+                  181
+                ],
+                "sceneId": "watch"
+              },
+              "assignment": {
+                "passage": 4,
+                "quote": "in the tower of a lighthouse two miles from the station",
+                "span": [
+                  188,
+                  243
+                ],
+                "sceneId": "watch"
+              },
+              "role": "presence",
+              "authority": "narration",
+              "speaker": null,
+              "actor": "mara",
+              "value": "tower of a lighthouse two miles from the station",
+              "entities": [
+                "mara"
+              ],
+              "span": [
+                145,
+                244
+              ],
+              "effect": "holds",
+              "stateCue": {
+                "passage": 4,
+                "quote": "At that same moment on Tuesday, Mara stood in the tower of a lighthouse two miles from the station.",
+                "sceneId": "watch",
+                "span": [
+                  145,
+                  244
+                ]
+              }
+            },
+            "raw": {
+              "pair": 1,
+              "a": {
+                "source": "Source A (2)",
+                "subject": "Mara",
+                "assignment": "inside the shuttered ticket office at the station",
+                "role": "presence",
+                "phase": "transition_origin",
+                "value": "absent",
+                "authority": "narration"
+              },
+              "b": {
+                "source": "Source B (4)",
+                "subject": "Mara",
+                "assignment": "in the tower of a lighthouse two miles from the station",
+                "role": "presence",
+                "phase": "transition_destination",
+                "value": "present",
+                "authority": "narration"
+              }
+            }
+          }
+        ],
+        "links": [
+          {
+            "pair": 1,
+            "identity": "same",
+            "identityCue": {
+              "passage": 2,
+              "quote": "Mara sat inside the shuttered ticket office at the station."
+            },
+            "alignment": "exclusive",
+            "alignmentCue": {
+              "passage": 4,
+              "quote": "Mara stood in the tower of a lighthouse two miles from the station."
+            },
+            "authorityA": "narration",
+            "authorityB": "narration",
+            "meaningA": "supported",
+            "meaningB": "supported",
+            "timing": "same_instant",
+            "clock": "simultaneity",
+            "clockCue": {
+              "passage": 2,
+              "quote": "At noon on Tuesday"
+            },
+            "interference": "none",
+            "interferenceCue": {
+              "passage": 0,
+              "quote": ""
+            }
+          }
+        ],
+        "assumptions": {
+          "pair": 1,
+          "identity": "same",
+          "identityCue": {
+            "passage": 2,
+            "quote": "Mara sat inside the shuttered ticket office at the station.",
+            "span": [
+              42,
+              101
+            ],
+            "sceneId": "office"
+          },
+          "alignment": "exclusive",
+          "alignmentCue": {
+            "passage": 4,
+            "quote": "two miles from the station",
+            "span": [
+              217,
+              243
+            ],
+            "sceneId": "watch"
+          },
+          "authorityA": "narration",
+          "authorityB": "narration",
+          "meaningA": "supported",
+          "meaningB": "supported",
+          "timing": "same_instant",
+          "clock": "simultaneity",
+          "clockCue": {
+            "passage": 4,
+            "quote": "At that same moment on Tuesday",
+            "span": [
+              145,
+              175
+            ],
+            "sceneId": "watch"
+          },
+          "interference": "none",
+          "interferenceCue": null
+        },
+        "admitted": {
+          "statements": [
+            "semantic/2/4/a",
+            "semantic/2/4/b"
+          ],
+          "relations": [
+            "semantic/2/4/a/during",
+            "semantic/2/4/a/exclusive"
+          ]
+        },
+        "outcome": "admitted"
+      }
+    ],
+    "filters": {},
+    "models": [
+      {
+        "stage": "propose",
+        "ms": 0.07012900000000855,
+        "invalid": false
+      },
+      {
+        "stage": "observe",
+        "ms": 0.06914999999999338,
+        "invalid": false
+      },
+      {
+        "stage": "link",
+        "ms": 0.0908059999999864,
+        "invalid": false
+      }
+    ],
+    "omittedScenes": 0,
+    "omittedHints": 0,
+    "graphRuns": 2,
+    "graphMs": 0.168217,
+    "sourceMs": 0.18256899999999998,
+    "projectionMs": 3.1864900000000063,
+    "modelMs": 0.23008499999998833,
+    "admitted": {
+      "statements": [
+        {
+          "id": "semantic/2/4/a",
+          "span": [
+            22,
+            101
+          ],
+          "trigger": [
+            22,
+            101
+          ],
+          "semantics": {
+            "scope": {
+              "kind": "narrated",
+              "viewpoint": null
+            }
+          },
+          "fact": {
+            "role": "presence",
+            "actor": "mara",
+            "thread": "mara at shuttered ticket office at the station",
+            "value": true,
+            "counterpart": "shuttered ticket office at the station"
+          },
+          "premises": []
+        },
+        {
+          "id": "semantic/2/4/b",
+          "span": [
+            145,
+            244
+          ],
+          "trigger": [
+            145,
+            244
+          ],
+          "semantics": {
+            "scope": {
+              "kind": "narrated",
+              "viewpoint": null
+            }
+          },
+          "fact": {
+            "role": "presence",
+            "actor": "mara",
+            "thread": "mara at tower of a lighthouse two miles from the station",
+            "value": true,
+            "counterpart": "tower of a lighthouse two miles from the station"
+          },
+          "premises": []
+        }
+      ],
+      "relations": [
+        {
+          "id": "semantic/2/4/a/during",
+          "kind": "during",
+          "from": "semantic/2/4/a",
+          "to": "semantic/2/4/b",
+          "cue": [
+            145,
+            175
+          ]
+        },
+        {
+          "id": "semantic/2/4/a/exclusive",
+          "kind": "exclusive",
+          "from": "semantic/2/4/a",
+          "to": "semantic/2/4/b",
+          "cue": [
+            217,
+            243
+          ]
+        }
+      ]
+    },
+    "outcome": "finding_emitted",
+    "inferences": [
+      {
+        "kind": "history_conflict",
+        "anchor": 1,
+        "premise": null,
+        "status": "contradicted",
+        "support": [],
+        "conflict": [
+          0
+        ],
+        "explanation": "The passage asserts that “mara at tower of a lighthouse two miles from the station” holds. The cited state makes the opposite commitment at the same story time in every recorded reading. The cited assignments are mutually exclusive for the same referent.",
+        "connective": null,
+        "counterproofs": [
+          {
+            "observations": [
+              0
+            ],
+            "relations": [
+              0,
+              1
+            ]
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "documentId": "station-chronology",
+        "ruleId": "NL-NARRATIVE-DEPENDENCY",
+        "analyzer": "narrative",
+        "severity": "warning",
+        "message": "The passage asserts that “mara at tower of a lighthouse two miles from the station” holds. The cited state makes the opposite commitment at the same story time in every recorded reading. The cited assignments are mutually exclusive for the same referent.",
+        "suggestion": "Revise the conflicting passage, establish the necessary access or state at this story time, or clarify which reading applies.",
+        "confidence": {
+          "score": 1,
+          "source": "heuristic",
+          "method": "The cited typed evidence violates a declared story constraint.",
+          "calibrationId": null
+        },
+        "scope": {
+          "kind": "passage",
+          "sceneId": "watch"
+        },
+        "evidence": [
+          {
+            "documentId": "station-chronology",
+            "sceneId": "watch",
+            "range": {
+              "byteStart": 0,
+              "byteEnd": 99,
+              "utf16Start": 0,
+              "utf16End": 99
+            },
+            "quote": "At that same moment on Tuesday, Mara stood in the tower of a lighthouse two miles from the station.",
+            "role": "primary",
+            "context": {
+              "before": "",
+              "after": " She watched the fishing boats come in."
+            }
+          },
+          {
+            "documentId": "station-chronology",
+            "sceneId": "office",
+            "range": {
+              "byteStart": 22,
+              "byteEnd": 101,
+              "utf16Start": 22,
+              "utf16End": 101
+            },
+            "quote": "At noon on Tuesday, Mara sat inside the shuttered ticket office at the station.",
+            "role": "conflict",
+            "context": {
+              "before": " ",
+              "after": " She was reading an invoice by the window."
+            }
+          },
+          {
+            "documentId": "station-chronology",
+            "sceneId": "watch",
+            "range": {
+              "byteStart": 0,
+              "byteEnd": 30,
+              "utf16Start": 0,
+              "utf16End": 30
+            },
+            "quote": "At that same moment on Tuesday",
+            "role": "conflict",
+            "context": {
+              "before": "",
+              "after": ", Mara stood in the tower of a lighthouse two miles from the sta"
+            }
+          },
+          {
+            "documentId": "station-chronology",
+            "sceneId": "watch",
+            "range": {
+              "byteStart": 72,
+              "byteEnd": 98,
+              "utf16Start": 72,
+              "utf16End": 98
+            },
+            "quote": "two miles from the station",
+            "role": "conflict",
+            "context": {
+              "before": "same moment on Tuesday, Mara stood in the tower of a lighthouse ",
+              "after": "."
+            }
+          }
+        ],
+        "fingerprint": "nl-v2-9b3aa99288bff79e-0"
+      }
+    ],
+    "solverMs": 0.10349900000000001,
+    "retainedStepMs": 1.2170300000000083,
+    "retainedBytes": 10564,
+    "timings": "Reviewed path with reused model outputs; source and solver measured independently"
+  },
+  "limits": "One authored scenario. The reviewed replay preserves observed model responses and incurs no live model computation.",
+  "priorNaturalRegression": "target/raw-continuity/projection-regression-reviewed.json",
+  "reviewedLive": {
+    "source": "target/raw-continuity/public-reviewed-replay-gpu.jsonl",
+    "sha256": "b64d5b9ec8ceee5a722987c29abdc656632909d0e6db499dbe94706ccbd71548",
+    "nativeSha256": "d5ca6097b331187da2e92db42010d253858d4fde9d4706d068563c40614882fc",
+    "runtime": "llama.cpp b12909 Windows Vulkan through WSL loopback bridge",
+    "model": "Qwen3.5-4B GGUF, same weights as the CPU replay",
+    "projection": "Reviewed guards and separate continuity evidence slot, preceding deterministic rejection before the link request",
+    "modelCalls": 9,
+    "allExact": true,
+    "costs": {
+      "graphMs": {
+        "n": 5,
+        "p50": 0.133729,
+        "p95": 0.137244
+      },
+      "sourceMs": {
+        "n": 5,
+        "p50": 0.148991,
+        "p95": 0.24688200000000002
+      },
+      "modelMs": {
+        "n": 5,
+        "p50": 40961.034855,
+        "p95": 72704.26863800001
+      },
+      "projectionMs": {
+        "n": 5,
+        "p50": 1.5934769999876153,
+        "p95": 6.7822829999931855
+      },
+      "solverMs": {
+        "n": 5,
+        "p50": 0.010561,
+        "p95": 1.251289
+      },
+      "retainedStepMs": {
+        "n": 5,
+        "p50": 0.9247139999934006,
+        "p95": 3.0416450000047917
+      },
+      "retainedBytes": {
+        "n": 5,
+        "p50": 1907,
+        "p95": 10326
+      }
+    },
+    "edits": [
+      {
+        "label": "chronological movement",
+        "found": 0,
+        "expected": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 3,
+        "submitMs": 0
+      },
+      {
+        "label": "create the simultaneous placement",
+        "found": 1,
+        "expected": 1,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 3,
+        "submitMs": 0.8707099999955972
+      },
+      {
+        "label": "change the second assertion to testimony",
+        "found": 0,
+        "expected": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 3,
+        "submitMs": 0.7030859999940731
+      },
+      {
+        "label": "relocate the disagreement",
+        "found": 1,
+        "expected": 1,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.13601899999775924
+      },
+      {
+        "label": "restore ordinary travel after the relocate",
+        "found": 0,
+        "expected": 0,
+        "exact": true,
+        "grounded": true,
+        "newCalls": 0,
+        "submitMs": 0.20903600001474842
+      }
+    ]
+  }
+}

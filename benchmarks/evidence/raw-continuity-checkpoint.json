@@ -1,0 +1,1295 @@
+{
+  "label": "Development only, inspected FlawedFictions short",
+  "model": {
+    "name": "Qwen/Qwen3.8-Flash-Next",
+    "service": "anonymous AI Horde",
+    "temperature": 0,
+    "seed": 20261202,
+    "tokenLimit": 1280,
+    "reasoning_effort": "medium"
+  },
+  "source": {
+    "path": "target/scoped-reasoning/data/flawed-fictions.json",
+    "sha256": "ee02bfe597c0c81405f75759c1d0f440bdf023b979b2d3dfb7bc88bb3bde6ee6"
+  },
+  "promptsAndProjection": {
+    "path": "benchmarks/raw-continuity/learned.mjs",
+    "sha256": "8833c718a9c2993f9daf637cd7d106297e25f0f51e105749b3ec15ee53c47dba"
+  },
+  "witnessLocations": [
+    {
+      "path": "benchmarks/raw-continuity/development-witnesses.json",
+      "sha256": "36ccd9f103694e87cb65179624ee3fb9ab135340b1acfc9b6e84814cdb042936"
+    },
+    {
+      "path": "benchmarks/raw-continuity/development-witnesses-extra.json",
+      "sha256": "6b9aab31299f15c7bd5216a69d4dd424e324051fcbf67cab96cad907ef3c7fa2"
+    }
+  ],
+  "typedSubstitution": {
+    "path": "benchmarks/raw-continuity/checked-observations.json",
+    "sha256": "dc6f3a499914777e27bc55455040aa3b7039218ba3194cda0fc21dfeca978672"
+  },
+  "checkpoints": [
+    {
+      "path": "target/raw-continuity/dev-direct-horde.jsonl",
+      "sha256": "8e21841b404f7c3d88e2593c7b87aa9bd4adf4b4ff737dd0dc5664a44df8377e"
+    },
+    {
+      "path": "target/raw-continuity/dev-direct-extra-horde.jsonl",
+      "sha256": "375cae3102644743a51a0dd898ea25038c926d21814983328cdefd93058e8dcf"
+    },
+    {
+      "path": "target/raw-continuity/development-witness-horde.jsonl",
+      "sha256": "d64618eb81df555716e83100f83e5004854df3dba17c5e1e3c91bc17fefcd173"
+    },
+    {
+      "path": "target/raw-continuity/development-witness-extra-horde.jsonl",
+      "sha256": "8861ab4c8a20e31108d3c31e60cd178f53a9d8a386883d7688857a56e3f42532"
+    }
+  ],
+  "trace": {
+    "path": "target/raw-continuity/checkpoint-trace.jsonl",
+    "sha256": "a8d5374e3f218bcac5e78371950d4f0709c193ebce281d3cf100d697f1ac6a91"
+  },
+  "scorer": {
+    "path": "benchmarks/raw-continuity/checkpoint-trace.mjs",
+    "sha256": "1473a37758aa718f76d9d3288c781c8ca8437082031ba2b100ebdc0943f44ba4"
+  },
+  "observations": 579,
+  "cases": 13,
+  "locationProbes": {
+    "count": 6,
+    "exactWitnessPairsProposed": 3,
+    "nearbyReferencesProposed": 1,
+    "sourcePairMismatch": 2,
+    "independentlyCheckedDerived": 1,
+    "note": "Probe uptake is a diagnosis. Published positives, conditional readings, and ambiguity controls are retained separately."
+  },
+  "stages": {
+    "predicted": {
+      "findings": 0,
+      "withPairs": 12,
+      "modelTimingSupported": 0,
+      "unresolved": 0
+    },
+    "witness": {
+      "findings": 0,
+      "withPairs": 12,
+      "modelTimingSupported": 0,
+      "unresolved": 0
+    },
+    "typed": {
+      "findings": 1,
+      "withPairs": null,
+      "modelTimingSupported": null,
+      "unresolved": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "flawed_fictions_0",
+      "graphObservations": 47,
+      "independentWitnessReview": "Clean development control. No required state pair.",
+      "result": {
+        "predicted": {
+          "outcome": "no_eligible_pairs",
+          "pairs": [],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "no_eligible_pairs",
+          "pairs": [],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_1",
+      "graphObservations": 40,
+      "independentWitnessReview": "Current custody and date of a photograph describe different states.",
+      "result": {
+        "predicted": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 42,
+              "b": 43,
+              "readings": [
+                {
+                  "claim": 42,
+                  "clock": 43,
+                  "timing": "ambiguous",
+                  "subject": "photograph of Barting",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The photograph is in the narrator's pocket.",
+                  "assignment": "in the narrator's pocket",
+                  "claimScope": "actual",
+                  "opposition": 43,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "none",
+                  "priorReading": "affirms",
+                  "otherCondition": "The photograph was taken a week before his death and was without a mustache.",
+                  "priorAssignment": "taken a week before his death",
+                  "mutuallyExclusive": false
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 42,
+              "b": 43,
+              "readings": [
+                {
+                  "claim": 42,
+                  "clock": 43,
+                  "timing": "ambiguous",
+                  "subject": "photograph of Barting",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The photograph is in the narrator's pocket at the time of the conversation with Conway (implied ",
+                  "assignment": "in pocket",
+                  "claimScope": "actual",
+                  "opposition": 43,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "photograph of Barting",
+                  "priorReading": "affirms",
+                  "otherCondition": "The photograph was taken a week before his death and was without a mustache.",
+                  "priorAssignment": "taken a week before death",
+                  "mutuallyExclusive": false
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_42",
+      "graphObservations": 27,
+      "independentWitnessReview": "An order to bar the openings does not establish that it happened.",
+      "result": {
+        "predicted": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 4,
+              "b": 12,
+              "readings": [
+                {
+                  "claim": 4,
+                  "clock": 12,
+                  "timing": "ambiguous",
+                  "subject": "the general's house",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "guarded by six soldiers",
+                  "assignment": "guarded by six soldiers",
+                  "claimScope": "actual",
+                  "opposition": 12,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the general's house",
+                  "priorReading": "denies",
+                  "otherCondition": "unsecured doors",
+                  "priorAssignment": "unsecured doors",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            },
+            {
+              "a": 8,
+              "b": 12,
+              "readings": [
+                {
+                  "claim": 8,
+                  "clock": 12,
+                  "timing": "ambiguous",
+                  "subject": "the soldiers on guard",
+                  "category": "possession",
+                  "identity": "same",
+                  "condition": "bound hand and foot",
+                  "assignment": "bound hand and foot",
+                  "claimScope": "actual",
+                  "opposition": 12,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the Indian band",
+                  "priorReading": "denies",
+                  "otherCondition": "flooded into the house",
+                  "priorAssignment": "flooded into the house",
+                  "mutuallyExclusive": false
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 2
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 6,
+              "b": 12,
+              "readings": [
+                {
+                  "claim": 12,
+                  "clock": 6,
+                  "timing": "ambiguous",
+                  "subject": "doors",
+                  "category": "possession",
+                  "identity": "same",
+                  "condition": "doors are barred/secured",
+                  "assignment": "doors are unsecured/pushed open",
+                  "claimScope": "actual",
+                  "opposition": 6,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "denies",
+                  "otherSubject": "no",
+                  "priorReading": "denies",
+                  "otherCondition": "doors are barred/secured",
+                  "priorAssignment": "doors are barred/secured",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_83",
+      "graphObservations": 41,
+      "independentWitnessReview": "Employer and ultimate payer are independent roles. Narration describes travel.",
+      "result": {
+        "predicted": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 1,
+              "b": 34,
+              "readings": [
+                {
+                  "claim": 1,
+                  "clock": 34,
+                  "timing": "ambiguous",
+                  "subject": "the tailor's employer",
+                  "category": "knowledge",
+                  "identity": "different",
+                  "condition": "The tailor was employed by Macdonald at Saddell castle.",
+                  "assignment": "Macdonald",
+                  "claimScope": "actual",
+                  "opposition": 34,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the tailor's employer",
+                  "priorReading": "affirms",
+                  "otherCondition": "O'Donnell paid the tailor for the trews.",
+                  "priorAssignment": "O'Donnell",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "different_proposition": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "different_proposition": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 1,
+              "b": 34,
+              "readings": [
+                {
+                  "claim": 34,
+                  "clock": 1,
+                  "timing": "ambiguous",
+                  "subject": "the tailor's employer",
+                  "category": "knowledge",
+                  "identity": "different",
+                  "condition": "The tailor was employed by Macdonald (Line 1).",
+                  "assignment": "O'Donnell paid the tailor (Line 34).",
+                  "claimScope": "actual",
+                  "opposition": 1,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "requires",
+                  "otherSubject": "Macdonald",
+                  "priorReading": "denies",
+                  "otherCondition": "Macdonald employed the tailor (Line 1).",
+                  "priorAssignment": "Macdonald",
+                  "mutuallyExclusive": false
+                }
+              ],
+              "rejected": [
+                {
+                  "different_proposition": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "different_proposition": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_192",
+      "graphObservations": 41,
+      "independentWitnessReview": "Failure to get a weapon from the jailer is distinct from the absence of an already carried weapon.",
+      "result": {
+        "predicted": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 3,
+              "b": 11,
+              "readings": [
+                {
+                  "claim": 3,
+                  "clock": 11,
+                  "timing": "ambiguous",
+                  "subject": "Brower's weapon",
+                  "category": "possession",
+                  "identity": "same",
+                  "condition": "Brower has no weapon",
+                  "assignment": "Brower has a pistol at his belt",
+                  "claimScope": "actual",
+                  "opposition": 11,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "denies",
+                  "otherSubject": "Brower's weapon",
+                  "priorReading": "affirms",
+                  "otherCondition": "Brower has a pistol at his belt",
+                  "priorAssignment": "Brower has a pistol at his belt",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 3,
+              "b": 11,
+              "readings": [
+                {
+                  "claim": 11,
+                  "clock": 3,
+                  "timing": "ambiguous",
+                  "subject": "Brower's pistol",
+                  "category": "possession",
+                  "identity": "same",
+                  "condition": "Brower has a pistol at his belt",
+                  "assignment": "Brower has a pistol at his belt",
+                  "claimScope": "actual",
+                  "opposition": 3,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "Brower's weapon",
+                  "priorReading": "denies",
+                  "otherCondition": "Brower got no weapon",
+                  "priorAssignment": "Brower has no weapon",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_196",
+      "graphObservations": 55,
+      "independentWitnessReview": "The ongoing reading covers the descent. The authorial identity of Heaven and the heavens can be ambiguous; the second reading retains that distinction. The original single-reading detected case is retained separately in replay.mjs.",
+      "result": {
+        "predicted": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 1,
+              "b": 4,
+              "readings": [
+                {
+                  "claim": 4,
+                  "clock": 1,
+                  "timing": "ambiguous",
+                  "subject": "Spirit of Creation",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "Spirit of Creation is in the heavens",
+                  "assignment": "in the heavens",
+                  "claimScope": "actual",
+                  "opposition": 1,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "Spirit of Creation",
+                  "priorReading": "affirms",
+                  "otherCondition": "Spirit of Creation came down from Heaven",
+                  "priorAssignment": "came down from Heaven",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 1,
+              "b": 4,
+              "readings": [
+                {
+                  "claim": 4,
+                  "clock": 1,
+                  "timing": "ambiguous",
+                  "subject": "Spirit of Creation",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "Spirit of Creation is in the heavens",
+                  "assignment": "in the heavens",
+                  "claimScope": "actual",
+                  "opposition": 1,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "Spirit of Creation",
+                  "priorReading": "affirms",
+                  "otherCondition": "Spirit of Creation came down from Heaven",
+                  "priorAssignment": "came down from Heaven",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [
+            "unresolved"
+          ],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_244",
+      "graphObservations": 34,
+      "independentWitnessReview": "The three speak at the site of their gathering, decide to depart together, and slide off the table in the first act of the same departure. 'First' and the continuous gathering license the initial state. The text puts the table and the ground on opposite ends of this movement.",
+      "result": {
+        "predicted": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 3,
+              "b": 15,
+              "readings": [
+                {
+                  "claim": 15,
+                  "clock": 3,
+                  "timing": "ambiguous",
+                  "subject": "the bean",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "the bean is on the table",
+                  "assignment": "the bean slid off the table to the ground",
+                  "claimScope": "actual",
+                  "opposition": 3,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the bean",
+                  "priorReading": "affirms",
+                  "otherCondition": "the bean lay on the ground beside a straw",
+                  "priorAssignment": "the bean lay on the ground",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 3,
+              "b": 15,
+              "readings": [
+                {
+                  "claim": 15,
+                  "clock": 3,
+                  "timing": "ambiguous",
+                  "subject": "the three characters (straw, coal, bean)",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The characters are on a table and slide off it to the ground.",
+                  "assignment": "on the table",
+                  "claimScope": "actual",
+                  "opposition": 3,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the three characters (straw, coal, bean)",
+                  "priorReading": "affirms",
+                  "otherCondition": "The bean fell to the ground beside a straw, and the coal leapt down to them.",
+                  "priorAssignment": "on the ground",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [
+            "contradicted"
+          ],
+          "findings": 1
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_249",
+      "graphObservations": 44,
+      "independentWitnessReview": "The first absence of knowledge does not apply throughout later travel. The Sun's account and the icebergs' recollection have separate sources.",
+      "result": {
+        "predicted": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 7,
+              "b": 22,
+              "readings": [
+                {
+                  "claim": 22,
+                  "clock": 7,
+                  "timing": "ambiguous",
+                  "subject": "The Icebergs",
+                  "category": "knowledge",
+                  "identity": "same",
+                  "condition": "The Icebergs have knowledge of past encounters with warmth/South Wind/Sun.",
+                  "assignment": "The Icebergs recall past encounters and feel warmth.",
+                  "claimScope": "actual",
+                  "opposition": 7,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "requires",
+                  "otherSubject": "The Icebergs",
+                  "priorReading": "denies",
+                  "otherCondition": "The Icebergs did not know anything about the warm South Wind or Mr. Sun.",
+                  "priorAssignment": "The Icebergs had never been away from North Pole Land and did not know anything about the warm",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 7,
+              "b": 22,
+              "readings": [
+                {
+                  "claim": 22,
+                  "clock": 7,
+                  "timing": "ambiguous",
+                  "subject": "The Icebergs",
+                  "category": "knowledge",
+                  "identity": "same",
+                  "condition": "The Icebergs have knowledge of past encounters with warmth/Sun.",
+                  "assignment": "The Icebergs recall past encounters and feel warmth.",
+                  "claimScope": "actual",
+                  "opposition": 7,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "requires",
+                  "otherSubject": "The Icebergs",
+                  "priorReading": "denies",
+                  "otherCondition": "The Icebergs had never been away from North Pole Land and did not know anything about the warm [",
+                  "priorAssignment": "The Icebergs had never been away from North Pole Land and did not know anything about the warm [",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_250",
+      "graphObservations": 39,
+      "independentWitnessReview": "A return before the storm and a return following news of the test are asserted. Identifying both as a unique trip remains a separate inference.",
+      "result": {
+        "predicted": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 4,
+              "b": 21,
+              "readings": [
+                {
+                  "claim": 21,
+                  "clock": 4,
+                  "timing": "ambiguous",
+                  "subject": "the prince",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The prince is currently traveling abroad and has not yet returned home.",
+                  "assignment": "The prince hastens his return from his travels.",
+                  "claimScope": "actual",
+                  "opposition": 4,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "denies",
+                  "otherSubject": "the prince",
+                  "priorReading": "denies",
+                  "otherCondition": "The prince had already come home again.",
+                  "priorAssignment": "So at last he had to come home again",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 4,
+              "b": 21,
+              "readings": [
+                {
+                  "claim": 21,
+                  "clock": 4,
+                  "timing": "ambiguous",
+                  "subject": "the prince",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "the prince is currently traveling and has not yet returned home",
+                  "assignment": "the prince hastened his return from his travels",
+                  "claimScope": "actual",
+                  "opposition": 4,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the prince",
+                  "priorReading": "affirms",
+                  "otherCondition": "the prince had to come home again",
+                  "priorAssignment": "the prince is at home",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_272",
+      "graphObservations": 53,
+      "independentWitnessReview": "The text denies knowledge of the past. Stories shared over the years do not make their recipients or precise content certain.",
+      "result": {
+        "predicted": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 4,
+              "b": 10,
+              "readings": [
+                {
+                  "claim": 10,
+                  "clock": 4,
+                  "timing": "ambiguous",
+                  "subject": "Eckert's personal stories",
+                  "category": "knowledge",
+                  "identity": "same",
+                  "condition": "The community possessed personal stories shared by Eckert over the years.",
+                  "assignment": "Everyone from old friends to casual acquaintances chimed in with theories colored by personal.",
+                  "claimScope": "actual",
+                  "opposition": 4,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "Eckert's past/affairs",
+                  "priorReading": "denies",
+                  "otherCondition": "Nobody knew anything of his past or affairs because he never spoke of them.",
+                  "priorAssignment": "nobody thereabout knew anything of his past",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 4,
+              "b": 10,
+              "readings": [
+                {
+                  "claim": 10,
+                  "clock": 4,
+                  "timing": "ambiguous",
+                  "subject": "Eckert's personal stories",
+                  "category": "knowledge",
+                  "identity": "same",
+                  "condition": "The community knew personal stories about Eckert.",
+                  "assignment": "Everyone chimed in with theories colored by personal stories Eckert had shared.",
+                  "claimScope": "actual",
+                  "opposition": 4,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "requires",
+                  "otherSubject": "Eckert's past/affairs",
+                  "priorReading": "denies",
+                  "otherCondition": "Nobody knew anything of his past or affairs because he never spoke of them.",
+                  "priorAssignment": "Nobody thereabout knew anything of his past, nor of his relatives if he had any.",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_279",
+      "graphObservations": 62,
+      "independentWitnessReview": "Both placements concern the same wrapped sum. The uninterrupted visit starts after the placement. It does not explicitly cover the entire interval since the placement.",
+      "result": {
+        "predicted": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 7,
+              "b": 27,
+              "readings": [
+                {
+                  "claim": 7,
+                  "clock": 27,
+                  "timing": "ambiguous",
+                  "subject": "the ten pounds",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The ten pounds are located in the parlour chimney.",
+                  "assignment": "parlour chimney",
+                  "claimScope": "actual",
+                  "opposition": 27,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the ten pounds",
+                  "priorReading": "affirms",
+                  "otherCondition": "The ten pounds are located in an iron box under the bedroom floorboards.",
+                  "priorAssignment": "bedroom floorboards",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "interpretation_failed",
+          "pairs": [
+            {
+              "a": 7,
+              "b": 28,
+              "readings": [
+                {
+                  "claim": 28,
+                  "clock": 7,
+                  "timing": "ambiguous",
+                  "subject": "the rag containing the ten pounds",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The rag is retrieved from the bedroom floorboards.",
+                  "assignment": "The rag is in the bedroom, under the floorboards.",
+                  "claimScope": "actual",
+                  "opposition": 7,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "requires",
+                  "otherSubject": "the rag containing the ten pounds",
+                  "priorReading": "denies",
+                  "otherCondition": "The rag is placed up the parlour chimney.",
+                  "priorAssignment": "The rag is in the parlour chimney.",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_322",
+      "graphObservations": 35,
+      "independentWitnessReview": "Only dreaming involves the earlier plucking. The plant is still rooted when it wakes at the songster's grave. The prior Smyrna witness is quoted first-person storytelling, with identity supplied by the flower on the same hedge. Its authority needs a decision before the England assertion can be compared.",
+      "result": {
+        "predicted": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 12,
+              "b": 17,
+              "readings": [
+                {
+                  "claim": 17,
+                  "clock": 17,
+                  "timing": "ambiguous",
+                  "subject": "the rose",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The rose is physically present in temperate England.",
+                  "assignment": "temperate England",
+                  "claimScope": "actual",
+                  "opposition": 12,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "requires",
+                  "otherSubject": "the rose",
+                  "priorReading": "denies",
+                  "otherCondition": "The rose is carried away into a distant part of the world, his fatherland.",
+                  "priorAssignment": "distant part of the world, his fatherland",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 8,
+              "b": 17,
+              "readings": [],
+              "rejected": []
+            },
+            {
+              "a": 3,
+              "b": 17,
+              "readings": [
+                {
+                  "claim": 17,
+                  "clock": 17,
+                  "timing": "ambiguous",
+                  "subject": "the rose",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The rose is physically located in temperate England.",
+                  "assignment": "temperate England",
+                  "claimScope": "actual",
+                  "opposition": 3,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "requires",
+                  "otherSubject": "the rose",
+                  "priorReading": "denies",
+                  "otherCondition": "The rose is located near Smyrna (in the East/Turkey).",
+                  "priorAssignment": "near Smyrna",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [],
+          "findings": 0
+        }
+      }
+    },
+    {
+      "id": "flawed_fictions_342",
+      "graphObservations": 61,
+      "independentWitnessReview": "The narrator's frame keeps the tree near the field through the storm. Distance to the events can use another scale or reference point, so physical exclusion is unresolved.",
+      "result": {
+        "predicted": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 10,
+              "b": 44,
+              "readings": [
+                {
+                  "claim": 44,
+                  "clock": 10,
+                  "timing": "ambiguous",
+                  "subject": "the old willow",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "the willow stood afar and could only witness the events from a distance",
+                  "assignment": "afar",
+                  "claimScope": "actual",
+                  "opposition": 10,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the old willow",
+                  "priorReading": "affirms",
+                  "otherCondition": "lying just in front of the old willow",
+                  "priorAssignment": "just in front of the old willow",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {},
+          "inferred": [],
+          "findings": 0
+        },
+        "witness": {
+          "outcome": "unsupported_assumptions",
+          "pairs": [
+            {
+              "a": 4,
+              "b": 44,
+              "readings": [
+                {
+                  "claim": 44,
+                  "clock": 4,
+                  "timing": "ambiguous",
+                  "subject": "the willow",
+                  "category": "knowledge",
+                  "identity": "same",
+                  "condition": "The willow witnessed the events from a distance (implying it was not close enough to see details",
+                  "assignment": "stood afar and could only witness the events from a distance",
+                  "claimScope": "actual",
+                  "opposition": 4,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the willow",
+                  "priorReading": "affirms",
+                  "otherCondition": "stood close to the field of buckwheat",
+                  "priorAssignment": "stood--and still stands for that matter--close to the field of buckwheat",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {
+                  "unsupported_state_projection": 1
+                }
+              ]
+            },
+            {
+              "a": 10,
+              "b": 27,
+              "readings": [
+                {
+                  "claim": 27,
+                  "clock": 10,
+                  "timing": "ambiguous",
+                  "subject": "the wind",
+                  "category": "location",
+                  "identity": "same",
+                  "condition": "The wind carries the willow's words from afar (implying the willow is distant from the buckwheat",
+                  "assignment": "carrying the words of the old willow from afar",
+                  "claimScope": "actual",
+                  "opposition": 10,
+                  "priorScope": "actual",
+                  "alternative": "none",
+                  "claimReading": "affirms",
+                  "otherSubject": "the field of buckwheat",
+                  "priorReading": "affirms",
+                  "otherCondition": "lying just in front of the old willow",
+                  "priorAssignment": "lying just in front of the old willow",
+                  "mutuallyExclusive": true
+                }
+              ],
+              "rejected": [
+                {}
+              ]
+            }
+          ],
+          "removedBy": {
+            "unsupported_state_projection": 1
+          },
+          "inferred": [],
+          "findings": 0
+        },
+        "typed": {
+          "outcome": null,
+          "pairs": null,
+          "removedBy": null,
+          "inferred": [
+            "unresolved"
+          ],
+          "findings": 0
+        }
+      }
+    }
+  ]
+}

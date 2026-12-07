@@ -741,6 +741,488 @@
     "title": "Manuscript",
     "type": "object"
   },
+  "NarrativeDocumentEvidence": {
+    "$defs": {
+      "AssertionScope": {
+        "description": "Assertion authority and attribution, independent of the proposition's participants.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "author_confirmed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "narrated",
+                "type": "string"
+              },
+              "viewpoint": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "testimony",
+                "type": "string"
+              },
+              "listener": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "speaker": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "holder": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "believed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "holder"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "holder": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "known",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "holder"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "embedded",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "DependencyKind": {
+        "enum": [
+          "explicit_cause",
+          "prerequisite",
+          "enables",
+          "motivation",
+          "interpretation"
+        ],
+        "type": "string"
+      },
+      "NarrativeEvidenceSource": {
+        "additionalProperties": false,
+        "description": "Identifies an extraction and maps its document text to manuscript scenes.",
+        "properties": {
+          "extractionId": {
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/$defs/NarrativeSourceScene"
+            },
+            "type": "array"
+          },
+          "sha256": {
+            "description": "Lowercase SHA-256 of the scene texts joined with two LF bytes.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "extractionId",
+          "sha256",
+          "scenes"
+        ],
+        "type": "object"
+      },
+      "NarrativeFact": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counterpart": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/$defs/NarrativeRole"
+          },
+          "thread": {
+            "type": "string"
+          },
+          "value": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "thread"
+        ],
+        "type": "object"
+      },
+      "NarrativePremise": {
+        "additionalProperties": false,
+        "properties": {
+          "fact": {
+            "$ref": "#/$defs/NarrativeFact"
+          },
+          "relation": {
+            "$ref": "#/$defs/DependencyKind"
+          }
+        },
+        "required": [
+          "relation",
+          "fact"
+        ],
+        "type": "object"
+      },
+      "NarrativeRelationInput": {
+        "additionalProperties": false,
+        "description": "A typed relation and the source text that licenses it.",
+        "properties": {
+          "cue": {
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/NarrativeRelationKind"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "from",
+          "to",
+          "cue"
+        ],
+        "type": "object"
+      },
+      "NarrativeRelationKind": {
+        "description": "A relation supplied by extraction or annotation, with directed occurrence IDs.",
+        "oneOf": [
+          {
+            "enum": [
+              "before",
+              "overlap",
+              "cause",
+              "prerequisite",
+              "condition",
+              "content",
+              "purpose"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "during",
+            "description": "The state at `from` is stated to hold during the occurrence at `to`.",
+            "type": "string"
+          },
+          {
+            "const": "alternative",
+            "description": "The source span has mutually exclusive readings. Connected choices form one group.",
+            "type": "string"
+          },
+          {
+            "const": "correspondence",
+            "description": "An inferred correspondence between a state and the target's single state requirement.",
+            "type": "string"
+          },
+          {
+            "const": "exclusive",
+            "description": "Two named placements or custodians are mutually exclusive for the same referent.",
+            "type": "string"
+          }
+        ]
+      },
+      "NarrativeRole": {
+        "enum": [
+          "truth",
+          "assertion",
+          "knowledge",
+          "belief",
+          "forget",
+          "intention",
+          "tell",
+          "conceal",
+          "decision",
+          "event",
+          "relationship",
+          "setup",
+          "question",
+          "signal",
+          "trigger",
+          "payoff",
+          "reversal",
+          "misdirection",
+          "abandonment",
+          "theme",
+          "presence",
+          "custody",
+          "access"
+        ],
+        "type": "string"
+      },
+      "NarrativeSourceScene": {
+        "additionalProperties": false,
+        "description": "One scene in the exact text submitted for document extraction.",
+        "properties": {
+          "sceneId": {
+            "type": "string"
+          },
+          "textRevision": {
+            "description": "Required for retained-session submission. Fresh analysis uses the document digest.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sceneId"
+        ],
+        "type": "object"
+      },
+      "NarrativeStatement": {
+        "additionalProperties": false,
+        "description": "A typed proposition anchored in document-relative half-open UTF-8 byte offsets.",
+        "properties": {
+          "fact": {
+            "$ref": "#/$defs/NarrativeFact"
+          },
+          "id": {
+            "type": "string"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StoryInterval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "premises": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/NarrativePremise"
+            },
+            "type": "array"
+          },
+          "semantics": {
+            "$ref": "#/$defs/StatementSemantics"
+          },
+          "span": {
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "trigger": {
+            "default": null,
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "span",
+          "fact",
+          "semantics"
+        ],
+        "type": "object"
+      },
+      "StatementSemantics": {
+        "additionalProperties": false,
+        "description": "Typed assertion scope and optional state explicitly replaced at this passage.",
+        "properties": {
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NarrativeFact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/$defs/AssertionScope"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "type": "object"
+      },
+      "StoryInterval": {
+        "additionalProperties": false,
+        "properties": {
+          "earliest": {
+            "type": "string"
+          },
+          "lane": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "perspective": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validThrough": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "lane",
+          "earliest",
+          "latest"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One coherent extraction over the manuscript. Scene-local Graph inputs use UpstreamScene.",
+    "properties": {
+      "relations": {
+        "items": {
+          "$ref": "#/$defs/NarrativeRelationInput"
+        },
+        "type": "array"
+      },
+      "source": {
+        "$ref": "#/$defs/NarrativeEvidenceSource"
+      },
+      "statements": {
+        "items": {
+          "$ref": "#/$defs/NarrativeStatement"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "source",
+      "statements",
+      "relations"
+    ],
+    "title": "NarrativeDocumentEvidence",
+    "type": "object"
+  },
   "Report": {
     "$defs": {
       "AnalysisLimits": {
@@ -784,6 +1266,128 @@
           }
         },
         "type": "object"
+      },
+      "AssertionScope": {
+        "description": "Assertion authority and attribution, independent of the proposition's participants.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "author_confirmed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "narrated",
+                "type": "string"
+              },
+              "viewpoint": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "testimony",
+                "type": "string"
+              },
+              "listener": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "speaker": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "holder": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "believed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "holder"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "holder": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "known",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "holder"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "possible",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "embedded",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "ChronologyReport": {
         "properties": {
@@ -1216,7 +1820,9 @@
           "information_asymmetry",
           "retrospective",
           "temporal_constraint",
-          "state_change"
+          "state_change",
+          "state_consistency",
+          "history_conflict"
         ],
         "type": "string"
       },
@@ -1363,6 +1969,31 @@
         ],
         "type": "string"
       },
+      "NarrativeEvidenceSource": {
+        "additionalProperties": false,
+        "description": "Identifies an extraction and maps its document text to manuscript scenes.",
+        "properties": {
+          "extractionId": {
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/$defs/NarrativeSourceScene"
+            },
+            "type": "array"
+          },
+          "sha256": {
+            "description": "Lowercase SHA-256 of the scene texts joined with two LF bytes.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "extractionId",
+          "sha256",
+          "scenes"
+        ],
+        "type": "object"
+      },
       "NarrativeFact": {
         "additionalProperties": false,
         "properties": {
@@ -1423,6 +2054,13 @@
             ],
             "default": null
           },
+          "counterproofs": {
+            "description": "Alternative source sets opposing the conclusion.",
+            "items": {
+              "$ref": "#/$defs/NarrativeProof"
+            },
+            "type": "array"
+          },
           "explanation": {
             "type": "string"
           },
@@ -1432,6 +2070,22 @@
           "premise": {
             "format": "uint8",
             "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "proofs": {
+            "description": "Alternative sufficient proofs of the conclusion.",
+            "items": {
+              "$ref": "#/$defs/NarrativeProof"
+            },
+            "type": "array"
+          },
+          "relation": {
+            "description": "Index of the typed relation being evaluated, if any.",
+            "format": "uint32",
             "minimum": 0,
             "type": [
               "integer",
@@ -1500,6 +2154,17 @@
           "readerVisible": {
             "type": "boolean"
           },
+          "semantics": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StatementSemantics"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present for document-scoped statements."
+          },
           "source": {
             "$ref": "#/$defs/Evidence"
           },
@@ -1541,8 +2206,44 @@
         ],
         "type": "object"
       },
+      "NarrativeProof": {
+        "description": "One sufficient source set. Each member is required. Indices address the report's source tables.",
+        "properties": {
+          "observations": {
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "relations": {
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "observations",
+          "relations"
+        ],
+        "type": "object"
+      },
       "NarrativeReading": {
         "properties": {
+          "evidenceSource": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NarrativeEvidenceSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "inferences": {
             "items": {
               "$ref": "#/$defs/NarrativeInference"
@@ -1560,6 +2261,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "omittedRelations": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "progression": {
             "additionalProperties": {
               "items": {
@@ -1570,6 +2276,15 @@
               "type": "array"
             },
             "type": "object"
+          },
+          "reasoningLimited": {
+            "type": "boolean"
+          },
+          "relations": {
+            "items": {
+              "$ref": "#/$defs/NarrativeRelation"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -1579,6 +2294,75 @@
           "omittedObservations"
         ],
         "type": "object"
+      },
+      "NarrativeRelation": {
+        "description": "Mapped relation whose endpoints index the report's observation table.",
+        "properties": {
+          "cue": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "from": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/$defs/NarrativeRelationKind"
+          },
+          "to": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "from",
+          "to",
+          "cue"
+        ],
+        "type": "object"
+      },
+      "NarrativeRelationKind": {
+        "description": "A relation supplied by extraction or annotation, with directed occurrence IDs.",
+        "oneOf": [
+          {
+            "enum": [
+              "before",
+              "overlap",
+              "cause",
+              "prerequisite",
+              "condition",
+              "content",
+              "purpose"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "during",
+            "description": "The state at `from` is stated to hold during the occurrence at `to`.",
+            "type": "string"
+          },
+          {
+            "const": "alternative",
+            "description": "The source span has mutually exclusive readings. Connected choices form one group.",
+            "type": "string"
+          },
+          {
+            "const": "correspondence",
+            "description": "An inferred correspondence between a state and the target's single state requirement.",
+            "type": "string"
+          },
+          {
+            "const": "exclusive",
+            "description": "Two named placements or custodians are mutually exclusive for the same referent.",
+            "type": "string"
+          }
+        ]
       },
       "NarrativeRole": {
         "enum": [
@@ -1601,14 +2385,40 @@
           "reversal",
           "misdirection",
           "abandonment",
-          "theme"
+          "theme",
+          "presence",
+          "custody",
+          "access"
         ],
         "type": "string"
+      },
+      "NarrativeSourceScene": {
+        "additionalProperties": false,
+        "description": "One scene in the exact text submitted for document extraction.",
+        "properties": {
+          "sceneId": {
+            "type": "string"
+          },
+          "textRevision": {
+            "description": "Required for retained-session submission. Fresh analysis uses the document digest.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sceneId"
+        ],
+        "type": "object"
       },
       "ObservationOrigin": {
         "enum": [
           "narrative_graph",
-          "author"
+          "author",
+          "document"
         ],
         "type": "string"
       },
@@ -1800,6 +2610,29 @@
           "error"
         ],
         "type": "string"
+      },
+      "StatementSemantics": {
+        "additionalProperties": false,
+        "description": "Typed assertion scope and optional state explicitly replaced at this passage.",
+        "properties": {
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NarrativeFact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/$defs/AssertionScope"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "type": "object"
       },
       "Status": {
         "enum": [
@@ -2303,6 +3136,12 @@
               "null"
             ]
           },
+          "relation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "via": {
             "description": "Previous observation on the affected explanation path.",
             "type": [
@@ -2340,7 +3179,9 @@
           "information_asymmetry",
           "retrospective",
           "temporal_constraint",
-          "state_change"
+          "state_change",
+          "state_consistency",
+          "history_conflict"
         ],
         "type": "string"
       },

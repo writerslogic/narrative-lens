@@ -18,9 +18,18 @@ function record(metric, predicted, gold) {
 const edge = (a, b) => JSON.stringify([a, b]);
 const rules = ['NL-NARRATIVE-DEPENDENCY'];
 const discourse = score(), chronological = score(), assisted = score(), endToEnd = score();
-const localization = score(), assistedReveals = score(), revisionLoss = score();
+const stateOnly = score(), localization = score(), occurrences = score(), assistedReveals = score(), revisionLoss = score();
 const families = new Set();
-const results = { discourse, chronological, assisted, endToEnd, localization, assistedReveals, revisionLoss };
+const results = { discourse, chronological, endToEnd, stateOnly,
+  annotatedPrerequisiteEdgeAgreement: assisted, annotatedResolutionEdgeAgreement: assistedReveals,
+  crossOntologyTriggerOverlap: localization, occurrenceTriggerOverlap: occurrences, revisionLoss };
+const alignment = { descriptionPassages: 0, labeledEndpoints: 0, alignedEndpoints: 0 };
+const premises = { queries: 0, withOracleWitness: 0, mappedQueries: 0, mappedOracleWitnesses: 0,
+  retrievedQueries: 0, establishedAfterRetrieval: 0, establishedWithoutOracleWitness: 0 };
+const emptyGraph = {
+  analysis: { candidates: [], aggregates: [], conflicts: [] }, characters: [], mentions: [], timeline: [],
+  events: [], knowledge: [], dialogue: { lines: [], unattributed: 0 },
+};
 async function complete(session, revision) {
   for (;;) {
     const delta = await session.step(revision, { maxMillis: 30000, maxWorkUnits: 10000 });
@@ -28,38 +37,41 @@ async function complete(session, revision) {
     if (!delta.workUnits) throw new Error('Analysis did not converge');
   }
 }
-function satisfied(events, removedPost) {
-  const state = new Map(), supported = new Set();
+function replayPrerequisites(events, removedPost) {
+  const state = new Map(), expected = new Map();
   for (const event of [...events].sort((a,b) => a.story_time-b.story_time)) {
     Object.entries(event.pre).forEach(([flag,value], i) => {
-      if (state.get(flag) === value) supported.add('author/'+event.id+'-pre-'+i);
+      const current = state.get(flag);
+      expected.set(`author/${event.id}-pre-${i}`, current && current.value === value ? [...current.witnesses] : []);
     });
-    if (event.id !== removedPost) for (const [flag,value] of Object.entries(event.post)) state.set(flag,value);
+    if (event.id === removedPost) continue;
+    Object.entries(event.post).forEach(([flag,value], i) => {
+      const current = state.get(flag);
+      const witness = `author/${event.id}-post-${i}`;
+      if (current && current.value === value) current.witnesses.push(witness);
+      else state.set(flag, { value, witnesses: [witness] });
+    });
   }
-  return supported;
+  return expected;
 }
 const prefixes = [];
-function ratePrefixes(order, events, scenes, reading) {
-  const byScene = new Map();
-  for (const inference of reading.inferences) {
-    const anchor = reading.observations[inference.anchor];
-    if (!anchor.readerVisible) continue;
-    if (!byScene.has(anchor.source.sceneId)) byScene.set(anchor.source.sceneId, []);
-    byScene.get(anchor.source.sceneId).push([inference, anchor.fact]);
-  }
-  const open = new Set(), inferred = new Set();
+function ratePrefixes(order, events, input, fullReading) {
+  const { scenes } = input;
+  const open = new Set();
+  let prefixCues = 0;
   for (let index = 0; index < scenes.length; index++) {
     const scene = scenes[index], event = events[order[index]-1];
     for (const question of event.raises) open.add(question);
     for (const question of event.resolves) open.delete(question);
-    for (const [row, fact] of byScene.get(scene.id) ?? []) {
-      const key = JSON.stringify([fact.thread, [fact.actor,fact.counterpart].sort()]);
-      if (row.kind === 'curiosity' || row.kind === 'anticipation') inferred.add(key);
-      if (row.kind === 'expectation' && ['established','plausible','abandoned'].includes(row.status)) inferred.delete(key);
-    }
-    prefixes.push({ label:Number(open.size > 0), reasoning:inferred.size,
+    const reading = index + 1 === scenes.length ? fullReading
+      : analyzeManuscript({ ...input, scenes: scenes.slice(0, index + 1) }).narrative;
+    const reasoning = reading.inferences.filter(r => r.kind === 'expectation' &&
+      ['unresolved', 'deliberately_open'].includes(r.status) && reading.observations[r.anchor].readerVisible).length;
+    const lexical = (scene.text.match(/\?|\b(?:why|whether|wonder|wonders|unknown|unanswered)\b/gi) ?? []).length;
+    prefixCues += lexical;
+    prefixes.push({ label:Number(open.size > 0), reasoning,
       position:1 - index / Math.max(1, scenes.length-1),
-      lexical:(scene.text.match(/\?|\b(?:why|whether|wonder|wonders|unknown|unanswered)\b/gi) ?? []).length });
+      absolutePosition:-index, lexical, prefixLexical:prefixCues / (index + 1) });
   }
 }
 function prefixAuc(key) {
@@ -82,19 +94,25 @@ for (const name of readdirSync(nonlinear).filter(n => n.endsWith('.json')).sort(
   if (families.has(work.source_index)) throw new Error('Repeated source work');
   families.add(work.source_index);
   const { story_graph: graph, syuzhet_order: order, events_chronological: prose } = work;
-  const gold = new Set(graph.edges.filter(e => e.type === 'CAUSES').map(e => edge(e.from,e.to)));
+  if (prose.length !== graph.events.length || order.length !== prose.length || new Set(order).size !== order.length ||
+      new Set(graph.events.map(e => e.id)).size !== prose.length ||
+      graph.events.some((e, i) => e.story_time !== i + 1 || typeof prose[i] !== 'string' || !prose[i].trim()) ||
+      order.some(i => !Number.isInteger(i) || i < 1 || i > prose.length)) {
+    throw new Error('Invalid event-description alignment');
+  }
   const scenes = order.map(index => ({ id: graph.events[index-1].id, text: prose[index-1] }));
+  const sceneIds = new Set(scenes.map(s => s.id));
+  alignment.descriptionPassages += scenes.length;
+  for (const e of graph.edges.filter(e => e.type === 'CAUSES' || e.type === 'REVEALS')) {
+    alignment.labeledEndpoints += 2;
+    alignment.alignedEndpoints += Number(sceneIds.has(e.from)) + Number(sceneIds.has(e.to));
+  }
+  if (alignment.labeledEndpoints !== alignment.alignedEndpoints) throw new Error('Unaligned labeled edge endpoint');
+  const gold = new Set(graph.edges.filter(e => e.type === 'CAUSES').map(e => edge(e.from,e.to)));
   const base = { documentId: work.story_id, scenes, configuration: { rules } };
   const raw = analyzeManuscript(base).narrative;
-  ratePrefixes(order, graph.events, scenes, raw);
-  const predicted = new Set();
-  for (const row of raw.inferences.filter(r => ['textual_cause','knowledge_source'].includes(r.kind))) {
-    for (const s of row.support) {
-      const cause = raw.observations[s].source.sceneId, effect = raw.observations[row.anchor].source.sceneId;
-      if (cause !== effect) predicted.add(edge(cause,effect));
-    }
-  }
-  record(endToEnd,predicted,gold);
+  ratePrefixes(order, graph.events, base, raw);
+  record(endToEnd,causalEdges(raw, ['textual_cause']),gold);
   const adjacent = list => new Set(list.slice(1).map((item,i) => edge(list[i].id,item.id)));
   record(discourse,adjacent(scenes),gold);
   record(chronological,adjacent(graph.events),gold);
@@ -105,7 +123,6 @@ for (const name of readdirSync(nonlinear).filter(n => n.endsWith('.json')).sort(
   for (const event of graph.events) {
     const text = prose[event.story_time-1];
     const source = { sceneId:event.id,utf16Start:0,utf16End:text.length,quote:text };
-    // Flags are independently supplied observations. No labeled causal edge or question link enters Lens.
     const state = ([thread,value]) => ({role:'truth',thread,value});
     const observations = Object.entries(event.post).map((flag,i) => ({
       id:event.id+'-post-'+i,source,fact:state(flag)
@@ -118,15 +135,36 @@ for (const name of readdirSync(nonlinear).filter(n => n.endsWith('.json')).sort(
       event[field].forEach((thread,i) => observations.push({ id:event.id+'-'+field+'-'+i, source, fact:{role,thread} }));
     }
     byEvent.set(event.id, observations);
-    if (observations.length) rev = (await session.update(rev,{kind:'annotate',sceneId:event.id,textRevision:1,observations})).revision;
+    rev = (await session.setUpstream(rev, {sceneId:event.id,textRevision:1,narrative:emptyGraph})).revision;
+    const preconditionFree = observations.filter(o => !o.premises?.length);
+    if (preconditionFree.length) rev = (await session.update(rev,{kind:'annotate',sceneId:event.id,textRevision:1,observations:preconditionFree})).revision;
+  }
+  await complete(session, rev);
+  const [,states] = await session.currentReport();
+  record(stateOnly,causalEdges(states.narrative, ['textual_cause', 'dependency']),gold);
+  for (const [sceneId, observations] of byEvent) {
+    if (observations.some(o => o.premises?.length)) {
+      rev = (await session.update(rev,{kind:'annotate',sceneId,textRevision:1,observations})).revision;
+    }
   }
   await complete(session, rev);
   const [,report] = await session.currentReport(), reading=report.narrative;
-  const linked=new Set();
-  for (const row of reading.inferences.filter(r => r.kind==='dependency' && r.status==='established')) {
-    for (const i of row.support) linked.add(edge(reading.observations[i].source.sceneId,reading.observations[row.anchor].source.sceneId));
+  record(assisted,causalEdges(reading, ['dependency']),gold);
+  const oracle = replayPrerequisites(graph.events);
+  const mapped = new Set(reading.observations.map(o => o.id));
+  const judged = new Map(reading.inferences.filter(r => r.kind === 'dependency')
+    .map(r => [reading.observations[r.anchor].id, r]));
+  for (const [id, witnesses] of oracle) {
+    const row = judged.get(id);
+    const hasWitness = row?.support.some(i => witnesses.includes(reading.observations[i].id));
+    premises.queries++;
+    premises.withOracleWitness += Number(witnesses.length > 0);
+    premises.mappedQueries += Number(mapped.has(id));
+    premises.mappedOracleWitnesses += Number(witnesses.some(w => mapped.has(w)));
+    premises.retrievedQueries += Number(!!hasWitness);
+    premises.establishedAfterRetrieval += Number(hasWitness === true && row.status === 'established');
+    premises.establishedWithoutOracleWitness += Number(!hasWitness && row?.status === 'established');
   }
-  record(assisted,linked,gold);
   const times = new Map(graph.events.map(e => [e.id, e.story_time]));
   const reveals = new Set();
   for (const row of reading.inferences.filter(r => r.kind === 'expectation' && r.status === 'established')) {
@@ -148,9 +186,34 @@ for (const name of readdirSync(nonlinear).filter(n => n.endsWith('.json')).sort(
     const lost = new Set(comparison.narrativeImpacts
       .filter(i => i.kind === 'dependency' && i.change === 'lost' && !i.via)
       .map(i => i.anchor));
-    const surviving = satisfied(graph.events, remove.id);
-    record(revisionLoss, lost, new Set([...satisfied(graph.events)].filter(id => !surviving.has(id))));
+    const surviving = replayPrerequisites(graph.events, remove.id);
+    record(revisionLoss, lost, new Set([...oracle].filter(([id, witnesses]) =>
+      witnesses.length && !surviving.get(id).length).map(([id]) => id)));
   }
+}
+function causalEdges(reading, kinds) {
+  const predicted = new Set();
+  for (const row of reading.inferences.filter(r => kinds.includes(r.kind) &&
+      (r.kind !== 'dependency' || r.status === 'established'))) {
+    const effect = reading.observations[row.anchor].source.sceneId;
+    for (const i of row.support) {
+      const cause = reading.observations[i].source.sceneId;
+      if (cause !== effect) predicted.add(edge(cause,effect));
+    }
+  }
+  return predicted;
+}
+function scoreTriggers(metric, observations, gold) {
+  const spans = new Map();
+  for (const { trigger } of observations) {
+    if (trigger) spans.set(edge(trigger.utf16Start, trigger.utf16End), trigger);
+  }
+  const predicted = new Set();
+  for (const [key, { utf16Start, utf16End }] of [...spans].sort((a, b) => a[1].utf16End - b[1].utf16End)) {
+    const match = gold.find(g => g.a >= utf16Start && g.b <= utf16End && !predicted.has(g.id));
+    predicted.add(match?.id ?? key);
+  }
+  record(metric, predicted, new Set(gold.map(g => g.id)));
 }
 for (const filename of readdirSync(litbank).filter(n => n.endsWith('.ann')).sort()) {
   const text = readFileSync(join(litbank,filename.replace(/\.ann$/,'.txt')),'utf8');
@@ -165,13 +228,9 @@ for (const filename of readdirSync(litbank).filter(n => n.endsWith('.ann')).sort
     return {id,a,b};
   });
   const report = analyzeManuscript({documentId:'held-out',scenes:[{id:'excerpt',text}],configuration:{rules}});
-  const predicted=new Set();
-  for (const o of report.narrative.observations.filter(o => o.trigger)) {
-    const {utf16Start:a,utf16End:b}=o.trigger;
-    const match=gold.find(g=>g.a>=a && g.b<=b && !predicted.has(g.id));
-    predicted.add(match?.id ?? 'unmatched-'+a+'-'+b);
-  }
-  record(localization,predicted,new Set(gold.map(g=>g.id)));
+  const { observations } = report.narrative;
+  scoreTriggers(localization, observations, gold);
+  scoreTriggers(occurrences, observations.filter(o => o.fact.role === 'event' || o.fact.role === 'setup'), gold);
 }
 async function evaluateAnnotators(directory) {
   const load = number => {
@@ -215,7 +274,7 @@ async function evaluateAnnotators(directory) {
   const schemaStory = primary.keys().next().value;
   const alignment = { primarySentences:0, independentSentences:0, aligned:0,
     primary:{citations:0,localized:0}, independent:{citations:0,localized:0} };
-  const replay = score(), other = score(), adjacency = score();
+  const replay = score(), other = score(), adjacency = score(), annotationAgreement = score();
   for (const [key,rows] of primary) {
     if (key === schemaStory || !independent.has(key)) continue;
     const a = indexed(rows,alignment.primary), b = indexed(independent.get(key),alignment.independent);
@@ -262,19 +321,23 @@ async function evaluateAnnotators(directory) {
     record(replay,inferred,firstGold);
     record(other,inferred,secondGold);
     record(adjacency,near,secondGold);
+    record(annotationAgreement,firstGold,secondGold);
   }
-  return {replay,other,adjacency,alignment};
+  return {replay,other,adjacency,annotationAgreement,alignment};
 }
 let human;
 if (humanPlots) {
   human = await evaluateAnnotators(humanPlots);
-  Object.assign(results, { sentenceImpactReplay:human.replay, independentSentenceImpact:human.other, adjacentSentenceImpact:human.adjacency });
+  Object.assign(results, { sentenceImpactReplay:human.replay, independentSentenceImpact:human.other,
+    adjacentSentenceImpact:human.adjacency, annotatorReachabilityAgreement:human.annotationAgreement });
 }
 for (const metric of Object.values(results)) {
   metric.precision=metric.tp+metric.fp ? metric.tp/(metric.tp+metric.fp) : null;
   metric.recall=metric.tp+metric.fn ? metric.tp/(metric.tp+metric.fn) : null;
 }
 results.openQuestions = { prefixes:prefixes.length, positive:prefixes.reduce((n,p) => n+p.label,0),
-  auc:Object.fromEntries(['reasoning','position','lexical'].map(key => [key,prefixAuc(key)])) };
+  auc:Object.fromEntries(['reasoning','position','absolutePosition','lexical','prefixLexical'].map(key => [key,prefixAuc(key)])) };
+results.eventDescriptionAlignment = alignment;
+results.prerequisiteWitnesses = premises;
 if (human) results.sentenceAlignment = human.alignment;
 console.log(JSON.stringify(results,null,2));

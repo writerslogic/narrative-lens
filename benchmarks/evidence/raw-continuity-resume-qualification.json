@@ -1,0 +1,593 @@
+{
+  "status": "Unpublished. Installed lifecycle and package runtime checks passed. Raw capability qualification remains open.",
+  "source": {
+    "baseCommit": "acfee1dab64a38f9506dab40ebd26c2929729c4b",
+    "originalTree": {
+      "path": "target/qualification/resume-acfee1d/source.tar.gz",
+      "sha256": "e1b98c909eba2e8c6ee29e3db32f9d6e9c2845a9702df3b0f2d2b54c387ae2c0"
+    },
+    "appliedPatch": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/candidate.patch",
+      "sha256": "d01b9bc43b725d31bdfd8f1444bdc5ece6a34bb8bdb765f9b3a59ce64f1b5fea"
+    },
+    "semanticProjection": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/source/semantic-projection.cjs",
+      "sha256": "95e2f3b406b7bfb2c8a95874944d3d54e2314177b5bc613af3a117d62f2ce533"
+    },
+    "nativeBuildInputs": {
+      "path": "target/qualification/resume-acfee1d/native/build-inputs.sha256",
+      "sha256": "01985c70cc8d5a8abd5e96b5933610baa6ac3ebe916a439c2836763c1cf28c80"
+    }
+  },
+  "preserved": [
+    {
+      "path": "benchmarks/evidence/raw-continuity-original.json",
+      "sha256": "670af4321fa5f9219aeb7af5d8c36e11eae0e9184a305b8daf9a628c67b200d4"
+    },
+    {
+      "path": "benchmarks/evidence/raw-continuity-fresh2-run.json",
+      "sha256": "c64e09092c9b50cd18566d0bb43c44ff4c246985c0386ba5695ceb7f43ab7691"
+    },
+    {
+      "path": "benchmarks/evidence/raw-continuity-fresh2-results.json",
+      "sha256": "7dcda02d86e4dbf38c543a9ffed21d8c1e35f1010f7e4da1470d1c8ac8e6327d"
+    },
+    {
+      "path": "benchmarks/evidence/raw-continuity-compact-development.json",
+      "sha256": "e93d0dad0cd9b51e62a2fdae080bb2eed57ada02724c440adc0427bab237295b"
+    },
+    {
+      "path": "benchmarks/evidence/raw-continuity-movement-development.json",
+      "sha256": "0dec60b0b9f822c97857f50642291aeeb20b93924527bf44b42ee91f4ee00c67"
+    }
+  ],
+  "release": {
+    "archive": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/release/narrative-lens-0.2.1.tgz",
+      "sha256": "aa80d66e9b88705816a18ba853e8580cd2027841832d7126b29b6b0a9255c842"
+    },
+    "manifest": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/release/release-manifest.json",
+      "sha256": "cb5b2bd9d1709f604572b5b8862696a9ca51a4450122f5267312e8688558ed73"
+    },
+    "runtime": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/runtime-verified.json",
+      "sha256": "bad91d6179e50f21b3ab48f7e6909f2cab98e31b784d21327e4bebcd2a601d64"
+    },
+    "attestations": 20,
+    "macOS": {
+      "host": "writerslogic-01",
+      "version": "27.0",
+      "arm64": "native",
+      "x64": "Rosetta"
+    },
+    "glibcSymbolsAtMost": "2.28",
+    "crate": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/crate-target/package/narrative-lens-0.2.1.crate",
+      "sha256": "9252d2a80e4e29e24efcf42111f5aa38da566f9875b3c6d3477b1c3e8ada6982"
+    }
+  },
+  "installed": {
+    "proof": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/installed-live.jsonl",
+      "sha256": "3e157df08d105597b2dccb994af9efe5ddf4b30aab468a5a4362a7dc3f61bf8e"
+    },
+    "requests": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/installed-live.jsonl.model",
+      "sha256": "05c83a37d19211c5828a90b4bb35a99ce31d3a6b68cb63655be8e9552044ca9e"
+    },
+    "phases": [
+      {
+        "phase": "opened",
+        "elapsedMs": 167774.859235,
+        "liveCalls": 4,
+        "exactReplayCalls": 3,
+        "sessionCacheHits": 0,
+        "liveProviderMs": 167690.14046799997,
+        "reusedOriginalProviderMs": 73712.27872099998,
+        "reportSha256": "fddcf446bf91fdb6704b0e73ed6976f8b0287708a88da3efaa228a61e410a2a5",
+        "findings": 1
+      },
+      {
+        "phase": "withdrawn",
+        "elapsedMs": 45527.90976799998,
+        "liveCalls": 1,
+        "exactReplayCalls": 1,
+        "sessionCacheHits": 0,
+        "liveProviderMs": 45509.534828,
+        "reusedOriginalProviderMs": 57729.937525999965,
+        "reportSha256": "8c85417a3082662642e1cf8296fe28ff994248b4f125c3d633745bbea3a11852",
+        "findings": 0
+      },
+      {
+        "phase": "relocated",
+        "elapsedMs": 162649.82140800002,
+        "liveCalls": 3,
+        "exactReplayCalls": 3,
+        "sessionCacheHits": 1,
+        "liveProviderMs": 162635.190684,
+        "reusedOriginalProviderMs": 65730.74456699996,
+        "reportSha256": "e43727e0005ca26e1e82e1431ffe5e024101145dfbf8570958cb3622e914be5c",
+        "findings": 1
+      },
+      {
+        "phase": "fresh",
+        "elapsedMs": 89851.98391300003,
+        "liveCalls": 1,
+        "exactReplayCalls": 6,
+        "sessionCacheHits": 0,
+        "liveProviderMs": 89845.897191,
+        "reusedOriginalProviderMs": 128990.58402499993,
+        "reportSha256": "e43727e0005ca26e1e82e1431ffe5e024101145dfbf8570958cb3622e914be5c",
+        "findings": 1
+      },
+      {
+        "phase": "cancel",
+        "elapsedMs": 6.654165000014473,
+        "noStaleFindings": true
+      }
+    ],
+    "replayTiming": "Reused original provider durations are reported separately from elapsed time. Fresh equivalence includes the retained cache hit as an exact provider replay.",
+    "coldOpening": {
+      "original": {
+        "trace": {
+          "path": "target/qualification/resume-acfee1d/installed-cold.jsonl",
+          "sha256": "e6d7534497a64afb8412135d964fe18e4b24dbbf8a0b7c06db3c9752db660006"
+        },
+        "sample": {
+          "phase": "opened",
+          "elapsedMs": 208858.064697,
+          "liveCalls": 8,
+          "exactReplayCalls": 0,
+          "sessionCacheHits": 0,
+          "liveProviderMs": 208809.66704399997,
+          "reusedOriginalProviderMs": 0,
+          "reportSha256": "fddcf446bf91fdb6704b0e73ed6976f8b0287708a88da3efaa228a61e410a2a5",
+          "findings": 1
+        }
+      },
+      "selected": {
+        "trace": {
+          "path": "target/qualification/resume-acfee1d/isolated-motion/installed-cold.jsonl",
+          "sha256": "425b8881e09bdecc8bbed7e16ed3bcc3fd4da743a102c7079d92b3b7d0f8c4e4"
+        },
+        "requests": {
+          "path": "target/qualification/resume-acfee1d/isolated-motion/installed-cold.jsonl.model",
+          "sha256": "91c8ea5f9dcf0805809f8651608ac5e7b1479b45551a88db2eaf09c02a8b9240"
+        },
+        "sample": {
+          "phase": "opened",
+          "elapsedMs": 199548.152431,
+          "liveCalls": 7,
+          "exactReplayCalls": 0,
+          "sessionCacheHits": 0,
+          "liveProviderMs": 199491.30000000002,
+          "reusedOriginalProviderMs": 0,
+          "reportSha256": "fddcf446bf91fdb6704b0e73ed6976f8b0287708a88da3efaa228a61e410a2a5",
+          "findings": 1
+        },
+        "cappedCompletion": "One wider observation batch reached the generation limit."
+      },
+      "modelProcess": "The model was resident at the start of both measurements."
+    }
+  },
+  "development": {
+    "manifest": {
+      "path": "target/raw-continuity/compact-context-development/public-development-manifest.json",
+      "sha256": "133deb5c9d2880586b2eb65cb579bc1787dc5efd624b1a312eb0bf6d0fc4bb1b"
+    },
+    "score": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/public-comparison/summary.json",
+      "sha256": "f793c9f64c07a06094a6b5f7105189b513429f4b97360b318a64016377791609"
+    },
+    "predictions": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/public-development.jsonl",
+      "sha256": "3ee138ad600cd5acecb00d6d3722de46325be04b59c711df7df96b5ff0180a1d"
+    },
+    "completions": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/public-development.model",
+      "sha256": "07ae86d642aeb6d16790ff77fa943aed3ef6c6f0314f48aa3fd01f7ff75189bf"
+    },
+    "scorer": {
+      "path": "benchmarks/raw-continuity/score.mjs",
+      "sha256": "37ee5da1c41b6c9526fc2d2f59795da1f0956a45b3938268fcbc11091b3617ba"
+    },
+    "localModel": {
+      "alias": "qwen35-4b-compact",
+      "revision": "gguf-00fe7986-winvk6144-thinking128-seed20261202",
+      "fingerprints": {
+        "path": "target/qualification/resume-acfee1d/model/verified.sha256",
+        "sha256": "8b6dfd2cfa4a617a5aac55fe54f85f579451ee14f7f42150c75869b74bf5a765"
+      }
+    },
+    "sevenExcerptLatency": {
+      "beforeMsP95": 356568.6617,
+      "afterMsP95": 191248.5384,
+      "previousRequests": 28,
+      "selectedRequests": 23
+    },
+    "exactInterpretationReplay": {
+      "trace": {
+        "path": "target/qualification/resume-acfee1d/isolated-motion/priority-exact-replay-report.jsonl",
+        "sha256": "6560db86bc9574a84879d93263dfa6a5f420b4c28f01d5d8c0e798375059290a"
+      },
+      "rows": [
+        {
+          "id": "prose-9e2ef4a992b1d744bf74ecb2",
+          "sha256": "d093f1a5e72d41ae0c1b788ecb95938dc8db085c378f553d443ba833f0268f1e",
+          "replayMs": 40.59205300000002,
+          "originalProviderMs": 129408.27608499999,
+          "exactRequests": 3,
+          "verifiedReadings": [
+            {
+              "passage": 10,
+              "role": "access",
+              "effect": "denies",
+              "authority": "narration",
+              "status": "supported",
+              "source": "John, who was always running over to discuss interesting points with Scott, quite unconscious that Meg missed him",
+              "subject": "John",
+              "assignment": "that Meg missed him"
+            },
+            {
+              "passage": 11,
+              "role": "access",
+              "effect": "holds",
+              "authority": "narration",
+              "status": "supported",
+              "source": "John was fully aware Meg missed him",
+              "subject": "John",
+              "assignment": "Meg missed him"
+            }
+          ],
+          "findings": 0,
+          "outcome": "unsupported_assumptions"
+        },
+        {
+          "id": "prose-b33db4728ebcbb7af16aa802",
+          "sha256": "e6eb700a4cffa09fb731e138b4f067b78000fd5bf181e1849787f957e63fa4c9",
+          "replayMs": 6.6874850000000094,
+          "originalProviderMs": 124234.89366500001,
+          "exactRequests": 2,
+          "verifiedReadings": [],
+          "findings": 0,
+          "outcome": "interpretation_failed"
+        },
+        {
+          "id": "prose-f982a04db481c5a78dba6fdb",
+          "sha256": "b2be388c20a1b87d0ec282865962e41504cad56b2d5de862c6a5b1167f8a93d7",
+          "replayMs": 8.116512999999998,
+          "originalProviderMs": 140612.173488,
+          "exactRequests": 5,
+          "verifiedReadings": [
+            {
+              "passage": 14,
+              "role": "presence",
+              "effect": "denies",
+              "authority": "unknown",
+              "status": "unresolved_authority",
+              "source": "his gold was not there",
+              "subject": "his gold",
+              "assignment": "his cottage"
+            },
+            {
+              "passage": 16,
+              "role": "custody",
+              "effect": "holds",
+              "authority": "unknown",
+              "status": "unresolved_authority",
+              "source": "he had both his missing leather bags of gold under his arm",
+              "subject": "both his missing leather bags of gold",
+              "assignment": "he"
+            }
+          ],
+          "findings": 0,
+          "outcome": "interpretation_failed"
+        }
+      ]
+    },
+    "retrieval": {
+      "path": "target/raw-continuity/retrieval-qualification/resume-custody-api-results.json",
+      "sha256": "6b88a921b0e900c28fac2bab7c5a03085efb8856213f7380812447ce3d3ee9fc"
+    },
+    "arms": {
+      "public": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 3,
+        "invalid": 1,
+        "precision": 1,
+        "recall": 0.25,
+        "f1": 0.4,
+        "precision95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ],
+        "recall95": [
+          0.04558726080970238,
+          0.6993581574175893
+        ],
+        "referenceWitnesses": {
+          "proposed": 4,
+          "interpreted": 1,
+          "admitted": 1
+        }
+      },
+      "registry": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.48989083645458353
+        ]
+      },
+      "frozen_registry": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.48989083645458353
+        ]
+      },
+      "frozen_public": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "invalid": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.48989083645458353
+        ],
+        "referenceWitnesses": {
+          "proposed": 4,
+          "interpreted": 1,
+          "admitted": 1
+        }
+      },
+      "direct": {
+        "tp": 0,
+        "fp": 2,
+        "fn": 4,
+        "invalid": 0,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "precision95": [
+          0,
+          0.6576197724933345
+        ],
+        "recall95": [
+          0,
+          0.48989083645458353
+        ]
+      },
+      "public/identity": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 3,
+        "invalid": 1,
+        "precision": 1,
+        "recall": 0.25,
+        "f1": 0.4,
+        "precision95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ],
+        "recall95": [
+          0.04558726080970238,
+          0.6993581574175893
+        ],
+        "referenceWitnesses": {
+          "proposed": 4,
+          "interpreted": 1,
+          "admitted": 1
+        }
+      },
+      "public/no_alignment": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 3,
+        "invalid": 1,
+        "precision": 1,
+        "recall": 0.25,
+        "f1": 0.4,
+        "precision95": [
+          0.20654931437724644,
+          0.9999999999999999
+        ],
+        "recall95": [
+          0.04558726080970238,
+          0.6993581574175893
+        ],
+        "referenceWitnesses": {
+          "proposed": 4,
+          "interpreted": 1,
+          "admitted": 1
+        }
+      },
+      "public/no_time": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "invalid": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.48989083645458353
+        ],
+        "referenceWitnesses": {
+          "proposed": 4,
+          "interpreted": 1,
+          "admitted": 1
+        }
+      },
+      "direct_stronger": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "invalid": 3,
+        "precision": 1,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "precision95": [
+          0.4385029682449681,
+          1
+        ],
+        "recall95": [
+          0.30064184258241056,
+          0.9544127391902976
+        ]
+      }
+    },
+    "strongest": "direct_stronger",
+    "paired": {
+      "registry": {
+        "clusters": 6,
+        "delta": 0.4,
+        "interval95": [
+          0,
+          0.8571428571428571
+        ]
+      },
+      "frozen_registry": {
+        "clusters": 6,
+        "delta": 0.4,
+        "interval95": [
+          0,
+          0.8571428571428571
+        ]
+      },
+      "frozen_public": {
+        "clusters": 6,
+        "delta": 0.4,
+        "interval95": [
+          0,
+          0.8571428571428571
+        ]
+      },
+      "direct": {
+        "clusters": 6,
+        "delta": 0.4,
+        "interval95": [
+          0,
+          0.8571428571428571
+        ]
+      },
+      "public/identity": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "public/no_alignment": {
+        "clusters": 6,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "public/no_time": {
+        "clusters": 6,
+        "delta": 0.4,
+        "interval95": [
+          0,
+          0.8571428571428571
+        ]
+      },
+      "direct_stronger": {
+        "clusters": 6,
+        "delta": -0.4571428571428571,
+        "interval95": [
+          -1,
+          0
+        ]
+      }
+    },
+    "sameProjectedEvidence": {
+      "candidate": "public/identity",
+      "incumbent": "frozen_public",
+      "comparison": {
+        "clusters": 6,
+        "delta": 0.4,
+        "interval95": [
+          0,
+          0.8571428571428571
+        ]
+      },
+      "compatibility": "Frozen statement role and relation compatibility lowering as required by the incumbent schema"
+    },
+    "gate": {
+      "precision": true,
+      "recall": false,
+      "frozenLens": false,
+      "strongest": false
+    },
+    "confirmation": "Independent, work-disjoint confirmation remains pending."
+  },
+  "retained": {
+    "report": {
+      "path": "target/qualification/resume-acfee1d/batched/retained-edits.json",
+      "sha256": "cc287a60a7418f9ed48e5775155803632bcd6f8211e834dc57e6f6a125009284"
+    },
+    "typedEqual": 48,
+    "rawEqual": 36,
+    "words": 78560,
+    "submitMsP95": 0.0786,
+    "localFindingMsP95": 14.391
+  },
+  "verification": {
+    "node": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/node-with-interpretation-regressions.log",
+      "sha256": "9e51afffe3ef123a18e1419878cc0d5d31557aa52267a087464eb703a07221a7"
+    },
+    "types": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/types.log",
+      "sha256": "120fbc289ac6605083e0f9cdcf65dec2ae3bdf496446359cd4278d4b39930774"
+    },
+    "typedReasoning": {
+      "path": "target/qualification/resume-acfee1d/batched/typed.json",
+      "sha256": "8cd118fdcce9c40d1dafa71d07cc10e8397fac6029f1a06b66c96907e4e6eabb"
+    },
+    "contracts": {
+      "path": "target/qualification/resume-acfee1d/batched/contracts.log",
+      "sha256": "52adf25a3a15778839b2bddc3865dd66c64a0a6953d992198e187c0fca4983bf"
+    },
+    "storyLogic": "docs/INTEGRATION.md"
+  },
+  "rejectedDevelopment": [
+    {
+      "path": "target/qualification/resume-acfee1d/consolidated/archive.sha256",
+      "sha256": "0c4ab973eb5148e4816a126596ebe18841e83ccffe2dd2c23dc5177b768828b8"
+    },
+    {
+      "path": "target/qualification/resume-acfee1d/batched/archive.sha256",
+      "sha256": "884fff59181fabfe5eb8bb4e60342d69cfa6299ab80d669e3e0e0bcea1774eea"
+    },
+    {
+      "path": "target/qualification/resume-acfee1d/complete-support/archive.sha256",
+      "sha256": "7b89741ba226fa0a680a0550cb56cacd21818d7df698886506b829c7f1b7be3f"
+    }
+  ]
+}

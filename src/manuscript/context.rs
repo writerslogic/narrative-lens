@@ -201,7 +201,22 @@ impl AnalysisContext {
         upstream: &BTreeMap<String, UpstreamScene>,
         annotations: &[NarrativeAnnotation],
     ) -> Result<Report> {
+        self.analyze_with_document_evidence(m, backend, upstream, annotations, None)
+    }
+
+    /// Analyze a manuscript with a document-scoped extraction and explicit source map.
+    pub fn analyze_with_document_evidence(
+        &mut self,
+        m: &Manuscript,
+        backend: &dyn InferenceBackend,
+        upstream: &BTreeMap<String, UpstreamScene>,
+        annotations: &[NarrativeAnnotation],
+        document: Option<NarrativeDocumentEvidence>,
+    ) -> Result<Report> {
         m.validate()?;
+        let document = document
+            .map(|d| reasoning::prepare_document(m, d))
+            .transpose()?;
         let supplied_annotations = reasoning::prepare_annotations(m, annotations)?;
         if self.document.as_deref() != Some(&m.document_id) {
             self.clear();
@@ -315,6 +330,10 @@ impl AnalysisContext {
             m,
             &data,
             &supplied_annotations,
+            reasoning::DocumentProjections {
+                supplied: document.as_ref(),
+                continuity: None,
+            },
             &mut self.reasoning,
             backend,
             true,
@@ -453,6 +472,14 @@ impl Prepared {
         })
     }
 
+    pub(super) fn extract_graph(
+        &mut self,
+        text: &str,
+    ) -> Result<narrative_graph::DocumentAnalysis> {
+        narrative_graph::analyze_document(text, self.graph_options())
+            .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))
+    }
+
     pub(super) fn compute_upstream(
         &mut self,
         document: &str,
@@ -572,8 +599,7 @@ impl Prepared {
         } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
             (old.graph.clone(), old.graph_bytes)
         } else {
-            let graph = narrative_graph::analyze_document(&scene.text, self.graph_options())
-                .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))?;
+            let graph = self.extract_graph(&scene.text)?;
             let charge = if retain_graph {
                 super::upstream::validate_graph(&graph, &scene.text)?
             } else {
@@ -841,6 +867,7 @@ pub(super) fn build_report(
     m: &Manuscript,
     data: &[semantic::SceneData<'_>],
     annotations: &reasoning::Annotations,
+    documents: reasoning::DocumentProjections<'_>,
     reading_cache: &mut reasoning::ReasoningCache,
     backend: &dyn InferenceBackend,
     deep: bool,
@@ -1000,10 +1027,15 @@ pub(super) fn build_report(
         world_coverage.diagnostics.push("rules_not_selected".into());
     }
     coverage.push(world_coverage);
-    let (reading, narrative_coverage) =
-        reasoning::analyze(m, data, annotations, reading_cache, cancelled, &mut |f| {
-            collector.emit(f)
-        })?;
+    let (reading, narrative_coverage) = reasoning::analyze(
+        m,
+        data,
+        annotations,
+        documents,
+        reading_cache,
+        cancelled,
+        &mut |f| collector.emit(f),
+    )?;
     coverage.push(narrative_coverage);
     let model_identities = analyze_nli(
         m,

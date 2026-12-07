@@ -1,0 +1,240 @@
+{
+  "status": "Development verification. Raw qualification remains open. The selected 0.2.1 archive is unpublished.",
+  "preserved": {
+    "baseCommit": "acfee1dab64a38f9506dab40ebd26c2929729c4b",
+    "archive": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/release/narrative-lens-0.2.1.tgz",
+      "sha256": "aa80d66e9b88705816a18ba853e8580cd2027841832d7126b29b6b0a9255c842"
+    },
+    "evidenceIndex": {
+      "path": "benchmarks/evidence/raw-continuity-resume-qualification.json",
+      "sha256": "836c7186528ad65538bf2f77fa6049dd0ed363a07f6a1881d3dab16462266bb3"
+    },
+    "indexedFilesVerified": 34,
+    "verification": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/preserved-evidence.log",
+      "sha256": "9da8aeaaee4423657f32483c3ca078573a6906e4c206bd38a1dbfb2b0e57d374"
+    },
+    "registry": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/lens-registry-versions.jsonl",
+      "sha256": "59e2debc4bde789c8f1c00bca01a1e78d8261558bab4743ee614a4ef4c44ccb5"
+    },
+    "npm": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/lens-npm-versions.json",
+      "sha256": "5620ae2f993767079930641baedd964bb835119251c0b0f8d11213c32e2c3ce1"
+    }
+  },
+  "workingTree": {
+    "change": "One request per link group can classify a supplied activity and find an antecedent for an open reference. Each query keeps its own response schema and source validation.",
+    "patchFromSelectedSnapshot": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/working-tree.patch",
+      "sha256": "6bd28a9d96a4de114112a5c801ff9ff0d21f4b12e6a4f6fb8837da661f3af802"
+    },
+    "source": {
+      "path": "semantic-projection.cjs",
+      "sha256": "b9da5315b423c3b3ce1cb6997a9f1f7e6d0d0bf80d9f9f56305b2cc5a4ee1513"
+    },
+    "test": {
+      "path": "tests/node/semantic-continuity.test.cjs",
+      "sha256": "9e5ba42daa6228da39cf53731db00dfa71f40e973889c0a3bccf42be342cfa84"
+    },
+    "native": {
+      "path": "target/qualification/resume-acfee1d/isolated-motion/source/narrative-lens.linux-x64-gnu.node",
+      "sha256": "4767050585181cb408789deed8086d1abe5463e6206c12c019ecea989a7ba17d"
+    },
+    "nodeVersion": "v24.22.1",
+    "node": {
+      "passed": 87,
+      "log": {
+        "path": "target/qualification/resume-acfee1d/evidence-continuation/node.log",
+        "sha256": "5753adbed4ea3546e491109d4e64f04cf34f758672de8b1f44e3c46d79090d24"
+      }
+    },
+    "strictTypes": {
+      "passed": true,
+      "log": {
+        "path": "target/qualification/resume-acfee1d/evidence-continuation/types.log",
+        "sha256": "120fbc289ac6605083e0f9cdcf65dec2ae3bdf496446359cd4278d4b39930774"
+      }
+    }
+  },
+  "publishedGraph": {
+    "version": "0.3.1",
+    "crateIndex": {
+      "url": "https://index.crates.io/na/rr/narrative-graph",
+      "snapshot": {
+        "path": "target/qualification/resume-acfee1d/evidence-continuation/registry-versions.jsonl",
+        "sha256": "7c9b95deb359c91a83833a00126110866ef4d77b06bb0d0f2ce4538298d9d7e8"
+      }
+    },
+    "npmRegistry": {
+      "url": "https://registry.npmjs.org/narrative-graph",
+      "snapshot": {
+        "path": "target/qualification/resume-acfee1d/evidence-continuation/npm-versions.json",
+        "sha256": "2ce3b707963d9c570cf6bf327960f5cbac35d807ed3a2812d6f908c959594470"
+      }
+    },
+    "method": "Run the pinned registry crate directly on the same scene bytes and compare its typed rows with the selected install’s Graph hints and the recorded hints at the shortlisted passages. The install diagnostic uses an empty completion provider.",
+    "script": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/published-graph.mjs",
+      "sha256": "3622bdc51ca39f843e7a803f7afc7921af1e1d4374279039638b37bee917da0e"
+    },
+    "crateLock": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/graph-probe/Cargo.lock",
+      "sha256": "d40bfd091193d81751489d526471f0b6ac1df59189460d87eacb15f1526cc2dc"
+    },
+    "results": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/published-graph.jsonl",
+      "sha256": "980fb74b8b6792ffe0a075a7a612c7dfd073efa051e121072c912eef9971bc92"
+    },
+    "controlTypedRows": 4,
+    "cases": [
+      {
+        "id": "prose-9e2ef4a992b1d744bf74ecb2",
+        "sourceSha256": "d093f1a5e72d41ae0c1b788ecb95938dc8db085c378f553d443ba833f0268f1e",
+        "typedRows": 0,
+        "observations": [
+          {
+            "passage": 10,
+            "span": [
+              1646,
+              1804
+            ],
+            "hintKinds": [
+              "mention",
+              "mention"
+            ]
+          },
+          {
+            "passage": 11,
+            "span": [
+              1805,
+              1870
+            ],
+            "hintKinds": [
+              "mention"
+            ]
+          }
+        ],
+        "recordedOutcome": "unverified_recurring_event",
+        "remainingEvidence": "Link the quantified visits to the narrated activity and ground the decisive disclosure context."
+      },
+      {
+        "id": "prose-b33db4728ebcbb7af16aa802",
+        "sourceSha256": "e6eb700a4cffa09fb731e138b4f067b78000fd5bf181e1849787f957e63fa4c9",
+        "typedRows": 0,
+        "observations": [
+          {
+            "passage": 19,
+            "span": [
+              1142,
+              1295
+            ],
+            "hintKinds": []
+          },
+          {
+            "passage": 22,
+            "span": [
+              1438,
+              1517
+            ],
+            "hintKinds": []
+          }
+        ],
+        "recordedOutcome": "interpretation_failed",
+        "remainingEvidence": "Anchor the chime occurrence, the character’s denied perception, and the recalled counting. Resolve both references to the same occurrence with asserted scope."
+      },
+      {
+        "id": "prose-f982a04db481c5a78dba6fdb",
+        "sourceSha256": "b2be388c20a1b87d0ec282865962e41504cad56b2d5de862c6a5b1167f8a93d7",
+        "typedRows": 0,
+        "observations": [
+          {
+            "passage": 14,
+            "span": [
+              1873,
+              1943
+            ],
+            "hintKinds": [
+              "mention",
+              "mention",
+              "mention"
+            ]
+          },
+          {
+            "passage": 16,
+            "span": [
+              2045,
+              2123
+            ],
+            "hintKinds": []
+          }
+        ],
+        "recordedOutcome": "interpretation_failed",
+        "remainingEvidence": "Ground the narration authority, the holder’s location, the gold and the bags’ contents as the same object, and coverage of the custody instant."
+      }
+    ]
+  },
+  "exactReplay": {
+    "cases": 7,
+    "identicalRequests": 23,
+    "liveRequests": 0,
+    "previousProviderMs": 889879.360596,
+    "replayMs": 89.781455,
+    "matches": "All requests, grounding, pair outcomes, admitted evidence, and findings matched the preserved seven-excerpt run.",
+    "script": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/replay-public.mjs",
+      "sha256": "e04f38b4792c75d87a1afb19a9d076413422f11b31deefbd4595fe10a4d24ced"
+    },
+    "results": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/replay-public.jsonl",
+      "sha256": "014dbdf0c191a8ddb4b427436aeab1897b523c9f26dcedc7d4e481271c10259c"
+    }
+  },
+  "localSmoke": {
+    "scope": "Synthetic event-reference test. The first observation response is empty and the existing grammar supplies four supported awareness readings.",
+    "model": "qwen35-4b-compact",
+    "modelAndExecutableDigests": {
+      "path": "target/qualification/resume-acfee1d/model/verified.sha256",
+      "sha256": "8b6dfd2cfa4a617a5aac55fe54f85f579451ee14f7f42150c75869b74bf5a765"
+    },
+    "liveRequests": 1,
+    "providerMs": 11872.406447,
+    "result": "The provider confirmed the grounded activity. Its proposed antecedent for the other query repeated the reference itself, which Lens kept unresolved.",
+    "script": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/mixed-local.mjs",
+      "sha256": "efae7785078a80b83225a91d041149d2c3cfc023e2a4947bb82384b9a7e54055"
+    },
+    "request": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/mixed-local-request.json",
+      "sha256": "a60cba3190d4e90ecf54d76026a103b71945dc91496f1d836a7b77f9d4f5fb41"
+    },
+    "response": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/mixed-local-response.json",
+      "sha256": "6a3661d49d2eaee1bc4e8130af2737e166241ac45678d0f114878fbd0ce91ed6"
+    },
+    "findings": {
+      "path": "target/qualification/resume-acfee1d/evidence-continuation/mixed-local-result.json",
+      "sha256": "3d416ef7afb2ab9267ec11b6a084f9a8fa014c3ffb9c19cbdfef1734604bc0be"
+    }
+  },
+  "confirmation": {
+    "status": "Pending published Graph evidence for the missing propositions and independently annotated work-disjoint material with evidence spans.",
+    "scoredDevelopment": {
+      "truePositives": 1,
+      "falsePositives": 0,
+      "falseNegatives": 3,
+      "invalid": 1,
+      "recall": 0.25,
+      "pairedF1Interval95AgainstFrozenLens": [
+        0,
+        0.8571428571428571
+      ],
+      "pairedF1Interval95AgainstQwen38": [
+        -1,
+        0
+      ]
+    },
+    "qualificationGate": "Grounded precision ≥90%, grounded recall ≥50%, and both 95% paired work-cluster F1 lower confidence bounds >0."
+  }
+}
