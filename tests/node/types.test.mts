@@ -6,6 +6,17 @@ import {
   computeReadability,
   checkGrammar,
   listStructureTemplates,
+  analyzeManuscriptContinuity,
+  extractContinuityObservations,
+  type ContinuityEndpoint,
+  type ContinuityGrounding,
+  type ContinuityObservation,
+  type ContinuityObservationResult,
+  type ContinuityOptions,
+  type ContinuityProvider,
+  type ContinuityResult,
+  type ContinuityTrace,
+  type ContinuityWitness,
   type ReadabilityResultJs,
   type GrammarFindingJs,
 } from '../../index.js';
@@ -206,3 +217,7 @@ void revisionSession.update(1, {
     interval: { lane: 'harbor', earliest: '01', latest: '02' },
   }],
 });
+
+type ContinuityTypes = [ContinuityEndpoint, ContinuityGrounding, ContinuityObservation, ContinuityTrace, ContinuityWitness];
+const continuity: (...args: [Parameters<typeof analyzeManuscriptContinuity>[0], ContinuityProvider, ContinuityOptions]) => Promise<ContinuityResult> = analyzeManuscriptContinuity;
+const observations: (...args: Parameters<typeof extractContinuityObservations>) => Promise<ContinuityObservationResult> = extractContinuityObservations;
