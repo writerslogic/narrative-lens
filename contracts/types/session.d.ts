@@ -134,7 +134,7 @@ export interface ContinuityTrace {
   passages: { sceneId: string; lane: string | null; chronology: string | null; span: [number, number]; text: string }[]
   observations: ContinuityObservation[]
   pairs: { a: number; b: number; outcome: string; domain?: 'presence' | 'custody' | 'access';
-    retrievalBasis?: 'locative_reference';
+    retrievalBasis?: 'locative_reference' | 'physical_custody';
     interpretations?: { a: ContinuityEndpoint | null; b: ContinuityEndpoint | null; raw: unknown;
       grounding: { a: ContinuityGrounding; b: ContinuityGrounding } }[]; links?: unknown[];
     assumptions?: unknown; alternatives?: string[]; admitted?: { statements: string[]; relations: string[] };
