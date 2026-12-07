@@ -74,7 +74,7 @@ Cutting a release:
    `Cargo.toml` and runs `cargo publish` (needs the `CARGO_REGISTRY_TOKEN` secret).
 5. Dispatch the `Release` workflow on `main`: it runs CI, builds and smoke-tests every
    declared target through `platform-assurance.yml`, then publishes only tarballs whose
-   digests and smoke attestations match (needs `NPM_TOKEN` in the `npm-release` environment).
+   digests and smoke attestations match (npm trusted publishing; no token).
 
 `platform-assurance.yml` can also be dispatched on its own to rehearse a release without publishing.
 
