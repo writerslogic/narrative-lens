@@ -5,8 +5,8 @@ name: Release
 # assembles, installs and executes the tarball on every declared target and Node
 # line; publish re-verifies the commit, tarball digest, build-host results and every
 # smoke attestation immediately before uploading that same tarball. Publishing
-# needs an NPM_TOKEN secret and the `npm-release` environment (configure required
-# reviewers there); everything before the publish job works without them.
+# uses npm trusted publishing (OIDC) for this workflow file and the `npm-release`
+# environment; no npm token is stored.
 on:
   workflow_dispatch: {}
 
@@ -65,5 +65,3 @@ jobs:
 
       - name: Publish the verified tarball
         run: node scripts/release_artifacts.mjs publish release-packages --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
