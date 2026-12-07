@@ -55,7 +55,7 @@
       "x86_64-unknown-linux-gnu",
       "x86_64-pc-windows-msvc"
     ],
-    "dtsHeader": "export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'\nexport { ManuscriptSession } from './contracts/types/session'"
+    "dtsHeader": "export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'\nexport { ManuscriptSession, analyzeManuscriptContinuity, extractContinuityObservations } from './contracts/types/session'\nexport type { ContinuityEndpoint, ContinuityGrounding, ContinuityObservation, ContinuityObservationResult, ContinuityOptions, ContinuityProvider, ContinuityResult, ContinuityTrace, ContinuityWitness } from './contracts/types/session'"
   },
   "scripts": {
     "build": "node scripts/release_artifacts.mjs build",
