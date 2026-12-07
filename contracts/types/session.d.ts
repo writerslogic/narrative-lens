@@ -224,3 +224,9 @@ export declare class ManuscriptSession {
   forgetFeedback(revision: number, sequence: number): Promise<boolean>
   cancel(): void
 }
+
+export declare function analyzeManuscriptContinuity(manuscript: Manuscript, provider: ContinuityProvider,
+  options: ContinuityOptions): Promise<ContinuityResult>
+
+export declare function extractContinuityObservations(manuscript: Manuscript, provider: ContinuityProvider,
+  options: Pick<ContinuityOptions, 'model' | 'modelRevision' | 'signal'>): Promise<ContinuityObservationResult>
