@@ -87,6 +87,19 @@ node benchmarks/document-reasoning/evaluate.mjs edits \
   target/document-study/graph/release/lens-research-graph-adapter "$LENS_STUDY_FLAWED_FICTIONS_JSON"
 ```
 
+The historical Graph-to-Lens ablations run from this benchmark directory.
+`evaluate_evidence.mjs` compares a Graph CLI with a frozen Lens module.
+Its `--event-ablation` flag enables the experimental projection of event
+facts and intervals. `evaluate_proposition_oracles.mjs` replaces individual
+evidence fields on private, source-annotated cases. The experimental CaTeRS
+causal ranker reuses the Graph checkout's corpus parsing and scoring helpers.
+Run it in the pinned Graph evaluation Python environment.
+
+```sh
+PYTHONPATH="$GRAPH_SOURCE/tests/corpus/tools" \
+  python benchmarks/document-reasoning/evaluate_causal_ranker.py "$GRAPH_CLI" "$LENS_STUDY_CATERS_DIR"
+```
+
 The FlawedFictions primary split is pinned to dataset revision `733717281afdb715538b753f0f85ef7d55568b85`, file `data/flawed_fictions-00000-of-00001.parquet`, SHA-256 `584033c8475f100b2b4964227cf2c3e1e523549b6881c0398177b6fb8154592b`. Convert it to a JSON array with PyArrow 21.0.0 under Python 3.12. The Nonlinear Narrative Benchmark development input uses `dataset/movies_anon` at commit `91aebc5b057e02aa5b32403eb58b4c742ab11fbb` and excludes the schema-inspection work. The CaTeRS replay uses the 280 stories in the supplied BRAT annotation and text pairs for parts 1 through 14. [CaTeRS data release](https://www.cs.rochester.edu/nlp/rocstories/CaTeRS/)
 
 The longer raw-text sample uses `data/flawed_fictions_long-00000-of-00001.parquet` from the same revision, SHA-256 `164f12d4d9a95680b05b5484133aeec4a34a1a2f8ba886439c731813b5309b62`. It is reported separately as a context-length stress test.

@@ -45,7 +45,7 @@ export async function projectionControls(binary) {
     assert.equal(localBeforeLinks, 0);
     rows.push({ label, ...expected, localBeforeLinks });
   }
-  for (const year of ['1990', '1992']) {
+  for (const [year, status, witnesses] of [['1990', 'established', ['state']], ['1992', 'unresolved', []]]) {
     const scenes = [
       { id: 'change', text: 'Nora changed from quiet to restless in 1991.' },
       { id: 'state', text: 'Nora was quiet in ' + year + '.' },
@@ -53,8 +53,10 @@ export async function projectionControls(binary) {
     const data = project(binary, scenes);
     const { report } = await fresh(manuscript('transition-' + year, scenes), data, 'graph-candidate');
     const row = report.narrative.inferences.find(r => r.kind === 'state_change');
-    rows.push({ label: 'transition-' + year, status: row?.status ?? 'missing',
-      witnessScenes: row?.support.map(i => report.narrative.observations[i].source.sceneId) ?? [] });
+    assert.equal(row?.status, status);
+    const witnessScenes = row.support.map(i => report.narrative.observations[i].source.sceneId);
+    assert.deepEqual(witnessScenes, witnesses);
+    rows.push({ label: 'transition-' + year, status, witnessScenes });
   }
   return rows;
 }
@@ -234,7 +236,8 @@ export async function externalQuality(binary, filename) {
 
 export async function nonlinear(binary, directory) {
   const measures = { works: 0, goldEdges: 0, crossSceneBefore: 0, crossSceneCause: 0, projectedCause: 0, truePositive: 0,
-    acceptedGraphCause: 0, acceptedGraphTruePositive: 0, storiesWithPredicateAtBothGoldEndpoints: 0 };
+    acceptedGraphCause: 0, acceptedGraphTruePositive: 0, crossSceneStateSupport: 0, stateSupportGoldOverlap: 0,
+    storiesWithPredicateAtBothGoldEndpoints: 0 };
   const sourceIds = new Set();
   for (const filename of readdirSync(directory).filter(s => s.endsWith('.json')).sort()) {
     const work = JSON.parse(readFileSync(join(directory, filename), 'utf8'));
@@ -254,6 +257,8 @@ export async function nonlinear(binary, directory) {
     const graph = linked((r.relations ?? []).filter(l => l.kind === 'cause'));
     const positive = linked(r.inferences.filter(i => i.relation !== undefined && i.kind === 'textual_cause' && i.status === 'established')
       .map(i => r.relations[i.relation]));
+    const stateSupport = linked(r.inferences.filter(i => i.kind === 'state_change' && i.status === 'established')
+      .flatMap(i => i.support.map(from => ({ from, to: i.anchor }))));
     measures.works++;
     measures.goldEdges += gold.size;
     measures.crossSceneBefore += data.cross_scene_relations.before ?? 0;
@@ -262,6 +267,8 @@ export async function nonlinear(binary, directory) {
     measures.acceptedGraphCause += graph.size;
     measures.truePositive += [...positive].filter(k => gold.has(k)).length;
     measures.acceptedGraphTruePositive += [...graph].filter(k => gold.has(k)).length;
+    measures.crossSceneStateSupport += stateSupport.size;
+    measures.stateSupportGoldOverlap += [...stateSupport].filter(k => gold.has(k)).length;
     const scenesWithObservedPredicates = new Set(r.observations.map(o => o.source.sceneId));
     measures.storiesWithPredicateAtBothGoldEndpoints += [...gold].filter(k => k.split('/').every(x => scenesWithObservedPredicates.has(x))).length;
   }

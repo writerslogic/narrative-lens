@@ -160,7 +160,7 @@ test('custody projection recovers a governing verb phrase and rejects an exact b
   ]
   const result = await extractContinuityObservations(bank, async request => {
     if (request.response_format.json_schema.name === 'lens_observations') return completion({ observations: readings })
-    const data = request.messages[1].content.split('Grounded readings to check\n')[1]
+    const data = request.messages[1].content.split('\n\nSource passages\n')[0].split('\n')[1]
     assert.deepEqual(JSON.parse(data).map(row => row.observation), [1])
     return completion({ support: [{ observation: 1, effect: 'starts', authority: 'narration', time: 'uncertain' }] })
   }, options)
@@ -179,8 +179,8 @@ test('literal contact proposes custody with the whole item phrase and separately
       request => {
         if (request.response_format.json_schema.name === 'lens_observations') return completion({ observations: [] })
         assert.equal(request.response_format.json_schema.name, 'lens_support')
-        const grounded = JSON.parse(request.messages[1].content.split('\nGrounded readings to check\n')[1])
-        assert.equal(grounded[0].source.quote, `he had ${topic} under his arm`)
+        const grounded = JSON.parse(request.messages[1].content.split('\n\nSource passages\n')[0].split('\n')[1])
+        assert.equal(grounded[0].source, `he had ${topic} under his arm`)
         assert.equal(grounded[0].role, 'custody')
         return completion({ support: [{ observation: 1, effect: 'holds', authority, time: 'uncertain' }] })
       }, options)
@@ -326,7 +326,7 @@ test('knowledge in a relative clause binds to its Graph antecedent and to the sa
 
 test('explicit awareness clauses supply observations even when the provider omits both', async () => {
   const left = 'Their silence troubled Asha, who was regularly taking tea with Inez, quite unaware that Lina missed her.'
-  const right = 'At every one of those visits, Asha was aware that Lina missed her.'
+  const right = 'At every one of those visits Asha was aware Lina missed her.'
   for (const { prefix, relation, expected, question } of [
     { prefix: '', relation: 'same_event', expected: 1 },
     { prefix: '', relation: 'different_event', expected: 0 },
@@ -421,6 +421,35 @@ test('a temporal witness in a knowledge proof tracks cumulative source changes',
   assert.deepEqual(current.report, fresh.report)
 })
 
+test('time reference batches keep grounded activity choices separate from open searches', async () => {
+  const activity = 'regularly taking tea with Inez'
+  const book = { documentId: 'mixed-time-references', knownCharacters: ['Asha', 'Inez', 'Lina', 'Daria', 'Vera'], scenes: [
+    { id: 'tea', text: `Their silence troubled Asha, who was ${activity}, quite unaware that Lina missed her. At every one of those visits Asha was aware Lina missed her.` },
+    { id: 'walks', text: 'Their silence troubled Daria, who was regularly walking alone, quite unaware that Vera missed her. At every one of those visits Daria was aware Vera missed her.' },
+  ] }
+  const result = await analyzeManuscriptContinuity(book, request => {
+    const { name, schema } = request.response_format.json_schema
+    switch (name) {
+      case 'lens_observations': return completion({ observations: [] })
+      case 'lens_time_reference': {
+        const items = schema.properties.references.items.anyOf ?? [schema.properties.references.items]
+        const choices = items.find(item => item.properties.relation)
+        assert.deepEqual(choices?.properties.query.enum, [1])
+        assert.deepEqual(items.find(item => item.properties.event)?.properties.query.enum, [2])
+        return completion({ references: [
+          { query: 2, certainty: 'resolved', event: ref(3, 'regularly walking alone') },
+          { query: 1, relation: 'same_event' },
+        ] })
+      }
+      default: throw new Error(`Unexpected completion request ${name}`)
+    }
+  }, { ...options, strategy: 'observations', witnessPairs: [{ a: 1, b: 2 }, { a: 3, b: 4 }] })
+  assert.deepEqual(result.trace.models.map(call => call.stage), ['observations', 'time_reference'])
+  assert.deepEqual(result.trace.pairs.map(pair => pair.outcome), ['admitted', 'unverified_recurring_event'])
+  assert.equal(result.trace.findings.length, 1)
+  assert.ok(result.trace.findings[0].evidence.some(row => row.role === 'context' && row.quote === activity))
+})
+
 test('a forced move supports a location conflict only at its grounded completion', async () => {
   for (const variant of [
     {},
@@ -481,14 +510,20 @@ test('a forced move supports a location conflict only at its grounded completion
           return completion({ observations: targets.map(() => variant.recovery
             ? variant.misbound ? adjacentAction : displacement : null) })
         }
-        case 'lens_support': return completion({ support: variant.supportOmitted ? [] : [
-          { observation: 2, effect: 'holds', authority: 'narration', time: variant.uncertainTime ? 'uncertain' : 'applies' },
-        ] })
+        case 'lens_support': {
+          const rows = JSON.parse(request.messages[1].content.split('\n\nSource passages\n')[0].split('\n')[1])
+          const schema = request.response_format.json_schema.schema.properties.support
+          assert.equal(schema.minItems, rows.length)
+          assert.equal(schema.maxItems, rows.length)
+          return completion({ support: variant.supportOmitted ? [] : rows.map(({ observation }) => ({
+            observation, effect: 'holds', authority: 'narration', time: variant.uncertainTime ? 'uncertain' : 'applies',
+          })) })
+        }
         case 'lens_movement_support': {
-          const moves = JSON.parse(request.messages[1].content.split('\n')[1])
+          const movements = JSON.parse(request.messages[1].content.split('\n')[1])
           assert.doesNotMatch(request.messages[1].content, /I stood inside/u)
-          if (variant.fantasy) assert.match(moves[0].passage, /^In Nessa’s fantasy/u)
-          return completion({ movements: moves.map(({ observation }) => ({ observation, place: 'origin',
+          if (variant.fantasy) assert.match(movements[0].passage, /^In Nessa’s fantasy/u)
+          return completion({ movements: movements.map(({ observation }) => ({ observation, place: 'origin',
             completed: !variant.incompleteMotion, authority: 'narration', appliesAtCompletion: true })) })
         }
         case 'lens_link': return completion({ links: [{ pair: 1, identity: 'same', identityCue: ref(2, 'I'),
@@ -576,6 +611,35 @@ test('observation retrieval leaves unrelated passages unpaired', async () => {
   assert.equal(result.trace.modelMs, null)
   assert.ok(result.trace.sourceMs > 0)
   assert.equal(result.trace.outcome, 'no_eligible_pairs')
+})
+
+test('the bounded shortlist covers literal custody near a grounded locative absence', async () => {
+  const background = 'Rhea sorted the paper invoices for the warehouse ledger beside the window.'
+  const absence = 'Rhea surveyed every shelf in the storeroom—and the brass seal was not there.'
+  const contact = 'As she stood there, she held her brass seal in her hand.'
+  const passages = [...Array(9).fill(background), absence, 'Rhea closed her eyes.', contact]
+  const book = { documentId: 'custody-acquisition', scenes: [{ id: 'room', text: passages.join(' ') }] }
+  const result = await analyzeManuscriptContinuity(book, request => {
+    switch (request.response_format.json_schema.name) {
+      case 'lens_observations': return completion({ observations: [] })
+      case 'lens_clause_observations':
+        return completion({ observations: Array(request.response_format.json_schema.schema.properties.observations.minItems).fill(null) })
+      case 'lens_support': {
+        const rows = JSON.parse(request.messages[1].content.split('\n\nSource passages\n')[0].split('\n')[1])
+        return completion({ support: rows.map(({ observation, role }) => ({
+          observation, effect: role === 'custody' ? 'holds' : 'denies', authority: 'narration', time: 'uncertain',
+        })) })
+      }
+      default: throw new Error(`Unexpected completion request ${request.response_format.json_schema.name}`)
+    }
+  }, { ...options, strategy: 'observations' })
+  assert.equal(result.trace.pairs.length, 8)
+  assert.equal(result.trace.pairs.find(row => row.a === 10 && row.b === 12)?.retrievalBasis, 'physical_custody')
+  const interpreted = result.trace.stateReadings.filter(row => row.status === 'supported')
+  assert.deepEqual(interpreted.map(({ state }) => [state.role, state.effect, state.subject.quote]), [
+    ['presence', 'denies', 'the brass seal'], ['custody', 'holds', 'her brass seal'],
+  ])
+  assert.equal(result.trace.findings.length, 0)
 })
 
 async function provider(request) {
@@ -861,6 +925,37 @@ test('a time anchor cannot skip an intervening change in story time', async () =
   const result = await analyzeManuscriptContinuity(book, provider, options)
   assert.equal(result.trace.filters.unsupported_temporal_coverage, 1)
   assert.equal(result.trace.findings.length, 0)
+})
+
+test('the time of remembering does not make the remembered placement simultaneous', async () => {
+  const inside = 'Inez stood inside the archive'
+  const outside = 'Inez stood outside the archive'
+  for (const side of ['neither', 'inside', 'outside']) {
+    const placement = (name, clause) => side === name ? `Tomás recalled how ${clause} when they were children` : clause
+    const second = side === 'outside' ? placement('outside', outside) : `${outside} and remembered how the bell had sounded years before`
+    const book = manuscript(`At the same moment, ${second}.`)
+    book.knownCharacters = ['Inez', 'Tomás']
+    book.scenes[0].text = `At noon, ${placement('inside', inside)}.`
+    const result = await analyzeManuscriptContinuity(book, request => {
+      switch (request.response_format.json_schema.name) {
+        case 'lens_observations': return completion({ observations: [inside, outside].map((source, i) => ({
+          role: 'presence', passage: i + 1, source, predicate: 'stood', occupant: 'Inez', place: 'the archive',
+          time: ref(i + 1, i ? 'At the same moment' : 'At noon'),
+        })) })
+        case 'lens_support': return completion({ support: ['holds', 'denies'].map((effect, i) => ({
+          observation: i + 1, effect, authority: 'narration', time: 'applies',
+        })) })
+        case 'lens_link': return completion({ links: [{ pair: 1, identity: 'same', identityCue: ref(2, 'Inez'),
+          alignment: 'same', alignmentCue: ref(2, 'the archive'), meaningA: 'supported', meaningB: 'supported',
+          authorityA: 'narration', authorityB: 'narration', timing: 'same_instant', clock: 'simultaneity',
+          clockCue: ref(2, 'At the same moment'), interference: 'none', interferenceCue: ref(0, ''),
+        }] })
+        default: assert.fail('Unexpected completion request')
+      }
+    }, { ...options, strategy: 'observations', witnessPairs: [{ a: 1, b: 2 }] })
+    assert.equal(result.trace.findings.length, Number(side === 'neither'), side)
+    assert.equal(result.trace.pairs[0].outcome, side === 'neither' ? 'admitted' : 'non_world_or_ambiguous_authority', side)
+  }
 })
 
 test('author story clocks block a model from aligning different story instants', async () => {
