@@ -1,0 +1,28 @@
+{
+  "provenance": "Previously inspected FlawedFictions short prose. Lens development annotations of the published reference pairs, including hard controls outside the frozen task. These cases are ineligible for confirmation.",
+  "items": [
+    {"id":"flawed_fictions_0","category":"negative"},
+    {"id":"flawed_fictions_1","category":"negative"},
+    {"id":"flawed_fictions_17","category":"other"},
+    {"id":"flawed_fictions_42","category":"ambiguous","reason":"An order to bar the doors need not have been followed."},
+    {"id":"flawed_fictions_83","category":"ambiguous","reason":"The text allows travel to a second manor and a reward from another person."},
+    {"id":"flawed_fictions_142","category":"ambiguous","reason":"The timing is suggested by a character's question."},
+    {"id":"flawed_fictions_164","category":"other","reason":"The question concerns a repeat naval maneuver."},
+    {"id":"flawed_fictions_192","category":"possession","reason":"The pistol appears during the same uninterrupted escape that explicitly left Brower without a weapon."},
+    {"id":"flawed_fictions_196","category":"location","reason":"The Spirit comes down from Heaven and is subsequently described as still in the heavens during that sequence."},
+    {"id":"flawed_fictions_238","category":"other","reason":"The central conflict is the duration of the spell."},
+    {"id":"flawed_fictions_244","category":"location","reason":"The three meet on the ground and then begin the same departure by sliding off a table."},
+    {"id":"flawed_fictions_249","category":"ambiguous","reason":"The Sun states that he has been warming the icebergs for days before the recollection. The passage leaves room for experience after their original ignorance."},
+    {"id":"flawed_fictions_250","category":"location","reason":"The two tellings place the prince's return from the same trip on opposite sides of the test."},
+    {"id":"flawed_fictions_252","category":"ambiguous","reason":"A shift from cart to foot is possible during the miles of travel."},
+    {"id":"flawed_fictions_272","category":"knowledge","reason":"Accounts of Eckert's past contradict the preceding statement about what anyone nearby knew."},
+    {"id":"flawed_fictions_279","category":"location","reason":"The same wrapped sum is recovered from an iron box immediately after being hidden up the chimney during the encounter."},
+    {"id":"flawed_fictions_302","category":"ambiguous","reason":"The excerpts refer to a sequence of distinct castles and leave locking between incidents open."},
+    {"id":"flawed_fictions_315","category":"other","reason":"The propositions concern military significance and command of a route."},
+    {"id":"flawed_fictions_316","category":"ambiguous","reason":"The arrival of news in Brittany does not place Tristram there."},
+    {"id":"flawed_fictions_322","category":"location","reason":"Narration establishes the rooted rose near Smyrna and places it still in England after it wakes and before it is carried away."},
+    {"id":"flawed_fictions_341","category":"ambiguous","reason":"Checking an address via a guild ten years later is compatible with remembering the old address."},
+    {"id":"flawed_fictions_342","category":"location","reason":"The rooted willow is established continuously close to the field before it is placed far from the same events."},
+    {"id":"flawed_fictions_375","category":"ambiguous","reason":"The door of a hallway can open onto the alley from which the policeman looks in."}
+  ]
+}

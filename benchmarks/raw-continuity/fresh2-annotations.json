@@ -1,0 +1,1069 @@
+{
+  "provenance": "Project Gutenberg works selected in advance and scoped against the unchanged task. A model reviewer independent of solver development authored the single local edits and checked the labels and source passages before seeing any predictions. These author-checked judgments have no separate human adjudication.",
+  "items": [
+    {
+      "id": "prose-00f02c8efadcb6186c342a42",
+      "category": "possession",
+      "reason": "Crusoe’s self-inventory explicitly exhausts his supplies immediately after coming ashore. Drinking then from a flask retained through the wreck conflicts with no drinkable supplies. The search finds water afterward.",
+      "claim": [
+        "My pockets still held the flask of drinking-water I had pulled from the wreck, and I drank from it while I made this reckoning of my possessions."
+      ],
+      "opposition": [
+        "nor anything either to eat or drink to comfort me;"
+      ],
+      "additional": [
+        "I walked about a furlong from the shore, to see if I could find any fresh water to drink"
+      ]
+    },
+    {
+      "id": "prose-037a62705fafc48ce4657f79",
+      "category": "negative",
+      "reason": "Entertaining an uncertain possibility does not settle the identity before the host introduces himself.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-053d2b08e843bccb09a0b0d6",
+      "category": "location",
+      "reason": "The narrator situates the visitor’s afternoon work and the intervening outburst inside the locked room. The added sustained absence excludes the entire work period, without assuming the listener could see the man through the door.",
+      "claim": [
+        "The visitor himself was outside on the village bridge for the whole spell of pacing and shouting, having stopped work and left the inn well before noon."
+      ],
+      "opposition": [
+        "All the afternoon he worked with the door locked"
+      ],
+      "additional": [
+        "the stranger had resumed work."
+      ]
+    },
+    {
+      "id": "prose-07a2ed2d81925b39e8ab9208",
+      "category": "possession",
+      "reason": "The unique named knife cannot remain ashore while the narrator removes it from Larsen’s pocket aboard. The departure for shore is later and supplies no simultaneous restoration.",
+      "claim": [
+        "During all of this, even as I emptied his pocket, the same yachtsman’s knife lay in its accustomed place on my table ashore."
+      ],
+      "opposition": [
+        "I bent over and took it from his pocket."
+      ],
+      "additional": [
+        "Then I bethought me of the great yachtsman’s knife he always carried,"
+      ]
+    },
+    {
+      "id": "prose-0b1ad255780fab25bcab481f",
+      "category": "negative",
+      "reason": "Fogg can still be the passport’s owner while the consul temporarily holds it to read, sign, and stamp it.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-0d2e3366fe07dfb614ef5187",
+      "category": "location",
+      "reason": "The account describes John actually obtaining the key and entering the room, where he is seen and then lies in the narrator’s path. The added direct statement puts that same John back in the street at his entry, before he could move back outside.",
+      "claim": [
+        "At that instant John himself was still standing in the road outside the house, where he had stayed ever since he found the key."
+      ],
+      "opposition": [
+        "said it so often that he had to go and see, and he got it, of course, and came in."
+      ],
+      "additional": [
+        "I kept on creeping just the same, but I looked at him over my shoulder."
+      ]
+    },
+    {
+      "id": "prose-0eeb8a228fe2d0782f79f149",
+      "category": "negative",
+      "reason": "His habitual shutting himself in the cell does not imply that he follows that habit on the particular day he hears the tambourine.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-1140fecc6a0324c86e54ccd7",
+      "category": "negative",
+      "reason": "The visitor hears a voice and uses the key before seeing the children directly. Charley is their absent sibling, not the boy who answers.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-126aaa08ef03085c74b2b687",
+      "category": "knowledge",
+      "reason": "The firsthand account puts the first sight of Dorian at Lady Brandon’s and also acquires an earlier visual memory from a specific prior face-to-face encounter. Henry is the listener for both statements, not their source.",
+      "claim": [
+        "I remembered him distinctly from an afternoon we had already spent talking face to face in this very room the previous month."
+      ],
+      "opposition": [
+        "I turned half-way round and saw Dorian Gray for the first time."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-1348941d00dc70f53c92a1e8",
+      "category": "negative",
+      "reason": "His actual trips to the valley for the boulder and bedding take place before he settles in, and he leaves again after waking.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-146fc1b969beaf5046f26368",
+      "category": "location",
+      "reason": "The episode distinguishes the cell behind the closed door from the place on the open top where the archdeacon looks down over Paris. He has not entered the retreat before going to the top. The inserted claim places him in the closed cell at that viewing.",
+      "claim": [
+        "While he stood and looked, Frollo was still shut inside his cell and had not stepped onto the open top of the tower that evening."
+      ],
+      "opposition": [
+        "he was on the top of the tower, in the gloomy and pensive attitude in which the maidens had seen him."
+      ],
+      "additional": [
+        "Claude Frollo had hastily withdrawn the key,"
+      ]
+    },
+    {
+      "id": "prose-157b134266af519fa3126f1f",
+      "category": "negative",
+      "reason": "Private speculation about known rumor supplies no second report.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-1b5111a04bebc01c4d5f03b3",
+      "category": "negative",
+      "reason": "The paper lies on the floor when he wakes, is hidden after retrieval, and can be carried afterward.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-293b2d73e45cc5aa8dc1c4ec",
+      "category": "negative",
+      "reason": "References to his former power to use the letters describe an earlier possession that the burning has ended.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-2a1739c936cb1fbc02cd1f1e",
+      "category": "knowledge",
+      "reason": "Charlotte Bartlett is the person who has never heard of the painter just mentioned. Recollection of the chaplain’s much earlier lecture at which she learned about that same painter requires prior access, unrelated to her knowledge of the chaplain’s social standing.",
+      "claim": [
+        "At this very mention Charlotte recalled the lecture at which the chaplain had explained Baldovinetti’s landscapes to her months before."
+      ],
+      "opposition": [
+        "Miss Bartlett had not heard of Alessio Baldovinetti,"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-302923ca367dd83bf7567cf6",
+      "category": "possession",
+      "reason": "Conseil’s narrated removal of the narrator’s same already-torn clothing cannot coexist with the added unbroken custody and integrity through their continued swim. Doing the same for Conseil concerns a second garment.",
+      "claim": [
+        "As we swam on, my original clothes had never come off my back and the cloth was still entire, without a cut from neck to hem."
+      ],
+      "opposition": [
+        "Then he cleverly slipped them off me, while I swam for both of us."
+      ],
+      "additional": [
+        "he ripped them up from top to bottom very rapidly."
+      ]
+    },
+    {
+      "id": "prose-3741a69b7dce396ae3aa421d",
+      "category": "possession",
+      "reason": "The same narrator inventories Peterkin’s present clothing on the beach. It both excludes his old jacket because he discarded it before the swim and has him retaining that same jacket throughout.",
+      "claim": [
+        "In this very inventory I could see Peterkin still wearing his own jacket from the ship, which had never left his back on the crossing."
+      ],
+      "opposition": [
+        "He had no jacket, having thrown it off just before we were cast into the sea;"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-37ff0baba81f21c32aa7df99",
+      "category": "knowledge",
+      "reason": "Lily names the misconception she sincerely explains to Rosedale. The narration now assigns her exact contrary knowledge before spending, where the revelation is placed after spending.",
+      "claim": [
+        "Lily had understood before spending a penny of Trenor’s money that he had given it to her outright and had done no speculating with her funds."
+      ],
+      "opposition": [
+        "Unfortunately I had spent the money before I discovered my mistake;"
+      ],
+      "additional": [
+        "Afterward I found out that he had NOT used my money"
+      ]
+    },
+    {
+      "id": "prose-4253101ed912ce9e9de1aafe",
+      "category": "knowledge",
+      "reason": "Both assertions come from narration. The proposed second discussion of the specific divorce falls in the narrated period with no further mention before Letterblair brings it up.",
+      "claim": [
+        "Only that morning Archer had listened to Janey explain the Countess Olenska’s plan to obtain a divorce, more fully than in her first passing allusion."
+      ],
+      "opposition": [
+        "He had not heard her divorce spoken of since Janey's first random allusion to it, and had dismissed the tale as unfounded gossip."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-426bb22e638250748f9a676a",
+      "category": "possession",
+      "reason": "The edit makes a tangible object pass directly between people on opposite sides of a hermetic barrier during its closed interval. The date of the recorded opening is later. The ordinary setting gives no other route for the tray.",
+      "claim": [
+        "Halfway through that week Maston passed his dinner tray out to Barbicane through that same opening, with the plate still sealed across it."
+      ],
+      "opposition": [
+        "the plate of which was at once hermetically sealed."
+      ],
+      "additional": [
+        "On the 20th of November, at six P.M. exactly, the plate was opened."
+      ]
+    },
+    {
+      "id": "prose-45c293031143d4c3b0c5105a",
+      "category": "negative",
+      "reason": "Removing the weapons and then going ashore provides an ordinary way to relocate them.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-49921812207610a02274c131",
+      "category": "location",
+      "reason": "The narrator visually identifies Dejah in Tal Hajus’s hall while she addresses him without being able to make out the words. The added actual placement is physically elsewhere during that exact speaking.",
+      "claim": [
+        "During that speech Dejah Thoris herself had already reached the far side of the city and was drawing water there, out of sight of the palace."
+      ],
+      "opposition": [
+        "But the sight that froze me with apprehension was that of Dejah Thoris and Sola standing there before him,"
+      ],
+      "additional": [
+        "She was speaking, but I could not hear what she said, nor could I make out the low grumbling of his reply."
+      ]
+    },
+    {
+      "id": "prose-4a55191951ae8d8e2a0e8459",
+      "category": "negative",
+      "reason": "Knowing Tommy as a child is consistent with not having seen him for five years before the hospital encounter.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-4acb1a163d7831c730571072",
+      "category": "negative",
+      "reason": "Marlow wakes from a doze before his glance. His momentary disbelief expresses surprise at Kurtz’s actual absence.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-510fe72f000db98ccea047fb",
+      "category": "negative",
+      "reason": "The agent’s judgment concerns a possible alternative and does not change where the passport was.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-5250f4141314f1f6c1aa24ca",
+      "category": "negative",
+      "reason": "Hearing activity beyond a door and later looking out a window are compatible with continuing to occupy the locked room.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-5705247dc3ad6bf83ad4e6b4",
+      "category": "negative",
+      "reason": "The wrapper remains with Rosa until she asks the prince to read it; the bulb follows a separate, explicitly narrated custody path.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-5961ab8b0c942f229efcc97d",
+      "category": "negative",
+      "reason": "The opened letter and the tassel are separate objects. Reading the letter precedes leaving it with the body.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-5cba7ccbe43cf549aca66163",
+      "category": "location",
+      "reason": "The captain distinguishes his own trip back on deck from the placement of his hidden passenger within the stateroom. The new account denies the passenger went below and puts that actual person beside him on deck at the same time.",
+      "claim": [
+        "My guest had never gone below with me and was now walking openly beside me on the poop throughout the wait for the mate."
+      ],
+      "opposition": [
+        "I let him in, closed the door with care,"
+      ],
+      "additional": [
+        "the other keeping very still in the captain’s stateroom."
+      ]
+    },
+    {
+      "id": "prose-6061bc01b0028f027c067c83",
+      "category": "negative",
+      "reason": "Mattie’s lack of response follows her failure to hear the call during sobbing. She notices him later when he touches her.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-607749d309e0ca94d11346b9",
+      "category": "negative",
+      "reason": "The reader knows why the owners depart. Their sick guest is kept unaware and need not remark on their absence.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-60a748b7262b8b2f2e9ae037",
+      "category": "possession",
+      "reason": "Miss Minchin removes the remaining real food and leaves Sara alone with a bare table. The added use of that same feast as if it had remained there contradicts this. The golden plates and princess are elements of make-believe.",
+      "claim": [
+        "After the others had gone, Sara took another helping from the very feast that stood as before upon the attic table."
+      ],
+      "opposition": [
+        "She picked up the books, swept the rest of the feast back into the hamper in a jumbled heap, thrust it into Ermengarde's arms, and pushed her before her toward the door."
+      ],
+      "additional": [
+        "the table was left bare,"
+      ]
+    },
+    {
+      "id": "prose-65552721b3b2a633026206d3",
+      "category": "negative",
+      "reason": "A passing suspicion about his whereabouts does not place him outside.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-680b5e181a6c618d5ffd7d3e",
+      "category": "location",
+      "reason": "The little boy with Emma calls from inside and is observed there with the child immediately as the visitor unlocks their door. The new placement puts that same pair on the street at the unlocking.",
+      "claim": [
+        "At the instant I put the key into that lock, the same little boy, carrying Emma on his shoulder, was already down the street and well away from the house."
+      ],
+      "opposition": [
+        "In a poor room with a sloping ceiling and containing very little furniture was a mite of a boy, some five or six years old, nursing and hushing a heavy child of eighteen months."
+      ],
+      "additional": [
+        "a little shrill voice inside said, “We are locked in."
+      ]
+    },
+    {
+      "id": "prose-69f111256f92afaf7d863d87",
+      "category": "knowledge",
+      "reason": "The remembered personal exchange requires access to Kate’s words through an encounter. The narrator explicitly starts their acquaintance a year ago, ruling out the recorded two-year-old encounter.",
+      "claim": [
+        "Densher remembered in full the words Kate had spoken to him in person at a supper more than two years before."
+      ],
+      "opposition": [
+        "had met for the first time but a year before and had spent most of the interval without contact."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-6dd1e6ca34f091507f344906",
+      "category": "negative",
+      "reason": "Observers can mistake the appearance of an old friendship for a longer acquaintance.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-6f7c48af39a99b142c341cca",
+      "category": "location",
+      "reason": "Marlow’s direct narrative about the one glance into the lit cabin both denies Kurtz’s presence and physically identifies him on the bunk. The frame story and Marlow’s momentary disbelief about what he observes do not assert that either placement belongs to a dream.",
+      "claim": [
+        "At that first glance I plainly saw Kurtz himself awake on the little cabin’s bunk, his shoulders against its wall."
+      ],
+      "opposition": [
+        "Kurtz was not there."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-7033a2a928dd0aa7750bcfba",
+      "category": "possession",
+      "reason": "The letter from Shoreby is opened, annotated, then secured to the body. The edit asserts uninterrupted keeping in Dick’s own wallet and handling it there while the physical fastening takes place.",
+      "claim": [
+        "Dick went over the very same letter while it lay flat beneath his palm in his own wallet, where he had kept it ever since breaking its seal."
+      ],
+      "opposition": [
+        "He laid this paper on the breast of the corpse;"
+      ],
+      "additional": [
+        "therewith pinned the paper in its place."
+      ]
+    },
+    {
+      "id": "prose-7261f77fac4fa8083ee47a97",
+      "category": "knowledge",
+      "reason": "The actual narrator’s account both rules out previous sight of the face and grounds a vivid recognition in having seen this exact face in Harley Street. Whether the encounter has a supernatural explanation is separate from her own asserted prior access.",
+      "claim": [
+        "At once the sight brought back the afternoon I had spent with that same man in Harley Street, observing him at close quarters."
+      ],
+      "opposition": [
+        "I had not seen it in Harley Street—I had not seen it anywhere."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-73eb88c6039ca15290bca1db",
+      "category": "negative",
+      "reason": "The horses are audible before she gets outside, and she sees the groom after opening the door.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-75dd67d01a523e6270cb4bb9",
+      "category": "negative",
+      "reason": "Maston can eat the supplies already given him. His friends receive neither objects nor information from him during his confinement.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-7714aaa1098705a7523e7fed",
+      "category": "knowledge",
+      "reason": "Previously hearing Miss Crawford’s live harp playing is necessary for Fanny’s added concrete auditory recollection. The narrator denies that Fanny has ever heard any harp by the time she hears the instrument discussed.",
+      "claim": [
+        "Fanny could still recall the exact sound of that instrument and tune as she had heard Miss Crawford play it the week before."
+      ],
+      "opposition": [
+        "Fanny had never heard the harp at all, and wished for it very much."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-79a265ccdf8265e87292237e",
+      "category": "negative",
+      "reason": "An audience’s guess cannot keep the object in hiding after the real retrieval.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-7f3ec4dbc41f071d982c30ec",
+      "category": "possession",
+      "reason": "The added physical holding covers the same narrated hesitation in which Henry is explicitly without a rifle. The possibility of finding one later is not an actual acquisition.",
+      "claim": [
+        "Throughout that hesitation his own rifle hung from his right hand, where he had held it without interruption since he came away."
+      ],
+      "opposition": [
+        "He had no rifle; he could not fight with his hands, said he resentfully to his plan."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-8232b356118c74a817625f81",
+      "category": "knowledge",
+      "reason": "The narrator gives incompatible accounts of Marianne’s actual awareness of her own role in the Palmers’ departure. The new statement covers the exact departure period for which arrangements were withheld.",
+      "claim": [
+        "Marianne had known throughout the packing and departure that it was her illness which had sent the Palmers away from Cleveland."
+      ],
+      "opposition": [
+        "She knew not that she had been the means of sending the owners of Cleveland away, in about seven days from the time of their arrival."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-888b0f4bf7beb9b64f388de3",
+      "category": "negative",
+      "reason": "A counterfactual retrieval supplies no actual flask or water.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-894c873ade8e413b81a10162",
+      "category": "negative",
+      "reason": "Picturing himself back in action and considering picking up a rifle do not settle what is in his hands now.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-8996f2b475c059fbed707820",
+      "category": "location",
+      "reason": "The narrator explicitly exits the house and locks the door from the outside. The added state puts the same narrator still inside at that same locking and denies crossing out. His later mistaken prediction about the officer’s route does not change his own exit.",
+      "claim": [
+        "At the instant I locked the door I was still inside the house, with the officer in the same room, and had made no exit by the back way."
+      ],
+      "opposition": [
+        "I slipped out the back way, locked the door behind me, put the key in my pocket"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-8a7346770961615123a86533",
+      "category": "location",
+      "reason": "The narrator prepares his bed, blocks the cave entrance, settles to sleep inside it, and first leaves after waking and shifting the boulder. The altered assertion puts his body in another location for that very sleep span.",
+      "claim": [
+        "Through that entire sleep I lay across the river in an open field, a considerable distance from the cliff and the blocked cave."
+      ],
+      "opposition": [
+        "I dragged the bowlder before the entrance and curled myself upon a bed of grasses"
+      ],
+      "additional": [
+        "I awoke rested but hungry, and pushing the bowlder aside crawled out"
+      ]
+    },
+    {
+      "id": "prose-8c494d500cad6b2405cbb5c2",
+      "category": "negative",
+      "reason": "Catherine hears the first family reference and draws unconfirmed conclusions about the General’s marriage.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-8cc1e1a2e10855e57603f39e",
+      "category": "negative",
+      "reason": "Different accounts of the boys’ identity are resolved by the described retrieval and display, which change the Seal’s custody lawfully.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-8e6ecb5f1667e9ca5964b37c",
+      "category": "negative",
+      "reason": "A subsequent search supplies fresh water after the survivor’s empty inventory.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-8ea176f0545d7d9c62d34f40",
+      "category": "location",
+      "reason": "Marguerite reaches the barred front door from the hall and works its bolts before opening it. The edit simultaneously stations her in the drive beside the horses at the very first bolt movement.",
+      "claim": [
+        "Even as she drew the first bolt from inside, Marguerite already stood in the drive beside the groom and the horses."
+      ],
+      "opposition": [
+        "Marguerite undid the bolts one by one,"
+      ],
+      "additional": [
+        "At last, she had turned the key and thrown open the door."
+      ]
+    },
+    {
+      "id": "prose-909ec75277ed67d74b358c62",
+      "category": "negative",
+      "reason": "The imagined future action does not conflict with the event that actually follows.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-95786bd319f18f161da76246",
+      "category": "location",
+      "reason": "The edited statement supplies a second simultaneous location for the genuine sovereign whom Sapt physically lifts. The narrator is changing into the sovereign’s clothes, which explains a later impostor without relocating the genuine man.",
+      "claim": [
+        "The real King of Ruritania was then on horseback in Strelsau itself, leading his guard at the very instant Sapt bore him away."
+      ],
+      "opposition": [
+        "and he bore off the King in his arms."
+      ],
+      "additional": [
+        "Sapt hurried me into the King’s room, and I dressed myself in the uniform of a colonel of the Guard,"
+      ]
+    },
+    {
+      "id": "prose-989816da9c3234d10a4e9d0c",
+      "category": "location",
+      "reason": "The same exchange with Tip follows Clennam’s inability to get past the locked gate and occurs in the prison yard. The edit makes that exchange occur after departure to the public street while the text expressly places both men inside.",
+      "claim": [
+        "When Tip spoke to him from behind, Clennam was already out in the public street beyond the prison gates, and had left the prison before they were locked."
+      ],
+      "opposition": [
+        "The voice was Tip’s; and they stood looking at one another in the prison-yard, as it began to rain."
+      ],
+      "additional": [
+        "The inner gate was locked, and the lodge closed."
+      ]
+    },
+    {
+      "id": "prose-9a4c4e0bb659cfa277127e59",
+      "category": "location",
+      "reason": "The child’s position on the room floor at the first locking is distinct from the yard under that room’s window. Later unlocking by Miss Murdstone does not change the position claimed for the earlier click.",
+      "claim": [
+        "At the click of that outside lock I was already standing in the yard beneath the window, with the house wall above me."
+      ],
+      "opposition": [
+        "and the door was locked outside; and I was lying, fevered and hot, and torn, and sore, and raging in my puny way, upon the floor."
+      ],
+      "additional": [
+        "when the key was turned, and Miss Murdstone came in with some bread and meat, and milk."
+      ]
+    },
+    {
+      "id": "prose-9afc5094f495515205378403",
+      "category": "negative",
+      "reason": "The warning that the gate will close and the later determination that he is already locked in are successive.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9d1bdd1ede1d0f95f1d4f187",
+      "category": "possession",
+      "reason": "The Great Seal is a single named artifact. Its display by St. John follows the instruction for lawful retrieval. The inserted assertion closes that route through the actual display and places the same Seal still in concealment.",
+      "claim": [
+        "Through that very moment the original Great Seal remained in the Milanese arm-piece, which had not been opened since the boy hid it."
+      ],
+      "opposition": [
+        "John appeared upon the platform, and held the Great Seal aloft in his hand."
+      ],
+      "additional": [
+        "in an arm-piece of the Milanese armour that hangs on the wall, thou’lt find the Seal!"
+      ]
+    },
+    {
+      "id": "prose-9e41960fde02cd1d94d25d01",
+      "category": "negative",
+      "reason": "Knowing the chaplain and his connections does not imply knowing the specific artist before his remark.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9f1b1c26ef7076775841f18e",
+      "category": "negative",
+      "reason": "Speculating about an investigative objective is compatible with lacking it.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-a00ffd2dfb83319db86fdc11",
+      "category": "location",
+      "reason": "The continuous outburst follows the narrator locking his hotel room and lying down there. The same outburst now occupies a sustained walk on the beach. His subsequent encounter with the waiter does not supply a path during that interval.",
+      "claim": [
+        "Throughout that same bout of swearing I was walking up and down on the beach, with the hotel a good way behind me."
+      ],
+      "opposition": [
+        "I tore off the little man’s clothes again, shied them right and left, and got into bed forthwith."
+      ],
+      "additional": [
+        "soon as I had the door locked on them all,"
+      ]
+    },
+    {
+      "id": "prose-a0191f4c0e050ffcb2fe243c",
+      "category": "negative",
+      "reason": "Jim’s embarrassed uncertainty about the initiation of his movement is compatible with his arrival in the boat and subsequent sight of the ship from below.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-a63636bdfc75b5218eeadeea",
+      "category": "negative",
+      "reason": "The officer can reach the alley by taking the narrator’s directions. The supposed pursuit through the locked door is the narrator’s unfulfilled prediction.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-a6d6c193f2d3be44769bdf5e",
+      "category": "negative",
+      "reason": "The feast’s remaining actual food leaves with the hamper. The children’s imagined finery is attributed to play.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-a7567fdea42874e0fdc1e723",
+      "category": "knowledge",
+      "reason": "Hastings includes himself in the household that lacks the investigators’ objective. His added memory places an explicit explanation to the same household before breakfast and keeps it available during the account of questioning.",
+      "claim": [
+        "Over breakfast I remembered the inspector’s full account, given to every one of us the previous night, of exactly what his Scotland Yard men were trying to establish by their questioning."
+      ],
+      "opposition": [
+        "Towards what end they were working, we did not know."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-a787562f6c93d27d5504ab82",
+      "category": "negative",
+      "reason": "The narrator’s physical location in his locked room is distinct from where he conjectures the missing boy has gone.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-a991c929207081d7c84394a8",
+      "category": "negative",
+      "reason": "An expectation at the threshold is compatible with seeing the empty bunk.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-ae967a4aa9c4012142d44500",
+      "category": "possession",
+      "reason": "Mackellar’s inventory names the missing set of letters. The ashes and first-hand admission explain its unavailability. The change gives him exact physical custody of that same set intact while he confirms their absence.",
+      "claim": [
+        "As I looked at the ashes I was holding the Secretary of State’s own original letters in my hand, every page whole and unmarked by fire."
+      ],
+      "opposition": [
+        "the correspondence with the Secretary of State, on which I had reckoned so much against the future, was nowhere to be found."
+      ],
+      "additional": [
+        "“I have burned them,”"
+      ]
+    },
+    {
+      "id": "prose-b31ac38051b4028c80fc6d21",
+      "category": "negative",
+      "reason": "An imagined sound and a hope concern possible experience.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-b3f7a089baafb14cfdb9a6f0",
+      "category": "negative",
+      "reason": "Each swimmer removes the other’s separate clothes in succession and then continues swimming.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-b6dbc2f4c45099f345f24c6b",
+      "category": "negative",
+      "reason": "An earlier topical conversation and partial details do not establish earlier access to the complete account.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-bdb0a201e82a4833c5f5da14",
+      "category": "negative",
+      "reason": "A wondering inference about the nickname after its use does not establish earlier knowledge of her hearing it.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c06a1a730e581910cb962e9a",
+      "category": "negative",
+      "reason": "Familiarity from military service does not identify the man as Gatsby or establish that he is the host.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c4c9513c7c60e939fbc62cf7",
+      "category": "negative",
+      "reason": "Jack and the narrator have jackets. Peterkin discards his, and references to the others wearing theirs do not restore his.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c7bdf978bd3bb955f27c41bb",
+      "category": "possession",
+      "reason": "The narrator distinguishes the only surviving unplanted bulb from its wrapper. The bulb leaves Rosa’s hand for the prince and then Van Systens; the added continuous grasp prevents both transfers during the same reading.",
+      "claim": [
+        "While he read, Rosa still held that last bulb untouched in her closed palm, where it had remained ever since she took it from her bosom."
+      ],
+      "opposition": [
+        "William handed the third bulb to Van Systens, took the paper, and read."
+      ],
+      "additional": [
+        "the Prince, who took it from her hands and examined it."
+      ]
+    },
+    {
+      "id": "prose-c8f46f229aed7559ad3fbce5",
+      "category": "knowledge",
+      "reason": "Catherine’s memory of hearing Eleanor speak of Eleanor’s own mother that morning conflicts with the narrator’s identification of the grove conversation as Catherine’s first family reference to Mrs. Tilney.",
+      "claim": [
+        "At breakfast the very same Eleanor had spoken to Catherine at length of her late mother, whose name Catherine remembered as they entered the grove."
+      ],
+      "opposition": [
+        "Catherine had never heard Mrs."
+      ],
+      "additional": [
+        "Tilney mentioned in the family before,"
+      ]
+    },
+    {
+      "id": "prose-cb598dbc46a8e18328ca10b5",
+      "category": "negative",
+      "reason": "The “double” is a different person. Two suits in different rooms belong to two people without implying that the same body is present twice.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-cb6d5a4c4c9caea6a1bd51f9",
+      "category": "negative",
+      "reason": "Fritz’s offer identifies another gun in a different place, consistent with losing Ernest’s.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-cd5c70ea1aa36e71a4a7ad65",
+      "category": "possession",
+      "reason": "Both assertions concern the gun Ernest brought, not the replacement Fritz offers. It falls into the abyss during the crossing in the original, while the edit has Ernest retain it through the entire crossing.",
+      "claim": [
+        "Ernest stepped down from the roof still carrying the very gun he had brought to the passage, which had never left his shoulder during the crossing."
+      ],
+      "opposition": [
+        "Ernest had lost his gun in the passage:"
+      ],
+      "additional": [
+        "“You may take the gun I left in the canoe,” said Fritz;"
+      ]
+    },
+    {
+      "id": "prose-ce13b2f05689862f342a57b4",
+      "category": "possession",
+      "reason": "The narrator’s awakening fixes one instant and one note. The same sheet cannot have remained clenched in his hand and already be on the floor at that start. The subsequent retrieval is a distinct act.",
+      "claim": [
+        "At the start with which I woke I still had that same sheet clenched in my hand, where it had remained every moment of my doze."
+      ],
+      "opposition": [
+        "Then I dozed, to wake with a violent start and find the paper on the floor."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-ce4aa1ccace5bdd74424328e",
+      "category": "negative",
+      "reason": "Press speculation and visible police activity reveal that there is an investigation without telling the household its objective.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-cfd3fa31570ad5b3d3cbbc57",
+      "category": "knowledge",
+      "reason": "The narrator’s exact early recognition is incompatible with his sincere contemporary belief that he has not seen the host and his surprise when his conversation partner supplies the identity. Prior contact in the army need not supply the man’s identity as Gatsby.",
+      "claim": [
+        "I knew as we sat there that this man was Gatsby, the host who had sent his chauffeur to invite me."
+      ],
+      "opposition": [
+        "I haven’t even seen the host."
+      ],
+      "additional": [
+        "“I’m Gatsby,” he said suddenly."
+      ]
+    },
+    {
+      "id": "prose-cff48631715ab344563e0eb8",
+      "category": "negative",
+      "reason": "The king and the similar-looking narrator are two people. The latter putting on the uniform enables a later substitution.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-d40ed7f63898bd98eb035544",
+      "category": "knowledge",
+      "reason": "The narrator gives incompatible accounts of receiving the exact low call from the landing. His later touch is a separate sensory event and cannot restore her access to the earlier sounded words.",
+      "claim": [
+        "From her trunk Mattie heard him distinctly say her name there on the landing, and she chose to remain silent."
+      ],
+      "opposition": [
+        "She had not heard Ethan’s call because she was sobbing"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-d8b93246e21c8d10a63704b9",
+      "category": "negative",
+      "reason": "Briefly supposing that an unknown face is a familiar face is compatible with her conclusion that she has never seen the stranger.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-d9ec9f1c8d14278f1f514666",
+      "category": "negative",
+      "reason": "The possibility of recovery mentioned in speech does not itself retrieve the weighted packet.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-dafe6f3b4ac42b1517237be6",
+      "category": "knowledge",
+      "reason": "The added assertion gives Harry access to the full story from an earlier narration by Hannay. Hannay states that this particular account is his first disclosure of that full substance to anyone.",
+      "claim": [
+        "I was telling him what he already knew in full from my own telling the previous morning, down to the same particulars of Scudder and the note-book."
+      ],
+      "opposition": [
+        "It was the first time I had ever told anyone the exact truth, so far as I understood it,"
+      ],
+      "additional": [
+        "He heard all about Scudder, and the milkman, and the note-book, and my doings in Galloway."
+      ]
+    },
+    {
+      "id": "prose-ded54000620dd603fb5c4b0b",
+      "category": "knowledge",
+      "reason": "Tuppence candidly dates the ward meeting as her first visual contact with Tommy in five years. The added sentence in her account supplies a distinct sight of him in person within that period, with no confusion of their childhood acquaintance and the ward reunion.",
+      "claim": [
+        "I remembered seeing Tommy in person a fortnight before that morning in the ward, when he had come to my lodging with a note."
+      ],
+      "opposition": [
+        "whom I had not seen for five long years."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-e0455bbecaea9c6b64b85373",
+      "category": "possession",
+      "reason": "The narrator follows that specific packet from Monks’s breast into the water. The additional state denies it ever entered the water during that disposal and gives him continuous custody, independently of what might be recovered later.",
+      "claim": [
+        "Monks kept hold of the very packet from his breast throughout the opening and closing of the trap-door, and its paper never touched the water."
+      ],
+      "opposition": [
+        "dropped it into the stream."
+      ],
+      "additional": [
+        "Monks drew the little packet from his breast, where he had hurriedly thrust it"
+      ]
+    },
+    {
+      "id": "prose-e104ff89e63d4e20ef291c14",
+      "category": "possession",
+      "reason": "The narrator traces the one passport handed over to be stamped. It has to be available at the consul’s desk for that stamping. The change keeps it in Fogg’s buttoned pocket during the same stamping and denies the preceding transfer.",
+      "claim": [
+        "While that seal was being pressed, Fogg kept the single original passport in the buttoned inside pocket of his coat and never took it out for the consul."
+      ],
+      "opposition": [
+        "The consul took the document and carefully read it,"
+      ],
+      "additional": [
+        "The consul proceeded to sign and date the passport, after which he added his official seal."
+      ]
+    },
+    {
+      "id": "prose-ea0a36e42967585363665091",
+      "category": "negative",
+      "reason": "Getting out of the wallpaper in the narrator’s account is distinct from John entering through the physical locked door with the recovered key.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-eae1017144004f8c717dd714",
+      "category": "location",
+      "reason": "Jim’s recovered sight of the steamer towering over him from the boat and Marlow’s account of landing on a thwart follow a single jump out of the ship. The new statement keeps Jim on the ship at the boat landing, despite his uncertainty about the moment he jumped.",
+      "claim": [
+        "When he fell across the thwart he was still up on the steamer’s deck, which he had never left for the boat below."
+      ],
+      "opposition": [
+        "then he rolled over, and saw vaguely the ship he had deserted uprising above him,"
+      ],
+      "additional": [
+        "the boat had gone driving forward past the bows."
+      ]
+    },
+    {
+      "id": "prose-ec40369052bc90206343c1e6",
+      "category": "negative",
+      "reason": "What a future witness would infer from the imposture says nothing about the actual king’s present location.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-ec408ae5e746d5ceac17a798",
+      "category": "knowledge",
+      "reason": "The added memory gives Ossipon actual prior knowledge that Mrs Verloc had heard other people use this nickname. Her present use is precisely the surprise described by the narration.",
+      "claim": [
+        "Even as she addressed him, he still remembered the afternoon when he listened to Mrs Verloc ask several of his friends why they called him Tom."
+      ],
+      "opposition": [
+        "He had no idea that she had ever heard it used by anybody."
+      ],
+      "additional": [
+        "he was called Tom by arrangement with the most familiar of his intimates."
+      ]
+    },
+    {
+      "id": "prose-ee7c565aeeec5be1bf7d1529",
+      "category": "negative",
+      "reason": "A retrospectively told first meeting can include talk of a later familiarity without predating the actual visual encounter.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-ef9991de99b81ed8fceef296",
+      "category": "negative",
+      "reason": "Fanny can know what a harp is or wish to hear it without having heard its sound before.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-efc642adaf0b4a9e8c45adbd",
+      "category": "negative",
+      "reason": "Mrs. Hall’s inference from sounds and her later view of broken glass occur while the visitor continues to use the room.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-f6d8ed34373ab58d53c2cc48",
+      "category": "negative",
+      "reason": "The narrator’s distinct position above the hall gives him sight without access to the words spoken below.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-f757f3cf9f47d479354ce72d",
+      "category": "negative",
+      "reason": "Ossipon being called Tom by some friends does not imply he knows Mrs Verloc has heard it.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-f875704e0677879f34a9f494",
+      "category": "negative",
+      "reason": "The imagined alternative concerns what he would have retained had he chosen differently.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-f9202c5b94cff5792827836f",
+      "category": "negative",
+      "reason": "Contemporary belief in an investment profit and later knowledge of personal gifts belong to different times.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-fb5b9f35c6160cb8b1bfd418",
+      "category": "negative",
+      "reason": "Janey’s earlier rumor and the lawyer’s present formal consultation have distinct timing and authority.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    }
+  ]
+}

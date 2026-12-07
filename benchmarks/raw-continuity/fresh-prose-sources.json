@@ -1,0 +1,157 @@
+{
+  "taskVersion": 1,
+  "domain": "Controlled continuity edits to public-domain English fiction prose",
+  "selection": "Original works chosen prospectively for a balance of the three frozen categories. A source is eligible if an exact contiguous excerpt retains a decisive commitment, the relevant local chronology and scope, and the matching unmodified control.",
+  "works": [
+    {
+      "ebook": 1342,
+      "title": "Pride and Prejudice",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 158,
+      "title": "Emma",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 514,
+      "title": "Little Women",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 120,
+      "title": "Treasure Island",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 74,
+      "title": "The Adventures of Tom Sawyer",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 345,
+      "title": "Dracula",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 139,
+      "title": "The Lost World",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 583,
+      "title": "The Woman in White",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 2852,
+      "title": "The Hound of the Baskervilles",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 46,
+      "title": "A Christmas Carol",
+      "domain": "knowledge"
+    },
+    {
+      "ebook": 11,
+      "title": "Alice's Adventures in Wonderland",
+      "domain": "possession"
+    },
+    {
+      "ebook": 55,
+      "title": "The Wonderful Wizard of Oz",
+      "domain": "possession"
+    },
+    {
+      "ebook": 113,
+      "title": "The Secret Garden",
+      "domain": "possession"
+    },
+    {
+      "ebook": 155,
+      "title": "The Moonstone",
+      "domain": "possession"
+    },
+    {
+      "ebook": 550,
+      "title": "Silas Marner",
+      "domain": "possession"
+    },
+    {
+      "ebook": 1874,
+      "title": "The Railway Children",
+      "domain": "possession"
+    },
+    {
+      "ebook": 829,
+      "title": "Gulliver's Travels",
+      "domain": "possession"
+    },
+    {
+      "ebook": 16,
+      "title": "Peter Pan",
+      "domain": "possession"
+    },
+    {
+      "ebook": 18857,
+      "title": "Journey to the Centre of the Earth",
+      "domain": "possession"
+    },
+    {
+      "ebook": 1257,
+      "title": "The Three Musketeers",
+      "domain": "possession"
+    },
+    {
+      "ebook": 271,
+      "title": "Black Beauty",
+      "domain": "location"
+    },
+    {
+      "ebook": 1400,
+      "title": "Great Expectations",
+      "domain": "location"
+    },
+    {
+      "ebook": 768,
+      "title": "Wuthering Heights",
+      "domain": "location"
+    },
+    {
+      "ebook": 98,
+      "title": "A Tale of Two Cities",
+      "domain": "location"
+    },
+    {
+      "ebook": 159,
+      "title": "The Island of Doctor Moreau",
+      "domain": "location"
+    },
+    {
+      "ebook": 36,
+      "title": "The War of the Worlds",
+      "domain": "location"
+    },
+    {
+      "ebook": 1184,
+      "title": "The Count of Monte Cristo",
+      "domain": "location"
+    },
+    {
+      "ebook": 43,
+      "title": "Strange Case of Dr Jekyll and Mr Hyde",
+      "domain": "location"
+    },
+    {
+      "ebook": 1260,
+      "title": "Jane Eyre",
+      "domain": "location"
+    },
+    {
+      "ebook": 421,
+      "title": "Kidnapped",
+      "domain": "location"
+    }
+  ]
+}

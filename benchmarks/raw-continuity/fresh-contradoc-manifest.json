@@ -1,0 +1,1988 @@
+{
+  "taskVersion": 1,
+  "domain": "Supplemental edited narrative summaries",
+  "inputSha256": {
+    "ContraDoc.json": "def2213b8c6314353614ddadd0c8bbefeb883a2ccd4ebfcacacf10e8754e158c",
+    "documents.csv": "6dffa4cc0b5c9963fe3a097c87f04aa7767da36627500cc7a0d69e2405e1144a",
+    "summaries.csv": "87d12b849219015c4fe717e95c707671d802c181145e8ba2acc11dff23ea7c75"
+  },
+  "included": [
+    {
+      "id": "contradoc_3488771834_1",
+      "cluster": "the return of the soldier",
+      "title": "The Return of the Soldier",
+      "documentId": "02eb19e46391a42912c60b7d0a072fc8684dfbd6",
+      "sha256": "0d097ab26040bdcff1dbff7d0bf79f87f12cbddf8186ca91883ea8b5e93c912a"
+    },
+    {
+      "id": "contradoc_3488771834_3",
+      "cluster": "the return of the soldier",
+      "title": "The Return of the Soldier",
+      "documentId": "02eb19e46391a42912c60b7d0a072fc8684dfbd6",
+      "sha256": "dfa4090999c133e089dd2fd42744b0c2acfe72cdfbd4b5be2db1c17da239e6ab"
+    },
+    {
+      "id": "contradoc_3488771834_4",
+      "cluster": "the return of the soldier",
+      "title": "The Return of the Soldier",
+      "documentId": "02eb19e46391a42912c60b7d0a072fc8684dfbd6",
+      "sha256": "ecc49901c168401600efee1c743a4ad6a3ff50bde1b79ba41a38a155a5f2d296"
+    },
+    {
+      "id": "contradoc_3488771835_1",
+      "cluster": "mrs. frisby and the rats of nimh",
+      "title": "Mrs. Frisby and the Rats of NIMH",
+      "documentId": "04954299c7b6bdc7b31b951bc0daa277353576a9",
+      "sha256": "4b731be68831e64f1d520b475602ecaaed222542d83257a01a2de7cdcbb67652"
+    },
+    {
+      "id": "contradoc_3488771835_2",
+      "cluster": "mrs. frisby and the rats of nimh",
+      "title": "Mrs. Frisby and the Rats of NIMH",
+      "documentId": "04954299c7b6bdc7b31b951bc0daa277353576a9",
+      "sha256": "62cf1a9e8debd3e597d017254618df0b6634e142e7d018d86809b7f749241cd4"
+    },
+    {
+      "id": "contradoc_3488771836_3",
+      "cluster": "the children of the new forest",
+      "title": "The Children of the New Forest",
+      "documentId": "04d0a3d15a1e39a94524a3958e433a88ca01fdf9",
+      "sha256": "597e50af4aadaa9bfcf43518555913f779e68e76200409a93ca6a65cc833d721"
+    },
+    {
+      "id": "contradoc_3488771836_6",
+      "cluster": "the children of the new forest",
+      "title": "The Children of the New Forest",
+      "documentId": "04d0a3d15a1e39a94524a3958e433a88ca01fdf9",
+      "sha256": "f21f174fe352270151461fe8bdd262411ae72adbee73be0cb08056cb43441030"
+    },
+    {
+      "id": "contradoc_3488771838_5",
+      "cluster": "the tale of two bad mice",
+      "title": "The Tale of Two Bad Mice",
+      "documentId": "08c3429e9717bc663bc5f41cd3a2c701c222ed2f",
+      "sha256": "5f89b6af464a6c16f9ea2ceef71d74b21077e6b4a40118cb3c76adfe6e9cf3a5"
+    },
+    {
+      "id": "contradoc_3488771840_6",
+      "cluster": "the tale of mrs. tittlemouse",
+      "title": "The Tale of Mrs. Tittlemouse",
+      "documentId": "09809dc4e1e63a28e32c8182d8493667a91b54a3",
+      "sha256": "4a2a812f6d8b15cbda28f5a7ea405f1f907efc06793cbbd8c338993ad2402782"
+    },
+    {
+      "id": "contradoc_3488771842_1",
+      "cluster": "zuleika dobson",
+      "title": "Zuleika Dobson",
+      "documentId": "0cd690f600881ef37a4e36ca79e378c733636c30",
+      "sha256": "d7f7d0f8b9ce08de8e00acf3134721fd7a4921cf1f632f8d22e35f089d85ea03"
+    },
+    {
+      "id": "contradoc_3488771842_6",
+      "cluster": "zuleika dobson",
+      "title": "Zuleika Dobson",
+      "documentId": "0cd690f600881ef37a4e36ca79e378c733636c30",
+      "sha256": "d94da30e6485ec121a014e49112e941a27e5ad8d2f11402db15be08433f32841"
+    },
+    {
+      "id": "contradoc_3488771843_6",
+      "cluster": "the spoilers (beach novel)",
+      "title": "The Spoilers (Beach novel)",
+      "documentId": "0d0bc01441afbec48663e3b38827e1529a287765",
+      "sha256": "231b8f89ed1ccd1ffce29426ea9a70e2447c37f66b561d05aa634b3baadc8762"
+    },
+    {
+      "id": "contradoc_3488771845_3",
+      "cluster": "out of time's abyss",
+      "title": "Out of Time's Abyss",
+      "documentId": "0e9c46e2aaab8f794dd9e636ee6e88f301a2ef78",
+      "sha256": "7d7ad1425f3a40769e872e4368540a83cb85a73082e7460ef7081373cdd16555"
+    },
+    {
+      "id": "contradoc_3488771846_1",
+      "cluster": "of human bondage",
+      "title": "Of Human Bondage",
+      "documentId": "0ebf71697ef16b7948f05a21dbf7abb34a818380",
+      "sha256": "bca9cce151b6d5d6f916ec54bc195c058e4311c58b72ad37398bf52763de846d"
+    },
+    {
+      "id": "contradoc_3488771846_2",
+      "cluster": "of human bondage",
+      "title": "Of Human Bondage",
+      "documentId": "0ebf71697ef16b7948f05a21dbf7abb34a818380",
+      "sha256": "cdd3fa79cddb7e576cf3dcca6da19ea467e45cdd6fefb27418015cdf30c688b9"
+    },
+    {
+      "id": "contradoc_3488771847_7",
+      "cluster": "he walked around the horses",
+      "title": "He Walked Around the Horses",
+      "documentId": "1288838955082c83ba4801ea8c7a0b0c157a3e3a",
+      "sha256": "97e2fd2a16b22617c0dbf4912f25291fdd867465916b950adcad739eb00f3b99"
+    },
+    {
+      "id": "contradoc_3488771848_1",
+      "cluster": "a sentimental journey through france and italy",
+      "title": "A Sentimental Journey Through France and Italy",
+      "documentId": "14fc0de61e9e8044764da1fb9f647d8ceb60e561",
+      "sha256": "73d7cd0496209a5a8e230fa560d490ee51249925faff62ef27a657f96a4556e1"
+    },
+    {
+      "id": "contradoc_3488771848_2",
+      "cluster": "a sentimental journey through france and italy",
+      "title": "A Sentimental Journey Through France and Italy",
+      "documentId": "14fc0de61e9e8044764da1fb9f647d8ceb60e561",
+      "sha256": "a9279ae4f3af64dc95dc7490dfb33525f47f3d889570bed565507c1394261b4e"
+    },
+    {
+      "id": "contradoc_3488771849_3",
+      "cluster": "the skylark of space",
+      "title": "The Skylark of Space",
+      "documentId": "15b1a5fe8ab222deba12f514f8a2311f901ab1d2",
+      "sha256": "3f1d87867f736baceb3e9ea6422df116a3884d8ba53faee42057b81fa5618815"
+    },
+    {
+      "id": "contradoc_3488771851_4",
+      "cluster": "marianela (novel)",
+      "title": "Marianela (novel)",
+      "documentId": "17f2e2685467b6eebf01d2a643e31f53ea215e91",
+      "sha256": "d69d5242667a84be7e0ea8c79499f1dd726d58745661e9d7eb79f607ffe86d20"
+    },
+    {
+      "id": "contradoc_3488771852_1",
+      "cluster": "the hour of the dragon",
+      "title": "The Hour of the Dragon",
+      "documentId": "18a67c48f4afdee5d95afd681e6e1787471b5f30",
+      "sha256": "7745d5f1ebbc25c786c870bb4a762b65e0dd81bb3a091329d726e12d123bd34f"
+    },
+    {
+      "id": "contradoc_3488771852_4",
+      "cluster": "the hour of the dragon",
+      "title": "The Hour of the Dragon",
+      "documentId": "18a67c48f4afdee5d95afd681e6e1787471b5f30",
+      "sha256": "b40fab7c39de16683b0c5c04c8fe1fe7e5defa901d6e5df1e15dae07b1552bbc"
+    },
+    {
+      "id": "contradoc_3488771853_1",
+      "cluster": "the knight's tale",
+      "title": "The Knight's Tale",
+      "documentId": "1b548ec72908f9447446bdb24e8c179df19a8999",
+      "sha256": "b07042dcc8c202d8d9872d8ee0febac9a81481b17573f3a836c4423f66a0512e"
+    },
+    {
+      "id": "contradoc_story_train_1",
+      "cluster": "percival keene",
+      "title": "Percival Keene",
+      "documentId": "0029bdbe75423337b551e42bb31f9a102785376f",
+      "sha256": "48c7e0a4b3ded131821b40f4d1f66e43bed85b3842b198588eb1d59ef8174638"
+    },
+    {
+      "id": "contradoc_story_train_1147",
+      "cluster": "night of the living dead",
+      "title": "Night of the Living Dead",
+      "documentId": "09355a61a4d84807f9533f31d3263809cc486b6b",
+      "sha256": "009a1a8db13581bcfbe5036fe00fe0507860eed48e65ffcbc35ead1b202846d5"
+    },
+    {
+      "id": "contradoc_story_train_1265",
+      "cluster": "la maison du chat-qui-pelote",
+      "title": "La Maison du chat-qui-pelote",
+      "documentId": "0b5d946ecfbdeb6629ae3f8cd42f4c499892e4ce",
+      "sha256": "e8668209776ed8e45c87738ede87b618464fcfc07cbd8f8f74170eaa68ad70c8"
+    },
+    {
+      "id": "contradoc_story_train_1324",
+      "cluster": "psmith in the city",
+      "title": "Psmith in the City",
+      "documentId": "0b9c36c9ed7054b8879daec163f52d1491264a55",
+      "sha256": "d5c137e8388e777bebb2480b14bd9949b22a42555836a8c8d344df5d2ca6ae4a"
+    },
+    {
+      "id": "contradoc_story_train_1483",
+      "cluster": "policeman bluejay",
+      "title": "Policeman Bluejay",
+      "documentId": "0bc9bac5aa5a407fd2cca4cdefcde62ae41a98ca",
+      "sha256": "e370755c65a4d47a94ce5e6f2275176c5c57ca2a27ce4f1062426592ec465e5d"
+    },
+    {
+      "id": "contradoc_story_train_1543",
+      "cluster": "the wonderful visit",
+      "title": "The Wonderful Visit",
+      "documentId": "0bff02718921b6f106c87a5418f29553790954af",
+      "sha256": "c8df605825012191b0777e6bd2f1ce04dd95ff13d20e3d710544a08425fdb0af"
+    },
+    {
+      "id": "contradoc_story_train_1720",
+      "cluster": "emmeline",
+      "title": "Emmeline",
+      "documentId": "0d6f958d03124c4176549fce64ed4e7849e351f9",
+      "sha256": "76f2e741c37805d7e0b143113c302402c0aa986d95a0098b85bd34cbb6955a96"
+    },
+    {
+      "id": "contradoc_story_train_1836",
+      "cluster": "the private memoirs and confessions of a justified sinner",
+      "title": "The Private Memoirs and Confessions of a Justified Sinner",
+      "documentId": "0e386fb9ead81ac7dbda4798564ab2f7968234c8",
+      "sha256": "7abb41304972d9854a3a7a46ae7718e9fe00ad75792046f7e935f357a0cc3420"
+    },
+    {
+      "id": "contradoc_story_train_1865",
+      "cluster": "eugene onegin",
+      "title": "Eugene Onegin",
+      "documentId": "0e453816e78ebb5abeaf4ea5dc283e1455fd57f9",
+      "sha256": "2fbf90ab4522f54188f4fc46844d97e65c65fea0d31596afb23fa55645253e14"
+    },
+    {
+      "id": "contradoc_story_train_2139",
+      "cluster": "the virginian (novel)",
+      "title": "The Virginian (novel)",
+      "documentId": "105672e2bb1bcc9dd50e90822ca49a66876ac198",
+      "sha256": "6c39ae3c0a062fb238578ef9e777f03fcb1873293739f0d53ca2113413ae6c30"
+    },
+    {
+      "id": "contradoc_story_train_2288",
+      "cluster": "prester john (novel)",
+      "title": "Prester John (novel)",
+      "documentId": "11545d73892f9fedd42044f9fa098de4bf33ec18",
+      "sha256": "d1dcf770e4e1b8d43599d2ebcac4dd1fc467482069322c73c2884d06d771fffe"
+    },
+    {
+      "id": "contradoc_story_train_2316",
+      "cluster": "a. j. raffles",
+      "title": "A. J. Raffles",
+      "documentId": "11ac9bf7f55ee9d40df3c0ba117c6914dd6ed9e6",
+      "sha256": "84531fb25e52d1c2dc8e6cc6b03686dc398cddd4a811df0a1b615f924b149b6a"
+    },
+    {
+      "id": "contradoc_story_train_2406",
+      "cluster": "the jamesons",
+      "title": "The Jamesons",
+      "documentId": "11fd944eb62dfdbf040dce9f4192dd6b6e69c352",
+      "sha256": "0cfb6f3731771c73822a672e5f7f57c82c183e126bff00c8979ac21638a364ed"
+    },
+    {
+      "id": "contradoc_story_train_2435",
+      "cluster": "the mysterious island",
+      "title": "The Mysterious Island",
+      "documentId": "120f3a2285b2a742f63b95f7e1fee5e498d08cb0",
+      "sha256": "c85986e087a2ecc131920840fe7a8b47a423ca4688aa543a35c60d6610d412a8"
+    },
+    {
+      "id": "contradoc_story_train_2465",
+      "cluster": "pierre; or, the ambiguities",
+      "title": "Pierre; or, The Ambiguities",
+      "documentId": "1225b1acc92c2554e91c09639f86c1d75f8e9161",
+      "sha256": "35a9d3440fa911905245b859e329989e04abbea0043d9650b09086026023cd04"
+    },
+    {
+      "id": "contradoc_story_train_2551",
+      "cluster": "elsie venner",
+      "title": "Elsie Venner",
+      "documentId": "12d6955c88a3d48c00cde7853e47a4dcd5020b60",
+      "sha256": "9db54a84a063d1a63513b15b9028a88744bb9aad36bf0f7dfefbca0a4b1b06f8"
+    },
+    {
+      "id": "contradoc_story_train_2579",
+      "cluster": "the tin woodman of oz",
+      "title": "The Tin Woodman of Oz",
+      "documentId": "1343fe0f3a4293a8d5a214cd30e857f9abe77ebb",
+      "sha256": "19fb4b61e52e2ba9dce3f7ddbb351bb3c6cd59ac0b6ea3c759086a68f7978375"
+    },
+    {
+      "id": "contradoc_story_train_2727",
+      "cluster": "the life and opinions of tristram shandy, gentleman",
+      "title": "The Life and Opinions of Tristram Shandy, Gentleman",
+      "documentId": "14d3ae5cbf989a9176c4ceda975b193338a2de84",
+      "sha256": "c303e85b023acb7382686ff43c15d8f249fe61ee4bfd0537286aaefff0028ddf"
+    },
+    {
+      "id": "contradoc_story_train_288",
+      "cluster": "the mysteries of udolpho",
+      "title": "The Mysteries of Udolpho",
+      "documentId": "01f5ab49ace7ff6c2bca8c2e537076ae1f1b5c90",
+      "sha256": "d21ac6525ab59136cdc5316ab0aa49b8ceeb1bd6566353e99b2210df0efadf1d"
+    },
+    {
+      "id": "contradoc_story_train_30",
+      "cluster": "five weeks in a balloon",
+      "title": "Five Weeks in a Balloon",
+      "documentId": "00936497f5884881f1df23f4834f6739552cee8b",
+      "sha256": "f7ac6bae51f768b1f99d1b56163af64671e4da725c8fc3a549f2b6b66728cb0a"
+    },
+    {
+      "id": "contradoc_story_train_3122",
+      "cluster": "five children and it",
+      "title": "Five Children and It",
+      "documentId": "17423260aeaf5dede7a635b123708948eaa7ef4a",
+      "sha256": "885576ef42fbfddcd704cf8009786bff3e2b6ea934d51f36ba0d4650766b3431"
+    },
+    {
+      "id": "contradoc_story_train_3152",
+      "cluster": "the golden bowl",
+      "title": "The Golden Bowl",
+      "documentId": "1773a177343713782c2437b460f5399aae80e18c",
+      "sha256": "0673b0d3e8ef7718bb0d60ccd5e5d5d8b2b0f48fc77896f354400240a21a7c4f"
+    },
+    {
+      "id": "contradoc_story_train_3347",
+      "cluster": "king coal",
+      "title": "King Coal",
+      "documentId": "1905d5891ab7c5797b3b59ccf1c206059ed73888",
+      "sha256": "b3dae33dc1717b6c4b81765bd8102ce75c8a31c2560e994d4254f7b165d3ac0f"
+    },
+    {
+      "id": "contradoc_story_train_3377",
+      "cluster": "sylvia's lovers",
+      "title": "Sylvia's Lovers",
+      "documentId": "1915f92c4152b867fa9bee83e61b901983f8a3ea",
+      "sha256": "68d3d83c3c91d9b93af155e4e8e73457e2eb3fe263f3097c202b315ad048086c"
+    },
+    {
+      "id": "contradoc_story_train_3406",
+      "cluster": "the ambassadors",
+      "title": "The Ambassadors",
+      "documentId": "193805049ab9d8f8f745cee9d77d8d2ea8cc9a2d",
+      "sha256": "a0e32f34b5f48e50712bf85c6aab5acb90b6a370a4d22f455d66a35177d25a03"
+    },
+    {
+      "id": "contradoc_story_train_3436",
+      "cluster": "eugénie grandet",
+      "title": "Eugénie Grandet",
+      "documentId": "197c316d6255c3f1542b55d366023a8ce2867e16",
+      "sha256": "7f03d661ba136e399ed93165b3cbcfaa43a5eb0763eca90161b1a6fc9a1f65d6"
+    },
+    {
+      "id": "contradoc_story_train_3525",
+      "cluster": "i will repay (novel)",
+      "title": "I Will Repay (novel)",
+      "documentId": "19f65d45dd5159fb960036276b7cdb306dd2b029",
+      "sha256": "425714d90c1baaca914169d3487f99fe9845df31af4ef955a3ec88765625d5f0"
+    },
+    {
+      "id": "contradoc_story_train_3585",
+      "cluster": "orley farm (novel)",
+      "title": "Orley Farm (novel)",
+      "documentId": "1a26b476901a0785835b0ebeecaae3a212b026ef",
+      "sha256": "26c7d581348ff05156d6639fae0fa4b4edf05f6f630860ad66cd4d3a57f07b71"
+    },
+    {
+      "id": "contradoc_story_train_375",
+      "cluster": "minna von barnhelm",
+      "title": "Minna von Barnhelm",
+      "documentId": "026723e23a4f1b279e20d9d2d3746a1dc4543b2d",
+      "sha256": "f835d76039db823d173e44f999fa17d6c18e7231e4974decc438f62b0a1fb6ea"
+    },
+    {
+      "id": "contradoc_story_train_3787",
+      "cluster": "jerry of the islands",
+      "title": "Jerry of the Islands",
+      "documentId": "1b458192e39bd7fdf10e69d6b975844a211e72a9",
+      "sha256": "549625261833854b436b0a96c17a818e282dfcd01fa7d6cc18aa5b98ebb8658b"
+    },
+    {
+      "id": "contradoc_story_train_3875",
+      "cluster": "perlycross",
+      "title": "Perlycross",
+      "documentId": "1bf46ea21ef903f8d75bd213ea9cc39ae8f4be18",
+      "sha256": "917172d99eddaa246351db57515e728250b4ac96e79e059ad79b7fb0ee64566e"
+    },
+    {
+      "id": "contradoc_story_train_3962",
+      "cluster": "the iron heel",
+      "title": "The Iron Heel",
+      "documentId": "1c64744acb7e41887938c2e9b0cf6b2f85e92921",
+      "sha256": "a5a3f6284aba4a6ddc4579f9c196651c2c90e996aad8ba923c823292972380a6"
+    },
+    {
+      "id": "contradoc_story_train_3991",
+      "cluster": "first lensman",
+      "title": "First Lensman",
+      "documentId": "1cb9eac7e7352cd7cac800000c09c244ae2ce13f",
+      "sha256": "9d78bfbfeb62ad480f4e39d0ba7e2e1ce663613136ff218451321d3f1fd1e2da"
+    },
+    {
+      "id": "contradoc_story_train_4081",
+      "cluster": "man and wife (novel)",
+      "title": "Man and Wife (novel)",
+      "documentId": "1dcd41b8faacf141817133954ff78291593520b5",
+      "sha256": "d70b56cc039e1128f1e76dfd060e188fcca0e02d70eb6b4a6333c4a85df993d0"
+    },
+    {
+      "id": "contradoc_story_train_4148",
+      "cluster": "houston, houston, do you read?",
+      "title": "Houston, Houston, Do You Read?",
+      "documentId": "1e04f3b20834b9f38a91ef92cbceb5c666896615",
+      "sha256": "0621b368fc98ee737fcc62f7f944430014dd376dec37bf6f95a0ce1cf525142e"
+    },
+    {
+      "id": "contradoc_story_train_415",
+      "cluster": "the planet savers",
+      "title": "The Planet Savers",
+      "documentId": "02ec0dda4d6b545c8a180b4e66108f32acc7fefa",
+      "sha256": "6801adcaea7a43fc11a9624be90b0a5ed4ab2166280cee4a7e23f6da4abd2e4a"
+    },
+    {
+      "id": "contradoc_story_train_4176",
+      "cluster": "the cloister and the hearth",
+      "title": "The Cloister and the Hearth",
+      "documentId": "1e44e31fb8bb26dc8aae3ca3cd7131acb59a447f",
+      "sha256": "2c1575f33aac1afa4427f663886d5c1832d89fad4d211311b67c7203ab69dd25"
+    },
+    {
+      "id": "contradoc_story_train_4234",
+      "cluster": "king solomon's mines",
+      "title": "King Solomon's Mines",
+      "documentId": "1f3c4d904224764b1305205dfa99eae47c63240b",
+      "sha256": "a062e554cbdecc20cb4e3dcd9090877e430574c675bbf1c6c09705db62bdca8c"
+    },
+    {
+      "id": "contradoc_story_train_4264",
+      "cluster": "the poison belt",
+      "title": "The Poison Belt",
+      "documentId": "1f72c35054e8f6072d17032074496f0a60ff493a",
+      "sha256": "bf08e49027151aef03c821a2a3f4f4e782fafbaf1d7fe40122660c10f75fd1b8"
+    },
+    {
+      "id": "contradoc_story_train_4390",
+      "cluster": "lilith (novel)",
+      "title": "Lilith (novel)",
+      "documentId": "2101dfafc654880e081ab5d54326a0fc9d4809f2",
+      "sha256": "893460b2c248f9ce8cc77c30b623806782e0e3bbe2148ec2e1963d005348ea40"
+    },
+    {
+      "id": "contradoc_story_train_4476",
+      "cluster": "in the reign of terror: the adventures of a westminster boy",
+      "title": "In the Reign of Terror: The Adventures of a Westminster Boy",
+      "documentId": "216a7a5535571aae2842944a3529fae1f664cb0f",
+      "sha256": "c75cb3ca0ae85a93e622707f76172197b6b1d6dd5c11ac24777e13450f9bfa00"
+    },
+    {
+      "id": "contradoc_story_train_4506",
+      "cluster": "penguin island (novel)",
+      "title": "Penguin Island (novel)",
+      "documentId": "21f3fcbf22d864a5d6a0c3830df19459d402706c",
+      "sha256": "f662c0921f6cd3a006c6c5ded835da7e621f95f49c76f78e8256da797ce45f55"
+    },
+    {
+      "id": "contradoc_story_train_4535",
+      "cluster": "dead souls",
+      "title": "Dead Souls",
+      "documentId": "2209f93b0dc6420ccff949132228eebef584f72b",
+      "sha256": "65b4576d0d02d926ef0bde3818328c5c7728e0c998d23842e6d771b75803264a"
+    },
+    {
+      "id": "contradoc_story_train_4565",
+      "cluster": "little eyolf",
+      "title": "Little Eyolf",
+      "documentId": "229bcf6a72dbf68b2b074ab4266fa677da43f68d",
+      "sha256": "ff6b2463445296691bca981e3d0253a62246acccbaf7be61a58a1d4ec3dfe4c5"
+    },
+    {
+      "id": "contradoc_story_train_4595",
+      "cluster": "little brother (doctorow novel)",
+      "title": "Little Brother (Doctorow novel)",
+      "documentId": "22d80f4823a64ed818417fcf2d172222f0f18bbf",
+      "sha256": "d9d13232c6703abf7665ea6697927f19f0e0dc81919e4a1f4765b99b7ac541bd"
+    },
+    {
+      "id": "contradoc_story_train_4683",
+      "cluster": "the vicar of wakefield",
+      "title": "The Vicar of Wakefield",
+      "documentId": "23d714a29b2f616294786c502de251845f10e4ef",
+      "sha256": "34894406aa38c9c7e26125c4a02b376f9712e57b3d46981e2640b579fc250019"
+    },
+    {
+      "id": "contradoc_story_train_4712",
+      "cluster": "all for love (play)",
+      "title": "All for Love (play)",
+      "documentId": "23fa36d9def95414a50968d216460d52f3dd3653",
+      "sha256": "06f45473073856119deb3a689e780d4eca0f46cc21e7f22787ea2b66cfe5212c"
+    },
+    {
+      "id": "contradoc_story_train_4740",
+      "cluster": "skylark three",
+      "title": "Skylark Three",
+      "documentId": "240ce3ba97e6969e93aa7e23bd384be181c49387",
+      "sha256": "00bea4f2f6f0f57655132ef9a5a6d07a19637caaf9babe7eda1620138e5090f9"
+    },
+    {
+      "id": "contradoc_story_train_4824",
+      "cluster": "the road to oz",
+      "title": "The Road to Oz",
+      "documentId": "254ce2e2522625e70a10c88ef265769083049b46",
+      "sha256": "5bd169bd9d0a574d2df932f30a208565db201b9f25e0c02ac055726c98c0709e"
+    },
+    {
+      "id": "contradoc_story_train_4883",
+      "cluster": "the man of feeling",
+      "title": "The Man of Feeling",
+      "documentId": "25827f8dc98f34529b019ac26dda8ef7d76f241d",
+      "sha256": "96f301e9dba38afbba2b530b5ebe9a84071a1cc4071e9223a9c01c73edcc3609"
+    },
+    {
+      "id": "contradoc_story_train_4970",
+      "cluster": "doctor pascal",
+      "title": "Doctor Pascal",
+      "documentId": "269ffd1de413e4556ac009ffabd821a869fdf75d",
+      "sha256": "bab38ec2841080560335e32e6cbee1e38203dc4a193c907a9c58bea52d8b0faf"
+    },
+    {
+      "id": "contradoc_story_train_5039",
+      "cluster": "the patchwork girl of oz",
+      "title": "The Patchwork Girl of Oz",
+      "documentId": "26d28abf2a82bf87357e2b62234d22b8c2bfe042",
+      "sha256": "cb0b7296396204429d8a424b41cdc57af88af7c6422611ae6782d233db7fd7e6"
+    },
+    {
+      "id": "contradoc_story_train_5333",
+      "cluster": "the aspern papers",
+      "title": "The Aspern Papers",
+      "documentId": "295d5533ffd87d5ff68f51902e13559bac902085",
+      "sha256": "079c0324072ca20088ebbe501c0382efbd185c8cfdcaa6eea06dc3d3d6d2c4b5"
+    },
+    {
+      "id": "contradoc_story_train_5360",
+      "cluster": "alexander's bridge",
+      "title": "Alexander's Bridge",
+      "documentId": "2a5fa9ea07b66ac0c558f0148e79aa8f48d2d773",
+      "sha256": "63000effa15215715662499fd2dc794811e8f3329eb79f0e3a36470e9db29146"
+    },
+    {
+      "id": "contradoc_story_train_5419",
+      "cluster": "the sea hawk",
+      "title": "The Sea Hawk",
+      "documentId": "2b5468141ef0e57d4635249e7d9d9ff6039d18f4",
+      "sha256": "8d8c27c57e995d0cc7c21ecebd8e92266ed08882aa27ad4b964924042165f8d9"
+    },
+    {
+      "id": "contradoc_story_train_5625",
+      "cluster": "jennie gerhardt",
+      "title": "Jennie Gerhardt",
+      "documentId": "2c882e70f540d28c884fcedd83fc2c893c6dcbdf",
+      "sha256": "0b3d3951880971cfd4b3bcf9f9ad4ab72e05ea66d4360b4d0f9b3b79b3863320"
+    },
+    {
+      "id": "contradoc_story_train_5654",
+      "cluster": "anne of green gables",
+      "title": "Anne of Green Gables",
+      "documentId": "2c95f19262336fda469b8831a131c1a4fe31fd9b",
+      "sha256": "6f33b3ea22a485c9044f4ed8750fb395432e7a3247eae6e987d31a3892af91bf"
+    },
+    {
+      "id": "contradoc_story_train_59",
+      "cluster": "shadows in the moonlight (story)",
+      "title": "Shadows in the Moonlight (story)",
+      "documentId": "00950a3641e6a28b04a6fabf6334140e2deaa9fd",
+      "sha256": "9819a87e342a823f047773b7c9dcee50f7f6372a68c487074b1ca400a62d0938"
+    },
+    {
+      "id": "contradoc_story_train_5946",
+      "cluster": "confessions of a young man",
+      "title": "Confessions of a Young Man",
+      "documentId": "2ec273117d26cd70933849d2a74327d04865a790",
+      "sha256": "1f86628b94b68058db918244e8256547b63186217d6533da93dac85bfd3e3be7"
+    },
+    {
+      "id": "contradoc_story_train_6032",
+      "cluster": "the mad king",
+      "title": "The Mad King",
+      "documentId": "3008d5b4f1072a80665533c5bfe7416e18693846",
+      "sha256": "a198ff1c3863aee75f18bcd26cdcbd4912cf526c97c54285f7b290baf463b0f2"
+    },
+    {
+      "id": "contradoc_story_train_6062",
+      "cluster": "the princess and curdie",
+      "title": "The Princess and Curdie",
+      "documentId": "301cb14d65a257ef05cf122e2c0635b531d6e33c",
+      "sha256": "ee9009638536ed59ca3183fc42e5d41f0b8602f41e048031c6c77222246d8ffa"
+    },
+    {
+      "id": "contradoc_story_train_6092",
+      "cluster": "martin eden",
+      "title": "Martin Eden",
+      "documentId": "30337c485ea9d6d657be1ff17823e94b0a531550",
+      "sha256": "65258cd68198b97955b289d9a48797b66db5f3c575712f25b81d11de84924143"
+    },
+    {
+      "id": "contradoc_story_train_6209",
+      "cluster": "the awakening (chopin novel)",
+      "title": "The Awakening (Chopin novel)",
+      "documentId": "30e4ebaa85c10ecdea85e7e7fce9c8c3e86081dc",
+      "sha256": "f20c009d78c0b7fbb7779f7c6425b9177e346d1d95747c2bdb3aadb613862540"
+    },
+    {
+      "id": "contradoc_story_train_6268",
+      "cluster": "jo's boys",
+      "title": "Jo's Boys",
+      "documentId": "311862def6b1e7d1cdf16a9b797f554e1dce866f",
+      "sha256": "c12b1667bde4adffcf6ffcf5090bdf008250557942e6363980b152d3cb446dca"
+    },
+    {
+      "id": "contradoc_story_train_6387",
+      "cluster": "diary of a madman (short story)",
+      "title": "Diary of a Madman (short story)",
+      "documentId": "324c7aa534095d4c227bf6459e5d302185d96cb5",
+      "sha256": "fc4b283e96d6df4ee0389847f6526683a1b4a2c6b5bcab35e60d884d0d9c8176"
+    },
+    {
+      "id": "contradoc_story_train_6589",
+      "cluster": "the prairie",
+      "title": "The Prairie",
+      "documentId": "33beeecef8e727e7cf85f29acb4db7e3cc683c95",
+      "sha256": "2b2e07df0b193a3910df6a42d9c5513a8c8eb006268e782b9a8fa828d12d93df"
+    },
+    {
+      "id": "contradoc_story_train_6619",
+      "cluster": "tartuffe",
+      "title": "Tartuffe",
+      "documentId": "33e2da2b7d2b57cad0fa960b31444c14afeb2056",
+      "sha256": "0dcb75366b8767643bca7c2ab1603605670ddeb6e100eaa515e4018a4f857cb6"
+    },
+    {
+      "id": "contradoc_story_train_6649",
+      "cluster": "etidorhpa",
+      "title": "Etidorhpa",
+      "documentId": "34908951494645a49e708b68ff7cf2bb212da78e",
+      "sha256": "e7187a66f1c37fbbf6ffe961a5353c80954a580dcc668e90ccfa42f591d92549"
+    },
+    {
+      "id": "contradoc_story_train_6678",
+      "cluster": "the soul of a bishop",
+      "title": "The Soul of a Bishop",
+      "documentId": "34d16136feb3eba74060953631414400f9a3cb20",
+      "sha256": "c703360871786082c54bc9a61d8e81cdf38b6ee1c2a086b1be86453ea9042217"
+    },
+    {
+      "id": "contradoc_story_train_6765",
+      "cluster": "the monastery",
+      "title": "The Monastery",
+      "documentId": "3620f82c20f8fbccf5690bb0539c6c61147a3da1",
+      "sha256": "667064ffc597299525ae7f773ee24818bf50c6bfaf92b7b11b01743a988ec8a6"
+    },
+    {
+      "id": "contradoc_story_train_6884",
+      "cluster": "the mystery of the yellow room",
+      "title": "The Mystery of the Yellow Room",
+      "documentId": "36aeff55596623a6b66445379010c2a762ef920f",
+      "sha256": "bd07239a8ca9243d6b00f2308c8afe1a3dc66edc3fb601fef1e6f0f540a5b900"
+    },
+    {
+      "id": "contradoc_story_train_6962",
+      "cluster": "the haunted bookshop",
+      "title": "The Haunted Bookshop",
+      "documentId": "36ed923f4e2c148dc5dc3570efaf847163619091",
+      "sha256": "a23fe59e392083c4025bc60b3169effe2f7a565da09bd71248129990140ddd23"
+    },
+    {
+      "id": "contradoc_story_train_7060",
+      "cluster": "the abbot",
+      "title": "The Abbot",
+      "documentId": "37aa5b62014dc2e1e6f7202fed40f51c34dd680d",
+      "sha256": "ab6cec0a956f562db41954bed5856743b6ca754b35b4e462dc1338fd96e31173"
+    },
+    {
+      "id": "contradoc_story_train_7150",
+      "cluster": "women in love",
+      "title": "Women in Love",
+      "documentId": "37fa67ed55fc62766b9a5f0edcafcc360131aebb",
+      "sha256": "2dcd4b1bd805dc1556053674611de94403d04c08ef5799605f79240af8501894"
+    },
+    {
+      "id": "contradoc_story_train_7179",
+      "cluster": "hans brinker, or the silver skates",
+      "title": "Hans Brinker, or The Silver Skates",
+      "documentId": "3814678082b0220670ba08375b01665e7cd1c56d",
+      "sha256": "05e54880374138b162c0b82130222819956464ab03145551b123d15780007b80"
+    },
+    {
+      "id": "contradoc_story_train_7357",
+      "cluster": "the fall of the house of usher",
+      "title": "The Fall of the House of Usher",
+      "documentId": "3907cf252b326a524485348ba766c9d55b691ed2",
+      "sha256": "9f308f78a739dd716a81ba22c6e0f508a7f07f2a4679506c2c411534ff604465"
+    },
+    {
+      "id": "contradoc_story_train_736",
+      "cluster": "she stoops to conquer",
+      "title": "She Stoops to Conquer",
+      "documentId": "05c77e71c5f919af1ae72442febd204b03563f93",
+      "sha256": "8bf83a07cda5df1cf2dacbd538957981bbb328d22ee141c410631c9d03fd56ec"
+    },
+    {
+      "id": "contradoc_story_train_7415",
+      "cluster": "the shuttle (novel)",
+      "title": "The Shuttle (novel)",
+      "documentId": "39ab35eb8bdecda3cfd79433774fc63c7c699171",
+      "sha256": "a2c368dacf86d055a9e11b742eb6118ce61d17055b92f41ff8e7a81bb4afe077"
+    },
+    {
+      "id": "contradoc_story_train_7503",
+      "cluster": "manalive",
+      "title": "Manalive",
+      "documentId": "39fcd8f28d3cf91de459a71953a9ecaaea9f82b5",
+      "sha256": "e41f2cad6667f611f08a49c8390d0c51901313ac1d444f4deb12c2fbb0bd9447"
+    },
+    {
+      "id": "contradoc_story_train_7533",
+      "cluster": "armadale (novel)",
+      "title": "Armadale (novel)",
+      "documentId": "3b017861cf026262a8fa4a2027a51f3218d38b13",
+      "sha256": "22cb0236e16f715e42d04992028c94bea41d2c6f347cf571645f1580079d3249"
+    },
+    {
+      "id": "contradoc_story_train_7683",
+      "cluster": "robur the conqueror",
+      "title": "Robur the Conqueror",
+      "documentId": "3b8b81b1451f953bfb01844ddd98542956290829",
+      "sha256": "e8f1d348640eb1908bd110eafabd5489ecf177ce5e8878d95d2311c5b5168c89"
+    },
+    {
+      "id": "contradoc_story_train_7830",
+      "cluster": "lady anna (novel)",
+      "title": "Lady Anna (novel)",
+      "documentId": "3d59cad31537c384e1fde9cc33c518595115a621",
+      "sha256": "af0a47e11f449f066067ec45a05e64c5aba1f156eb61793da8c50cc5210fd58e"
+    },
+    {
+      "id": "contradoc_story_train_7918",
+      "cluster": "the odd women",
+      "title": "The Odd Women",
+      "documentId": "3e7f4a7762e1820edce17e273d8d03791647c9ae",
+      "sha256": "7080c671f6ce9ed0827f1a3f0cbacf742cee1192f807894736b2d2e3daf0bc24"
+    },
+    {
+      "id": "contradoc_story_train_796",
+      "cluster": "captain singleton",
+      "title": "Captain Singleton",
+      "documentId": "05d2346e34d9a4140e0d30ee311c21aab82bc850",
+      "sha256": "9a4c239819ed8e78a647bff4559efd92ea47a4b993b1aec95c1959c45b7ab938"
+    },
+    {
+      "id": "contradoc_story_train_7976",
+      "cluster": "rachel ray (novel)",
+      "title": "Rachel Ray (novel)",
+      "documentId": "3e9236a2abd5ae86c11292235cde0648042a60a0",
+      "sha256": "5f04b72c90c707d8774bfd02387ec2b261d09ea2007b18c3f8b2cfe1eb1adc32"
+    },
+    {
+      "id": "contradoc_story_train_8006",
+      "cluster": "the ebb-tide",
+      "title": "The Ebb-Tide",
+      "documentId": "3e9666459feb414586d9d23b51c8a020bacc150a",
+      "sha256": "b1bd6a5a79f8d856db48cdbb8a6f717769c5ebdefc358637d52dcc2afd51f914"
+    },
+    {
+      "id": "contradoc_story_train_8146",
+      "cluster": "david and the phoenix",
+      "title": "David and the Phoenix",
+      "documentId": "3efaacf0a0463fd5b929a61314f0b2f21272e9ab",
+      "sha256": "1a29d6c4e6992b18b30f4c4b22d286221f32286182e738d39301018720081c0f"
+    },
+    {
+      "id": "contradoc_story_train_8176",
+      "cluster": "dorothy of oz (book)",
+      "title": "Dorothy of Oz (book)",
+      "documentId": "3f5e6852ff7282e86943a3a0d48a3e10490d9f6b",
+      "sha256": "aaf96c8f31f4d4c44cba798a1e10c56531c6f845aca41fb62de1758819624c36"
+    },
+    {
+      "id": "contradoc_story_train_826",
+      "cluster": "the rise of silas lapham",
+      "title": "The Rise of Silas Lapham",
+      "documentId": "05f1a40c41101a714a3ace0359d4a550d908742e",
+      "sha256": "3ad5b1e559b5014dfa9560b7576d2cd2a61093dc93b5990092e754f030041c3c"
+    },
+    {
+      "id": "contradoc_story_train_8323",
+      "cluster": "the magic of oz",
+      "title": "The Magic of Oz",
+      "documentId": "40a0872b40344eac6dfdc73e7bbb984e5ac49bac",
+      "sha256": "819db9dc2a75699e40b005f9a9c6901c581ee7857752da0c37404520af0f3ddb"
+    },
+    {
+      "id": "contradoc_story_train_8383",
+      "cluster": "the lottery rose",
+      "title": "The Lottery Rose",
+      "documentId": "412fc8a0c1245cedcbb73ccdbd2295c77548d178",
+      "sha256": "230798335df937e94806dcf68530c48e9208a8cfcbce9835d2572ac3b24566fe"
+    },
+    {
+      "id": "contradoc_story_train_8472",
+      "cluster": "un début dans la vie",
+      "title": "Un début dans la vie",
+      "documentId": "418694b1eaa0733da2c3605495c0d84901f522b0",
+      "sha256": "4f6b7cf4c70a97e8e3a8dcebed90477d3b82da55e857247d659d5ba6a758e490"
+    },
+    {
+      "id": "contradoc_story_train_8502",
+      "cluster": "the phantom of the opera",
+      "title": "The Phantom of the Opera",
+      "documentId": "4201851cbf27a7c9dba84c3c1b5ff5e46ca6c8fc",
+      "sha256": "4a1628afcacc85edfc1bc361802eb46193a1a98735037b95de482906de479548"
+    },
+    {
+      "id": "contradoc_story_train_8531",
+      "cluster": "life in the iron mills",
+      "title": "Life in the Iron Mills",
+      "documentId": "424b3b5481b6fa3c49c83f8c347e7ccac9ceb163",
+      "sha256": "7c2e8893bca70732a610910d1f0a55041f621d623c67235411063d9d8de87f72"
+    },
+    {
+      "id": "contradoc_story_train_856",
+      "cluster": "lorna doone",
+      "title": "Lorna Doone",
+      "documentId": "0619e886fb3167a3d70f4d191754a82b3f9ecf7f",
+      "sha256": "4d1e6d776b46f8c54a27d8dc705351a5a7df887b083c9a83493a48856bfea53d"
+    },
+    {
+      "id": "contradoc_story_train_8644",
+      "cluster": "honorine (novel)",
+      "title": "Honorine (novel)",
+      "documentId": "432cfe548f1f51045f8cba8f8f50e4e0e47a0771",
+      "sha256": "8d2fa2680d1b276271e4e5ab5511dbd70172dbc34241ac4209a9fc4ab7dd7055"
+    },
+    {
+      "id": "contradoc_story_train_8730",
+      "cluster": "the twinkle tales",
+      "title": "The Twinkle Tales",
+      "documentId": "43ed57d07fc5da860ec08b1102bb319670801978",
+      "sha256": "1f951fc768451edb67c56e1d71cf0fbd52300d938a659759494b7cc0122dea15"
+    },
+    {
+      "id": "contradoc_story_train_8787",
+      "cluster": "the fixed period",
+      "title": "The Fixed Period",
+      "documentId": "44287f57e8bc2b329dbd0d5750e6747781ae50fe",
+      "sha256": "5c32657ee26dafbc6799ab583730818206f018d204d5e954db776640d8af97c6"
+    },
+    {
+      "id": "contradoc_story_train_8816",
+      "cluster": "miss mackenzie",
+      "title": "Miss Mackenzie",
+      "documentId": "44340b5ad75b693029def097ee3836366776eda1",
+      "sha256": "c1dd97137f26ec7c33869a48a876a9c52af5bb3cf9f75ab844174943d6a8b8c7"
+    },
+    {
+      "id": "contradoc_story_train_8875",
+      "cluster": "pudd'nhead wilson",
+      "title": "Pudd'nhead Wilson",
+      "documentId": "4499cd7074278be578db6861f7862c3a846e1f5d",
+      "sha256": "4d6b917733ac631c533157acb00b1ca38ced9dc582992742caf29bc4bb596fff"
+    },
+    {
+      "id": "contradoc_story_train_8905",
+      "cluster": "dream of the red chamber",
+      "title": "Dream of the Red Chamber",
+      "documentId": "44c8278a7dc6f876636f0979bb645cf98ae1df0f",
+      "sha256": "bb2ba2aaa311d31a7f37c37bed5e0729254b2dba75440783a1cdf15b262d33bb"
+    },
+    {
+      "id": "contradoc_story_train_8991",
+      "cluster": "toilers of the sea",
+      "title": "Toilers of the Sea",
+      "documentId": "456e5a330da462f6fca6766a90b843e47d288e9c",
+      "sha256": "a3bfd45668fcd624d27eeebf835339f59c2c037825938793b6363ca5fe9ec599"
+    },
+    {
+      "id": "contradoc_story_train_9049",
+      "cluster": "green mansions",
+      "title": "Green Mansions",
+      "documentId": "46117f49c49ea357ba44983898397b0f5643af05",
+      "sha256": "f046c0bbfd59ee619d0281d4096f26ee58d1711210385ed6c0719ae15fc24082"
+    },
+    {
+      "id": "contradoc_story_train_9147",
+      "cluster": "the swoop!",
+      "title": "The Swoop!",
+      "documentId": "468626e102aee912149361c5c59a2359f44439fb",
+      "sha256": "2aad883273164be7250364a434d91b691dba5f44f180d3892057d618d75bc332"
+    },
+    {
+      "id": "contradoc_story_train_9356",
+      "cluster": "a martian odyssey",
+      "title": "A Martian Odyssey",
+      "documentId": "47b4955fca17af174e1a45b7ff981ce68f3625f8",
+      "sha256": "6edad436df60bec7c3c6af1d5bdf45d3e1b2ea9f59070ab8afbd1d2a1ee5dc69"
+    },
+    {
+      "id": "contradoc_story_train_9386",
+      "cluster": "born in exile",
+      "title": "Born in Exile",
+      "documentId": "47b87e0644aa06769be5487d802a3f37d17a3a9d",
+      "sha256": "4da6a4d7cda6b486d31c554d7c14d8b1e8c9177d8d151fb8f23dd5a4fd21ce45"
+    },
+    {
+      "id": "contradoc_story_train_9414",
+      "cluster": "alcestis (play)",
+      "title": "Alcestis (play)",
+      "documentId": "4804e3cb47efb800824d8afa23196cdcb0ffca11",
+      "sha256": "25f63f67fb3f7e5ceed4b2f22451c155fa5c86000f06607420c949fe6bfbc935"
+    },
+    {
+      "id": "contradoc_story_train_942",
+      "cluster": "the helpers",
+      "title": "The Helpers",
+      "documentId": "07115dadb9d1831d9a0951dd1c392587dfcae9df",
+      "sha256": "541ca7f42a91742517584e6ffe8036a257c33a57750cfe50bd381bf9ee9d8e05"
+    },
+    {
+      "id": "contradoc_story_train_9500",
+      "cluster": "the book of khalid",
+      "title": "The Book of Khalid",
+      "documentId": "4928fbeba0cc0a49fee877943c00d3a155985efc",
+      "sha256": "6de8f9d208ee56fb9dfcc04599023f77d11ff123c49d2cc3b100e6b4f149d7c5"
+    },
+    {
+      "id": "contradoc_story_train_9528",
+      "cluster": "the lady of the shroud",
+      "title": "The Lady of the Shroud",
+      "documentId": "492dd783e10bce6daf818b550715b9e2c73252dc",
+      "sha256": "1ce76bab914dd2c36bf97a60d9a5d7e9cb2dce845f99c3f5e96ae97e8465fecf"
+    },
+    {
+      "id": "contradoc_story_train_9643",
+      "cluster": "fugitive pieces",
+      "title": "Fugitive Pieces",
+      "documentId": "4a671a90328ce7556f2582b163269a5e4c5aa5db",
+      "sha256": "ae047f24f412b52abb024599d2a0772e226f8a1692b874c6a4ce5ec9b44c11e1"
+    },
+    {
+      "id": "contradoc_3488771834_5",
+      "cluster": "the return of the soldier",
+      "title": "The Return of the Soldier",
+      "documentId": "02eb19e46391a42912c60b7d0a072fc8684dfbd6",
+      "sha256": "c026a3eff8d883f9db5bb94bb4e45b5d85f6310eaa35a2b0effb00fc4af657c4"
+    },
+    {
+      "id": "contradoc_3488771834_6",
+      "cluster": "the return of the soldier",
+      "title": "The Return of the Soldier",
+      "documentId": "02eb19e46391a42912c60b7d0a072fc8684dfbd6",
+      "sha256": "bff81bc7cbbf082fd34523430dc7c06802847fb7e1fcd484453ea29e693828e9"
+    },
+    {
+      "id": "contradoc_3488771834_m",
+      "cluster": "the return of the soldier",
+      "title": "The Return of the Soldier",
+      "documentId": "02eb19e46391a42912c60b7d0a072fc8684dfbd6",
+      "sha256": "5c8eaee7587ebf77599f9fa9f034c4dc1f09c49afd718b43f18da1b71b09668c"
+    },
+    {
+      "id": "contradoc_3488771835_3",
+      "cluster": "mrs. frisby and the rats of nimh",
+      "title": "Mrs. Frisby and the Rats of NIMH",
+      "documentId": "04954299c7b6bdc7b31b951bc0daa277353576a9",
+      "sha256": "eae2419d88a92b8cea2b2354674b6dc86a784298e40560722532790de718a7ff"
+    },
+    {
+      "id": "contradoc_3488771835_5",
+      "cluster": "mrs. frisby and the rats of nimh",
+      "title": "Mrs. Frisby and the Rats of NIMH",
+      "documentId": "04954299c7b6bdc7b31b951bc0daa277353576a9",
+      "sha256": "2f066307c48ab640eaeea3760b58cbedda752c68866de0ecd274dd589af73bb0"
+    },
+    {
+      "id": "contradoc_3488771835_6",
+      "cluster": "mrs. frisby and the rats of nimh",
+      "title": "Mrs. Frisby and the Rats of NIMH",
+      "documentId": "04954299c7b6bdc7b31b951bc0daa277353576a9",
+      "sha256": "f1f8310a44ffa9aac1401a39eda83b58451877494fd07b3bf6184d9fa3439475"
+    },
+    {
+      "id": "contradoc_3488771835_m1",
+      "cluster": "mrs. frisby and the rats of nimh",
+      "title": "Mrs. Frisby and the Rats of NIMH",
+      "documentId": "04954299c7b6bdc7b31b951bc0daa277353576a9",
+      "sha256": "42e19eabb8a77ab2d096efca500cbf3c7d6131c22fbe8822cb8663e63a8fa66e"
+    },
+    {
+      "id": "contradoc_3488771835_m2",
+      "cluster": "mrs. frisby and the rats of nimh",
+      "title": "Mrs. Frisby and the Rats of NIMH",
+      "documentId": "04954299c7b6bdc7b31b951bc0daa277353576a9",
+      "sha256": "ed7d5dacb02635f44648d8f2d398350404f9cb31cd7dd4185a15f14f868ecfc2"
+    },
+    {
+      "id": "contradoc_3488771836_1",
+      "cluster": "the children of the new forest",
+      "title": "The Children of the New Forest",
+      "documentId": "04d0a3d15a1e39a94524a3958e433a88ca01fdf9",
+      "sha256": "fc626d44e79aa82883fdf3afc926613bf9385f5d5bf3f6b3345dd880ae8817ff"
+    },
+    {
+      "id": "contradoc_3488771836_2",
+      "cluster": "the children of the new forest",
+      "title": "The Children of the New Forest",
+      "documentId": "04d0a3d15a1e39a94524a3958e433a88ca01fdf9",
+      "sha256": "fc82f6614afb101a86fdbba20243e303b0158d37b696046c52b0c5b973a2bbf8"
+    },
+    {
+      "id": "contradoc_3488771836_5",
+      "cluster": "the children of the new forest",
+      "title": "The Children of the New Forest",
+      "documentId": "04d0a3d15a1e39a94524a3958e433a88ca01fdf9",
+      "sha256": "da4e0fda4b8f12f6c0d847a74d4447cabd0dee32577676829040b72b257c3714"
+    },
+    {
+      "id": "contradoc_3488771837_1",
+      "cluster": "the kempton-wace letters",
+      "title": "The Kempton-Wace Letters",
+      "documentId": "06b1c16f9343dfe145570e28e0fe81ddc66cf1ea",
+      "sha256": "6429595f6f4cf03322345d04f2512713172a9584bcaddd0ed8791bb0b8b6ae49"
+    },
+    {
+      "id": "contradoc_3488771837_2",
+      "cluster": "the kempton-wace letters",
+      "title": "The Kempton-Wace Letters",
+      "documentId": "06b1c16f9343dfe145570e28e0fe81ddc66cf1ea",
+      "sha256": "4a482958b6a8c54df263bcac0b1bf9845f437f721f8091656b5706c7035c493b"
+    },
+    {
+      "id": "contradoc_3488771837_3",
+      "cluster": "the kempton-wace letters",
+      "title": "The Kempton-Wace Letters",
+      "documentId": "06b1c16f9343dfe145570e28e0fe81ddc66cf1ea",
+      "sha256": "9462e2c21f093848fcc3910ad96fe5ef43c490b0839bb9dee2cb93241bfd32a6"
+    },
+    {
+      "id": "contradoc_3488771838_3",
+      "cluster": "the tale of two bad mice",
+      "title": "The Tale of Two Bad Mice",
+      "documentId": "08c3429e9717bc663bc5f41cd3a2c701c222ed2f",
+      "sha256": "d817e44719f83de40b760534cbfc71f092195f711ba53d69997ce2610f79a5a1"
+    },
+    {
+      "id": "contradoc_3488771838_4",
+      "cluster": "the tale of two bad mice",
+      "title": "The Tale of Two Bad Mice",
+      "documentId": "08c3429e9717bc663bc5f41cd3a2c701c222ed2f",
+      "sha256": "7216ad1114358d8e1e1e8b1703a000eae2dfc51b5de5611cbbb62ff86ec7352f"
+    },
+    {
+      "id": "contradoc_3488771839_1",
+      "cluster": "the adventure of the dying detective",
+      "title": "The Adventure of the Dying Detective",
+      "documentId": "09333c7d604bd412e6aef5d3e56b046ed301c5e5",
+      "sha256": "65a1365632ce8790f52d9fffc132a586e2f6d9cd39824cdc7242cb34f8a29b0b"
+    },
+    {
+      "id": "contradoc_3488771839_11",
+      "cluster": "the adventure of the dying detective",
+      "title": "The Adventure of the Dying Detective",
+      "documentId": "09333c7d604bd412e6aef5d3e56b046ed301c5e5",
+      "sha256": "7290c9114272560efc792403c5d5f04f667561e6b6d719ae1f468a4fca1082ec"
+    },
+    {
+      "id": "contradoc_3488771839_3",
+      "cluster": "the adventure of the dying detective",
+      "title": "The Adventure of the Dying Detective",
+      "documentId": "09333c7d604bd412e6aef5d3e56b046ed301c5e5",
+      "sha256": "c94df03beb84fec02c17f7831d41e2fabda93ec061a4552b9bdb862718ed46dd"
+    },
+    {
+      "id": "contradoc_3488771839_4",
+      "cluster": "the adventure of the dying detective",
+      "title": "The Adventure of the Dying Detective",
+      "documentId": "09333c7d604bd412e6aef5d3e56b046ed301c5e5",
+      "sha256": "b1d145363ea0532abd290d245ba3b0229a548401b0eff6b78fba5195f0313208"
+    },
+    {
+      "id": "contradoc_3488771839_5",
+      "cluster": "the adventure of the dying detective",
+      "title": "The Adventure of the Dying Detective",
+      "documentId": "09333c7d604bd412e6aef5d3e56b046ed301c5e5",
+      "sha256": "e676433c4e76ac357628330911abfa683b5ffa3636dd056e2fa26a10cb02b2bf"
+    },
+    {
+      "id": "contradoc_3488771839_6",
+      "cluster": "the adventure of the dying detective",
+      "title": "The Adventure of the Dying Detective",
+      "documentId": "09333c7d604bd412e6aef5d3e56b046ed301c5e5",
+      "sha256": "a77bb42aa36c86eeacf52ad97c4b3bfec66c7944dda54f6eea9b37f0d0b7afb6"
+    },
+    {
+      "id": "contradoc_3488771839_8",
+      "cluster": "the adventure of the dying detective",
+      "title": "The Adventure of the Dying Detective",
+      "documentId": "09333c7d604bd412e6aef5d3e56b046ed301c5e5",
+      "sha256": "cdf87333701c248cfa89ea8bc32dcc34c180b72120c5c968c2847278103baf05"
+    },
+    {
+      "id": "contradoc_3488771840_10",
+      "cluster": "the tale of mrs. tittlemouse",
+      "title": "The Tale of Mrs. Tittlemouse",
+      "documentId": "09809dc4e1e63a28e32c8182d8493667a91b54a3",
+      "sha256": "7c6a97fce65e715add0f32784fa0dbd8f835a239746f8e39c3e7d04efe2d3686"
+    },
+    {
+      "id": "contradoc_3488771840_2",
+      "cluster": "the tale of mrs. tittlemouse",
+      "title": "The Tale of Mrs. Tittlemouse",
+      "documentId": "09809dc4e1e63a28e32c8182d8493667a91b54a3",
+      "sha256": "82e247920c6c6a073cdfa205776072bffa343b7ac675f9549d7603ab2d1ae8d5"
+    },
+    {
+      "id": "contradoc_3488771840_5",
+      "cluster": "the tale of mrs. tittlemouse",
+      "title": "The Tale of Mrs. Tittlemouse",
+      "documentId": "09809dc4e1e63a28e32c8182d8493667a91b54a3",
+      "sha256": "c05909ed7667ce145b5a3de51c70c0fc7f72b83cd4d9a8d453d81d56f2cad2b6"
+    },
+    {
+      "id": "contradoc_3488771840_7",
+      "cluster": "the tale of mrs. tittlemouse",
+      "title": "The Tale of Mrs. Tittlemouse",
+      "documentId": "09809dc4e1e63a28e32c8182d8493667a91b54a3",
+      "sha256": "8fe588b6c11e70e44969fc6d05d47d31de3ed36127b0bf7e79f73d365c311e8c"
+    },
+    {
+      "id": "contradoc_3488771840_9",
+      "cluster": "the tale of mrs. tittlemouse",
+      "title": "The Tale of Mrs. Tittlemouse",
+      "documentId": "09809dc4e1e63a28e32c8182d8493667a91b54a3",
+      "sha256": "1f39ab5c9b2ca6c1b2ef22daa1dc634913092f37b7e123f5a259c3b69fd5d67b"
+    },
+    {
+      "id": "contradoc_3488771841_6",
+      "cluster": "le cid",
+      "title": "Le Cid",
+      "documentId": "0c6bb0eb4a8f40ba3bdd6b1e6e86163e759d04e9",
+      "sha256": "bf21399bf9a3e807a18d8c525bf2208d117143d3f26ff9c5724cf0fedaceca43"
+    },
+    {
+      "id": "contradoc_3488771841_m",
+      "cluster": "le cid",
+      "title": "Le Cid",
+      "documentId": "0c6bb0eb4a8f40ba3bdd6b1e6e86163e759d04e9",
+      "sha256": "5e435f46b2990bc0ce7a43baf6f8dd58c7fbb5a7fccffda9f8092a17ebc55756"
+    },
+    {
+      "id": "contradoc_3488771842_2",
+      "cluster": "zuleika dobson",
+      "title": "Zuleika Dobson",
+      "documentId": "0cd690f600881ef37a4e36ca79e378c733636c30",
+      "sha256": "754f728667277703bcfaf5d4e3b4d101036213a8d1c133354485dc56b7d667a5"
+    },
+    {
+      "id": "contradoc_3488771843_2",
+      "cluster": "the spoilers (beach novel)",
+      "title": "The Spoilers (Beach novel)",
+      "documentId": "0d0bc01441afbec48663e3b38827e1529a287765",
+      "sha256": "b6a33bde0685d13de994729e23fb8ba59840160d2067b93a0441a63b98785d10"
+    },
+    {
+      "id": "contradoc_3488771843_7",
+      "cluster": "the spoilers (beach novel)",
+      "title": "The Spoilers (Beach novel)",
+      "documentId": "0d0bc01441afbec48663e3b38827e1529a287765",
+      "sha256": "af3aa9d22534cccea28b53905827e464c05d582510123e753494df29ceab3a85"
+    },
+    {
+      "id": "contradoc_3488771844_6",
+      "cluster": "the house on the borderland",
+      "title": "The House on the Borderland",
+      "documentId": "0d306f911ca339bc6ef6f484b29d30a809b08356",
+      "sha256": "2c8d2bf44a8f73051a88263a678ed34580882cfba29b6e0efabc1d1aebec84d5"
+    },
+    {
+      "id": "contradoc_3488771844_8",
+      "cluster": "the house on the borderland",
+      "title": "The House on the Borderland",
+      "documentId": "0d306f911ca339bc6ef6f484b29d30a809b08356",
+      "sha256": "95f2be2a02d3dd0f31cf908258f71059faf59f3eca957ef903729a09eee3086b"
+    },
+    {
+      "id": "contradoc_3488771845_4",
+      "cluster": "out of time's abyss",
+      "title": "Out of Time's Abyss",
+      "documentId": "0e9c46e2aaab8f794dd9e636ee6e88f301a2ef78",
+      "sha256": "c3c24f9cdd98de05e9757d91d78127d590b8df39d491fb2276429c847b6ad61e"
+    },
+    {
+      "id": "contradoc_3488771845_6",
+      "cluster": "out of time's abyss",
+      "title": "Out of Time's Abyss",
+      "documentId": "0e9c46e2aaab8f794dd9e636ee6e88f301a2ef78",
+      "sha256": "24a0208b0524100977c0365f90e90c4c3cd7c55f0d1f65d0040b26edbb383e7f"
+    },
+    {
+      "id": "contradoc_3488771846_3",
+      "cluster": "of human bondage",
+      "title": "Of Human Bondage",
+      "documentId": "0ebf71697ef16b7948f05a21dbf7abb34a818380",
+      "sha256": "f33a6218519376b35ab626a5b765209de17db0b4a040b46aaed99a888d0e8c07"
+    },
+    {
+      "id": "contradoc_3488771846_6",
+      "cluster": "of human bondage",
+      "title": "Of Human Bondage",
+      "documentId": "0ebf71697ef16b7948f05a21dbf7abb34a818380",
+      "sha256": "4cfb2c52a55656c551d887e503405788e75cdd845ff58f10d7268aabf6760379"
+    },
+    {
+      "id": "contradoc_3488771846_9",
+      "cluster": "of human bondage",
+      "title": "Of Human Bondage",
+      "documentId": "0ebf71697ef16b7948f05a21dbf7abb34a818380",
+      "sha256": "6444fd9d525da0a19b9f224f758e1e0d74b1b1770a0ab40e451d102cfe4d42fb"
+    },
+    {
+      "id": "contradoc_3488771848_6",
+      "cluster": "a sentimental journey through france and italy",
+      "title": "A Sentimental Journey Through France and Italy",
+      "documentId": "14fc0de61e9e8044764da1fb9f647d8ceb60e561",
+      "sha256": "850fc9898255fd8c664d40c4250e01183da2ba51e6c18572ff10c3710c8ca75d"
+    },
+    {
+      "id": "contradoc_3488771848_7",
+      "cluster": "a sentimental journey through france and italy",
+      "title": "A Sentimental Journey Through France and Italy",
+      "documentId": "14fc0de61e9e8044764da1fb9f647d8ceb60e561",
+      "sha256": "fb29f829a21b92292a1a620a2e296fb4e696954e31fb98c7dc0c69ec2fe838d8"
+    },
+    {
+      "id": "contradoc_3488771848_8",
+      "cluster": "a sentimental journey through france and italy",
+      "title": "A Sentimental Journey Through France and Italy",
+      "documentId": "14fc0de61e9e8044764da1fb9f647d8ceb60e561",
+      "sha256": "868d743c60ef6c1639e37db4e03046f97cd7ba8e6b7b37d60821b4a9413bff08"
+    },
+    {
+      "id": "contradoc_3488771849_1",
+      "cluster": "the skylark of space",
+      "title": "The Skylark of Space",
+      "documentId": "15b1a5fe8ab222deba12f514f8a2311f901ab1d2",
+      "sha256": "f19a6a54a45444d48bc859ccc75841800094661872ca719ce539e55908bbe577"
+    },
+    {
+      "id": "contradoc_3488771849_4",
+      "cluster": "the skylark of space",
+      "title": "The Skylark of Space",
+      "documentId": "15b1a5fe8ab222deba12f514f8a2311f901ab1d2",
+      "sha256": "d7ead0fddd5b5e74d730f0e030d0f773be776957751639d6528d83dcff79f44d"
+    },
+    {
+      "id": "contradoc_3488771849_5",
+      "cluster": "the skylark of space",
+      "title": "The Skylark of Space",
+      "documentId": "15b1a5fe8ab222deba12f514f8a2311f901ab1d2",
+      "sha256": "f54a62dd51df3fed18fa77659d3740594b35ccc2a4e89146cfb8cf481e5687bf"
+    },
+    {
+      "id": "contradoc_3488771849_6",
+      "cluster": "the skylark of space",
+      "title": "The Skylark of Space",
+      "documentId": "15b1a5fe8ab222deba12f514f8a2311f901ab1d2",
+      "sha256": "f99ae5d6e45244d3a7852b9380f1a238fdb5f9eda9dfbeb1a2023285870d3ab1"
+    },
+    {
+      "id": "contradoc_3488771850_1",
+      "cluster": "the research magnificent",
+      "title": "The Research Magnificent",
+      "documentId": "16380f54b88ffa64ca4cd82d3dc5481e78ad5118",
+      "sha256": "954bdd800665ac830e5154eea113781307f58fbe79fc87ad2fb62deeb3425e32"
+    },
+    {
+      "id": "contradoc_3488771850_5",
+      "cluster": "the research magnificent",
+      "title": "The Research Magnificent",
+      "documentId": "16380f54b88ffa64ca4cd82d3dc5481e78ad5118",
+      "sha256": "9e8ca43a018a4a834beba61e1205f118eb15cfcf4f70f9199742fd18043f7d4e"
+    },
+    {
+      "id": "contradoc_3488771851_2",
+      "cluster": "marianela (novel)",
+      "title": "Marianela (novel)",
+      "documentId": "17f2e2685467b6eebf01d2a643e31f53ea215e91",
+      "sha256": "1dad80d5dff8278822b9b07dc432591a3837d6ebd9f4101dd1a2ec80b3c0eefb"
+    },
+    {
+      "id": "contradoc_3488771851_5",
+      "cluster": "marianela (novel)",
+      "title": "Marianela (novel)",
+      "documentId": "17f2e2685467b6eebf01d2a643e31f53ea215e91",
+      "sha256": "c5357d59f0121e7aa2c02576ce40d98cd0e7f87f5c80c9df385a20e0da38fe5c"
+    },
+    {
+      "id": "contradoc_3488771852_3",
+      "cluster": "the hour of the dragon",
+      "title": "The Hour of the Dragon",
+      "documentId": "18a67c48f4afdee5d95afd681e6e1787471b5f30",
+      "sha256": "114624f5497b9fe1c21d408ac0396a61a65747a52acd051c26494bf57f53bb8f"
+    },
+    {
+      "id": "contradoc_3488771853_2",
+      "cluster": "the knight's tale",
+      "title": "The Knight's Tale",
+      "documentId": "1b548ec72908f9447446bdb24e8c179df19a8999",
+      "sha256": "99673a9402c41baa4501d24ca374baae65169de7a8bad6b366b8bf0a7488b6cc"
+    },
+    {
+      "id": "contradoc_3488771853_5",
+      "cluster": "the knight's tale",
+      "title": "The Knight's Tale",
+      "documentId": "1b548ec72908f9447446bdb24e8c179df19a8999",
+      "sha256": "a66a2326c9bfb895b31594153dca527b689b4af613ed45016c00e7c737c50003"
+    },
+    {
+      "id": "contradoc_3488771854_1",
+      "cluster": "the recruiting officer",
+      "title": "The Recruiting Officer",
+      "documentId": "1b82b15048e60b850bcaa1a8c719cf4008d0fbb8",
+      "sha256": "5e43fcf3e67baf3747ce561e805c0a6e3e039ad56a73d785a94f7979222138fa"
+    },
+    {
+      "id": "contradoc_3488771854_10",
+      "cluster": "the recruiting officer",
+      "title": "The Recruiting Officer",
+      "documentId": "1b82b15048e60b850bcaa1a8c719cf4008d0fbb8",
+      "sha256": "9ed5e653385a978ba5ae326db2d90224c859d011057a35f1229b5913c3169e7a"
+    },
+    {
+      "id": "contradoc_3488771854_5",
+      "cluster": "the recruiting officer",
+      "title": "The Recruiting Officer",
+      "documentId": "1b82b15048e60b850bcaa1a8c719cf4008d0fbb8",
+      "sha256": "bde7c09920e269e44934be276591f6c6f2b8482e7322d12c8ad266dea8745dae"
+    },
+    {
+      "id": "contradoc_3488771854_6",
+      "cluster": "the recruiting officer",
+      "title": "The Recruiting Officer",
+      "documentId": "1b82b15048e60b850bcaa1a8c719cf4008d0fbb8",
+      "sha256": "cf0f0e8ab9a57b9c4119fab4a98829f29edd9ddd6a4787e14f061fa71dd1b9db"
+    },
+    {
+      "id": "contradoc_3488771854_7",
+      "cluster": "the recruiting officer",
+      "title": "The Recruiting Officer",
+      "documentId": "1b82b15048e60b850bcaa1a8c719cf4008d0fbb8",
+      "sha256": "f0e7968873f8ca8f045b336807096c6684101098a9d20cf15d34abf9c9c0f31e"
+    },
+    {
+      "id": "contradoc_3488771854_8",
+      "cluster": "the recruiting officer",
+      "title": "The Recruiting Officer",
+      "documentId": "1b82b15048e60b850bcaa1a8c719cf4008d0fbb8",
+      "sha256": "8ba54362947ca31aac49370b8f4c9b8d56fad4a659a97914695caaef7c755c4f"
+    },
+    {
+      "id": "contradoc_3488771855_1",
+      "cluster": "the call of the wild",
+      "title": "The Call of the Wild",
+      "documentId": "1fa32a0798f79e13ca92ae84eda9ab3eb12c70a4",
+      "sha256": "edc7ec8a6895e611e7b31cbaa580115f7047063d85c68a2a7e708b39a2ede872"
+    },
+    {
+      "id": "contradoc_3488771855_2",
+      "cluster": "the call of the wild",
+      "title": "The Call of the Wild",
+      "documentId": "1fa32a0798f79e13ca92ae84eda9ab3eb12c70a4",
+      "sha256": "1ab06bf677a4fe90037682320d56d10fe65fe4714c897986b6549f07434a75a5"
+    },
+    {
+      "id": "contradoc_3488771855_4",
+      "cluster": "the call of the wild",
+      "title": "The Call of the Wild",
+      "documentId": "1fa32a0798f79e13ca92ae84eda9ab3eb12c70a4",
+      "sha256": "e50fa2efbd555a43269da279083a58ee4738f1d424ab135f7a2271305a6f6ed4"
+    },
+    {
+      "id": "contradoc_3488771855_6",
+      "cluster": "the call of the wild",
+      "title": "The Call of the Wild",
+      "documentId": "1fa32a0798f79e13ca92ae84eda9ab3eb12c70a4",
+      "sha256": "ec52fb19925d8b9b23c75fde9f6886100d40419b7f067e3c60fa2ae69fd3a340"
+    },
+    {
+      "id": "contradoc_3488771860_3",
+      "cluster": "the way of the world",
+      "title": "The Way of the World",
+      "documentId": "29b3a0b4e9bd807c59912ec69f4617e1fa5c6a3e",
+      "sha256": "87ab9a207d29e2763f867c45fd484a44639f0f1e67cf6b83b760aca127994ba4"
+    },
+    {
+      "id": "contradoc_3488771860_4",
+      "cluster": "the way of the world",
+      "title": "The Way of the World",
+      "documentId": "29b3a0b4e9bd807c59912ec69f4617e1fa5c6a3e",
+      "sha256": "33fc65d971e1e31f3ed41266c7e9b2b80dd50b5ff915378238142a9e6b5e6197"
+    },
+    {
+      "id": "contradoc_3488771860_5",
+      "cluster": "the way of the world",
+      "title": "The Way of the World",
+      "documentId": "29b3a0b4e9bd807c59912ec69f4617e1fa5c6a3e",
+      "sha256": "53f5b1f92a7505139263f3515bf9333b845c6d079456c75969123153d68fa361"
+    },
+    {
+      "id": "contradoc_3488771861_3",
+      "cluster": "the tale of tom kitten",
+      "title": "The Tale of Tom Kitten",
+      "documentId": "2c5f448df18172babaac38806e1fb699a8baf65b",
+      "sha256": "14b15b84364b71db25278804db99cf2d5a05cadda1fddf6c85a7034b68b2e71a"
+    },
+    {
+      "id": "contradoc_3488771865_3",
+      "cluster": "the playboy of the western world",
+      "title": "The Playboy of the Western World",
+      "documentId": "3015bab88108b574f61356eaa21df5fb52f0c545",
+      "sha256": "f983747dbc8b8577b20054f12981d61ae3ccb97dc78632a7abe4196ea222cbb7"
+    },
+    {
+      "id": "contradoc_3488771865_7",
+      "cluster": "the playboy of the western world",
+      "title": "The Playboy of the Western World",
+      "documentId": "3015bab88108b574f61356eaa21df5fb52f0c545",
+      "sha256": "0438e484ccdc92d98948a6f8af8df3d5c8b4b887215d584587b2fa74c0c67b43"
+    },
+    {
+      "id": "contradoc_3488771866_7",
+      "cluster": "the cossacks (novel)",
+      "title": "The Cossacks (novel)",
+      "documentId": "31783db2180c4e27c1e7f920ce9433111cc676b2",
+      "sha256": "e12493e634ab9d57065c5304ac51b975f00e20c14d752628b78c01d5274781be"
+    },
+    {
+      "id": "contradoc_3488771867_6",
+      "cluster": "thuvia, maid of mars",
+      "title": "Thuvia, Maid of Mars",
+      "documentId": "331adcaf22f837c92a3c9ec6cc28b5a5c9689373",
+      "sha256": "74cb8b227faca264ee25b2c7ee2e23604ba576608fac9eca31834083e89457b5"
+    },
+    {
+      "id": "contradoc_3488771868_4",
+      "cluster": "uncle silas",
+      "title": "Uncle Silas",
+      "documentId": "344cddeff8cb90fe176ea9809fd8d3169a7dba34",
+      "sha256": "600e1012e57dbee11111df299f8f22debaef9ebcce02815c04ff5afaf2968422"
+    },
+    {
+      "id": "contradoc_3488771868_7",
+      "cluster": "uncle silas",
+      "title": "Uncle Silas",
+      "documentId": "344cddeff8cb90fe176ea9809fd8d3169a7dba34",
+      "sha256": "2d6a752865d2b7b8d8a78ea54e2d13eaddc105e1f4badc061d7f978d1f69c451"
+    },
+    {
+      "id": "contradoc_3488771872_3",
+      "cluster": "quality street (play)",
+      "title": "Quality Street (play)",
+      "documentId": "3bbc2ac0b3ad1f68b4d7cf3d27e26a06268a80d1",
+      "sha256": "bf1259be79b8058a9fe980466093649e11b0b689697addf0a7b678217e48dcec"
+    },
+    {
+      "id": "contradoc_3488771872_7",
+      "cluster": "quality street (play)",
+      "title": "Quality Street (play)",
+      "documentId": "3bbc2ac0b3ad1f68b4d7cf3d27e26a06268a80d1",
+      "sha256": "eb139dd9d349b3efbd77414ae756e2a0ce05ca3e3dd3d14c054f8f9829f1da72"
+    },
+    {
+      "id": "contradoc_3488771875_3",
+      "cluster": "wieland (novel)",
+      "title": "Wieland (novel)",
+      "documentId": "3d20c51d711c74ec6eedf15e7550f70ed6d17e6f",
+      "sha256": "283d1031b27b07792e99031dc5fe5631d1351db39171a34e029915a0db0ee8a0"
+    },
+    {
+      "id": "contradoc_3488771875_7",
+      "cluster": "wieland (novel)",
+      "title": "Wieland (novel)",
+      "documentId": "3d20c51d711c74ec6eedf15e7550f70ed6d17e6f",
+      "sha256": "ba0d6c20339c7acbcc5baea4fbaf47f5c058adc839ffed6fc44bae29addd3918"
+    },
+    {
+      "id": "contradoc_3488771875_8",
+      "cluster": "wieland (novel)",
+      "title": "Wieland (novel)",
+      "documentId": "3d20c51d711c74ec6eedf15e7550f70ed6d17e6f",
+      "sha256": "674f0d202d62b0a78768895d3cbc139a1d878f8abb40a4446631e262e6678091"
+    },
+    {
+      "id": "contradoc_3488771876_2",
+      "cluster": "rainbow valley",
+      "title": "Rainbow Valley",
+      "documentId": "3e1d81664f7e7386e7b392ba670be09e3cf857ab",
+      "sha256": "83e0684645d2f8661c4e7c63fd77707c1bc1b78c1172e01d919aaf4007850440"
+    },
+    {
+      "id": "contradoc_3488771876_8",
+      "cluster": "rainbow valley",
+      "title": "Rainbow Valley",
+      "documentId": "3e1d81664f7e7386e7b392ba670be09e3cf857ab",
+      "sha256": "dadb790027d17167a8f367eb06790544302ac309cc5cfeebe1244d1d812dbb05"
+    },
+    {
+      "id": "contradoc_3488771877_3",
+      "cluster": "seventeen (tarkington novel)",
+      "title": "Seventeen (Tarkington novel)",
+      "documentId": "3e8a859d3d95727497e613f958b06efcc34e839c",
+      "sha256": "722b0550d8796e5b7e05e0c90d0acd6e8a715840b5322953471b402b856b0551"
+    },
+    {
+      "id": "contradoc_3488771877_4",
+      "cluster": "seventeen (tarkington novel)",
+      "title": "Seventeen (Tarkington novel)",
+      "documentId": "3e8a859d3d95727497e613f958b06efcc34e839c",
+      "sha256": "15a4ff642c0e8cc1c034a672f4a451e0c81a3a4b0e589b06ff7bf1266dadc7d0"
+    },
+    {
+      "id": "contradoc_3488771878_4",
+      "cluster": "savrola",
+      "title": "Savrola",
+      "documentId": "3f596a5be9de38b6f63b6c4b92021fe78d403e80",
+      "sha256": "b4dd9497b619c2419b46cb4df39f0256e9586a0491f333295487300554d17a2b"
+    },
+    {
+      "id": "contradoc_3488771879_6",
+      "cluster": "louis lambert (novel)",
+      "title": "Louis Lambert (novel)",
+      "documentId": "40d8b1ee377a7a4addca58e31f12d80c77fd8cb8",
+      "sha256": "dc349a8fb58165c3194521de56a75c8f7dc057283d864c1ac00c02e62bc93cd5"
+    },
+    {
+      "id": "contradoc_3488771880_2",
+      "cluster": "z. marcas",
+      "title": "Z. Marcas",
+      "documentId": "4390a163555dbcd4511aa1edb5df5873d85e6291",
+      "sha256": "5dced443524ecc2a5dc39f1db636fbf5bca6db3c6668200b5737782d92e6e174"
+    },
+    {
+      "id": "contradoc_3488771880_9",
+      "cluster": "z. marcas",
+      "title": "Z. Marcas",
+      "documentId": "4390a163555dbcd4511aa1edb5df5873d85e6291",
+      "sha256": "0c506416110cd79f3864a875c151ea77da9e9e367f87704010100531b7943f80"
+    },
+    {
+      "id": "contradoc_3488771882_4",
+      "cluster": "shadows in zamboula",
+      "title": "Shadows in Zamboula",
+      "documentId": "46e4a4aa0f4ba89cf4d4972f1b9f6657f56e8f63",
+      "sha256": "0a565dc588c092d445c4dd0398d4d10517f833a78e1dee66c2bb5e2ec4a406ce"
+    },
+    {
+      "id": "contradoc_3488771884_10",
+      "cluster": "youth (conrad short story)",
+      "title": "Youth (Conrad short story)",
+      "documentId": "4a130666c65fb9435977c7b28ace9f922b224567",
+      "sha256": "dd83d2f31d8e14834fe48d5ea2ca33eabf1d7c1aed06a7aa1734658383000caa"
+    },
+    {
+      "id": "contradoc_3488771884_2",
+      "cluster": "youth (conrad short story)",
+      "title": "Youth (Conrad short story)",
+      "documentId": "4a130666c65fb9435977c7b28ace9f922b224567",
+      "sha256": "4be0bf5494be9b1559ccdec6ff6d09383736c58ecc355dccf2d9c90ca8a341e4"
+    },
+    {
+      "id": "contradoc_3488771886_8",
+      "cluster": "boon (novel)",
+      "title": "Boon (novel)",
+      "documentId": "4a796aac281a1ec7280c9cf1bbf199757ad8a6f1",
+      "sha256": "862d5da21a2d98709ea2c8e617583dca505ab9dd5ea4af790d7ef3cc169dbaa1"
+    },
+    {
+      "id": "contradoc_3488771887_2",
+      "cluster": "the wonderful toymaker",
+      "title": "The Wonderful Toymaker",
+      "documentId": "4a92bf273183297c7b9e2a39e4ba9044d0eb1e33",
+      "sha256": "55e6b411ac47f0b377a59c4c81671e51526a81fa14c875d0a16c1b51193ad0d7"
+    },
+    {
+      "id": "contradoc_3488771888_3",
+      "cluster": "queen of the black coast",
+      "title": "Queen of the Black Coast",
+      "documentId": "4d64bda641788de51424d99f5f79393767abfac7",
+      "sha256": "0da8d646c20a95e2b374194255e93fed6f84ddba12f19a300d613f1b4e5f8af3"
+    },
+    {
+      "id": "contradoc_3488771888_4",
+      "cluster": "queen of the black coast",
+      "title": "Queen of the Black Coast",
+      "documentId": "4d64bda641788de51424d99f5f79393767abfac7",
+      "sha256": "fa9935d736244aade4d2e77c16f609ddb4793be2e0d4892cd3d0fda3f12997e1"
+    },
+    {
+      "id": "contradoc_3488771888_8",
+      "cluster": "queen of the black coast",
+      "title": "Queen of the Black Coast",
+      "documentId": "4d64bda641788de51424d99f5f79393767abfac7",
+      "sha256": "8935102249cfe428896345634599e4b15fadae380615815d17fcf2ed51ec3fed"
+    },
+    {
+      "id": "contradoc_3488771889_1",
+      "cluster": "villette (novel)",
+      "title": "Villette (novel)",
+      "documentId": "4e6e052732e90a9c127f6502feddee1a17301c14",
+      "sha256": "748e1be37a16733e2c94e63a9622260cbf0a666860988e300761ca662c2762e3"
+    },
+    {
+      "id": "contradoc_3488771889_4",
+      "cluster": "villette (novel)",
+      "title": "Villette (novel)",
+      "documentId": "4e6e052732e90a9c127f6502feddee1a17301c14",
+      "sha256": "b2d127bd02fefb1b69a871c5d152866183a882c1b59cb672d1e2ec49a1b103a4"
+    },
+    {
+      "id": "contradoc_3488771889_5",
+      "cluster": "villette (novel)",
+      "title": "Villette (novel)",
+      "documentId": "4e6e052732e90a9c127f6502feddee1a17301c14",
+      "sha256": "bc34e03ce49d7cbcc51667bae4a3a46b594e9fe4e67ae585c2edd485f4654b53"
+    },
+    {
+      "id": "contradoc_3488771889_8",
+      "cluster": "villette (novel)",
+      "title": "Villette (novel)",
+      "documentId": "4e6e052732e90a9c127f6502feddee1a17301c14",
+      "sha256": "597c228650ee4bbedd5cf0c12169685313b809a118bad479ef22e2f7677b18b8"
+    },
+    {
+      "id": "contradoc_3488771890_2",
+      "cluster": "godfrey morgan",
+      "title": "Godfrey Morgan",
+      "documentId": "55ac84541ede6e0f1106b2e4ab01a2bac2f21e39",
+      "sha256": "5a6f69e82e20dba850120cf6c2f554e61a9f93c4993c1c6eef80e6eccd3e45f7"
+    },
+    {
+      "id": "contradoc_3488771891_7",
+      "cluster": "persuasion (novel)",
+      "title": "Persuasion (novel)",
+      "documentId": "55d68540c6b86bc90f7a9e630c8b13c0920bf834",
+      "sha256": "a9e42693803680c892c2590777c1aa709133504b4a5cf9ca398b62ade439bcf1"
+    },
+    {
+      "id": "contradoc_3488771892_5",
+      "cluster": "coming attraction",
+      "title": "Coming Attraction",
+      "documentId": "57cc5523770d264c141abd6a01f7acdaf080c633",
+      "sha256": "152d067d5effeb8ee266b76e89d3955006289f15a654cf5f61abcc53f7484494"
+    },
+    {
+      "id": "contradoc_3488771897_2",
+      "cluster": "mcteague",
+      "title": "McTeague",
+      "documentId": "60510bf4be495aeb1b4640a7a058b4ae7c04b884",
+      "sha256": "9806665a3bdd0394eb33de3cc8ed1f53e2a381f38d9e4baa2d60b9bbfd9c56f6"
+    },
+    {
+      "id": "contradoc_3488771897_3",
+      "cluster": "mcteague",
+      "title": "McTeague",
+      "documentId": "60510bf4be495aeb1b4640a7a058b4ae7c04b884",
+      "sha256": "da2941e41c2b491d2d40d70b5f09bade8bcc784caef45840034916f644b83209"
+    },
+    {
+      "id": "contradoc_3488771897_6",
+      "cluster": "mcteague",
+      "title": "McTeague",
+      "documentId": "60510bf4be495aeb1b4640a7a058b4ae7c04b884",
+      "sha256": "bd3039cd52503ddbee9ed6048562aa61af552242a05f5da23ea1dd8f9d22f524"
+    },
+    {
+      "id": "contradoc_3488771898_4",
+      "cluster": "the fatal dowry",
+      "title": "The Fatal Dowry",
+      "documentId": "608b8bcc44bdd6e1c03517468ebad835aa98ec28",
+      "sha256": "e999ad171e82820184050b9a57dee6dc6b346d0684de47df531b3d74141587b0"
+    },
+    {
+      "id": "contradoc_3488771900_6",
+      "cluster": "the legend of sleepy hollow",
+      "title": "The Legend of Sleepy Hollow",
+      "documentId": "660773d96215d8a9c1dc486a0a9bfd2b0cd2e5b7",
+      "sha256": "dfc09e6a2159719418c2948a1832c41ab8e1f327ef1f9890d5e8c0edda57239c"
+    },
+    {
+      "id": "contradoc_3488771902_7",
+      "cluster": "the time machine",
+      "title": "The Time Machine",
+      "documentId": "72ddeff1fe6bb9841d1c1da4b3031001bf6b1f58",
+      "sha256": "38f73bb15a278366b378e068d5dbb99acb714e7a9ba2c89746cb7cf7ac023e8c"
+    },
+    {
+      "id": "contradoc_3488771902_9",
+      "cluster": "the time machine",
+      "title": "The Time Machine",
+      "documentId": "72ddeff1fe6bb9841d1c1da4b3031001bf6b1f58",
+      "sha256": "9063ee9fbb207b091773dd1709ecf8438c51ed2699037d9f3061a6d7c74fe9b3"
+    },
+    {
+      "id": "contradoc_3488771903_3",
+      "cluster": "pentamerone",
+      "title": "Pentamerone",
+      "documentId": "7624f5ec68a86da9bc7120192f863e824c675925",
+      "sha256": "96b74490436b4e4d64246945977d3fe4a8460bb5ce503469ef8833b205ce668b"
+    },
+    {
+      "id": "contradoc_3488771903_4",
+      "cluster": "pentamerone",
+      "title": "Pentamerone",
+      "documentId": "7624f5ec68a86da9bc7120192f863e824c675925",
+      "sha256": "0076b7d4791071e237545e39d919c33ff50aca87901e6e07a3e3e111d22eb334"
+    },
+    {
+      "id": "contradoc_3488771904_2",
+      "cluster": "earth spirit (play)",
+      "title": "Earth Spirit (play)",
+      "documentId": "78775713129c757ce928985ab432f2751d7b46af",
+      "sha256": "2f6731acbeb0ef6fd41c640bba417ffc463bc52fdf8b908cdb699aee96761bfc"
+    },
+    {
+      "id": "contradoc_3488771904_4",
+      "cluster": "earth spirit (play)",
+      "title": "Earth Spirit (play)",
+      "documentId": "78775713129c757ce928985ab432f2751d7b46af",
+      "sha256": "4cfdfa23b274f0e8a28b2f21b8b9b484e4815867c948fca4abf82b9f93e25c68"
+    },
+    {
+      "id": "contradoc_3488771907_2",
+      "cluster": "the lady, or the tiger?",
+      "title": "The Lady, or the Tiger?",
+      "documentId": "8127b75c8994e66d143f00e64ba75d5ee050ad15",
+      "sha256": "8ac2557f04a08a7d6d79a41201a926ab00d8e8f042164ef797c0f75bb34783f4"
+    },
+    {
+      "id": "contradoc_3488771907_3",
+      "cluster": "the lady, or the tiger?",
+      "title": "The Lady, or the Tiger?",
+      "documentId": "8127b75c8994e66d143f00e64ba75d5ee050ad15",
+      "sha256": "26b851d57ba4fc727df504cf5744539b11ef554165cfb8943981ab97bd87e9c8"
+    },
+    {
+      "id": "contradoc_3488771908_5",
+      "cluster": "fanshawe (novel)",
+      "title": "Fanshawe (novel)",
+      "documentId": "818bfd881f6099dc585792bba69b492a111e7793",
+      "sha256": "ae6883cb25260f835e082e369e6fdb11a07831942473e5b59e73ff4233bec04e"
+    },
+    {
+      "id": "contradoc_3488771908_7",
+      "cluster": "fanshawe (novel)",
+      "title": "Fanshawe (novel)",
+      "documentId": "818bfd881f6099dc585792bba69b492a111e7793",
+      "sha256": "cad1fa51c67357a5c01acc48e7c87ee130f2971b55f942536b70e4194016bca4"
+    },
+    {
+      "id": "contradoc_3488771908_8",
+      "cluster": "fanshawe (novel)",
+      "title": "Fanshawe (novel)",
+      "documentId": "818bfd881f6099dc585792bba69b492a111e7793",
+      "sha256": "4a1bb0e43bbcfb76b7b4b00be679c145491c621c8c3a68302d4473d10dccbcfc"
+    },
+    {
+      "id": "contradoc_3488771909_3",
+      "cluster": "eastern standard tribe",
+      "title": "Eastern Standard Tribe",
+      "documentId": "84a16d3e5025bb3e2ceb36f8dbd85ade48fac84a",
+      "sha256": "60a2d66e3997f099bef1e99f4c559cfb387f0e4bf038995aa4631ca1538429b5"
+    },
+    {
+      "id": "contradoc_3488771910_1",
+      "cluster": "little lord fauntleroy",
+      "title": "Little Lord Fauntleroy",
+      "documentId": "8932752af63261f435156ff18c41d3da39c3d5c6",
+      "sha256": "661abb4e3579fa0752ad6fdec30982f860a4f7d85885d28777ec1d0aa94932f5"
+    },
+    {
+      "id": "contradoc_3488771910_3",
+      "cluster": "little lord fauntleroy",
+      "title": "Little Lord Fauntleroy",
+      "documentId": "8932752af63261f435156ff18c41d3da39c3d5c6",
+      "sha256": "32598b991ab701d64e4e879cb36554d2643a8c4fea2e12f607aaff13785011a1"
+    },
+    {
+      "id": "contradoc_3488771911_1",
+      "cluster": "the duke's children",
+      "title": "The Duke's Children",
+      "documentId": "8b5a5e185f5a7d9f240a38d396205831967418ff",
+      "sha256": "3f07cbde1378a9c8f3deb13a8757e6c9ec5ee3412f2f3eb9f9c196cb06de7abc"
+    },
+    {
+      "id": "contradoc_3488771912_2",
+      "cluster": "venus in furs",
+      "title": "Venus in Furs",
+      "documentId": "8e38d4f70e7ffb5429a5d6a519cdf8864330eca7",
+      "sha256": "f2cfcb6211b084731ea26425c0e0213599797a8cc54e8c4c846646c9d47e16c8"
+    },
+    {
+      "id": "contradoc_3488771912_5",
+      "cluster": "venus in furs",
+      "title": "Venus in Furs",
+      "documentId": "8e38d4f70e7ffb5429a5d6a519cdf8864330eca7",
+      "sha256": "b2e1b5c6c6d9247de118cd1ea2b45cb007b891a092fbd98f37444c48c161d2a7"
+    },
+    {
+      "id": "contradoc_3488771913_2",
+      "cluster": "the sea fairies",
+      "title": "The Sea Fairies",
+      "documentId": "8fd8d776e178272a36766df5b6971d4b5dda9d86",
+      "sha256": "96e6dac58e594d5eab7fd20f8cfad004299957d518fd2df61d46bcda3f07c227"
+    },
+    {
+      "id": "contradoc_3488771914_2",
+      "cluster": "moll flanders",
+      "title": "Moll Flanders",
+      "documentId": "924b3fef8301b7c25f882fa5b6f8f27a8a906f48",
+      "sha256": "f92da05170da9b92df9f31d3a1b745a0987f0b7d24eb6e357c69cbb758bebd6f"
+    },
+    {
+      "id": "contradoc_3488771914_6",
+      "cluster": "moll flanders",
+      "title": "Moll Flanders",
+      "documentId": "924b3fef8301b7c25f882fa5b6f8f27a8a906f48",
+      "sha256": "4f69ed58a3402e091fd61029d188e0706e266ee38daa233a7fc12c57612d3c14"
+    },
+    {
+      "id": "contradoc_3488771916_1",
+      "cluster": "the variable man",
+      "title": "The Variable Man",
+      "documentId": "9562ea781e95c048df96f528a2a8272721cde3a7",
+      "sha256": "56531fe94146a6fcc79a53d1c8aa8471aac59731bc1cb5d1f90a1eaf0ff01e8c"
+    },
+    {
+      "id": "contradoc_3488771918_5",
+      "cluster": "the fortune of the rougons",
+      "title": "The Fortune of the Rougons",
+      "documentId": "9a1e1983016459fb1b0393306e408d85d2d4a5bb",
+      "sha256": "2d8cf95b86304758fe84ab371a55e2a5ae5f53d19725693f33dd71c916759735"
+    },
+    {
+      "id": "contradoc_3488771919_7",
+      "cluster": "the shewing-up of blanco posnet",
+      "title": "The Shewing-Up of Blanco Posnet",
+      "documentId": "9bb9407d60ce0a2e7b57defe538f8578ea79493b",
+      "sha256": "54ef10b6180e5d1e6f9adc9acec7ce5aa9523d52d6b3fba0530a075e6309bf24"
+    },
+    {
+      "id": "contradoc_3488771926_1",
+      "cluster": "the cask of amontillado",
+      "title": "The Cask of Amontillado",
+      "documentId": "a9a03a147849d65e6bcaf3cc74c3dd93d0ef88d4",
+      "sha256": "9377112c624f9d1af4e6644a7e468066c0a59e70127304db4543f691f08e511f"
+    },
+    {
+      "id": "contradoc_3488771929_6",
+      "cluster": "mémoires de deux jeunes mariées",
+      "title": "Mémoires de deux jeunes mariées",
+      "documentId": "aee3ec7fb1a35d44be2e49a1dcf64b8ed31a5ca9",
+      "sha256": "3c8c8fbe34d5b320866745324b5b3f2b22e3119143d594cc4595cd82b4a06d2a"
+    },
+    {
+      "id": "contradoc_3488771930_6",
+      "cluster": "vril",
+      "title": "Vril",
+      "documentId": "b0ec3188818dc23370cf89bdf260b7eef55f4bab",
+      "sha256": "26562d8f9effdabf0eab12308ffa5583217553adb532f27da86d30a79290a7ea"
+    },
+    {
+      "id": "contradoc_3488771932_1",
+      "cluster": "the efficiency expert (novel)",
+      "title": "The Efficiency Expert (novel)",
+      "documentId": "2a798779ffab17c0002f1b127c729cb0387132be",
+      "sha256": "a3dd4b533996ce2ced4b99ce2cc05f0e6eda72f6a6e36a64e2472626d0a10dc5"
+    },
+    {
+      "id": "contradoc_3488771933_1",
+      "cluster": "self-control (novel)",
+      "title": "Self-Control (novel)",
+      "documentId": "a2cb171c562fce09b6f2473dc65f121cce677b7f",
+      "sha256": "29f1fba41c26a3dd8ccefecf45804565b29361777d2011f86209b17d68b02b9e"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "contradoc_story_train_2080",
+      "cluster": "the formation of vegetable mould through the action of worms",
+      "title": "The Formation of Vegetable Mould through the Action of Worms",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_story_train_229",
+      "cluster": "the promise of world peace",
+      "title": "The Promise of World Peace",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_story_train_2698",
+      "cluster": "the discovery of the future",
+      "title": "The Discovery of the Future",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_story_train_3238",
+      "cluster": "josephus's discourse to the greeks concerning hades",
+      "title": "Josephus's Discourse to the Greeks concerning Hades",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_story_train_346",
+      "cluster": "the tale of samuel whiskers or the roly-poly pudding",
+      "title": "The Tale of Samuel Whiskers or The Roly-Poly Pudding",
+      "reason": "same work in FlawedFictions",
+      "overlap": "flawed_fictions_long_197"
+    },
+    {
+      "id": "contradoc_story_train_5244",
+      "cluster": "abraham lincoln's first inaugural address",
+      "title": "Abraham Lincoln's first inaugural address",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_story_train_562",
+      "cluster": "perpetual peace: a philosophical sketch",
+      "title": "Perpetual Peace: A Philosophical Sketch",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_story_train_7890",
+      "cluster": "copyright act of 1976",
+      "title": "Copyright Act of 1976",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_story_train_972",
+      "cluster": "the different forms of flowers on plants of the same species",
+      "title": "The Different Forms of Flowers on Plants of the Same Species",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_3488771857_5",
+      "cluster": "war and the future",
+      "title": "War and the Future",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_3488771862_6",
+      "cluster": "the tale of mr. jeremy fisher",
+      "title": "The Tale of Mr. Jeremy Fisher",
+      "reason": "same work in FlawedFictions",
+      "overlap": "flawed_fictions_65"
+    },
+    {
+      "id": "contradoc_3488771870_6",
+      "cluster": "agatha christie",
+      "title": "Agatha Christie",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_3488771870_7",
+      "cluster": "agatha christie",
+      "title": "Agatha Christie",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_3488771873_1",
+      "cluster": "the condition of the working class in england",
+      "title": "The Condition of the Working Class in England",
+      "reason": "non-narrative source"
+    },
+    {
+      "id": "contradoc_3488771896_5",
+      "cluster": "degeneration (nordau)",
+      "title": "Degeneration (Nordau)",
+      "reason": "non-narrative source"
+    }
+  ]
+}

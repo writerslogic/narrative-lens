@@ -1,0 +1,1592 @@
+{
+  "status": "All 103 works scored for all 11 frozen arms. The paired public path fails the unchanged quality gate. Any use of this packet for further implementation is development.",
+  "originalComparison": {
+    "path": "benchmarks/evidence/raw-continuity-original.json",
+    "sha256": "670af4321fa5f9219aeb7af5d8c36e11eae0e9184a305b8daf9a628c67b200d4"
+  },
+  "exactProtocol": {
+    "path": "benchmarks/evidence/raw-continuity-fresh2-run.json",
+    "sha256": "c64e09092c9b50cd18566d0bb43c44ff4c246985c0386ba5695ceb7f43ab7691"
+  },
+  "inputs": {
+    "public": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/public.json",
+        "sha256": "266a37223361d127b3f5b1029b2567dd1568eb2c9c0da4aec70aa99b26675e92"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh2-comparison/public.jsonl",
+        "sha256": "39e0ccf29ddcf7b425a4f1797126217864c6b44fd273e1b784c476ec8c9f0d99"
+      },
+      "protocolSection": "public",
+      "mode": "native public pathway",
+      "frozenNative": false
+    },
+    "registry": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/registry.json",
+        "sha256": "7e0f03c1711c929271d747e9c4be1759add4c435be9c4b71bad14aed29906d63"
+      },
+      "predictions": "Scored directly with no generative inputs",
+      "mode": "registry",
+      "protocolSection": "comparison"
+    },
+    "frozen_registry": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/frozen_registry.json",
+        "sha256": "e68b50dc151f62068bd0e69385b2d1ba1c9c890160126390ec9b10b6ea8727b9"
+      },
+      "predictions": "Scored directly with no generative inputs",
+      "mode": "frozen_registry",
+      "protocolSection": "comparison"
+    },
+    "frozen_public": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/frozen_public.json",
+        "sha256": "6a1fadd937bc2499d82a6fb94081fed0d934715b35a67f0d297e6cf546ef4b9f"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh2-comparison/public.jsonl",
+        "sha256": "39e0ccf29ddcf7b425a4f1797126217864c6b44fd273e1b784c476ec8c9f0d99"
+      },
+      "protocolSection": "public",
+      "mode": "same evidence sent to frozen compatible solver",
+      "frozenNative": true
+    },
+    "direct": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/direct.json",
+        "sha256": "84e5cdcbd656b5631991ebcfaa18eaac44efa3bb71bb762c9b4fd528080944a4"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh2-comparison/direct-qwen4b.jsonl",
+        "sha256": "bcb79fb80a3e5299b482375118ec103a7ba7aee5970329454fc4e565dd0fdbe9"
+      },
+      "protocolSection": "directQwen4B"
+    },
+    "public/identity": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/public-identity.json",
+        "sha256": "3b062bd13ea6c17b10dc97caedb747f562043da3fb3e2371f64dd9f69d12b88c"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh2-comparison/public.jsonl",
+        "sha256": "39e0ccf29ddcf7b425a4f1797126217864c6b44fd273e1b784c476ec8c9f0d99"
+      },
+      "protocolSection": "public",
+      "mode": "identity",
+      "frozenNative": false
+    },
+    "public/no_alignment": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/public-no_alignment.json",
+        "sha256": "07a945931c9c9e18e9e28f5d5f2f0529206f85c5c2db4dafcb6bb594002af65a"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh2-comparison/public.jsonl",
+        "sha256": "39e0ccf29ddcf7b425a4f1797126217864c6b44fd273e1b784c476ec8c9f0d99"
+      },
+      "protocolSection": "public",
+      "mode": "no_alignment",
+      "frozenNative": false
+    },
+    "public/no_time": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/public-no_time.json",
+        "sha256": "a4828239d838db0214e7c63e472c55487bfb5cfa976fad7d39cc41a35720c14e"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh2-comparison/public.jsonl",
+        "sha256": "39e0ccf29ddcf7b425a4f1797126217864c6b44fd273e1b784c476ec8c9f0d99"
+      },
+      "protocolSection": "public",
+      "mode": "no_time",
+      "frozenNative": false
+    },
+    "pagegod_1": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/pagegod_1.json",
+        "sha256": "24dfb704e7a83372f0935e8a532c080059c761c01c0f21c98c0e4a810396e528"
+      },
+      "predictions": "Scored directly with no generative inputs",
+      "mode": "pagegod_1",
+      "protocolSection": "comparison"
+    },
+    "pagegod_2": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/pagegod_2.json",
+        "sha256": "edbd55f7e853e6a506d4cb8b3b59e43774bea06e0dad201d88450d95043d13c0"
+      },
+      "predictions": "Scored directly with no generative inputs",
+      "mode": "pagegod_2",
+      "protocolSection": "comparison"
+    },
+    "direct_stronger": {
+      "artifact": {
+        "path": "target/raw-continuity/fresh2-comparison/results/direct_stronger.json",
+        "sha256": "87d326f0598885725d0e4c845faf1f95e4611843b1e3c66b097bd92bbdf8fbe5"
+      },
+      "predictions": {
+        "path": "target/raw-continuity/fresh2-comparison/direct-qwen38.jsonl",
+        "sha256": "360366b3061464835a57208bee83969602705ed0176048638b5a08207cc56ce8"
+      },
+      "protocolSection": "directQwen38"
+    }
+  },
+  "predictions": {
+    "public": {
+      "revision": "9da9d99ef48baeae65c9fe91a4d64e9ecaaa2da1ee14c63fd22503e32741ec7e",
+      "findings": 0,
+      "modelCalls": 211,
+      "dispositions": {
+        "propose/valid": 103,
+        "observe/valid": 90,
+        "link/valid": 18
+      }
+    },
+    "directQwen4B": {
+      "revision": "14165dc94de4512df541ffe13b5d5782f4b4d105e4f1077b9ad2c214b1ffce66",
+      "dispositions": {
+        "stop": 103
+      }
+    },
+    "directQwen38": {
+      "revision": "3aaec91c509b4679b72276a09c5ae82c713b8b7a25c820cfaeb38228f19f4aba",
+      "dispositions": {
+        "stop": 70,
+        "provider_rejected": 27,
+        "invalid_output": 6
+      }
+    }
+  },
+  "score": {
+    "arms": {
+      "public": {
+        "taskVersion": 1,
+        "mode": "public",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {
+          "graphMs": {
+            "n": 103,
+            "p50": 0.5277,
+            "p95": 1.0183,
+            "p99": 1.3883
+          },
+          "sourceMs": {
+            "n": 103,
+            "p50": 0.6384,
+            "p95": 1.1877,
+            "p99": 1.5176
+          },
+          "modelMs": {
+            "n": 103,
+            "p50": 46402.0071,
+            "p95": 89974.1612,
+            "p99": 100491.3111
+          },
+          "projectionMs": {
+            "n": 103,
+            "p50": 0.6068,
+            "p95": 5.747,
+            "p99": 12.5376
+          },
+          "solverMs": {
+            "n": 103,
+            "p50": 0.0011,
+            "p95": 0.0023,
+            "p99": 0.1475
+          },
+          "retainedStepMs": {
+            "n": 103,
+            "p50": 2.1829,
+            "p95": 7.5457,
+            "p99": 11.7644
+          },
+          "totalMs": {
+            "n": 103,
+            "p50": 46405.4744,
+            "p95": 89982.1033,
+            "p99": 100516.2859
+          }
+        },
+        "failures": {
+          "interpretation_failed": 40,
+          "unsupported_assumptions": 50,
+          "no_eligible_pairs": 13
+        },
+        "referenceWitnesses": {
+          "proposed": 16,
+          "interpreted": 9,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": 1796,
+          "p95": 2308,
+          "p99": 6766
+        }
+      },
+      "registry": {
+        "taskVersion": 1,
+        "mode": "registry",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": 0.2033,
+          "p95": 0.3384,
+          "p99": 1.2825
+        },
+        "stepMs": {
+          "p50": 0.9578,
+          "p95": 1.4864,
+          "p99": 2.5527
+        },
+        "retainedBytes": {
+          "p50": 1548,
+          "p95": 2060,
+          "p99": 6518
+        }
+      },
+      "frozen_registry": {
+        "taskVersion": 1,
+        "mode": "frozen_registry",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": 0.2166,
+          "p95": 0.3425,
+          "p99": 1.8018
+        },
+        "stepMs": {
+          "p50": 0.9827,
+          "p95": 1.4131,
+          "p99": 1.6196
+        },
+        "retainedBytes": {
+          "p50": 1548,
+          "p95": 2060,
+          "p99": 6518
+        }
+      },
+      "frozen_public": {
+        "taskVersion": 1,
+        "mode": "frozen_public",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {},
+        "failures": {
+          "interpretation_failed": 40,
+          "unsupported_assumptions": 50,
+          "no_eligible_pairs": 13
+        },
+        "referenceWitnesses": {
+          "proposed": 16,
+          "interpreted": 9,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": 0.1863,
+          "p95": 0.27,
+          "p99": 0.3599
+        },
+        "stepMs": {
+          "p50": 0.929,
+          "p95": 1.5056,
+          "p99": 3.9275
+        },
+        "retainedBytes": {
+          "p50": 1791,
+          "p95": 2303,
+          "p99": 3905
+        }
+      },
+      "direct": {
+        "taskVersion": 1,
+        "mode": "direct",
+        "works": 103,
+        "tp": 4,
+        "fp": 93,
+        "fn": 41,
+        "tn": 13,
+        "precision": 0.041237113402061855,
+        "recall": 0.08888888888888889,
+        "f1": 0.056338028169014086,
+        "precision95": [
+          0.016151236586163596,
+          0.101275256040735
+        ],
+        "recall95": [
+          0.03511111672637107,
+          0.20733575334288942
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 83,
+        "invalidFindings": 0,
+        "stages": {
+          "modelMs": {
+            "n": 103,
+            "p50": 33771.908,
+            "p95": 84852.6279,
+            "p99": 128349.4983
+          }
+        },
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 4,
+          "fp": 93,
+          "fn": 41,
+          "tn": 13,
+          "precision": 0.041237113402061855,
+          "recall": 0.08888888888888889,
+          "f1": 0.056338028169014086,
+          "precision95": [
+            0.016151236586163596,
+            0.101275256040735
+          ],
+          "recall95": [
+            0.03511111672637107,
+            0.20733575334288942
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 1,
+            "fp": 4,
+            "fn": 14,
+            "precision": 0.2,
+            "recall": 0.06666666666666667,
+            "precision95": [
+              0.036224108632431695,
+              0.6244653702374652
+            ],
+            "recall95": [
+              0.011866895493268997,
+              0.29816529873779196
+            ]
+          },
+          "possession": {
+            "tp": 2,
+            "fp": 22,
+            "fn": 13,
+            "precision": 0.08333333333333333,
+            "recall": 0.13333333333333333,
+            "precision95": [
+              0.02315881529704407,
+              0.2584880219321007
+            ],
+            "recall95": [
+              0.037361259103066535,
+              0.37881982832321587
+            ]
+          },
+          "location": {
+            "tp": 1,
+            "fp": 67,
+            "fn": 14,
+            "precision": 0.014705882352941176,
+            "recall": 0.06666666666666667,
+            "precision95": [
+              0.0026006835761069047,
+              0.07870973128160591
+            ],
+            "recall95": [
+              0.011866895493268997,
+              0.29816529873779196
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        }
+      },
+      "public/identity": {
+        "taskVersion": 1,
+        "mode": "public/identity",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {},
+        "failures": {
+          "interpretation_failed": 40,
+          "unsupported_assumptions": 50,
+          "no_eligible_pairs": 13
+        },
+        "referenceWitnesses": {
+          "proposed": 16,
+          "interpreted": 9,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": 0.1906,
+          "p95": 0.248,
+          "p99": 0.3212
+        },
+        "stepMs": {
+          "p50": 0.9555,
+          "p95": 1.4692,
+          "p99": 3.9757
+        },
+        "retainedBytes": {
+          "p50": 1791,
+          "p95": 2303,
+          "p99": 3905
+        }
+      },
+      "public/no_alignment": {
+        "taskVersion": 1,
+        "mode": "public/no_alignment",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {},
+        "failures": {
+          "interpretation_failed": 40,
+          "unsupported_assumptions": 50,
+          "no_eligible_pairs": 13
+        },
+        "referenceWitnesses": {
+          "proposed": 16,
+          "interpreted": 9,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": 0.1932,
+          "p95": 0.3144,
+          "p99": 1.783
+        },
+        "stepMs": {
+          "p50": 0.983,
+          "p95": 1.6549,
+          "p99": 1.705
+        },
+        "retainedBytes": {
+          "p50": 1791,
+          "p95": 2303,
+          "p99": 3905
+        }
+      },
+      "public/no_time": {
+        "taskVersion": 1,
+        "mode": "public/no_time",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "invalidFindings": 0,
+        "stages": {},
+        "failures": {
+          "interpretation_failed": 40,
+          "unsupported_assumptions": 50,
+          "no_eligible_pairs": 13
+        },
+        "referenceWitnesses": {
+          "proposed": 16,
+          "interpreted": 9,
+          "admitted": 0
+        },
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": 0.1979,
+          "p95": 0.3037,
+          "p99": 0.3971
+        },
+        "stepMs": {
+          "p50": 0.9768,
+          "p95": 1.4711,
+          "p99": 3.1663
+        },
+        "retainedBytes": {
+          "p50": 1791,
+          "p95": 2303,
+          "p99": 3905
+        }
+      },
+      "pagegod_1": {
+        "taskVersion": 1,
+        "mode": "pagegod_1",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        }
+      },
+      "pagegod_2": {
+        "taskVersion": 1,
+        "mode": "pagegod_2",
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ],
+        "invalid": 0,
+        "limited": 0,
+        "falseWarningWorks": 0,
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 0,
+          "fp": 0,
+          "fn": 45,
+          "tn": 58,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.07865159873288437
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "possession": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          },
+          "location": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 15,
+            "precision": null,
+            "recall": 0,
+            "precision95": null,
+            "recall95": [
+              0,
+              0.20388330103583963
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        }
+      },
+      "direct_stronger": {
+        "taskVersion": 1,
+        "mode": "direct_stronger",
+        "works": 103,
+        "tp": 11,
+        "fp": 50,
+        "fn": 34,
+        "tn": 37,
+        "precision": 0.18032786885245902,
+        "recall": 0.24444444444444444,
+        "f1": 0.20754716981132076,
+        "precision95": [
+          0.10379140124053522,
+          0.29474156348120717
+        ],
+        "recall95": [
+          0.14235479433771941,
+          0.3867338005701993
+        ],
+        "invalid": 33,
+        "limited": 0,
+        "falseWarningWorks": 47,
+        "invalidFindings": 0,
+        "stages": {
+          "modelMs": {
+            "n": 103,
+            "p50": 33274.5983,
+            "p95": 76037.9568,
+            "p99": 89673.8697
+          }
+        },
+        "ambiguitySensitivity": {
+          "works": 103,
+          "tp": 11,
+          "fp": 50,
+          "fn": 34,
+          "tn": 37,
+          "precision": 0.18032786885245902,
+          "recall": 0.24444444444444444,
+          "f1": 0.20754716981132076,
+          "precision95": [
+            0.10379140124053522,
+            0.29474156348120717
+          ],
+          "recall95": [
+            0.14235479433771941,
+            0.3867338005701993
+          ]
+        },
+        "byCategory": {
+          "knowledge": {
+            "tp": 4,
+            "fp": 14,
+            "fn": 11,
+            "precision": 0.2222222222222222,
+            "recall": 0.26666666666666666,
+            "precision95": [
+              0.09000928108601916,
+              0.4521458431621196
+            ],
+            "recall95": [
+              0.10897453325692635,
+              0.5195043405597988
+            ]
+          },
+          "possession": {
+            "tp": 4,
+            "fp": 23,
+            "fn": 11,
+            "precision": 0.14814814814814814,
+            "recall": 0.26666666666666666,
+            "precision95": [
+              0.059159277762444756,
+              0.32478685427812415
+            ],
+            "recall95": [
+              0.10897453325692635,
+              0.5195043405597988
+            ]
+          },
+          "location": {
+            "tp": 3,
+            "fp": 13,
+            "fn": 12,
+            "precision": 0.1875,
+            "recall": 0.2,
+            "precision95": [
+              0.06591599071428322,
+              0.4300888096197343
+            ],
+            "recall95": [
+              0.07047549346981746,
+              0.45185448715168625
+            ]
+          }
+        },
+        "submitMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "stepMs": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        },
+        "retainedBytes": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+        }
+      }
+    },
+    "paired": {
+      "registry": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "frozen_registry": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "frozen_public": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "direct": {
+        "clusters": 45,
+        "delta": -0.056338028169014086,
+        "interval95": [
+          -0.11428571428571428,
+          -0.013071895424836602
+        ]
+      },
+      "public/identity": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "public/no_alignment": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "public/no_time": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "pagegod_1": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "pagegod_2": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "direct_stronger": {
+        "clusters": 45,
+        "delta": -0.20754716981132076,
+        "interval95": [
+          -0.31683168316831684,
+          -0.10344827586206896
+        ]
+      }
+    },
+    "strongest": "direct_stronger",
+    "sameProjectedEvidence": {
+      "candidate": "public/identity",
+      "incumbent": "frozen_public",
+      "comparison": {
+        "clusters": 45,
+        "delta": 0,
+        "interval95": [
+          0,
+          0
+        ]
+      },
+      "compatibility": "Frozen statement role and relation compatibility lowering as required by the incumbent schema"
+    },
+    "gate": {
+      "precision": false,
+      "recall": false,
+      "frozenLens": false,
+      "strongest": false
+    },
+    "fullArtifact": {
+      "path": "target/raw-continuity/fresh2-comparison/results/summary.json",
+      "sha256": "1078c5e4dcd59fbc2172253a07a2357603592d521120d825794189e96be33f79"
+    }
+  },
+  "firstFailure": {
+    "pairFilters": {
+      "interpretation_failed": 54,
+      "non_world_or_ambiguous_authority": 24,
+      "unsupported_identity": 10,
+      "unsupported_endpoint_meaning": 5,
+      "duplicate_pair": 15,
+      "unresolved_reference_qualifier": 3
+    },
+    "witnessByCategory": {
+      "possession": {
+        "positive": 15,
+        "proposed": 6,
+        "interpreted": 4,
+        "admitted": 0
+      },
+      "location": {
+        "positive": 15,
+        "proposed": 6,
+        "interpreted": 3,
+        "admitted": 0
+      },
+      "knowledge": {
+        "positive": 15,
+        "proposed": 4,
+        "interpreted": 2,
+        "admitted": 0
+      }
+    },
+    "interpretationCaveat": "Both endpoint source quotations matched the annotated pair in nine cases. This does not measure correct typed interpretations. None of these annotated witness pairs passed admission. Manual development inspection found errors in the choice of state domain, binding of the place or held item, phase and attribution."
+  },
+  "sameDecisionStricterReplay": {
+    "findings": 0,
+    "newModelCalls": 0,
+    "limitations": "Exact frozen native addon. Stricter product projection using recorded decisions, no new model requests. The original model duration remains the extraction cost for these decisions.",
+    "projector": {
+      "path": "semantic-projection.cjs",
+      "sha256": "c7d10978f410c5d92f55669ab98f294c7a871e6f6a20a1bcbadc28108ed179a5"
+    },
+    "entry": {
+      "path": "index.js",
+      "sha256": "fa0be9e6f3af4676deedaeea5d6f4ae62c2755d95929624b3306817cfd5e7d35"
+    },
+    "runner": {
+      "path": "benchmarks/raw-continuity/replay-predictions.mjs",
+      "sha256": "07fb801a48bdf45143f7550da1519a44ef4aa686edbe3ea5fad7df036c02156f"
+    },
+    "predictions": {
+      "path": "target/raw-continuity/fresh2-comparison/stricter-replay.jsonl",
+      "sha256": "9427f1896c4e13d5a25a9f6d715497de8a14b823e064aadaa603c8b916634f5e"
+    },
+    "metrics": {
+      "taskVersion": 1,
+      "mode": "public",
+      "works": 103,
+      "tp": 0,
+      "fp": 0,
+      "fn": 45,
+      "tn": 58,
+      "precision": null,
+      "recall": 0,
+      "f1": 0,
+      "precision95": null,
+      "recall95": [
+        0,
+        0.07865159873288437
+      ],
+      "invalid": 0,
+      "limited": 0,
+      "falseWarningWorks": 0,
+      "invalidFindings": 0,
+      "stages": {
+        "graphMs": {
+          "n": 103,
+          "p50": 0.447,
+          "p95": 0.8385,
+          "p99": 0.9168
+        },
+        "sourceMs": {
+          "n": 103,
+          "p50": 0.5554,
+          "p95": 0.9912,
+          "p99": 1.031
+        },
+        "modelMs": {
+          "n": 103,
+          "p50": 0.0975,
+          "p95": 0.2229,
+          "p99": 0.3684
+        },
+        "originalModelMs": {
+          "n": 103,
+          "p50": 46402.0071,
+          "p95": 89974.1612,
+          "p99": 100491.3111
+        },
+        "projectionMs": {
+          "n": 103,
+          "p50": 0.3956,
+          "p95": 1.9818,
+          "p99": 2.678
+        },
+        "solverMs": {
+          "n": 103,
+          "p50": 0.0008,
+          "p95": 0.0012,
+          "p99": 0.0367
+        },
+        "retainedStepMs": {
+          "n": 103,
+          "p50": 1.4481,
+          "p95": 4.9704,
+          "p99": 7.4771
+        },
+        "totalMs": {
+          "n": 103,
+          "p50": 4.0313,
+          "p95": 10.6553,
+          "p99": 19.6159
+        }
+      },
+      "failures": {
+        "interpretation_failed": 40,
+        "unsupported_assumptions": 50,
+        "no_eligible_pairs": 13
+      },
+      "referenceWitnesses": {
+        "proposed": 16,
+        "interpreted": 9,
+        "admitted": 0
+      },
+      "ambiguitySensitivity": {
+        "works": 103,
+        "tp": 0,
+        "fp": 0,
+        "fn": 45,
+        "tn": 58,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "precision95": null,
+        "recall95": [
+          0,
+          0.07865159873288437
+        ]
+      },
+      "byCategory": {
+        "knowledge": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 15,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.20388330103583963
+          ]
+        },
+        "possession": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 15,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.20388330103583963
+          ]
+        },
+        "location": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 15,
+          "precision": null,
+          "recall": 0,
+          "precision95": null,
+          "recall95": [
+            0,
+            0.20388330103583963
+          ]
+        }
+      },
+      "submitMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "stepMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "retainedBytes": {
+        "p50": 1796,
+        "p95": 2308,
+        "p99": 6766
+      }
+    }
+  }
+}

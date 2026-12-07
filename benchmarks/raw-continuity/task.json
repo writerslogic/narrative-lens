@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "task": "Detect and localize every evidence-supported inconsistency in character knowledge or access to information, physical possession or custody, and physical location or presence in a complete English narrative excerpt.",
+  "positives": [
+    "A character acts on information when the narrative rules out acquisition before the act, or the text makes incompatible commitments about what the same character knows. A mistake, lie, uncertain belief, inference, or an unrevealed source is not sufficient.",
+    "The same physical item is assigned incompatible locations or custody, or a character demonstrably uses or transfers an item whose required presence or availability is ruled out. Ordinary shared possession and a possible intervening transfer do not qualify.",
+    "A person or physical thing is placed at incompatible locations, or a necessary presence is ruled out by the story. Travel, an ordinary time jump, a report, nested places, and distinct referents do not qualify."
+  ],
+  "evidence": "Findings must identify both the claim or action and the independently anchored opposing commitment. When exclusivity, absence of an allowed transition, or ordering requires an additional passage, it must also be cited. An unstated event may not be asserted to resolve a conflict; a gap without a blocking commitment remains unknown.",
+  "development": "All 414 FlawedFictions short works, all previously used examples in this repository, and the twelve previously evaluated long works below. Any related long work removed by the predetermined overlap rule is development only.",
+  "confirmation": {
+    "dataset": "kahuja/flawed-fictions",
+    "revision": "733717281afdb715538b753f0f85ef7d55568b85",
+    "file": "data/flawed_fictions_long-00000-of-00001.parquet",
+    "sha256": "164f12d4d9a95680b05b5484133aeec4a34a1a2f8ba886439c731813b5309b62",
+    "priorLongIds": [37, 44, 83, 93, 103, 121, 134, 137, 152, 159, 182, 187],
+    "selection": "Use all long works except development works and their near-duplicate clusters. Cluster with case-insensitive normalized five-word shingles and either Jaccard >= 0.6 or containment >= 0.8. Retain every eligible negative and every eligible positive work, including works with out-of-scope labels and ambiguous evidence.",
+    "annotation": "Use published human-verified continuity labels and source pairs. A separate adjudicator, without any system output, maps every published positive to in-scope knowledge, possession, or location, other, or ambiguous, and identifies any additional decisive source constraint. Other and ambiguous works remain in the evaluation as controls, and ambiguous labels are listed for sensitivity analysis."
+  },
+  "scoring": {
+    "unit": "One deduplicated inconsistency with evidence. A true positive requires the labeled category and both opposing source spans. Wrongly grounded positives count as false positives and leave the gold inconsistency unrecovered. Report narrative-level outcomes as a secondary check.",
+    "comparisons": "Run frozen Lens and the candidate on identical upstream evidence. Run both solvers on each upstream configuration if upstream changes. Compare against the highest grounded F1 of applicable runnable raw-text systems, including the public PageGod scanner and the available local text model. Record variants on development only.",
+    "intervals": "Report Wilson 95% precision and recall intervals and paired 95% cluster-bootstrap differences in grounded F1. Resample shared work clusters with replacement, seed 108129581, 2000 replicates.",
+    "gate": "Grounded precision >= 0.90, grounded recall >= 0.50, and positive paired lower confidence bounds for grounded F1 against frozen Lens and the strongest applicable runnable comparison. The full upstream-to-ManuscriptSession path must pass. Gold-component substitutions are diagnostic only."
+  }
+}

@@ -1,7 +1,19 @@
 //! Evidence-linked interpretations. Observation indices address the same report's source table.
 mod cache;
+mod document;
+mod history;
 mod inference;
+mod order;
+mod typed;
 pub(super) use cache::ReasoningCache;
+pub(crate) use document::ContinuityContextInput;
+pub use document::{
+    AssertionScope, NarrativeDocumentEvidence, NarrativeEvidenceSource, NarrativeProof,
+    NarrativeRelation, NarrativeRelationInput, NarrativeRelationKind, NarrativeSourceScene,
+    NarrativeStatement, StatementSemantics,
+};
+pub(super) use document::{DocumentProjections, prepare_projection};
+pub(super) use document::{ProjectedDocument, prepare_document};
 mod revision;
 pub(super) use revision::compare;
 pub use revision::{InferenceChange, InferenceImpact};
@@ -21,6 +33,7 @@ use std::{
 pub(super) type Annotations = BTreeMap<String, Vec<Arc<NarrativeObservation>>>;
 pub(super) const MAX_OBSERVATIONS: usize = 32_768;
 const MAX_QUOTE: usize = 8192;
+const MAX_PROPOSITION_BYTES: usize = 2048;
 const MAX_PREMISES: usize = 8;
 pub(super) const RULE: &str = "NL-NARRATIVE-DEPENDENCY";
 
@@ -48,6 +61,9 @@ pub enum NarrativeRole {
     Misdirection,
     Abandonment,
     Theme,
+    Presence,
+    Custody,
+    Access,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -76,6 +92,15 @@ pub enum DependencyKind {
     Enables,
     Motivation,
     Interpretation,
+}
+
+impl DependencyKind {
+    fn carries_consequences(self) -> bool {
+        matches!(
+            self,
+            Self::ExplicitCause | Self::Prerequisite | Self::Enables
+        )
+    }
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -120,6 +145,7 @@ pub struct NarrativeAnnotation {
 pub enum ObservationOrigin {
     NarrativeGraph,
     Author,
+    Document,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -135,6 +161,9 @@ pub struct NarrativeObservation {
     pub fact: NarrativeFact,
     pub interval: Option<StoryInterval>,
     pub premises: Vec<NarrativePremise>,
+    /// Present for document-scoped statements.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub semantics: Option<Box<StatementSemantics>>,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -160,6 +189,8 @@ pub enum InferenceKind {
     Retrospective,
     TemporalConstraint,
     StateChange,
+    StateConsistency,
+    HistoryConflict,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -194,6 +225,38 @@ pub struct NarrativeInference {
     pub explanation: String,
     #[serde(default)]
     pub connective: Option<Evidence>,
+    /// Index of the typed relation being evaluated, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relation: Option<u32>,
+    /// Alternative sufficient proofs of the conclusion.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proofs: Vec<NarrativeProof>,
+    /// Alternative source sets opposing the conclusion.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub counterproofs: Vec<NarrativeProof>,
+}
+
+impl NarrativeInference {
+    fn required_support(&self) -> impl Iterator<Item = &[u32]> {
+        std::iter::once(self.support.as_slice())
+            .filter(|group| self.support_groups.is_empty() && !group.is_empty())
+            .chain(self.support_groups.iter().scan(0, |start, &end| {
+                let end = usize::from(end);
+                let group = &self.support[*start..end];
+                *start = end;
+                Some(group)
+            }))
+    }
+
+    fn carries_consequences(&self, anchor: &NarrativeObservation) -> bool {
+        self.kind == InferenceKind::TextualCause
+            || self.kind == InferenceKind::Dependency
+                && self.premise.is_some_and(|p| {
+                    anchor.premises[usize::from(p)]
+                        .relation
+                        .carries_consequences()
+                })
+    }
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -204,6 +267,18 @@ pub struct NarrativeReading {
     pub inferences: Vec<NarrativeInference>,
     pub progression: BTreeMap<String, Vec<u32>>,
     pub omitted_observations: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_source: Option<NarrativeEvidenceSource>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relations: Vec<NarrativeRelation>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub omitted_relations: usize,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reasoning_limited: bool,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 impl StoryInterval {
@@ -232,13 +307,31 @@ impl StoryInterval {
 impl NarrativeFact {
     fn validate(&self) -> Result<()> {
         use NarrativeRole::*;
-        validate_id(&self.thread)?;
+        if self.thread.trim().is_empty()
+            || self.thread.len() > MAX_PROPOSITION_BYTES
+            || self.thread.chars().any(char::is_control)
+        {
+            return Err(Error::InvalidInput(
+                "narrative propositions must contain 1..=2048 bytes and no control characters"
+                    .into(),
+            ));
+        }
         for s in self.actor.iter().chain(&self.counterpart) {
             validate_id(s)?;
         }
         if matches!(
             self.role,
-            Knowledge | Belief | Forget | Intention | Tell | Conceal | Decision | Relationship
+            Knowledge
+                | Belief
+                | Forget
+                | Intention
+                | Tell
+                | Conceal
+                | Decision
+                | Relationship
+                | Presence
+                | Custody
+                | Access
         ) && self.actor.is_none()
             || self.role == Relationship && self.counterpart.is_none()
         {
@@ -248,6 +341,12 @@ impl NarrativeFact {
         }
         Ok(())
     }
+
+    fn heap_bytes(&self) -> usize {
+        self.thread.capacity()
+            + self.actor.as_ref().map_or(0, String::capacity)
+            + self.counterpart.as_ref().map_or(0, String::capacity)
+    }
 }
 
 impl NarrativeObservation {
@@ -256,6 +355,7 @@ impl NarrativeObservation {
             && self.origin == next.origin
             && self.reader_visible == next.reader_visible
             && self.fact == next.fact
+            && self.semantics == next.semantics
             && self.premises == next.premises
             && self.interval == next.interval
             && self.trigger == next.trigger
@@ -268,20 +368,19 @@ impl NarrativeObservation {
     }
 
     pub(super) fn heap_bytes(&self) -> usize {
-        let fact_bytes = |f: &NarrativeFact| {
-            f.thread.capacity()
-                + f.actor.as_ref().map_or(0, String::capacity)
-                + f.counterpart.as_ref().map_or(0, String::capacity)
-        };
         size_of::<Self>()
             + self.id.capacity()
             + finding::evidence_heap_bytes(&self.source)
-            + fact_bytes(&self.fact)
+            + self.fact.heap_bytes()
+            + self
+                .semantics
+                .as_deref()
+                .map_or(0, |s| size_of::<StatementSemantics>() + s.bytes())
             + self.premises.capacity() * size_of::<NarrativePremise>()
             + self
                 .premises
                 .iter()
-                .map(|p| fact_bytes(&p.fact))
+                .map(|p| p.fact.heap_bytes())
                 .sum::<usize>()
             + self.interval.as_ref().map_or(0, |t| {
                 t.lane.capacity()
@@ -370,6 +469,7 @@ pub(super) fn annotated(
             fact: cue.fact,
             interval: cue.interval,
             premises: cue.premises,
+            semantics: None,
         }));
     }
     Ok(result)
@@ -470,6 +570,7 @@ pub(super) fn project(
             source: evidence(document, scene, &offsets, span),
             interval: None,
             premises,
+            semantics: None,
         };
         *ordinal += 1;
         out.bytes += obs.heap_bytes();
@@ -594,10 +695,15 @@ pub(super) fn project(
     Ok(out)
 }
 
+fn source_order(o: &NarrativeObservation) -> (usize, usize, &str) {
+    (o.source.range.byte_start, o.source.range.byte_end, &o.id)
+}
+
 pub(super) fn analyze(
     m: &Manuscript,
     local: &[super::semantic::SceneData<'_>],
     annotations: &Annotations,
+    documents: DocumentProjections<'_>,
     cache: &mut ReasoningCache,
     cancel: &dyn Fn() -> bool,
     emit: &mut dyn FnMut(super::Finding),
@@ -607,52 +713,126 @@ pub(super) fn analyze(
     let mut eligible = 0;
     let mut assessed = 0;
     let mut bytes = 0;
+    const READING_BYTES: usize = 32 * 1024 * 1024;
+    let documents = if selected {
+        documents
+    } else {
+        DocumentProjections::default()
+    };
+    let empty = Projected::default();
     for (scene, (data, _)) in m.scenes.iter().zip(local) {
         if cancel() {
             return Err(super::context::interrupted());
         }
-        if data.metrics().word_count > 0 {
-            eligible += 1;
-        }
+        let nonempty = data.metrics().word_count > 0;
+        eligible += usize::from(nonempty);
         if !selected {
             continue;
         }
         let start = reading.observations.len();
         let supplied = annotations.get(&scene.id).map_or(&[][..], Vec::as_slice);
         let before = reading.omitted_observations;
-        reading.omitted_observations += data.projected.omitted;
-        for observation in supplied.iter().chain(&data.projected.observations) {
-            let charge = observation.heap_bytes();
-            if reading.observations.len() < MAX_OBSERVATIONS && bytes + charge <= 32 * 1024 * 1024 {
-                bytes += charge;
-                reading.observations.push(Arc::clone(observation));
-            } else {
-                reading.omitted_observations += 1;
+        let projected = if documents.supplied.is_some() {
+            &empty
+        } else {
+            &data.projected
+        };
+        let typed = documents
+            .supplied
+            .map_or(&[][..], |d| d.scene_observations(&scene.id));
+        let semantic = documents
+            .continuity
+            .map_or(&[][..], |d| d.scene_observations(&scene.id));
+        reading.omitted_observations += projected.omitted;
+        if supplied.is_empty()
+            && typed.is_empty()
+            && semantic.is_empty()
+            && start + projected.observations.len() <= MAX_OBSERVATIONS
+            && bytes + projected.bytes <= READING_BYTES
+        {
+            bytes += projected.bytes;
+            reading
+                .observations
+                .extend(projected.observations.iter().cloned());
+        } else {
+            for observation in typed
+                .iter()
+                .chain(semantic)
+                .chain(supplied)
+                .chain(&projected.observations)
+            {
+                let charge = observation.heap_bytes();
+                if reading.observations.len() < MAX_OBSERVATIONS && bytes + charge <= READING_BYTES
+                {
+                    bytes += charge;
+                    reading.observations.push(Arc::clone(observation));
+                } else {
+                    reading.omitted_observations += 1;
+                }
             }
         }
-        reading.observations[start..].sort_by(|a, b| {
-            (a.source.range.byte_start, a.source.range.byte_end, &a.id).cmp(&(
-                b.source.range.byte_start,
-                b.source.range.byte_end,
-                &b.id,
-            ))
-        });
+        reading.observations[start..].sort_by(|a, b| source_order(a).cmp(&source_order(b)));
         assessed += usize::from(
-            data.metrics().word_count > 0
+            nonempty
                 && before == reading.omitted_observations
                 && reading.observations.len() > start,
         );
     }
-    cache.analyze(m, &mut reading, cancel, emit)?;
+    if let Some(source) = documents.supplied.or(documents.continuity) {
+        let ids: BTreeMap<_, _> = reading
+            .observations
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.semantics.is_some())
+            .map(|(i, o)| (o.id.as_str(), i as u32))
+            .collect();
+        reading.evidence_source = Some(source.source.clone());
+        for (from, to, row) in documents
+            .supplied
+            .into_iter()
+            .chain(documents.continuity)
+            .flat_map(|d| &d.relations)
+        {
+            if reading.relations.len() >= document::MAX_RELATIONS {
+                reading.omitted_relations += 1;
+                continue;
+            }
+            if let (Some(&from), Some(&to)) = (ids.get(from.as_str()), ids.get(to.as_str())) {
+                reading.relations.push(NarrativeRelation {
+                    from,
+                    to,
+                    ..row.clone()
+                });
+            } else {
+                reading.omitted_relations += 1;
+            }
+        }
+    }
+    let solver_started = std::time::Instant::now();
+    cache.analyze(
+        m,
+        local,
+        &mut reading,
+        documents.continuity.map(|d| &d.contexts),
+        cancel,
+        emit,
+    )?;
+    cache.elapsed = Some(solver_started.elapsed());
     let mut coverage =
         super::Coverage::scenes("narrative", selected, assessed, eligible, m.scenes.len());
     if !selected {
         coverage.diagnostics.push("rule_not_selected".into());
-    } else if reading.omitted_observations > 0 {
+    } else if reading.omitted_observations > 0 || reading.omitted_relations > 0 {
         coverage.status = super::Status::HeuristicFallback;
         coverage
             .diagnostics
             .push("narrative_candidate_limit".into());
+    }
+    if reading.reasoning_limited {
+        coverage.status = super::Status::HeuristicFallback;
+        coverage
+            .diagnostics
+            .push("narrative_reasoning_work_limit".into());
     }
     if selected && assessed < eligible {
         coverage
@@ -711,19 +891,25 @@ pub(super) fn prepare_annotations(
 }
 
 impl NarrativeReading {
-    pub(super) fn validate(
-        &self,
-        document: &str,
-        scenes: &BTreeSet<&String>,
-        positions: &BTreeMap<&String, usize>,
-    ) -> Result<()> {
+    pub(super) fn validate(&self, document: &str, positions: &BTreeMap<&str, usize>) -> Result<()> {
         let fail =
             || Error::InvalidInput("invalid narrative evidence or inference reference".into());
         let n = self.observations.len();
         if n > MAX_OBSERVATIONS
-            || self.inferences.len() > n.saturating_mul(2 * MAX_PREMISES + 12)
-            || self.progression.len() > scenes.len()
+            || self.relations.len() > document::MAX_RELATIONS
+            || self.inferences.len()
+                > n.saturating_mul(2 * MAX_PREMISES + 12) + self.relations.len()
+            || self.progression.len() > positions.len()
         {
+            return Err(fail());
+        }
+        if let Some(source) = &self.evidence_source {
+            let mut ordered = vec![""; positions.len()];
+            for (&id, &index) in positions {
+                ordered[index] = id;
+            }
+            source.validate(ordered.into_iter())?;
+        } else if !self.relations.is_empty() || self.omitted_relations != 0 {
             return Err(fail());
         }
         let mut ids = BTreeSet::new();
@@ -738,7 +924,7 @@ impl NarrativeReading {
             {
                 return Err(fail());
             }
-            super::validation::validate_evidence(&o.source, document, scenes)?;
+            super::validation::validate_evidence(&o.source, document, positions)?;
             if let Some(t) = &o.trigger {
                 let r = &o.source.range;
                 if t.byte_start < r.byte_start
@@ -762,6 +948,13 @@ impl NarrativeReading {
                 }
             }
             o.fact.validate()?;
+            match (&o.semantics, o.origin) {
+                (Some(s), ObservationOrigin::Document) if self.evidence_source.is_some() => {
+                    s.validate(&o.fact, o.interval.as_ref())?
+                }
+                (None, ObservationOrigin::Author | ObservationOrigin::NarrativeGraph) => {}
+                _ => return Err(fail()),
+            }
             for need in &o.premises {
                 need.fact.validate()?;
             }
@@ -769,7 +962,7 @@ impl NarrativeReading {
                 t.validate()?;
             }
             let point = (
-                positions[&o.source.scene_id],
+                positions[o.source.scene_id.as_str()],
                 o.source.range.byte_start,
                 o.source.range.byte_end,
             );
@@ -778,13 +971,43 @@ impl NarrativeReading {
             }
             last = Some(point);
         }
+        let mut relation_ids = BTreeSet::new();
+        for r in &self.relations {
+            validate_id(&r.id)?;
+            super::validation::validate_evidence(&r.cue, document, positions)?;
+            if !relation_ids.insert(&r.id)
+                || r.from == r.to
+                || r.cue.quote.is_empty()
+                || r.cue.quote.len() > MAX_QUOTE
+                || [r.from, r.to].into_iter().any(|i| {
+                    self.observations
+                        .get(i as usize)
+                        .is_none_or(|o| o.semantics.is_none())
+                })
+            {
+                return Err(fail());
+            }
+            if r.kind == NarrativeRelationKind::Alternative {
+                let a = &self.observations[r.from as usize].source;
+                let b = &self.observations[r.to as usize].source;
+                if a.scene_id != b.scene_id
+                    || a.range != b.range
+                    || a.quote != b.quote
+                    || r.cue.scene_id != a.scene_id
+                    || r.cue.range.byte_start < a.range.byte_start
+                    || r.cue.range.byte_end > a.range.byte_end
+                {
+                    return Err(fail());
+                }
+            }
+        }
         for row in &self.inferences {
             let o = self
                 .observations
                 .get(row.anchor as usize)
                 .ok_or_else(fail)?;
             if let Some(e) = &row.connective {
-                super::validation::validate_evidence(e, document, scenes)?;
+                super::validation::validate_evidence(e, document, positions)?;
             }
             if row.explanation.len() > 4096
                 || row.support.len() + row.conflict.len() > 64
@@ -802,12 +1025,38 @@ impl NarrativeReading {
                     .iter()
                     .chain(&row.conflict)
                     .any(|&i| i as usize >= n || i == row.anchor)
-                || (row.kind == InferenceKind::Dependency && row.premise.is_none())
+                || (row.kind == InferenceKind::Dependency
+                    && row.premise.is_none()
+                    && row.relation.is_none())
+                || row.relation.is_some_and(|i| {
+                    self.relations.get(i as usize).is_none_or(|r| {
+                        r.to != row.anchor || Some(&r.cue) != row.connective.as_ref()
+                    })
+                })
+                || row.proofs.len() > typed::ALTERNATIVES
+                || row.counterproofs.len() > typed::ALTERNATIVES
+                || row.proofs.iter().chain(&row.counterproofs).any(|p| {
+                    let len = p.observations.len() + p.relations.len();
+                    o.semantics.is_none()
+                        || len == 0
+                        || len > order::PROOF_LIMIT
+                        || !p.observations.windows(2).all(|w| w[0] < w[1])
+                        || !p.relations.windows(2).all(|w| w[0] < w[1])
+                        || p.observations
+                            .iter()
+                            .any(|&i| i as usize >= n || i == row.anchor)
+                        || p.relations
+                            .iter()
+                            .any(|&i| i as usize >= self.relations.len())
+                })
             {
                 return Err(fail());
             }
             if row.kind.reader_signal()
                 && (!o.reader_visible
+                    || row.relation.is_some()
+                    || !row.proofs.is_empty()
+                    || !row.counterproofs.is_empty()
                     || row
                         .support
                         .iter()
@@ -818,7 +1067,7 @@ impl NarrativeReading {
             }
         }
         for (s, indices) in &self.progression {
-            if !scenes.contains(s)
+            if !positions.contains_key(s.as_str())
                 || indices.len() > n
                 || !indices.windows(2).all(|w| w[0] < w[1])
                 || indices.iter().any(|&i| {

@@ -1,0 +1,58 @@
+{
+  "provenance": "Development source interpretations informed by the independent witness review, which read prose without model output. Only anchored propositions, attribution, state changes, and support relations are passed to Lens. The review field is kept out of the Lens input. Conditional corpus labels remain in this packet.",
+  "items": [
+    {"id":"flawed_fictions_0","review":"Clean development control. No required state pair.","facts":[]},
+    {"id":"flawed_fictions_1","review":"Current custody and date of a photograph describe different states.","facts":[
+      ["custody",42,"custody","photograph of Barting","Foley carries the photograph",true],
+      ["photo date",43,"event","photograph of Barting","taken one week before death",true]
+    ]},
+    {"id":"flawed_fictions_42","review":"An order to bar the openings does not establish that it happened.","facts":[
+      ["ordered condition",6,"presence","entry barrier","doors barred",true,{"scope":{"kind":"possible"}}],
+      ["entry",12,"event","raiding party","pushed the unsecured doors open",true]
+    ]},
+    {"id":"flawed_fictions_83","review":"Employer and ultimate payer are independent roles. Narration describes travel.","facts":[
+      ["employment",1,"event","the tailor","employed by Macdonald",true],
+      ["payment",34,"event","the tailor","paid by O'Donnell",true]
+    ]},
+    {"id":"flawed_fictions_192","review":"Failure to get a weapon from the jailer is distinct from the absence of an already carried weapon.","facts":[
+      ["acquisition",3,"event","Brower","acquires a weapon from the jailer",false],
+      ["custody",11,"custody","pistol","Brower carries the pistol",true]
+    ]},
+    {"id":"flawed_fictions_196","review":"The ongoing reading covers the descent. The authorial identity of Heaven and the heavens can be ambiguous; the second reading retains that distinction. The original single-reading detected case is retained separately in replay.mjs.","facts":[
+      ["departure",1,"presence","Spirit of Creation","Spirit of Creation in Heaven",false,{"transition":true}],
+      ["continuous",4,"presence","Spirit of Creation","Spirit of Creation remains in the heavens",true],
+      ["continuous other place",4,"presence","Spirit of Creation","Spirit of Creation remains in the physical sky",true]
+    ],"links":[["alternative","continuous","continuous other place",4],["during","continuous","departure",4],["correspondence","continuous","departure",4]]},
+    {"id":"flawed_fictions_244","review":"The three speak at the site of their gathering, decide to depart together, and slide off the table in the first act of the same departure. 'First' and the continuous gathering license the initial state. The text puts the table and the ground on opposite ends of this movement.","facts":[
+      ["meeting ground",3,"presence","bean","bean at the gathering",true,{"assignment":"ground"}],
+      ["departure surface",15,"presence","bean","bean on the initial surface of the first move",true,{"assignment":"table"}]
+    ],"links":[["during","meeting ground","departure surface",15],["exclusive","meeting ground","departure surface",15]]},
+    {"id":"flawed_fictions_249","review":"The first absence of knowledge does not apply throughout later travel. The Sun's account and the icebergs' recollection have separate sources.","facts":[
+      ["initial ignorance",7,"access","icebergs","knowledge of warmth",false],
+      ["claimed exposure",16,"presence","icebergs","exposure to the Sun's warmth",true,{"scope":{"kind":"testimony","speaker":"Sun","listener":"icebergs"}}],
+      ["later recollection",22,"access","icebergs","knowledge of warmth",true]
+    ],"links":[["before","initial ignorance","later recollection",10]]},
+    {"id":"flawed_fictions_250","review":"A return before the storm and a return following news of the test are asserted. Identifying both as a unique trip remains a separate inference.","facts":[
+      ["first return",4,"event","prince","returns from travels",true],
+      ["result of test",19,"event",null,"the test confirms the princess's identity",true],
+      ["second return",21,"event","prince","hastens his return from travels",true]
+    ],"links":[["before","first return","result of test",5],["before","result of test","second return",21]]},
+    {"id":"flawed_fictions_272","review":"The text denies knowledge of the past. Stories shared over the years do not make their recipients or precise content certain.","facts":[
+      ["ignorance",4,"access","neighbors","know Eckert's past",false],
+      ["stories",10,"event","Eckert","shared personal stories over the years",true]
+    ]},
+    {"id":"flawed_fictions_279","review":"Both placements concern the same wrapped sum. The uninterrupted visit starts after the placement. It does not explicitly cover the entire interval since the placement.","facts":[
+      ["chimney",7,"presence","rag of ten pounds","rag placed in the parlour chimney",true,{"assignment":"parlour chimney","transition":true}],
+      ["retrieval",28,"presence","rag of ten pounds","rag in the iron box before retrieval",true,{"assignment":"iron box"}]
+    ],"links":[["before","chimney","retrieval",27],["exclusive","chimney","retrieval",27]]},
+    {"id":"flawed_fictions_322","review":"Only dreaming involves the earlier plucking. The plant is still rooted when it wakes at the songster's grave. The prior Smyrna witness is quoted first-person storytelling, with identity supplied by the flower on the same hedge. Its authority needs a decision before the England assertion can be compared.","facts":[
+      ["Smyrna eyewitness",3,"presence","rose","rose near Smyrna",true,{"assignment":"near Smyrna","scope":{"kind":"testimony","speaker":null,"listener":null}}],
+      ["waking grave",15,"presence","rose","rose still at the songster's grave",true,{"assignment":"songster grave"}],
+      ["England",17,"presence","rose","rose remains in England after waking",true,{"assignment":"England"}]
+    ]},
+    {"id":"flawed_fictions_342","review":"The narrator's frame keeps the tree near the field through the storm. Distance to the events can use another scale or reference point, so physical exclusion is unresolved.","facts":[
+      ["near field",4,"presence","willow","willow close to the field",true,{"assignment":"close to the buckwheat field"}],
+      ["afar from events",44,"presence","willow","willow viewed the storm from afar",true,{"assignment":"afar from the events"}]
+    ],"links":[["during","near field","afar from events",4]]}
+  ]
+}

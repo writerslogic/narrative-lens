@@ -75,27 +75,61 @@ export type SceneMetrics = { sceneId: string, wordCount: number, sentenceCount: 
 export type SuppressedFinding = { finding: Finding, reason: string, };
 export type ReaderKnowledge = { afterSceneId: string, introduced: Array<Evidence>, };
 export type ChronologyReport = { lanes: { [key in string]: Array<string> }, ambiguousSceneIds: Array<string>, readerKnowledge: Array<ReaderKnowledge>, };
-export type NarrativeRole = "truth" | "assertion" | "knowledge" | "belief" | "forget" | "intention" | "tell" | "conceal" | "decision" | "event" | "relationship" | "setup" | "question" | "signal" | "trigger" | "payoff" | "reversal" | "misdirection" | "abandonment" | "theme";
+export type NarrativeRole = "truth" | "assertion" | "knowledge" | "belief" | "forget" | "intention" | "tell" | "conceal" | "decision" | "event" | "relationship" | "setup" | "question" | "signal" | "trigger" | "payoff" | "reversal" | "misdirection" | "abandonment" | "theme" | "presence" | "custody" | "access";
 export type NarrativeFact = { role: NarrativeRole, thread: string, actor: string | null, counterpart: string | null, value: boolean, };
 export type DependencyKind = "explicit_cause" | "prerequisite" | "enables" | "motivation" | "interpretation";
 export type NarrativePremise = { relation: DependencyKind, fact: NarrativeFact, };
 export type StoryInterval = { lane: string, earliest: string, latest: string, validThrough: string | null, perspective: string | null, };
 export type AuthorSource = { sceneId: string, utf16Start: number, utf16End: number, quote: string, };
 export type NarrativeAnnotation = { id: string, readerVisible: boolean | null, source: AuthorSource, fact: NarrativeFact, interval: StoryInterval | null, premises: Array<NarrativePremise>, };
-export type ObservationOrigin = "narrative_graph" | "author";
-export type NarrativeObservation = { id: string, origin: ObservationOrigin, trigger: TextRange | null, readerVisible: boolean, source: Evidence, fact: NarrativeFact, interval: StoryInterval | null, premises: Array<NarrativePremise>, };
-export type InferenceKind = "dependency" | "textual_cause" | "temporal_sequence" | "disclosure" | "knowledge_source" | "misconception" | "testimony" | "subtext" | "trajectory" | "expectation" | "thematic_development" | "anticipation" | "curiosity" | "suspense" | "surprise" | "information_asymmetry" | "retrospective" | "temporal_constraint" | "state_change";
+export type AssertionScope = { "kind": "author_confirmed" } | { "kind": "narrated", viewpoint: string | null, } | { "kind": "testimony", speaker: string | null, listener: string | null, } | { "kind": "believed", holder: string, } | { "kind": "known", holder: string, } | { "kind": "possible" } | { "kind": "embedded" };
+export type StatementSemantics = { scope: AssertionScope, replaces?: NarrativeFact | null, };
+export type NarrativeSourceScene = { sceneId: string,
+/**
+ * Required for retained-session submission. Fresh analysis uses the document digest.
+ */
+textRevision?: number | null, };
+export type NarrativeEvidenceSource = { extractionId: string,
+/**
+ * Lowercase SHA-256 of the scene texts joined with two LF bytes.
+ */
+sha256: string, scenes: Array<NarrativeSourceScene>, };
+export type NarrativeStatement = { id: string, span: [number, number], trigger: [number, number] | null, fact: NarrativeFact, semantics: StatementSemantics, interval: StoryInterval | null, premises: Array<NarrativePremise>, };
+export type NarrativeRelationKind = "before" | "overlap" | "cause" | "prerequisite" | "condition" | "content" | "purpose" | "during" | "alternative" | "correspondence" | "exclusive";
+export type NarrativeRelationInput = { id: string, kind: NarrativeRelationKind, from: string, to: string, cue: [number, number], };
+export type NarrativeDocumentEvidence = { source: NarrativeEvidenceSource, statements: Array<NarrativeStatement>, relations: Array<NarrativeRelationInput>, };
+export type NarrativeRelation = { id: string, kind: NarrativeRelationKind, from: number, to: number, cue: Evidence, };
+export type NarrativeProof = { observations: Array<number>, relations: Array<number>, };
+export type ObservationOrigin = "narrative_graph" | "author" | "document";
+export type NarrativeObservation = { id: string, origin: ObservationOrigin, trigger: TextRange | null, readerVisible: boolean, source: Evidence, fact: NarrativeFact, interval: StoryInterval | null, premises: Array<NarrativePremise>,
+/**
+ * Present for document-scoped statements.
+ */
+semantics?: StatementSemantics | null, };
+export type InferenceKind = "dependency" | "textual_cause" | "temporal_sequence" | "disclosure" | "knowledge_source" | "misconception" | "testimony" | "subtext" | "trajectory" | "expectation" | "thematic_development" | "anticipation" | "curiosity" | "suspense" | "surprise" | "information_asymmetry" | "retrospective" | "temporal_constraint" | "state_change" | "state_consistency" | "history_conflict";
 export type SupportStatus = "established" | "plausible" | "unresolved" | "unsupported" | "contradicted" | "unknown" | "unassessed" | "deliberately_open" | "abandoned";
 export type NarrativeInference = { kind: InferenceKind, anchor: number, premise: number | null, status: SupportStatus, support: Array<number>,
 /**
  * Exclusive end of each required group of alternative witnesses. Trailing witnesses provide context.
  * An empty partition treats all witnesses as alternatives for one requirement.
  */
-supportGroups?: Array<number>, conflict: Array<number>, explanation: string, connective: Evidence | null, };
-export type NarrativeReading = { observations: Array<NarrativeObservation>, inferences: Array<NarrativeInference>, progression: { [key in string]: Array<number> }, omittedObservations: number, };
+supportGroups?: Array<number>, conflict: Array<number>, explanation: string, connective: Evidence | null,
+/**
+ * Index of the typed relation being evaluated, if any.
+ */
+relation?: number | null,
+/**
+ * Alternative sufficient proofs of the conclusion.
+ */
+proofs?: Array<NarrativeProof>,
+/**
+ * Alternative source sets opposing the conclusion.
+ */
+counterproofs?: Array<NarrativeProof>, };
+export type NarrativeReading = { observations: Array<NarrativeObservation>, inferences: Array<NarrativeInference>, progression: { [key in string]: Array<number> }, omittedObservations: number, evidenceSource?: NarrativeEvidenceSource | null, relations?: Array<NarrativeRelation>, omittedRelations?: number, reasoningLimited?: boolean, };
 export type ReaderSignal = { kind: InferenceKind, status: SupportStatus, passage: Evidence, antecedents: Array<Evidence>, explanation: string, };
 export type InferenceChange = "gained" | "lost" | "revised" | "retained" | "unassessed";
-export type InferenceImpact = { anchor: string, kind: InferenceKind, premise: number | null, change: InferenceChange, before: SupportStatus | null, after: SupportStatus | null, beforeEvidence: Array<string>, afterEvidence: Array<string>,
+export type InferenceImpact = { anchor: string, kind: InferenceKind, premise: number | null, relation?: string | null, change: InferenceChange, before: SupportStatus | null, after: SupportStatus | null, beforeEvidence: Array<string>, afterEvidence: Array<string>,
 /**
  * Previous observation on the affected explanation path.
  */

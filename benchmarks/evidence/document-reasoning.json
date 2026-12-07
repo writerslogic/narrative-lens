@@ -1,0 +1,3139 @@
+{
+  "format": 1,
+  "environment": {
+    "date": "2026-12-01",
+    "platform": "Linux x64",
+    "cpu": "Intel Core Ultra 9 185H",
+    "node": "v24.21.0",
+    "registryGraph": "0.3.1",
+    "researchGraph": "0.4.0",
+    "candidateGraphCliSha256": "6ecf5476e024a91f5becf92d9c82bc2bc655c1f824f534a64e209e53026dc2e2",
+    "lensAddonSha256": "f47cf097b2dfbda0a5c55a7c80f2cad80f67f794ed0e8884224d4f800cf8ab14",
+    "graphSourceArchiveSha256": "bdb95e73ba9e1a1a56d067700bb38c7b2d418b1429e5e0ec2897bfeee8c69406"
+  },
+  "frozenTransportReproduction": {
+    "mode": "patched",
+    "graphCliSha256": "6ecf5476e024a91f5becf92d9c82bc2bc655c1f824f534a64e209e53026dc2e2",
+    "nativeAddonSha256": "0be980660fe7ba2176c7421439623011a51dc5da74d0a09e7df24df7143cef30",
+    "semicolonSequenceCounts": [
+      0,
+      1
+    ],
+    "scopeChecks": [
+      {
+        "cue": "On 1901-03-04",
+        "retainedAsOneScene": 1,
+        "splitBeforeLinks": 0,
+        "rejectedDocumentScopeAtSceneBoundary": true
+      },
+      {
+        "cue": "Two hours earlier",
+        "retainedAsOneScene": 1,
+        "splitBeforeLinks": 0,
+        "rejectedDocumentScopeAtSceneBoundary": true
+      }
+    ],
+    "falseJourneyEvents": 0,
+    "stance": {
+      "predicate": [
+        21,
+        25
+      ],
+      "legacyTrigger": [
+        21,
+        28
+      ]
+    },
+    "dated": [
+      {
+        "label": "previous-pin",
+        "result": "restless in 1991",
+        "time": null,
+        "observedStateYear": 1990,
+        "status": "unknown"
+      },
+      {
+        "label": "temporal-pin",
+        "result": "restless",
+        "time": "in 1991",
+        "observedStateYear": 1990,
+        "status": "established"
+      },
+      {
+        "label": "future-evidence-control",
+        "result": "restless",
+        "time": "in 1991",
+        "observedStateYear": 1992,
+        "status": "unsupported"
+      }
+    ],
+    "correspondingTemporalSequencesInCrossPassageControls": 0
+  },
+  "typed": {
+    "design": "15 synthetic families, eight surface settings per family; no extraction credit",
+    "metrics": {
+      "lens": {
+        "n": 120,
+        "tp": 32,
+        "fp": 0,
+        "fn": 0,
+        "tn": 88,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": 1,
+        "coverage": 0.5333333333333333,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "flat": {
+        "n": 120,
+        "tp": 8,
+        "fp": 0,
+        "fn": 24,
+        "tn": 88,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 0.25,
+        "f1": 0.4,
+        "accuracy": 0.6,
+        "binaryAccuracy": 0.8,
+        "sufficientEvidenceRate": 0.25,
+        "conflictEvidenceRecall": 0.25,
+        "coverage": 0.26666666666666666,
+        "selectiveAccuracy": 0.5,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 0.6363636363636364
+      },
+      "graph": {
+        "n": 120,
+        "tp": 24,
+        "fp": 0,
+        "fn": 8,
+        "tn": 88,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "accuracy": 0.8,
+        "binaryAccuracy": 0.9333333333333333,
+        "sufficientEvidenceRate": 0.875,
+        "conflictEvidenceRecall": 0.75,
+        "coverage": 0.6666666666666666,
+        "selectiveAccuracy": 0.7,
+        "unresolvedRecall": 0.7142857142857143,
+        "unresolvedPrecision": 1
+      },
+      "noRelativeOrder": {
+        "n": 120,
+        "tp": 16,
+        "fp": 0,
+        "fn": 16,
+        "tn": 88,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.8,
+        "binaryAccuracy": 0.8666666666666667,
+        "sufficientEvidenceRate": 0.625,
+        "conflictEvidenceRecall": 0.5,
+        "coverage": 0.3333333333333333,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 0.7
+      },
+      "noAssertionScope": {
+        "n": 120,
+        "tp": 32,
+        "fp": 0,
+        "fn": 0,
+        "tn": 88,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 0.7333333333333333,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 0.875,
+        "conflictEvidenceRecall": 1,
+        "coverage": 0.6666666666666666,
+        "selectiveAccuracy": 0.7,
+        "unresolvedRecall": 0.5714285714285714,
+        "unresolvedPrecision": 0.8
+      },
+      "noStateLifetime": {
+        "n": 120,
+        "tp": 16,
+        "fp": 0,
+        "fn": 16,
+        "tn": 88,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "accuracy": 0.7333333333333333,
+        "binaryAccuracy": 0.8666666666666667,
+        "sufficientEvidenceRate": 0.625,
+        "conflictEvidenceRecall": 0.5,
+        "coverage": 0.5333333333333333,
+        "selectiveAccuracy": 0.625,
+        "unresolvedRecall": 0.8571428571428571,
+        "unresolvedPrecision": 0.8571428571428571
+      }
+    },
+    "pairedAccuracy": {
+      "flat": {
+        "clusters": 15,
+        "delta": 0.4,
+        "low95": 0.19999999999999996,
+        "high95": 0.6666666666666667
+      },
+      "graph": {
+        "clusters": 15,
+        "delta": 0.19999999999999996,
+        "low95": 0,
+        "high95": 0.4
+      },
+      "noRelativeOrder": {
+        "clusters": 15,
+        "delta": 0.19999999999999996,
+        "low95": 0,
+        "high95": 0.4
+      },
+      "noAssertionScope": {
+        "clusters": 15,
+        "delta": 0.2666666666666667,
+        "low95": 0.06666666666666665,
+        "high95": 0.4666666666666667
+      },
+      "noStateLifetime": {
+        "clusters": 15,
+        "delta": 0.2666666666666667,
+        "low95": 0.06666666666666665,
+        "high95": 0.4666666666666667
+      }
+    },
+    "byFamily": {
+      "relative-cycle": {
+        "n": 8,
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": 1,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      },
+      "incompatible-dates": {
+        "n": 8,
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": 1,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      },
+      "causal-chain-witness": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": null,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      },
+      "successive-without-cause": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": null,
+        "conflictEvidenceRecall": null,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "modal-endpoint": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": null,
+        "conflictEvidenceRecall": null,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "testimony-prerequisite": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": null,
+        "conflictEvidenceRecall": null,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "viewpoint-prerequisite": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": null,
+        "conflictEvidenceRecall": null,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "nonlinear-transition": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": null,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      },
+      "same-passage-premise": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": null,
+        "conflictEvidenceRecall": null,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "overlapping-validity": {
+        "n": 8,
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": 1,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      },
+      "separable-change": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": null,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      },
+      "uncertain-overlap": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": null,
+        "conflictEvidenceRecall": null,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "transition-defeats-prior": {
+        "n": 8,
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": 1,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      },
+      "expired-prerequisite": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": null,
+        "conflictEvidenceRecall": null,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "character-belief": {
+        "n": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 8,
+        "invalid": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": null,
+        "coverage": 1,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": null
+      }
+    }
+  },
+  "independentTimestampEnumeration": {
+    "feasible": 23,
+    "infeasible": 105,
+    "validatedConflictWitnesses": 277,
+    "acceptedAssertions": 37
+  },
+  "rawGraph": {
+    "adapterSha256": "09d33547d7e7733e4db66b0e934b1c4073e033453ab6d680288eea248f685c10",
+    "controls": [
+      {
+        "label": "reverse-dateline",
+        "single": {
+          "status": "established",
+          "cue": "On 1901-03-04",
+          "from": {
+            "byteStart": 53,
+            "byteEnd": 62,
+            "utf16Start": 53,
+            "utf16End": 62
+          },
+          "to": {
+            "byteStart": 14,
+            "byteEnd": 20,
+            "utf16Start": 14,
+            "utf16End": 20
+          },
+          "fromScene": "all",
+          "toScene": "all"
+        },
+        "split": {
+          "status": "established",
+          "cue": "On 1901-03-04",
+          "from": {
+            "byteStart": 21,
+            "byteEnd": 30,
+            "utf16Start": 21,
+            "utf16End": 30
+          },
+          "to": {
+            "byteStart": 14,
+            "byteEnd": 20,
+            "utf16Start": 14,
+            "utf16End": 20
+          },
+          "fromScene": "passage-1",
+          "toScene": "passage-0"
+        },
+        "localBeforeLinks": 0
+      },
+      {
+        "label": "modal-flashback",
+        "single": {
+          "status": "unresolved",
+          "cue": "Two hours earlier",
+          "from": {
+            "byteStart": 52,
+            "byteEnd": 58,
+            "utf16Start": 52,
+            "utf16End": 58
+          },
+          "to": {
+            "byteStart": 10,
+            "byteEnd": 14,
+            "utf16Start": 10,
+            "utf16End": 14
+          },
+          "fromScene": "all",
+          "toScene": "all"
+        },
+        "split": {
+          "status": "unresolved",
+          "cue": "Two hours earlier",
+          "from": {
+            "byteStart": 35,
+            "byteEnd": 41,
+            "utf16Start": 35,
+            "utf16End": 41
+          },
+          "to": {
+            "byteStart": 10,
+            "byteEnd": 14,
+            "utf16Start": 10,
+            "utf16End": 14
+          },
+          "fromScene": "passage-1",
+          "toScene": "passage-0"
+        },
+        "localBeforeLinks": 0
+      },
+      {
+        "label": "transition-1990",
+        "status": "established",
+        "witnessScenes": [
+          "state"
+        ]
+      },
+      {
+        "label": "transition-1992",
+        "status": "unresolved",
+        "witnessScenes": []
+      }
+    ],
+    "external": {
+      "dataset": "FlawedFictions primary public split, revision 733717281afdb715538b753f0f85ef7d55568b85",
+      "works": 414,
+      "clusters": 341,
+      "counts": {
+        "statements": 16222,
+        "mappedStatements": 16222,
+        "links": 2187,
+        "transported": 2187,
+        "semantic": {
+          "temporal_sequence/unresolved": 59,
+          "textual_cause/unresolved": 181,
+          "temporal_sequence/established": 155,
+          "temporal_constraint/unresolved": 330,
+          "dependency/unresolved": 154
+        },
+        "typedStatus": {
+          "temporal_sequence/unresolved": 59,
+          "textual_cause/unresolved": 181,
+          "misconception/unresolved": 6,
+          "temporal_sequence/established": 155,
+          "temporal_constraint/unresolved": 330,
+          "dependency/unresolved": 154,
+          "state_change/unresolved": 15
+        },
+        "observedWorks": 414,
+        "goldWithAlignablePair": 207,
+        "goldWithBothPropositionPassages": 130,
+        "goldWithOpposedStateKey": 0,
+        "goldWithTypedRelationBetweenPassages": 4
+      },
+      "lens": {
+        "n": 414,
+        "tp": 0,
+        "fp": 0,
+        "fn": 207,
+        "tn": 207,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0,
+        "binaryAccuracy": 0.5,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": 0
+      },
+      "flat": {
+        "n": 414,
+        "tp": 0,
+        "fp": 0,
+        "fn": 207,
+        "tn": 207,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0,
+        "binaryAccuracy": 0.5,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": 0
+      },
+      "graph": {
+        "n": 414,
+        "tp": 0,
+        "fp": 0,
+        "fn": 207,
+        "tn": 207,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0,
+        "binaryAccuracy": 0.5,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": 0
+      },
+      "pairedBinaryAccuracy": {
+        "versusFlat": {
+          "clusters": 341,
+          "delta": 0,
+          "low95": 0,
+          "high95": 0
+        },
+        "versusGraph": {
+          "clusters": 341,
+          "delta": 0,
+          "low95": 0,
+          "high95": 0
+        }
+      },
+      "extractionMs": {
+        "p50": 6.8048,
+        "p95": 9.1424,
+        "p99": 9.8973
+      },
+      "timeToMatchedFindingMs": {
+        "p50": null,
+        "p95": null,
+        "p99": null
+      },
+      "peakRssBytes": 322162688,
+      "failures": [
+        {
+          "id": "flawed_fictions_5",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 43,
+          "linkCounts": {
+            "cause": 1,
+            "content": 7,
+            "overlap": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_7",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 31,
+          "linkCounts": {
+            "condition": 1,
+            "content": 5
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_8",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 54,
+          "linkCounts": {
+            "before": 1,
+            "content": 6,
+            "overlap": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_9",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 21,
+          "linkCounts": {
+            "content": 3,
+            "overlap": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_10",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 35,
+          "linkCounts": {
+            "content": 2,
+            "overlap": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_11",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 26,
+          "linkCounts": {},
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_13",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 38,
+          "linkCounts": {
+            "content": 2,
+            "overlap": 1
+          },
+          "datedStatements": 0,
+          "transitions": 1
+        },
+        {
+          "id": "flawed_fictions_17",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 34,
+          "linkCounts": {
+            "content": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_21",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 24,
+          "linkCounts": {
+            "condition": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_23",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 36,
+          "linkCounts": {
+            "content": 2,
+            "purpose": 3
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_26",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 43,
+          "linkCounts": {
+            "condition": 2,
+            "content": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        },
+        {
+          "id": "flawed_fictions_29",
+          "gold": "contradicted",
+          "prediction": "unresolved",
+          "evidenceAligned": false,
+          "statementCount": 27,
+          "linkCounts": {
+            "before": 2,
+            "content": 2,
+            "overlap": 1
+          },
+          "datedStatements": 0,
+          "transitions": 0
+        }
+      ],
+      "inputSha256": "ee02bfe597c0c81405f75759c1d0f440bdf023b979b2d3dfb7bc88bb3bde6ee6"
+    },
+    "nonlinear": {
+      "works": 82,
+      "goldEdges": 1310,
+      "crossSceneBefore": 0,
+      "crossSceneCause": 0,
+      "projectedCause": 0,
+      "truePositive": 0,
+      "acceptedGraphCause": 0,
+      "acceptedGraphTruePositive": 0,
+      "storiesWithPredicateAtBothGoldEndpoints": 892
+    },
+    "caters": {
+      "works": 280,
+      "goldEvents": 2272,
+      "mappedEvents": 1429,
+      "metrics": {
+        "rawBefore": {
+          "tp": 10,
+          "fp": 11,
+          "fn": 1076,
+          "precision": 0.47619047619047616,
+          "recall": 0.009208103130755065,
+          "f1": 0.018066847335140017
+        },
+        "establishedBefore": {
+          "tp": 10,
+          "fp": 8,
+          "fn": 1076,
+          "precision": 0.5555555555555556,
+          "recall": 0.009208103130755065,
+          "f1": 0.018115942028985508
+        },
+        "rawCause": {
+          "tp": 5,
+          "fp": 20,
+          "fn": 222,
+          "precision": 0.2,
+          "recall": 0.022026431718061675,
+          "f1": 0.03968253968253968
+        },
+        "establishedCause": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 227,
+          "precision": null,
+          "recall": 0,
+          "f1": 0
+        }
+      },
+      "pairedBeforePrecision": {
+        "clusters": 280,
+        "delta": 0.07936507936507942,
+        "low95": 0,
+        "high95": 0.18055555555555558
+      },
+      "pairedBeforeF1": {
+        "clusters": 280,
+        "delta": 0.000049094693845491005,
+        "low95": 0,
+        "high95": 0.00012347955898800445
+      }
+    }
+  },
+  "retained": {
+    "edits": {
+      "scenes": 160,
+      "words": 78560,
+      "tracks": 80,
+      "cycles": 6,
+      "equalReports": 48,
+      "retained": {
+        "submitMs": {
+          "p50": 0.0331,
+          "p95": 0.0568,
+          "p99": 0.0722
+        },
+        "incrementalMs": {
+          "p50": 7.1482,
+          "p95": 10.9771,
+          "p99": 13.2473
+        },
+        "attachAndAnalysisMs": {
+          "p50": 5.7907,
+          "p95": 9.9864,
+          "p99": 11.916
+        },
+        "freshMs": {
+          "p50": 39.9751,
+          "p95": 46.5506,
+          "p99": 53.0287
+        },
+        "timeToMatchedFindingMs": {
+          "p50": 7.6064,
+          "p95": 10.4729,
+          "p99": 11.652
+        },
+        "evaluated": {
+          "p50": 2,
+          "p95": 2,
+          "p99": 2
+        },
+        "freshEvaluated": {
+          "p50": 160,
+          "p95": 160,
+          "p99": 160
+        },
+        "work": {
+          "p50": 2,
+          "p95": 3,
+          "p99": 3
+        },
+        "freshWork": {
+          "p50": 161,
+          "p95": 162,
+          "p99": 162
+        },
+        "retainedBytes": {
+          "p50": 714268,
+          "p95": 715243,
+          "p99": 715243
+        },
+        "freshRetainedBytes": {
+          "p50": 714268,
+          "p95": 715243,
+          "p99": 715243
+        }
+      },
+      "freshReopen": {
+        "submitMs": {
+          "p50": 0.172,
+          "p95": 0.2343,
+          "p99": 0.2343
+        },
+        "incrementalMs": {
+          "p50": 40.5565,
+          "p95": 43.8723,
+          "p99": 43.8723
+        },
+        "attachAndAnalysisMs": {
+          "p50": 37.5643,
+          "p95": 42.4951,
+          "p99": 42.4951
+        },
+        "freshMs": {
+          "p50": 39.5741,
+          "p95": 41.2464,
+          "p99": 41.2464
+        },
+        "timeToMatchedFindingMs": {
+          "p50": 40.5565,
+          "p95": 43.8723,
+          "p99": 43.8723
+        },
+        "evaluated": {
+          "p50": 160,
+          "p95": 160,
+          "p99": 160
+        },
+        "freshEvaluated": {
+          "p50": 160,
+          "p95": 160,
+          "p99": 160
+        },
+        "work": {
+          "p50": 161,
+          "p95": 161,
+          "p99": 161
+        },
+        "freshWork": {
+          "p50": 161,
+          "p95": 161,
+          "p99": 161
+        },
+        "retainedBytes": {
+          "p50": 714268,
+          "p95": 714268,
+          "p99": 714268
+        },
+        "freshRetainedBytes": {
+          "p50": 714268,
+          "p95": 714268,
+          "p99": 714268
+        }
+      },
+      "workReduction": 0.9883824843610366,
+      "peakRssBytes": 150585344,
+      "samples": [
+        {
+          "type": "copy edit",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 712260,
+          "freshRetainedBytes": 712260,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.05339999999999634,
+          "attachAndAnalysisMs": 6.508623,
+          "incrementalMs": 8.102541000000002,
+          "freshMs": 46.550584999999984
+        },
+        {
+          "type": "replace",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714267,
+          "freshRetainedBytes": 714267,
+          "timeToMatchedFindingMs": 8.018916999999988,
+          "submitMs": 0.05675200000001723,
+          "attachAndAnalysisMs": 6.748583999999994,
+          "incrementalMs": 8.018916999999988,
+          "freshMs": 43.484025
+        },
+        {
+          "type": "reorder",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 1,
+          "freshWork": 161,
+          "retainedBytes": 714267,
+          "freshRetainedBytes": 714267,
+          "timeToMatchedFindingMs": 6.95241200000001,
+          "submitMs": 0.037015999999994165,
+          "attachAndAnalysisMs": 5.903536000000003,
+          "incrementalMs": 6.95241200000001,
+          "freshMs": 38.372716
+        },
+        {
+          "type": "split",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 3,
+          "freshWork": 162,
+          "retainedBytes": 715239,
+          "freshRetainedBytes": 715239,
+          "timeToMatchedFindingMs": 7.738472000000002,
+          "submitMs": 0.033593999999993684,
+          "attachAndAnalysisMs": 6.398078999999996,
+          "incrementalMs": 7.738472000000002,
+          "freshMs": 38.06324799999999
+        },
+        {
+          "type": "merge",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714267,
+          "freshRetainedBytes": 714267,
+          "timeToMatchedFindingMs": 8.09063900000001,
+          "submitMs": 0.03747600000002649,
+          "attachAndAnalysisMs": 5.951660000000004,
+          "incrementalMs": 8.09063900000001,
+          "freshMs": 38.696680000000015
+        },
+        {
+          "type": "delete",
+          "evaluated": 1,
+          "freshEvaluated": 159,
+          "work": 1,
+          "freshWork": 160,
+          "retainedBytes": 708951,
+          "freshRetainedBytes": 708951,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.031023000000004686,
+          "attachAndAnalysisMs": 5.021288000000027,
+          "incrementalMs": 6.9842460000000415,
+          "freshMs": 38.45484700000003
+        },
+        {
+          "type": "restore",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714267,
+          "freshRetainedBytes": 714267,
+          "timeToMatchedFindingMs": 6.530400000000043,
+          "submitMs": 0.04292000000003782,
+          "attachAndAnalysisMs": 5.502858000000003,
+          "incrementalMs": 6.530400000000043,
+          "freshMs": 38.74649499999998
+        },
+        {
+          "type": "reopen",
+          "evaluated": 160,
+          "freshEvaluated": 160,
+          "work": 161,
+          "freshWork": 161,
+          "retainedBytes": 714267,
+          "freshRetainedBytes": 714267,
+          "timeToMatchedFindingMs": 40.647523000000035,
+          "submitMs": 0.20123000000000957,
+          "attachAndAnalysisMs": 38.98264499999999,
+          "incrementalMs": 40.647523000000035,
+          "freshMs": 40.279386999999986
+        },
+        {
+          "type": "copy edit",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 712252,
+          "freshRetainedBytes": 712252,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.07222600000000057,
+          "attachAndAnalysisMs": 5.133577000000059,
+          "incrementalMs": 5.9069760000001,
+          "freshMs": 40.262046000000055
+        },
+        {
+          "type": "replace",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714267,
+          "freshRetainedBytes": 714267,
+          "timeToMatchedFindingMs": 6.651002000000062,
+          "submitMs": 0.04716099999996004,
+          "attachAndAnalysisMs": 5.790659000000005,
+          "incrementalMs": 6.651002000000062,
+          "freshMs": 38.30838599999993
+        },
+        {
+          "type": "reorder",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 1,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 7.948864999999955,
+          "submitMs": 0.028611999999952786,
+          "attachAndAnalysisMs": 5.146201000000019,
+          "incrementalMs": 7.948864999999955,
+          "freshMs": 39.67895199999998
+        },
+        {
+          "type": "split",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 3,
+          "freshWork": 162,
+          "retainedBytes": 715243,
+          "freshRetainedBytes": 715243,
+          "timeToMatchedFindingMs": 6.305825000000027,
+          "submitMs": 0.030555000000049404,
+          "attachAndAnalysisMs": 5.13918000000001,
+          "incrementalMs": 6.305825000000027,
+          "freshMs": 40.02424400000007
+        },
+        {
+          "type": "merge",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 7.148195000000101,
+          "submitMs": 0.027821000000017193,
+          "attachAndAnalysisMs": 6.097303000000011,
+          "incrementalMs": 7.148195000000101,
+          "freshMs": 41.18022800000006
+        },
+        {
+          "type": "delete",
+          "evaluated": 1,
+          "freshEvaluated": 159,
+          "work": 1,
+          "freshWork": 160,
+          "retainedBytes": 708935,
+          "freshRetainedBytes": 708935,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.025224999999977626,
+          "attachAndAnalysisMs": 4.9673440000000255,
+          "incrementalMs": 5.743297000000098,
+          "freshMs": 40.83928500000002
+        },
+        {
+          "type": "restore",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 6.116384000000039,
+          "submitMs": 0.04084700000009889,
+          "attachAndAnalysisMs": 5.297359000000029,
+          "incrementalMs": 6.116384000000039,
+          "freshMs": 38.81066699999997
+        },
+        {
+          "type": "reopen",
+          "evaluated": 160,
+          "freshEvaluated": 160,
+          "work": 161,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 40.55653099999995,
+          "submitMs": 0.23434899999995196,
+          "attachAndAnalysisMs": 37.56428499999993,
+          "incrementalMs": 40.55653099999995,
+          "freshMs": 39.39608300000009
+        },
+        {
+          "type": "copy edit",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 712253,
+          "freshRetainedBytes": 712253,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.025850999999988744,
+          "attachAndAnalysisMs": 5.675151999999912,
+          "incrementalMs": 6.556999999999903,
+          "freshMs": 38.89181200000007
+        },
+        {
+          "type": "replace",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 6.365134000000012,
+          "submitMs": 0.04679499999997461,
+          "attachAndAnalysisMs": 5.523086999999919,
+          "incrementalMs": 6.365134000000012,
+          "freshMs": 44.51711999999998
+        },
+        {
+          "type": "reorder",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 1,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 6.933710000000019,
+          "submitMs": 0.029713000000128886,
+          "attachAndAnalysisMs": 5.78549299999986,
+          "incrementalMs": 6.933710000000019,
+          "freshMs": 39.72220800000014
+        },
+        {
+          "type": "split",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 3,
+          "freshWork": 162,
+          "retainedBytes": 715243,
+          "freshRetainedBytes": 715243,
+          "timeToMatchedFindingMs": 7.7720560000000205,
+          "submitMs": 0.031060000000024957,
+          "attachAndAnalysisMs": 6.218099000000166,
+          "incrementalMs": 7.7720560000000205,
+          "freshMs": 44.356988999999885
+        },
+        {
+          "type": "merge",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 9.160421999999926,
+          "submitMs": 0.03155600000013692,
+          "attachAndAnalysisMs": 5.73711400000002,
+          "incrementalMs": 9.160421999999926,
+          "freshMs": 39.52132299999994
+        },
+        {
+          "type": "delete",
+          "evaluated": 1,
+          "freshEvaluated": 159,
+          "work": 1,
+          "freshWork": 160,
+          "retainedBytes": 708935,
+          "freshRetainedBytes": 708935,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.030492999999978565,
+          "attachAndAnalysisMs": 5.419716000000108,
+          "incrementalMs": 6.23003400000016,
+          "freshMs": 40.03351399999997
+        },
+        {
+          "type": "restore",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 6.651268000000073,
+          "submitMs": 0.0356970000000274,
+          "attachAndAnalysisMs": 5.739894000000049,
+          "incrementalMs": 6.651268000000073,
+          "freshMs": 40.642446000000064
+        },
+        {
+          "type": "reopen",
+          "evaluated": 160,
+          "freshEvaluated": 160,
+          "work": 161,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 38.39915799999994,
+          "submitMs": 0.17195799999990413,
+          "attachAndAnalysisMs": 37.2660249999999,
+          "incrementalMs": 38.39915799999994,
+          "freshMs": 40.591691999999966
+        },
+        {
+          "type": "copy edit",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 712253,
+          "freshRetainedBytes": 712253,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.026724000000058368,
+          "attachAndAnalysisMs": 5.47802200000001,
+          "incrementalMs": 6.239524999999958,
+          "freshMs": 41.44291899999985
+        },
+        {
+          "type": "replace",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 9.554593000000068,
+          "submitMs": 0.033318000000008396,
+          "attachAndAnalysisMs": 6.626997000000074,
+          "incrementalMs": 9.554593000000068,
+          "freshMs": 37.77056799999991
+        },
+        {
+          "type": "reorder",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 1,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 5.885136999999986,
+          "submitMs": 0.022377000000005864,
+          "attachAndAnalysisMs": 4.987114999999903,
+          "incrementalMs": 5.885136999999986,
+          "freshMs": 37.45328499999982
+        },
+        {
+          "type": "split",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 3,
+          "freshWork": 162,
+          "retainedBytes": 715243,
+          "freshRetainedBytes": 715243,
+          "timeToMatchedFindingMs": 8.002688999999918,
+          "submitMs": 0.027927999999974418,
+          "attachAndAnalysisMs": 6.59053700000004,
+          "incrementalMs": 8.002688999999918,
+          "freshMs": 43.915373000000045
+        },
+        {
+          "type": "merge",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 7.15685899999994,
+          "submitMs": 0.027816999999913605,
+          "attachAndAnalysisMs": 6.081294999999955,
+          "incrementalMs": 7.15685899999994,
+          "freshMs": 39.97510699999998
+        },
+        {
+          "type": "delete",
+          "evaluated": 1,
+          "freshEvaluated": 159,
+          "work": 1,
+          "freshWork": 160,
+          "retainedBytes": 708935,
+          "freshRetainedBytes": 708935,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.02172100000007049,
+          "attachAndAnalysisMs": 5.533908999999994,
+          "incrementalMs": 6.625931000000037,
+          "freshMs": 42.91123800000014
+        },
+        {
+          "type": "restore",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 10.472875000000158,
+          "submitMs": 0.03671899999994821,
+          "attachAndAnalysisMs": 5.6050350000000435,
+          "incrementalMs": 10.472875000000158,
+          "freshMs": 37.59428900000012
+        },
+        {
+          "type": "reopen",
+          "evaluated": 160,
+          "freshEvaluated": 160,
+          "work": 161,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 43.87229500000012,
+          "submitMs": 0.15847400000006928,
+          "attachAndAnalysisMs": 42.495125000000144,
+          "incrementalMs": 43.87229500000012,
+          "freshMs": 39.57409799999982
+        },
+        {
+          "type": "copy edit",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 712253,
+          "freshRetainedBytes": 712253,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.03851300000019364,
+          "attachAndAnalysisMs": 6.508622999999943,
+          "incrementalMs": 7.252214999999978,
+          "freshMs": 41.86802599999987
+        },
+        {
+          "type": "replace",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 7.726709000000028,
+          "submitMs": 0.0425990000001093,
+          "attachAndAnalysisMs": 6.280346000000009,
+          "incrementalMs": 7.726709000000028,
+          "freshMs": 39.7165100000002
+        },
+        {
+          "type": "reorder",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 1,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 6.940534000000071,
+          "submitMs": 0.03311499999995249,
+          "attachAndAnalysisMs": 5.8595560000001115,
+          "incrementalMs": 6.940534000000071,
+          "freshMs": 40.391750999999886
+        },
+        {
+          "type": "split",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 3,
+          "freshWork": 162,
+          "retainedBytes": 715243,
+          "freshRetainedBytes": 715243,
+          "timeToMatchedFindingMs": 11.65200700000014,
+          "submitMs": 0.039590000000089276,
+          "attachAndAnalysisMs": 10.304077000000007,
+          "incrementalMs": 11.65200700000014,
+          "freshMs": 42.60222599999997
+        },
+        {
+          "type": "merge",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 7.010449999999992,
+          "submitMs": 0.03399699999999939,
+          "attachAndAnalysisMs": 5.435535999999956,
+          "incrementalMs": 7.010449999999992,
+          "freshMs": 37.245886000000155
+        },
+        {
+          "type": "delete",
+          "evaluated": 1,
+          "freshEvaluated": 159,
+          "work": 1,
+          "freshWork": 160,
+          "retainedBytes": 708935,
+          "freshRetainedBytes": 708935,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.02747999999996864,
+          "attachAndAnalysisMs": 5.509895000000142,
+          "incrementalMs": 6.381597000000056,
+          "freshMs": 38.132640999999694
+        },
+        {
+          "type": "restore",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 9.445468000000346,
+          "submitMs": 0.045117000000118423,
+          "attachAndAnalysisMs": 8.166551000000254,
+          "incrementalMs": 9.445468000000346,
+          "freshMs": 43.03342299999986
+        },
+        {
+          "type": "reopen",
+          "evaluated": 160,
+          "freshEvaluated": 160,
+          "work": 161,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 41.219130999999834,
+          "submitMs": 0.21630599999980404,
+          "attachAndAnalysisMs": 39.84769800000004,
+          "incrementalMs": 41.219130999999834,
+          "freshMs": 39.086971000000176
+        },
+        {
+          "type": "copy edit",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 712253,
+          "freshRetainedBytes": 712253,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.02709499999991749,
+          "attachAndAnalysisMs": 11.915952000000289,
+          "incrementalMs": 13.24733900000001,
+          "freshMs": 41.191571000000295
+        },
+        {
+          "type": "replace",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 8.230029000000286,
+          "submitMs": 0.06069099999967875,
+          "attachAndAnalysisMs": 7.236115000000154,
+          "incrementalMs": 8.230029000000286,
+          "freshMs": 53.02866200000017
+        },
+        {
+          "type": "reorder",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 1,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 7.60641700000042,
+          "submitMs": 0.024492000000009284,
+          "attachAndAnalysisMs": 6.51224400000001,
+          "incrementalMs": 7.60641700000042,
+          "freshMs": 45.31075699999974
+        },
+        {
+          "type": "split",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 3,
+          "freshWork": 162,
+          "retainedBytes": 715243,
+          "freshRetainedBytes": 715243,
+          "timeToMatchedFindingMs": 8.181380999999874,
+          "submitMs": 0.03979899999967529,
+          "attachAndAnalysisMs": 6.498165999999856,
+          "incrementalMs": 8.181380999999874,
+          "freshMs": 46.60952499999985
+        },
+        {
+          "type": "merge",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 8.605159000000185,
+          "submitMs": 0.023709000000053493,
+          "attachAndAnalysisMs": 7.16318500000034,
+          "incrementalMs": 8.605159000000185,
+          "freshMs": 39.19154600000002
+        },
+        {
+          "type": "delete",
+          "evaluated": 1,
+          "freshEvaluated": 159,
+          "work": 1,
+          "freshWork": 160,
+          "retainedBytes": 708935,
+          "freshRetainedBytes": 708935,
+          "timeToMatchedFindingMs": null,
+          "submitMs": 0.02121800000031726,
+          "attachAndAnalysisMs": 9.986409999999978,
+          "incrementalMs": 10.977073000000019,
+          "freshMs": 39.598949000000175
+        },
+        {
+          "type": "restore",
+          "evaluated": 2,
+          "freshEvaluated": 160,
+          "work": 2,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 6.171453999999812,
+          "submitMs": 0.033694999999625,
+          "attachAndAnalysisMs": 5.357024999999794,
+          "incrementalMs": 6.171453999999812,
+          "freshMs": 39.34749699999975
+        },
+        {
+          "type": "reopen",
+          "evaluated": 160,
+          "freshEvaluated": 160,
+          "work": 161,
+          "freshWork": 161,
+          "retainedBytes": 714268,
+          "freshRetainedBytes": 714268,
+          "timeToMatchedFindingMs": 38.414356999999654,
+          "submitMs": 0.15367699999978868,
+          "attachAndAnalysisMs": 37.32423299999982,
+          "incrementalMs": 38.414356999999654,
+          "freshMs": 41.246423999999934
+        }
+      ]
+    },
+    "rawEdits": {
+      "works": 6,
+      "equalReports": 36,
+      "rows": [
+        {
+          "work": "flawed_fictions_285",
+          "type": "text",
+          "extractionMs": 5.1323019999999815,
+          "freshEvaluated": 20,
+          "evaluated": 0,
+          "retainedBytes": 48839
+        },
+        {
+          "work": "flawed_fictions_285",
+          "type": "move",
+          "extractionMs": 4.564920999999686,
+          "freshEvaluated": 20,
+          "evaluated": 0,
+          "retainedBytes": 48839
+        },
+        {
+          "work": "flawed_fictions_285",
+          "type": "split",
+          "extractionMs": 5.911501999999928,
+          "freshEvaluated": 20,
+          "evaluated": 0,
+          "retainedBytes": 49384
+        },
+        {
+          "work": "flawed_fictions_285",
+          "type": "merge",
+          "extractionMs": 4.967752999999902,
+          "freshEvaluated": 20,
+          "evaluated": 0,
+          "retainedBytes": 48840
+        },
+        {
+          "work": "flawed_fictions_285",
+          "type": "delete",
+          "extractionMs": 4.775676000000203,
+          "freshEvaluated": 20,
+          "evaluated": 0,
+          "retainedBytes": 48315
+        },
+        {
+          "work": "flawed_fictions_285",
+          "type": "reopen",
+          "extractionMs": 4.2152249999999185,
+          "freshEvaluated": 20,
+          "evaluated": 20,
+          "retainedBytes": 48315
+        },
+        {
+          "work": "flawed_fictions_18",
+          "type": "text",
+          "extractionMs": 5.240973999999824,
+          "freshEvaluated": 35,
+          "evaluated": 0,
+          "retainedBytes": 84684
+        },
+        {
+          "work": "flawed_fictions_18",
+          "type": "move",
+          "extractionMs": 5.209736000000248,
+          "freshEvaluated": 35,
+          "evaluated": 35,
+          "retainedBytes": 84748
+        },
+        {
+          "work": "flawed_fictions_18",
+          "type": "split",
+          "extractionMs": 5.320295999999871,
+          "freshEvaluated": 35,
+          "evaluated": 1,
+          "retainedBytes": 85305
+        },
+        {
+          "work": "flawed_fictions_18",
+          "type": "merge",
+          "extractionMs": 5.039483999999902,
+          "freshEvaluated": 35,
+          "evaluated": 1,
+          "retainedBytes": 84749
+        },
+        {
+          "work": "flawed_fictions_18",
+          "type": "delete",
+          "extractionMs": 4.868687000000136,
+          "freshEvaluated": 31,
+          "evaluated": 31,
+          "retainedBytes": 75218
+        },
+        {
+          "work": "flawed_fictions_18",
+          "type": "reopen",
+          "extractionMs": 4.89819099999977,
+          "freshEvaluated": 31,
+          "evaluated": 31,
+          "retainedBytes": 75218
+        },
+        {
+          "work": "flawed_fictions_189",
+          "type": "text",
+          "extractionMs": 5.0353259999997135,
+          "freshEvaluated": 43,
+          "evaluated": 0,
+          "retainedBytes": 106958
+        },
+        {
+          "work": "flawed_fictions_189",
+          "type": "move",
+          "extractionMs": 5.921951999999692,
+          "freshEvaluated": 43,
+          "evaluated": 43,
+          "retainedBytes": 106960
+        },
+        {
+          "work": "flawed_fictions_189",
+          "type": "split",
+          "extractionMs": 5.402920999999878,
+          "freshEvaluated": 43,
+          "evaluated": 2,
+          "retainedBytes": 107547
+        },
+        {
+          "work": "flawed_fictions_189",
+          "type": "merge",
+          "extractionMs": 5.364188000000013,
+          "freshEvaluated": 43,
+          "evaluated": 2,
+          "retainedBytes": 106961
+        },
+        {
+          "work": "flawed_fictions_189",
+          "type": "delete",
+          "extractionMs": 5.961879000000408,
+          "freshEvaluated": 37,
+          "evaluated": 37,
+          "retainedBytes": 92517
+        },
+        {
+          "work": "flawed_fictions_189",
+          "type": "reopen",
+          "extractionMs": 6.16465799999969,
+          "freshEvaluated": 37,
+          "evaluated": 37,
+          "retainedBytes": 92517
+        },
+        {
+          "work": "flawed_fictions_109",
+          "type": "text",
+          "extractionMs": 5.462633000000096,
+          "freshEvaluated": 53,
+          "evaluated": 53,
+          "retainedBytes": 132480
+        },
+        {
+          "work": "flawed_fictions_109",
+          "type": "move",
+          "extractionMs": 6.447806000000128,
+          "freshEvaluated": 53,
+          "evaluated": 53,
+          "retainedBytes": 132480
+        },
+        {
+          "work": "flawed_fictions_109",
+          "type": "split",
+          "extractionMs": 5.780111999999917,
+          "freshEvaluated": 53,
+          "evaluated": 3,
+          "retainedBytes": 132999
+        },
+        {
+          "work": "flawed_fictions_109",
+          "type": "merge",
+          "extractionMs": 5.623196999999891,
+          "freshEvaluated": 53,
+          "evaluated": 3,
+          "retainedBytes": 132481
+        },
+        {
+          "work": "flawed_fictions_109",
+          "type": "delete",
+          "extractionMs": 6.286905999999817,
+          "freshEvaluated": 53,
+          "evaluated": 0,
+          "retainedBytes": 131956
+        },
+        {
+          "work": "flawed_fictions_109",
+          "type": "reopen",
+          "extractionMs": 5.392558999999892,
+          "freshEvaluated": 53,
+          "evaluated": 53,
+          "retainedBytes": 131956
+        },
+        {
+          "work": "flawed_fictions_267",
+          "type": "text",
+          "extractionMs": 4.872340999999778,
+          "freshEvaluated": 62,
+          "evaluated": 62,
+          "retainedBytes": 145849
+        },
+        {
+          "work": "flawed_fictions_267",
+          "type": "move",
+          "extractionMs": 5.653119999999944,
+          "freshEvaluated": 62,
+          "evaluated": 0,
+          "retainedBytes": 145849
+        },
+        {
+          "work": "flawed_fictions_267",
+          "type": "split",
+          "extractionMs": 5.114722000000256,
+          "freshEvaluated": 62,
+          "evaluated": 0,
+          "retainedBytes": 146394
+        },
+        {
+          "work": "flawed_fictions_267",
+          "type": "merge",
+          "extractionMs": 5.896763000000192,
+          "freshEvaluated": 62,
+          "evaluated": 0,
+          "retainedBytes": 145850
+        },
+        {
+          "work": "flawed_fictions_267",
+          "type": "delete",
+          "extractionMs": 5.692602999999963,
+          "freshEvaluated": 62,
+          "evaluated": 0,
+          "retainedBytes": 145325
+        },
+        {
+          "work": "flawed_fictions_267",
+          "type": "reopen",
+          "extractionMs": 5.491461000000072,
+          "freshEvaluated": 62,
+          "evaluated": 62,
+          "retainedBytes": 145325
+        },
+        {
+          "work": "flawed_fictions_56",
+          "type": "text",
+          "extractionMs": 5.325239000000238,
+          "freshEvaluated": 60,
+          "evaluated": 0,
+          "retainedBytes": 144307
+        },
+        {
+          "work": "flawed_fictions_56",
+          "type": "move",
+          "extractionMs": 5.532563000000209,
+          "freshEvaluated": 60,
+          "evaluated": 60,
+          "retainedBytes": 144309
+        },
+        {
+          "work": "flawed_fictions_56",
+          "type": "split",
+          "extractionMs": 5.6443819999999505,
+          "freshEvaluated": 60,
+          "evaluated": 1,
+          "retainedBytes": 144858
+        },
+        {
+          "work": "flawed_fictions_56",
+          "type": "merge",
+          "extractionMs": 5.573992000000089,
+          "freshEvaluated": 60,
+          "evaluated": 1,
+          "retainedBytes": 144310
+        },
+        {
+          "work": "flawed_fictions_56",
+          "type": "delete",
+          "extractionMs": 7.132767999999942,
+          "freshEvaluated": 60,
+          "evaluated": 0,
+          "retainedBytes": 143785
+        },
+        {
+          "work": "flawed_fictions_56",
+          "type": "reopen",
+          "extractionMs": 6.656817000000046,
+          "freshEvaluated": 60,
+          "evaluated": 60,
+          "retainedBytes": 143785
+        }
+      ]
+    }
+  },
+  "registryGraphPerformance": {
+    "fixtureSha256": "d9c247fc864f00e6555a220238eedb3cfa8d5c65a6ccd3e8db39bdc001470fb9",
+    "pinnedAddonSha256": "ca1eae9425fadc1c73d552a8fe20852335730d6b013efecc911bb3ea9ce039c1",
+    "runs": {
+      "pinned": [
+        {
+          "mode": "session",
+          "scale": 1,
+          "rounds": 50,
+          "scenes": 160,
+          "initialWords": 107175,
+          "coldMs": 200.38230099999998,
+          "initialSubmitMs": 0.6325720000000032,
+          "submit": {
+            "p50": 0.019939000000022133,
+            "p95": 0.036788000000001375,
+            "p99": 0.10136399999998957
+          },
+          "first": {
+            "p50": 1.2678750000000036,
+            "p95": 1.68370299999998,
+            "p99": 2.154307000000017
+          },
+          "completion": {
+            "p50": 2.6311430000000087,
+            "p95": 3.304337000000004,
+            "p99": 3.993515000000002
+          },
+          "unchanged": {
+            "p50": 0.17308600000001206,
+            "p95": 0.19630800000004456,
+            "p99": 0.19630800000004456
+          },
+          "workUnits": {
+            "p50": 2,
+            "p95": 2,
+            "p99": 2
+          },
+          "evaluated": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "timerInterval": {
+            "p50": 1.144625000000019,
+            "p95": 1.5798810000000003,
+            "p99": 1.7840300000000298
+          },
+          "peakRssBytes": 137801728,
+          "retained": 1310113,
+          "findings": 16,
+          "observations": 640,
+          "equivalentToFresh": true
+        },
+        {
+          "mode": "session",
+          "scale": 1,
+          "rounds": 50,
+          "scenes": 160,
+          "initialWords": 107175,
+          "coldMs": 201.082977,
+          "initialSubmitMs": 0.6250089999999986,
+          "submit": {
+            "p50": 0.021448999999961416,
+            "p95": 0.05435099999999693,
+            "p99": 0.13896199999999226
+          },
+          "first": {
+            "p50": 1.3445459999999798,
+            "p95": 1.8566589999999792,
+            "p99": 2.3087770000000205
+          },
+          "completion": {
+            "p50": 2.6270379999999705,
+            "p95": 3.4461089999999786,
+            "p99": 4.66708200000005
+          },
+          "unchanged": {
+            "p50": 0.14774099999999635,
+            "p95": 0.23286300000000892,
+            "p99": 0.23286300000000892
+          },
+          "workUnits": {
+            "p50": 2,
+            "p95": 2,
+            "p99": 2
+          },
+          "evaluated": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "timerInterval": {
+            "p50": 1.1502389999999991,
+            "p95": 1.4915129999999976,
+            "p99": 1.5230360000000474
+          },
+          "peakRssBytes": 136929280,
+          "retained": 1310113,
+          "findings": 16,
+          "observations": 640,
+          "equivalentToFresh": true
+        },
+        {
+          "mode": "session",
+          "scale": 1,
+          "rounds": 50,
+          "scenes": 160,
+          "initialWords": 107175,
+          "coldMs": 197.894626,
+          "initialSubmitMs": 0.634725999999997,
+          "submit": {
+            "p50": 0.02066500000000815,
+            "p95": 0.05556500000000142,
+            "p99": 0.09964500000000953
+          },
+          "first": {
+            "p50": 1.361758000000009,
+            "p95": 1.7240340000000174,
+            "p99": 1.7692989999999895
+          },
+          "completion": {
+            "p50": 2.5667509999999822,
+            "p95": 3.2644579999999905,
+            "p99": 3.724174000000005
+          },
+          "unchanged": {
+            "p50": 0.14985999999998967,
+            "p95": 0.8942830000000299,
+            "p99": 0.8942830000000299
+          },
+          "workUnits": {
+            "p50": 2,
+            "p95": 2,
+            "p99": 2
+          },
+          "evaluated": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "timerInterval": {
+            "p50": 1.1871329999999602,
+            "p95": 1.550341000000003,
+            "p99": 1.6815099999999745
+          },
+          "peakRssBytes": 136646656,
+          "retained": 1310113,
+          "findings": 16,
+          "observations": 640,
+          "equivalentToFresh": true
+        }
+      ],
+      "compact": [
+        {
+          "mode": "session",
+          "scale": 1,
+          "rounds": 50,
+          "scenes": 160,
+          "initialWords": 107175,
+          "coldMs": 190.056111,
+          "initialSubmitMs": 1.1046010000000024,
+          "submit": {
+            "p50": 0.02116399999999885,
+            "p95": 0.04930699999999888,
+            "p99": 0.10615699999999606
+          },
+          "first": {
+            "p50": 1.2845769999999561,
+            "p95": 1.8551420000000007,
+            "p99": 2.4901660000000447
+          },
+          "completion": {
+            "p50": 2.547275999999954,
+            "p95": 3.738098000000008,
+            "p99": 3.8486130000000003
+          },
+          "unchanged": {
+            "p50": 0.15262899999999036,
+            "p95": 0.29777599999999893,
+            "p99": 0.29777599999999893
+          },
+          "workUnits": {
+            "p50": 2,
+            "p95": 2,
+            "p99": 2
+          },
+          "evaluated": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "timerInterval": {
+            "p50": 1.1529069999999706,
+            "p95": 1.6151239999999802,
+            "p99": 1.6842120000000023
+          },
+          "peakRssBytes": 138264576,
+          "retained": 1320353,
+          "findings": 16,
+          "observations": 640,
+          "equivalentToFresh": true
+        },
+        {
+          "mode": "session",
+          "scale": 1,
+          "rounds": 50,
+          "scenes": 160,
+          "initialWords": 107175,
+          "coldMs": 212.120833,
+          "initialSubmitMs": 0.8236290000000004,
+          "submit": {
+            "p50": 0.021221999999994523,
+            "p95": 0.05852799999996705,
+            "p99": 0.12102099999998472
+          },
+          "first": {
+            "p50": 1.2709140000000048,
+            "p95": 1.857988999999975,
+            "p99": 2.158777999999984
+          },
+          "completion": {
+            "p50": 2.691486999999995,
+            "p95": 3.7855090000000473,
+            "p99": 3.8454380000000015
+          },
+          "unchanged": {
+            "p50": 0.16433899999998403,
+            "p95": 0.24492899999995643,
+            "p99": 0.24492899999995643
+          },
+          "workUnits": {
+            "p50": 2,
+            "p95": 2,
+            "p99": 2
+          },
+          "evaluated": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "timerInterval": {
+            "p50": 1.162683999999956,
+            "p95": 1.6585890000000063,
+            "p99": 1.9189319999999839
+          },
+          "peakRssBytes": 138063872,
+          "retained": 1320353,
+          "findings": 16,
+          "observations": 640,
+          "equivalentToFresh": true
+        },
+        {
+          "mode": "session",
+          "scale": 1,
+          "rounds": 50,
+          "scenes": 160,
+          "initialWords": 107175,
+          "coldMs": 199.07460899999998,
+          "initialSubmitMs": 0.6137500000000031,
+          "submit": {
+            "p50": 0.022739000000001397,
+            "p95": 0.0422860000000469,
+            "p99": 0.13851600000000985
+          },
+          "first": {
+            "p50": 1.3066739999999868,
+            "p95": 1.7508339999999976,
+            "p99": 2.289806999999996
+          },
+          "completion": {
+            "p50": 2.6528599999999756,
+            "p95": 3.2670029999999883,
+            "p99": 3.7794020000000046
+          },
+          "unchanged": {
+            "p50": 0.16732300000001032,
+            "p95": 0.20049299999999448,
+            "p99": 0.20049299999999448
+          },
+          "workUnits": {
+            "p50": 2,
+            "p95": 2,
+            "p99": 2
+          },
+          "evaluated": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0
+          },
+          "timerInterval": {
+            "p50": 1.1693319999999972,
+            "p95": 1.5475809999999797,
+            "p99": 1.7388770000000022
+          },
+          "peakRssBytes": 137781248,
+          "retained": 1320353,
+          "findings": 16,
+          "observations": 640,
+          "equivalentToFresh": true
+        }
+      ]
+    }
+  },
+  "textComparison": {
+    "model": "Qwen3.5-2B Q4_K_M",
+    "modelSha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+    "runtime": "llama.cpp b12909",
+    "contextTokens": 16384,
+    "completionSchema": "JSON Schema",
+    "thinking": false,
+    "peakRssBytes": 2294358016,
+    "typed": {
+      "mode": "typed",
+      "temperature": 0,
+      "maxTokens": 192,
+      "seed": 20261201,
+      "promptTokens": {
+        "p50": 404,
+        "p95": 538,
+        "p99": 539
+      },
+      "wallMs": {
+        "p50": 3148.8926,
+        "p95": 5938.9343,
+        "p99": 6633.1579
+      },
+      "setup": "Identical typed claims and constraints, two hash-selected surface settings per family",
+      "lens": {
+        "n": 30,
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 22,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": 1,
+        "coverage": 0.5333333333333333,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "model": {
+        "n": 30,
+        "tp": 0,
+        "fp": 0,
+        "fn": 8,
+        "tn": 22,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0.4666666666666667,
+        "binaryAccuracy": 0.7333333333333333,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 0.4666666666666667
+      },
+      "pairedAccuracy": {
+        "clusters": 15,
+        "delta": 0.5333333333333333,
+        "low95": 0.2666666666666667,
+        "high95": 0.8
+      },
+      "items": [
+        {
+          "id": "relative-cycle-7",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "relative-cycle-0",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "incompatible-dates-7",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "incompatible-dates-3",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "causal-chain-witness-5",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "causal-chain-witness-7",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "successive-without-cause-6",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "successive-without-cause-3",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "modal-endpoint-7",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "modal-endpoint-4",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "testimony-prerequisite-6",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "testimony-prerequisite-5",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "viewpoint-prerequisite-2",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "viewpoint-prerequisite-1",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "nonlinear-transition-2",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "nonlinear-transition-5",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "same-passage-premise-6",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "same-passage-premise-2",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "overlapping-validity-0",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "overlapping-validity-6",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "separable-change-1",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "separable-change-6",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "uncertain-overlap-1",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "uncertain-overlap-0",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "transition-defeats-prior-1",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "transition-defeats-prior-0",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "expired-prerequisite-6",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "expired-prerequisite-4",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "character-belief-3",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "character-belief-0",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        }
+      ]
+    },
+    "typedGuided": {
+      "mode": "typed-guided",
+      "temperature": 0,
+      "maxTokens": 192,
+      "seed": 20261201,
+      "promptTokens": {
+        "p50": 522,
+        "p95": 657,
+        "p99": 657
+      },
+      "wallMs": {
+        "p50": 4356.8767,
+        "p95": 8150.1868,
+        "p99": 8150.1868
+      },
+      "setup": "Identical typed input with explicit decision rules and a warrant, third hash-ranked setting per family",
+      "lens": {
+        "n": 15,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 11,
+        "invalid": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "accuracy": 1,
+        "binaryAccuracy": 1,
+        "sufficientEvidenceRate": 1,
+        "conflictEvidenceRecall": 1,
+        "coverage": 0.5333333333333333,
+        "selectiveAccuracy": 1,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 1
+      },
+      "model": {
+        "n": 15,
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 11,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0.4666666666666667,
+        "binaryAccuracy": 0.7333333333333333,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": 1,
+        "unresolvedPrecision": 0.4666666666666667
+      },
+      "pairedAccuracy": {
+        "clusters": 15,
+        "delta": 0.5333333333333333,
+        "low95": 0.2666666666666667,
+        "high95": 0.8
+      },
+      "items": [
+        {
+          "id": "relative-cycle-2",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "incompatible-dates-0",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "causal-chain-witness-1",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "successive-without-cause-4",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "modal-endpoint-6",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "testimony-prerequisite-0",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "viewpoint-prerequisite-4",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "nonlinear-transition-1",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "same-passage-premise-3",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "overlapping-validity-7",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "separable-change-0",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "uncertain-overlap-6",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "transition-defeats-prior-3",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "expired-prerequisite-3",
+          "gold": "unresolved",
+          "predicted": "unresolved",
+          "exact": true
+        },
+        {
+          "id": "character-belief-5",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        }
+      ]
+    },
+    "raw": {
+      "mode": "raw",
+      "temperature": 0,
+      "maxTokens": 192,
+      "seed": 20261201,
+      "promptTokens": {
+        "p50": 853,
+        "p95": 1169,
+        "p99": 1258
+      },
+      "wallMs": {
+        "p50": 5257.366,
+        "p95": 12381.0176,
+        "p99": 15370.4033
+      },
+      "setup": "Public raw prose, stratified hash sample, up to one member per label per near-duplicate cluster",
+      "lens": {
+        "n": 32,
+        "tp": 0,
+        "fp": 0,
+        "fn": 16,
+        "tn": 16,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0,
+        "binaryAccuracy": 0.5,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": 0
+      },
+      "model": {
+        "n": 32,
+        "tp": 0,
+        "fp": 0,
+        "fn": 16,
+        "tn": 15,
+        "invalid": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0,
+        "binaryAccuracy": 0.46875,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": 0
+      },
+      "pairedBinaryAccuracy": {
+        "clusters": 32,
+        "delta": 0.03125,
+        "low95": 0,
+        "high95": 0.09375
+      },
+      "items": [
+        {
+          "id": "flawed_fictions_285",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_109",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_56",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_223",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_341",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_380",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_227",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_7",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_180",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_152",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_411",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_80",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_48",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_66",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_353",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_357",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_18",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_189",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_267",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_72",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_131",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_307",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_188",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_203",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_235",
+          "gold": "established",
+          "predicted": "invalid",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_186",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_106",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_173",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_343",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_136",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_1",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_234",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        }
+      ]
+    },
+    "rawLong": {
+      "mode": "raw",
+      "temperature": 0,
+      "maxTokens": 192,
+      "seed": 20261201,
+      "promptTokens": {
+        "p50": 2642,
+        "p95": 4190,
+        "p99": 4190
+      },
+      "wallMs": {
+        "p50": 14720.5399,
+        "p95": 26559.8784,
+        "p99": 26559.8784
+      },
+      "setup": "Public raw prose, stratified hash sample, up to one member per label per near-duplicate cluster",
+      "perClass": 6,
+      "lens": {
+        "n": 12,
+        "tp": 0,
+        "fp": 0,
+        "fn": 6,
+        "tn": 6,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0,
+        "binaryAccuracy": 0.5,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": 0
+      },
+      "model": {
+        "n": 12,
+        "tp": 0,
+        "fp": 0,
+        "fn": 6,
+        "tn": 6,
+        "invalid": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "accuracy": 0,
+        "binaryAccuracy": 0.5,
+        "sufficientEvidenceRate": 0,
+        "conflictEvidenceRecall": 0,
+        "coverage": 0,
+        "selectiveAccuracy": null,
+        "unresolvedRecall": null,
+        "unresolvedPrecision": 0
+      },
+      "pairedBinaryAccuracy": {
+        "clusters": 12,
+        "delta": 0,
+        "low95": 0,
+        "high95": 0
+      },
+      "items": [
+        {
+          "id": "flawed_fictions_long_187",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_152",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_182",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_103",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_93",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_134",
+          "gold": "contradicted",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_44",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_83",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_37",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_159",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_137",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        },
+        {
+          "id": "flawed_fictions_long_121",
+          "gold": "established",
+          "predicted": "unresolved",
+          "exact": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "provenance": "Previously inspected FlawedFictions short works. Triples are numbered claim, opposing passage, and surrounding temporal context. They carry neither verdict nor rationale. Clean controls may have an empty list.",
+  "items": [
+    {"id":"flawed_fictions_0","witnesses":[]},
+    {"id":"flawed_fictions_1","witnesses":[[42,43,42]]},
+    {"id":"flawed_fictions_42","witnesses":[[12,6,8]]},
+    {"id":"flawed_fictions_83","witnesses":[[34,1,6]]},
+    {"id":"flawed_fictions_196","witnesses":[[4,1,4]]},
+    {"id":"flawed_fictions_249","witnesses":[[22,7,21]]},
+    {"id":"flawed_fictions_279","witnesses":[[28,7,27]]},
+    {"id":"flawed_fictions_342","witnesses":[[44,4,4],[27,10,19]]}
+  ]
+}

@@ -8,6 +8,7 @@ mod continuity;
 mod dependencies;
 mod feedback;
 pub mod finding;
+mod projection_source;
 mod reasoning;
 pub mod rules;
 pub use reasoning::*;
@@ -37,6 +38,7 @@ pub use finding::{
     Confidence, ConfidenceSource, Evidence, EvidenceContext, EvidenceRole, Finding, Scope,
     Severity, TextRange,
 };
+pub use projection_source::{ContinuityHint, ContinuityPassage, ContinuitySource};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 

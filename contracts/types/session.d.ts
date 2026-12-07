@@ -1,6 +1,6 @@
 import type { Configuration, Manuscript, Report, Scene } from './manuscript'
 import type { AnalysisDelta, AnalysisRequest, EditorialRequest, EditorialReview, FeedbackInput, FeedbackSnapshot, Finding, ManuscriptEdit,
-  NarrativeAnnotation, NarrativeFact, NarrativePremise, StoryInterval, NarrativeObservation, ReaderSignal, RecordedFeedback, RevisionComparison } from './manuscript.generated'
+  NarrativeAnnotation, NarrativeDocumentEvidence, NarrativeFact, NarrativeInference, NarrativePremise, NarrativeSourceScene, NarrativeStatement, StatementSemantics, StoryInterval, NarrativeObservation, ReaderSignal, RecordedFeedback, RevisionComparison } from './manuscript.generated'
 
 export type FactInput = Pick<NarrativeFact, 'role' | 'thread'> & Partial<Omit<NarrativeFact, 'role' | 'thread'>>
 export type AnnotationInput = Pick<NarrativeAnnotation, 'id' | 'source'> & {
@@ -8,6 +8,13 @@ export type AnnotationInput = Pick<NarrativeAnnotation, 'id' | 'source'> & {
   readerVisible?: boolean
   premises?: { relation: NarrativePremise['relation']; fact: FactInput }[]
   interval?: Omit<StoryInterval, 'perspective' | 'validThrough'> & Partial<Pick<StoryInterval, 'perspective' | 'validThrough'>>
+}
+
+export type DocumentEvidenceInput = Omit<NarrativeDocumentEvidence, 'statements'> & {
+  statements: (Pick<NarrativeStatement, 'id' | 'span'> & Pick<AnnotationInput, 'fact' | 'premises' | 'interval'> & {
+    trigger?: NarrativeStatement['trigger']
+    semantics: Pick<StatementSemantics, 'scope'> & { replaces?: FactInput | null }
+  })[]
 }
 
 export type SessionEdit =
@@ -42,11 +49,167 @@ export type SupersededStep = { revision: number; assessment: 'superseded' }
 
 export type FeedbackDecision = Omit<FeedbackInput, 'note'> & Partial<Pick<FeedbackInput, 'note'>>
 
+export interface ContinuityCompletionRequest {
+  model: string
+  temperature: number
+  max_tokens: number
+  response_format: { type: 'json_schema'; json_schema: { name: string; strict: boolean; schema: object } }
+  messages: { role: 'system' | 'user'; content: string }[]
+}
+
+export type ContinuityProvider = (request: ContinuityCompletionRequest, options: { signal: AbortSignal }) => Promise<{
+  choices: { finish_reason: string | null; message: { content: string | null } }[]
+}>
+
+export interface ContinuityOptions {
+  model: string
+  /** Immutable model and provider configuration identifier for reuse within a session. */
+  modelRevision?: string
+  signal?: AbortSignal
+  strategy?: 'paired' | 'observations'
+  /** Restrict diagnostic interpretation to these one-based source passage numbers. */
+  witnessPairs?: { a: number; b: number }[]
+}
+
+export interface ContinuityWitness {
+  passage: number
+  sceneId: string
+  span: [number, number]
+  quote: string
+}
+
+export interface ContinuityObservation {
+  kind: string
+  span: [number, number]
+  quote: string
+  actor: string | null
+  predicate: string | null
+  argument: string | null
+}
+
+export interface ContinuityEndpoint {
+  source: ContinuityWitness
+  subject: ContinuityWitness
+  assignment: ContinuityWitness
+  role: 'presence' | 'custody' | 'access' | 'other'
+  authority: 'narration' | 'testimony' | 'belief' | 'conditional' | 'embedded' | 'unknown'
+  effect: 'holds' | 'denies' | 'starts' | 'ends' | 'requires' | 'unknown'
+  speaker: string | null
+  actor: string
+  value: string
+  entities: string[]
+  span: [number, number]
+  stateCue?: ContinuityWitness
+  placement?: string
+  applicableTime?: ContinuityWitness | null
+  unresolvedTime?: ContinuityWitness | null
+  predicate?: ContinuityWitness
+  meaningBasis?: 'explicit_mental_state'
+  activityCue?: ContinuityWitness
+  movement?: ContinuityGrounding['movement']
+  locationReference?: ContinuityWitness
+}
+
+export interface ContinuityGrounding {
+  source?: ContinuityWitness | null
+  subject?: ContinuityWitness | null
+  assignment?: ContinuityWitness | null
+  speech?: ContinuityObservation | null
+  targetClause?: ContinuityWitness
+  expectedClause?: ContinuityWitness
+  reference?: { kind: 'relative_clause'; pronoun: ContinuityWitness; antecedent: ContinuityWitness; activity: ContinuityWitness } |
+    { kind: 'locative_reference'; expression: ContinuityWitness; antecedent: ContinuityWitness }
+  movement?: { path: ContinuityWitness; boundary: ContinuityWitness | null; enclosure: ContinuityWitness | null;
+    completion: ContinuityWitness | null; direction: 'origin' | 'destination' | null;
+    modality: 'conditional' | 'embedded' | null; inferred?: true }
+  reportedPassage?: number
+  reportedAssignment?: ContinuityWitness
+  frameFrom?: 'grammar'
+  reason?: string
+}
+
+export interface ContinuityTrace {
+  outcome: 'finding_emitted' | 'solver_incomplete' | 'reasoner_found_no_conflict' | 'invalid_model_output' |
+    'no_eligible_pairs' | 'no_observations' | 'interpretation_failed' | 'unsupported_assumptions'
+  passages: { sceneId: string; lane: string | null; chronology: string | null; span: [number, number]; text: string }[]
+  observations: ContinuityObservation[]
+  pairs: { a: number; b: number; outcome: string; domain?: 'presence' | 'custody' | 'access';
+    retrievalBasis?: 'locative_reference' | 'physical_custody';
+    interpretations?: { a: ContinuityEndpoint | null; b: ContinuityEndpoint | null; raw: unknown;
+      grounding: { a: ContinuityGrounding; b: ContinuityGrounding } }[]; links?: unknown[];
+    assumptions?: unknown; alternatives?: string[]; admitted?: { statements: string[]; relations: string[] };
+    context?: { kind: 'temporal_reference' | 'spatial_reference'; evidence: ContinuityWitness }[] }[]
+  retrieval?: { windows: [number, number][]; exclusions: { a: number; b: number; last: number; reason: string }[];
+    omittedExclusions: number }
+  filters: Record<string, number>
+  admitted: Omit<DocumentEvidenceInput, 'source'> & { contexts?: { relationId: string; span: [number, number] }[] }
+  models: { stage: 'propose' | 'observe' | 'link' | 'observations' | 'clause_observations' | 'support' | 'movement_support' |
+    'time_reference' | 'time_reference_choice'
+    ms: number; invalid: boolean; cacheHit?: true }[]
+  stateReadings?: ContinuityObservationResult['readings']
+  observationCoverage?: ContinuityObservationResult['coverage']
+  clauseRecovery?: { clauses: ContinuityWitness[]; coverage: ContinuityObservationResult['coverage'] }
+  omittedScenes: number
+  omittedHints: number
+  graphRuns: number
+  graphMs: number
+  sourceMs: number
+  modelMs: number | null
+  projectionMs: number
+  solverMs: number | null
+  retainedStepMs: number
+  retainedBytes: number
+  modelCacheBytes: number
+  inferences: NarrativeInference[]
+  findings: Finding[]
+}
+
+export interface ContinuityResult {
+  revision: number
+  report: Report | null
+  projectionDelta: AnalysisDelta
+  analysisDelta: AnalysisDelta | SupersededStep
+  trace: ContinuityTrace
+}
+
+export interface ContinuityObservationResult {
+  revision: number
+  source: NarrativeDocumentEvidence['source']
+  passages: ContinuityTrace['passages']
+  graphObservations: ContinuityObservation[]
+  readings: {
+    state: ContinuityEndpoint | null
+    grounding: ContinuityGrounding
+    predicate: ContinuityWitness | null
+    raw: unknown
+    verification: unknown
+    timeCue: ContinuityWitness | null
+    applicableTime: ContinuityWitness | null
+    status: 'supported' | 'unresolved_provenance' | 'unresolved_relationship' | 'unresolved_meaning' | 'unresolved_authority'
+  }[]
+  coverage: { analyzedPassages: number; omittedPassages: number; limitedObservations: boolean;
+    omittedScenes: number; omittedHints: number }
+  models: { stage: 'observations' | 'clause_observations' | 'support' | 'movement_support';
+    ms: number; invalid: boolean; cacheHit?: true }[]
+  filters: Record<string, number>
+  graphRuns: number
+  graphMs: number
+  sourceMs: number
+  modelMs: number | null
+  modelCacheBytes: number
+  projectionMs: number
+}
+
 export declare class ManuscriptSession {
   submit(manuscript: Manuscript | string): Promise<number>
   update(revision: number, edit: SessionEdit | string): Promise<AnalysisDelta>
   step(revision: number, request?: Partial<AnalysisRequest> | string): Promise<AnalysisDelta | SupersededStep>
   setUpstream(revision: number, evidence: UpstreamEvidence | string): Promise<AnalysisDelta>
+  setNarrativeEvidence(revision: number, evidence: DocumentEvidenceInput | NarrativeDocumentEvidence | null | string): Promise<AnalysisDelta>
+  narrativeSourceScenes(revision: number): Promise<(NarrativeSourceScene & { textRevision: number })[]>
+  analyzeContinuity(revision: number, provider: ContinuityProvider, options: ContinuityOptions): Promise<ContinuityResult>
+  extractContinuityObservations(revision: number, provider: ContinuityProvider,
+    options: Pick<ContinuityOptions, 'model' | 'modelRevision' | 'signal'>): Promise<ContinuityObservationResult>
   sceneObservations(revision: number, sceneId: string): Promise<NarrativeObservation[]>
   readerThrough(revision: number, sceneId: string): Promise<ReaderSignal[]>
   currentReportJson(): Promise<string>
