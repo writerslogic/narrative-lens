@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Ground completed movement, references to places, and the stated event that links a location change to another passage.
 
 ### Changed
+- Narrative Graph now runs the narrative multi-task model (mentions, coreference, quotation speakers) under its `model` feature, which the `onnx` feature enables. The model configuration, manifests and verified identities are unchanged. Natively the model now runs on tract rather than ONNX Runtime; on the int8 export the two runtimes differ by about as much as ONNX Runtime does between its own optimization levels, so low-confidence links can change. `continuity::narrative::analyze_with_backend` and the `checked::narrative` window API are removed; `narrative_graph::narrative_model::analyze_with` drives the decoding over any window source.
 - Clarify capability ownership: Narrative Graph extracts, BluePencil measures, and Narrative Lens interprets manuscript structure and continuity. Compatibility adapters remain where the pinned dependencies lack reusable extraction APIs.
 - Consolidate human documentation, move contracts and retained verification evidence out of `docs/`, and keep consumer examples separate from internal tools.
 

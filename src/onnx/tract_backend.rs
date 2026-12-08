@@ -18,10 +18,9 @@
 //! backend numerical parity remains a tolerance-based runtime check.
 
 use super::InferenceBackend;
-use super::checked::{ModelFailure, ModelKind, NarrativeRequest, NarrativeWindow};
+use super::checked::{ModelFailure, ModelKind};
 use super::decode::{decode_entities, masked_mean_pool};
-use super::model::{ModelIdentity, ModelManifest, ModelMetadata, NARRATIVE_OUTPUT_NAMES};
-use super::narrative;
+use super::model::{ModelIdentity, ModelManifest, ModelMetadata};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokenizers::Tokenizer;
 use tract_onnx::prelude::*;
@@ -46,7 +45,6 @@ static SBERT_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 static NER_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 static EMOTION_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 static NLI_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
-static NARRATIVE_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 pub fn backend() -> &'static dyn InferenceBackend {
     &BACKEND
 }
@@ -100,7 +98,7 @@ fn validate_model(model: &TypedModel, metadata: &ModelMetadata) -> Result<(), Mo
             .map(|outlet| model.node(outlet.node).name.as_str()),
     )?;
     for (i, outlet) in model.inputs.iter().enumerate() {
-        let rank = metadata.input_rank(&model.node(outlet.node).name);
+        let rank = 2;
         let fact = model
             .input_fact(i)
             .map_err(|_| ModelFailure::incompatible("model_profile_input_tensor"))?;
@@ -231,105 +229,17 @@ fn emotion_model() -> Result<Arc<TractModel>, ModelFailure> {
 fn nli_model() -> Result<Arc<TractModel>, ModelFailure> {
     configured_model(&NLI_MODEL, ModelKind::Nli)
 }
-fn narrative_model() -> Result<Arc<TractModel>, ModelFailure> {
-    configured_model(&NARRATIVE_MODEL, ModelKind::NarrativeMultitask)
-}
-
-fn slot_for_kind(kind: ModelKind) -> &'static OnceLock<Mutex<ModelSlot>> {
-    match kind {
+fn slot_for_kind(kind: ModelKind) -> Result<&'static OnceLock<Mutex<ModelSlot>>, ModelFailure> {
+    Ok(match kind {
         ModelKind::Embedding => &SBERT_MODEL,
         ModelKind::Ner => &NER_MODEL,
         ModelKind::Emotion => &EMOTION_MODEL,
         ModelKind::Nli => &NLI_MODEL,
-        ModelKind::NarrativeMultitask => &NARRATIVE_MODEL,
-    }
-}
-
-/// One run per 400-token window, inputs in the graph's declared order and
-/// outputs located by their ONNX names (falling back to graph order).
-fn narrative_inner_checked(
-    request: &NarrativeRequest<'_>,
-) -> std::result::Result<Vec<NarrativeWindow>, ModelFailure> {
-    let model = narrative_model()?;
-    let tokens = narrative::tokenize(&model.tokenizer, request.text)?;
-    let plans = narrative::plan_windows(&tokens, request, model.metadata.window_tokens())?;
-    let mut windows = Vec::with_capacity(plans.len());
-    for plan in &plans {
-        let inputs = narrative::window_inputs(&tokens, plan);
-        let length = inputs.ids.len();
-        model.metadata.validate_tokens(length)?;
-        let (m, q) = (inputs.mention_starts.len(), inputs.quote_starts.len());
-        let tensor = |shape: &[usize], data: &[i64]| {
-            Tensor::from_shape(shape, data)
-                .map_err(|_| ModelFailure::execution("onnx_execution_failed"))
-        };
-        let mut values: TVec<TValue> = tvec!();
-        for name in &model.input_names {
-            let value = match name.as_str() {
-                "input_ids" => tensor(&[1, length], &inputs.ids)?,
-                "attention_mask" => tensor(&[1, length], &vec![1i64; length])?,
-                "mention_starts" => tensor(&[m], &inputs.mention_starts)?,
-                "mention_ends" => tensor(&[m], &inputs.mention_ends)?,
-                "quote_starts" => tensor(&[q], &inputs.quote_starts)?,
-                "quote_ends" => tensor(&[q], &inputs.quote_ends)?,
-                _ => return Err(ModelFailure::incompatible("model_profile_inputs")),
-            };
-            values.push(value.into());
+        // Narrative Graph runs this model; `continuity::narrative` holds it.
+        ModelKind::NarrativeMultitask => {
+            return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
         }
-        let outputs = model
-            .model
-            .run(values)
-            .map_err(|_| ModelFailure::execution("onnx_execution_failed"))?;
-        if outputs.len() != NARRATIVE_OUTPUT_NAMES.len() {
-            return Err(ModelFailure::incompatible("model_profile_outputs"));
-        }
-        let named = NARRATIVE_OUTPUT_NAMES
-            .iter()
-            .all(|name| model.output_names.iter().any(|actual| actual == name));
-        let extract = |name: &str,
-                       expected: &[Option<usize>]|
-         -> std::result::Result<Vec<f32>, ModelFailure> {
-            let index = if named {
-                model
-                    .output_names
-                    .iter()
-                    .position(|actual| actual == name)
-                    .expect("every narrative output name is present")
-            } else {
-                NARRATIVE_OUTPUT_NAMES
-                    .iter()
-                    .position(|candidate| *candidate == name)
-                    .expect("known narrative output")
-            };
-            let view = outputs[index]
-                .to_plain_array_view::<f32>()
-                .map_err(|_| ModelFailure::incompatible("model_output_not_float32"))?;
-            let shape = view.shape().iter().map(|n| *n as i64).collect::<Vec<_>>();
-            if view.len() > 16 * 1024 * 1024 {
-                return Err(ModelFailure::incompatible("model_output_allocation_limit"));
-            }
-            let data = view.iter().copied().collect::<Vec<_>>();
-            super::checked::tensor_shape(&shape, expected, &data)?;
-            Ok(data)
-        };
-        let entity = extract("entity_logits", &[Some(1), Some(length), Some(9)])?;
-        let nominal = extract("nominal_logits", &[Some(1), Some(length), Some(3)])?;
-        let antecedent = extract("coref_scores", &[Some(m), Some(m)])?;
-        let speaker = extract("attribution_scores", &[Some(q), Some(m + 1)])?;
-        windows.push(narrative::decode_window(
-            request.text,
-            &tokens,
-            plan,
-            &model.metadata,
-            narrative::WindowOutputs {
-                entity: &entity,
-                nominal: &nominal,
-                antecedent: &antecedent,
-                speaker: &speaker,
-            },
-        ));
-    }
-    Ok(windows)
+    })
 }
 
 pub fn set_model_bytes_verified(
@@ -345,7 +255,7 @@ pub fn set_model_bytes_verified(
         .map(|m| m.metadata.identity.clone())
         .map_err(Clone::clone);
     let previous = {
-        let mut state = slot_for_kind(kind)
+        let mut state = slot_for_kind(kind)?
             .get_or_init(Default::default)
             .lock()
             .map_err(|_| ModelFailure::execution("model_configuration_lock_failed"))?;
@@ -672,7 +582,10 @@ fn classify_pairs_inner_checked(
 
 impl InferenceBackend for TractBackend {
     fn model_identity(&self, kind: ModelKind) -> Result<ModelIdentity, ModelFailure> {
-        Ok(configured_model(slot_for_kind(kind), kind)?
+        if kind == ModelKind::NarrativeMultitask {
+            return crate::continuity::narrative::identity();
+        }
+        Ok(configured_model(slot_for_kind(kind)?, kind)?
             .metadata
             .identity
             .clone())
@@ -703,13 +616,6 @@ impl InferenceBackend for TractBackend {
         )?;
         classify_pairs_inner_checked(pairs)
     }
-    fn narrative_checked(
-        &self,
-        request: &NarrativeRequest<'_>,
-    ) -> std::result::Result<Vec<NarrativeWindow>, ModelFailure> {
-        narrative_inner_checked(request)
-    }
-
     fn check_model(
         &self,
         kind: super::checked::ModelKind,
@@ -719,7 +625,9 @@ impl InferenceBackend for TractBackend {
             ModelKind::Ner => ner_model(),
             ModelKind::Emotion => emotion_model(),
             ModelKind::Nli => nli_model(),
-            ModelKind::NarrativeMultitask => narrative_model(),
+            ModelKind::NarrativeMultitask => {
+                return crate::continuity::narrative::identity().map(|_| ());
+            }
         }
         .map(|_| ())
     }
