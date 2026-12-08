@@ -38,13 +38,6 @@ fn pronoun_matcher() -> &'static WordMatcher {
     })
 }
 
-/// Byte spans of the third-person pronouns the resolver tracks, in text order;
-/// the narrative model scores these as mention candidates.
-pub(crate) fn pronoun_spans(text: &str) -> impl Iterator<Item = (usize, usize)> + '_ {
-    pronoun_matcher()
-        .find_iter(text)
-        .map(|token| (token.start, token.end))
-}
 /// Byte offset of the first newline in every whitespace run that holds at
 /// least two newlines: where a blank line breaks paragraphs.
 fn paragraph_breaks(text: &str) -> impl Iterator<Item = usize> {
