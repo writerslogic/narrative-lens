@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Security
 
 - Update serde_json to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
