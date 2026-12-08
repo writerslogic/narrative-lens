@@ -143,9 +143,17 @@ mod configured {
     ) -> Result<NarrativeAnalysis, ModelFailure> {
         // The analysis holds its own reference, so a concurrent replacement
         // cannot mix two models' outputs in one result.
+        let generation = crate::onnx::model_generation();
         let loaded = current()?;
         let (model, identity) = &*loaded;
         let analysis = model.analyze(text, quotes).map_err(failure)?;
+        // Results from one model are consistent, but a caller comparing them with
+        // state read after a replacement would mix configurations.
+        if crate::onnx::model_generation() != generation {
+            return Err(ModelFailure::execution(
+                "model_replaced_during_narrative_analysis",
+            ));
+        }
         Ok(NarrativeAnalysis {
             identity: identity.clone(),
             entities: analysis.entities,
