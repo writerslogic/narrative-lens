@@ -12,10 +12,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tokenizers::Tokenizer;
 
 use super::InferenceBackend;
-use super::checked::{ModelFailure, ModelKind, NarrativeRequest, NarrativeWindow};
+use super::checked::{ModelFailure, ModelKind};
 use super::decode::{decode_entities, masked_mean_pool};
-use super::model::{ModelIdentity, ModelManifest, ModelMetadata, NARRATIVE_OUTPUT_NAMES};
-use super::narrative;
+use super::model::{ModelIdentity, ModelManifest, ModelMetadata};
 
 struct OnnxModel {
     session: Mutex<Session>,
@@ -36,7 +35,6 @@ static SBERT_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 static NER_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 static EMOTION_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 static NLI_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
-static NARRATIVE_MODEL: OnceLock<Mutex<ModelSlot>> = OnceLock::new();
 static ENVIRONMENT: OnceLock<Result<ort::environment::Environment, ModelFailure>> = OnceLock::new();
 
 pub fn backend() -> &'static dyn InferenceBackend {
@@ -138,22 +136,26 @@ fn kind_for_subdir(subdir: &str) -> ModelKind {
         "ner-onnx" => ModelKind::Ner,
         "emotion-onnx" => ModelKind::Emotion,
         "nli-onnx" => ModelKind::Nli,
-        "narrative-multitask-onnx" => ModelKind::NarrativeMultitask,
         _ => unreachable!("model subdirectory is internal"),
     }
 }
 
-fn slot_and_subdir(kind: ModelKind) -> (&'static OnceLock<Mutex<ModelSlot>>, &'static str) {
-    match kind {
+fn slot_and_subdir(
+    kind: ModelKind,
+) -> Result<(&'static OnceLock<Mutex<ModelSlot>>, &'static str), ModelFailure> {
+    Ok(match kind {
         ModelKind::Embedding => (&SBERT_MODEL, "sbert-onnx"),
         ModelKind::Ner => (&NER_MODEL, "ner-onnx"),
         ModelKind::Emotion => (&EMOTION_MODEL, "emotion-onnx"),
         ModelKind::Nli => (&NLI_MODEL, "nli-onnx"),
-        ModelKind::NarrativeMultitask => (&NARRATIVE_MODEL, "narrative-multitask-onnx"),
-    }
+        // Narrative Graph runs this model; `continuity::narrative` holds it.
+        ModelKind::NarrativeMultitask => {
+            return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
+        }
+    })
 }
 
-fn read_bounded(path: &std::path::Path, maximum: u64) -> Result<Vec<u8>, ModelFailure> {
+pub(super) fn read_bounded(path: &std::path::Path, maximum: u64) -> Result<Vec<u8>, ModelFailure> {
     use std::io::Read;
     let file = std::fs::File::open(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
@@ -182,21 +184,14 @@ fn validate_session(session: &Session, metadata: &ModelMetadata) -> Result<(), M
     use ort::value::{TensorElementType, ValueType};
     metadata.validate_input_names(session.inputs().iter().map(|input| input.name()))?;
     for input in session.inputs() {
-        let rank = metadata.input_rank(input.name());
+        let rank = 2;
         if !matches!(input.dtype(), ValueType::Tensor { ty: TensorElementType::Int64, shape, .. } if shape.len() == rank && shape.iter().all(|d| *d == -1 || *d > 0))
         {
             return Err(ModelFailure::incompatible("model_profile_input_tensor"));
         }
     }
     let expected = metadata.output_shapes();
-    if session.outputs().len() != expected.len()
-        || (metadata.identity.kind == ModelKind::NarrativeMultitask
-            && session
-                .outputs()
-                .iter()
-                .map(|output| output.name())
-                .ne(NARRATIVE_OUTPUT_NAMES))
-    {
+    if session.outputs().len() != expected.len() {
         return Err(ModelFailure::incompatible("model_profile_outputs"));
     }
     for (output, expected) in session.outputs().iter().zip(expected) {
@@ -258,7 +253,7 @@ fn publish_verified(
         .map(|m| m.metadata.identity.clone())
         .map_err(Clone::clone);
     let previous = {
-        let mut state = slot_and_subdir(kind)
+        let mut state = slot_and_subdir(kind)?
             .0
             .get_or_init(Default::default)
             .lock()
@@ -292,7 +287,7 @@ pub fn set_model_directory_verified(
         if directory.trim().is_empty() || directory.len() > 4096 || directory.contains('\0') {
             return Err(ModelFailure::incompatible("model_directory_invalid"));
         }
-        let path = PathBuf::from(directory).join(slot_and_subdir(kind).1);
+        let path = PathBuf::from(directory).join(slot_and_subdir(kind)?.1);
         let model = read_bounded(&path.join("model.onnx"), 1024 * 1024 * 1024)?;
         let tokenizer = read_bounded(&path.join("tokenizer.json"), 64 * 1024 * 1024)?;
         load_verified(kind, &model, &tokenizer, manifest)
@@ -354,83 +349,6 @@ fn emotion_model() -> Result<Arc<OnnxModel>, ModelFailure> {
 fn nli_model() -> Result<Arc<OnnxModel>, ModelFailure> {
     configured_model(&NLI_MODEL, "nli-onnx")
 }
-fn narrative_model() -> Result<Arc<OnnxModel>, ModelFailure> {
-    configured_model(&NARRATIVE_MODEL, "narrative-multitask-onnx")
-}
-
-/// One session run per 400-token window: the span-index inputs address the
-/// window's own hidden states, so windows cannot share a batch.
-fn narrative_inner_checked(
-    request: &NarrativeRequest<'_>,
-) -> Result<Vec<NarrativeWindow>, ModelFailure> {
-    let model = narrative_model()?;
-    let tokens = narrative::tokenize(&model.tokenizer, request.text)?;
-    let plans = narrative::plan_windows(&tokens, request, model.metadata.window_tokens())?;
-    let mut windows = Vec::with_capacity(plans.len());
-    for plan in &plans {
-        let inputs = narrative::window_inputs(&tokens, plan);
-        let length = inputs.ids.len();
-        model.metadata.validate_tokens(length)?;
-        let (m, q) = (inputs.mention_starts.len(), inputs.quote_starts.len());
-        let tensor = |shape: Vec<i64>, data: Vec<i64>| {
-            Tensor::from_array((shape, data))
-                .map_err(|_| ModelFailure::execution("onnx_execution_failed"))
-        };
-        let wide = vec![1, length as i64];
-        let input_ids = tensor(wide.clone(), inputs.ids)?;
-        let attention_mask = tensor(wide, vec![1; length])?;
-        let mention_starts = tensor(vec![m as i64], inputs.mention_starts)?;
-        let mention_ends = tensor(vec![m as i64], inputs.mention_ends)?;
-        let quote_starts = tensor(vec![q as i64], inputs.quote_starts)?;
-        let quote_ends = tensor(vec![q as i64], inputs.quote_ends)?;
-        let (entity, nominal, antecedent, speaker) = {
-            let mut session = model
-                .session
-                .lock()
-                .map_err(|_| ModelFailure::execution("onnx_execution_failed"))?;
-            let outputs = session
-                .run(ort::inputs![
-                    "input_ids" => input_ids,
-                    "attention_mask" => attention_mask,
-                    "mention_starts" => mention_starts,
-                    "mention_ends" => mention_ends,
-                    "quote_starts" => quote_starts,
-                    "quote_ends" => quote_ends,
-                ])
-                .map_err(|_| ModelFailure::execution("onnx_execution_failed"))?;
-            let extract =
-                |name: &str, expected: &[Option<usize>]| -> Result<Vec<f32>, ModelFailure> {
-                    let (shape, data) = outputs
-                        .get(name)
-                        .ok_or_else(|| ModelFailure::incompatible("model_profile_outputs"))?
-                        .try_extract_tensor::<f32>()
-                        .map_err(|_| ModelFailure::execution("onnx_execution_failed"))?;
-                    super::checked::tensor_shape(shape, expected, data)?;
-                    Ok(data.to_vec())
-                };
-            (
-                extract("entity_logits", &[Some(1), Some(length), Some(9)])?,
-                extract("nominal_logits", &[Some(1), Some(length), Some(3)])?,
-                extract("coref_scores", &[Some(m), Some(m)])?,
-                extract("attribution_scores", &[Some(q), Some(m + 1)])?,
-            )
-        };
-        windows.push(narrative::decode_window(
-            request.text,
-            &tokens,
-            plan,
-            &model.metadata,
-            narrative::WindowOutputs {
-                entity: &entity,
-                nominal: &nominal,
-                antecedent: &antecedent,
-                speaker: &speaker,
-            },
-        ));
-    }
-    Ok(windows)
-}
-
 /// Build the three standard BERT input tensors of shape `[batch, seq_len]`.
 /// Returns `None` if any tensor fails to construct (graceful degrade).
 type TensorTriple = (Tensor<i64>, Tensor<i64>, Tensor<i64>);
@@ -984,7 +902,10 @@ fn classify_pairs_inner_checked(pairs: &[(&str, &str)]) -> Result<Vec<Vec<f64>>,
 
 impl InferenceBackend for OrtBackend {
     fn model_identity(&self, kind: ModelKind) -> Result<ModelIdentity, ModelFailure> {
-        let (slot, subdir) = slot_and_subdir(kind);
+        if kind == ModelKind::NarrativeMultitask {
+            return crate::continuity::narrative::identity();
+        }
+        let (slot, subdir) = slot_and_subdir(kind)?;
         Ok(configured_model(slot, subdir)?.metadata.identity.clone())
     }
 
@@ -1010,20 +931,15 @@ impl InferenceBackend for OrtBackend {
         )?;
         classify_pairs_inner_checked(pairs)
     }
-    fn narrative_checked(
-        &self,
-        request: &NarrativeRequest<'_>,
-    ) -> Result<Vec<NarrativeWindow>, ModelFailure> {
-        narrative_inner_checked(request)
-    }
-
     fn check_model(&self, kind: ModelKind) -> Result<(), ModelFailure> {
         match kind {
             ModelKind::Embedding => sbert_model(),
             ModelKind::Ner => ner_model(),
             ModelKind::Emotion => emotion_model(),
             ModelKind::Nli => nli_model(),
-            ModelKind::NarrativeMultitask => narrative_model(),
+            ModelKind::NarrativeMultitask => {
+                return crate::continuity::narrative::identity().map(|_| ());
+            }
         }
         .map(|_| ())
     }

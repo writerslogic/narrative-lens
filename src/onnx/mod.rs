@@ -36,6 +36,18 @@ static MODEL_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::Atomi
 pub fn model_generation() -> u64 {
     MODEL_GENERATION.load(std::sync::atomic::Ordering::SeqCst)
 }
+/// Read one model artifact, refusing a non-file, an empty file, or one over `maximum` bytes.
+#[cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
+pub(crate) fn read_model_file(
+    path: &std::path::Path,
+    maximum: u64,
+) -> Result<Vec<u8>, checked::ModelFailure> {
+    ort_backend::read_bounded(path, maximum)
+}
+#[cfg(feature = "onnx")]
+pub(crate) fn bump_model_generation() {
+    MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
 
 pub trait InferenceBackend: Sync {
     fn model_identity(
@@ -82,16 +94,6 @@ pub trait InferenceBackend: Sync {
             "backend_does_not_provide_checked_ner",
         ))
     }
-    /// Run the narrative multi-task model over every 400-token window of the
-    /// request text. Only backends with a verified narrative model override this.
-    fn narrative_checked(
-        &self,
-        _request: &checked::NarrativeRequest<'_>,
-    ) -> std::result::Result<Vec<checked::NarrativeWindow>, checked::ModelFailure> {
-        Err(checked::ModelFailure::execution(
-            "backend_does_not_provide_narrative_model",
-        ))
-    }
     /// Embed each text into a sentence vector. Entries for which embedding is
     /// unavailable come back as an empty `Vec`.
     fn embed(&self, texts: &[&str]) -> Vec<Vec<f64>>;
@@ -128,10 +130,6 @@ pub trait InferenceBackend: Sync {
 /// backends; inference kernels still require numerical parity checks.
 #[cfg(feature = "onnx")]
 mod decode;
-/// Window planning and output decoding for the narrative multi-task model,
-/// shared by both runtimes.
-#[cfg(feature = "onnx")]
-mod narrative;
 
 #[cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
 mod ort_backend;
@@ -190,6 +188,9 @@ pub fn set_model_directory_verified(
     directory: &str,
     manifest: &model::ModelManifest,
 ) -> Result<model::ModelIdentity, checked::ModelFailure> {
+    if kind == checked::ModelKind::NarrativeMultitask {
+        return crate::continuity::narrative::configure_directory(directory, manifest);
+    }
     backend_impl::set_model_directory_verified(kind, directory, manifest)
 }
 
@@ -202,6 +203,9 @@ pub fn set_model_bytes_verified(
     tokenizer: &[u8],
     manifest: &model::ModelManifest,
 ) -> Result<model::ModelIdentity, checked::ModelFailure> {
+    if kind == checked::ModelKind::NarrativeMultitask {
+        return crate::continuity::narrative::configure(manifest, model, tokenizer);
+    }
     backend_impl::set_model_bytes_verified(kind, model, tokenizer, manifest)
 }
 

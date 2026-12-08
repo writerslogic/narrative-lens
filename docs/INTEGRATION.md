@@ -77,7 +77,7 @@ Enable Cargo feature `onnx` for optional SBERT embeddings, named-entity recognit
 
 The optional Cargo `cli` feature builds `narrative-lens`, a filesystem adapter for text and Markdown. It emits terminal, JSON, or SARIF results and supports rule selection, suppressions, severity thresholds, baselines, and failure thresholds. Run `narrative-lens --help` for current flags.
 
-For optional neural coreference, place a pinned `narrative_multitask_v1` export's `model.onnx` and `tokenizer.json` under `models/narrative-multitask-onnx/`. An ONNX-enabled CLI accepts the model root and its manifest.
+For optional neural coreference, place a pinned `narrative_multitask_v1` export's `model.onnx` and `tokenizer.json` under `models/narrative-multitask-onnx/`. An ONNX-enabled CLI accepts the model root and its manifest. Narrative Graph runs the model on tract after checking both files against the manifest digests.
 
 ```sh
 narrative-lens --coreference --model-root models --model-profile pins.json chapter.txt
