@@ -155,31 +155,6 @@ fn slot_and_subdir(
     })
 }
 
-pub(super) fn read_bounded(path: &std::path::Path, maximum: u64) -> Result<Vec<u8>, ModelFailure> {
-    use std::io::Read;
-    let file = std::fs::File::open(path).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            ModelFailure::unavailable("model_files_missing")
-        } else {
-            ModelFailure::execution("model_files_unreadable")
-        }
-    })?;
-    let metadata = file
-        .metadata()
-        .map_err(|_| ModelFailure::execution("model_files_unreadable"))?;
-    if !metadata.is_file() || metadata.len() == 0 || metadata.len() > maximum {
-        return Err(ModelFailure::incompatible("model_file_size_or_type"));
-    }
-    let mut bytes = Vec::new();
-    file.take(maximum + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| ModelFailure::execution("model_files_unreadable"))?;
-    if bytes.len() as u64 > maximum {
-        return Err(ModelFailure::incompatible("model_file_size_or_type"));
-    }
-    Ok(bytes)
-}
-
 fn validate_session(session: &Session, metadata: &ModelMetadata) -> Result<(), ModelFailure> {
     use ort::value::{TensorElementType, ValueType};
     metadata.validate_input_names(session.inputs().iter().map(|input| input.name()))?;
