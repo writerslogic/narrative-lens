@@ -263,8 +263,8 @@ pub fn set_model_directory_verified(
             return Err(ModelFailure::incompatible("model_directory_invalid"));
         }
         let path = PathBuf::from(directory).join(slot_and_subdir(kind)?.1);
-        let model = read_bounded(&path.join("model.onnx"), 1024 * 1024 * 1024)?;
-        let tokenizer = read_bounded(&path.join("tokenizer.json"), 64 * 1024 * 1024)?;
+        let model = super::read_model_file(&path.join("model.onnx"), 1024 * 1024 * 1024)?;
+        let tokenizer = super::read_model_file(&path.join("tokenizer.json"), 64 * 1024 * 1024)?;
         load_verified(kind, &model, &tokenizer, manifest)
     })();
     publish_verified(kind, loaded)

@@ -46,10 +46,7 @@ pub(crate) fn read_model_file(
 }
 
 #[cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
-fn read_bounded(
-    path: &std::path::Path,
-    maximum: u64,
-) -> Result<Vec<u8>, checked::ModelFailure> {
+fn read_bounded(path: &std::path::Path, maximum: u64) -> Result<Vec<u8>, checked::ModelFailure> {
     use checked::ModelFailure;
     use std::io::Read;
     let file = std::fs::File::open(path).map_err(|error| {
@@ -165,14 +162,42 @@ mod decode;
 // ONNX Runtime where it ships a build; the pure-Rust tract backend on wasm32 and on Intel
 // Macs, where ONNX Runtime publishes no library `ort` can link. `--cfg lens_tract` selects tract
 // on any target so its tests run everywhere.
-#[cfg(all(feature = "onnx", not(any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64")))))]
+#[cfg(all(
+    feature = "onnx",
+    not(any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    ))
+))]
 mod ort_backend;
-#[cfg(all(feature = "onnx", any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+#[cfg(all(
+    feature = "onnx",
+    any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    )
+))]
 mod tract_backend;
 
-#[cfg(all(feature = "onnx", not(any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64")))))]
+#[cfg(all(
+    feature = "onnx",
+    not(any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    ))
+))]
 use ort_backend as backend_impl;
-#[cfg(all(feature = "onnx", any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+#[cfg(all(
+    feature = "onnx",
+    any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    )
+))]
 use tract_backend as backend_impl;
 
 /// A backend with no model runtime at all: every call degrades to empty output.
@@ -398,7 +423,14 @@ pub fn set_sbert_model_directory(path: &str) {
     backend_impl::set_sbert_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(not(feature = "onnx"), any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+    #[cfg(any(
+        not(feature = "onnx"),
+        any(
+            target_arch = "wasm32",
+            lens_tract,
+            all(target_os = "macos", target_arch = "x86_64")
+        )
+    ))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -409,7 +441,14 @@ pub fn set_ner_model_directory(path: &str) {
     backend_impl::set_ner_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(not(feature = "onnx"), any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+    #[cfg(any(
+        not(feature = "onnx"),
+        any(
+            target_arch = "wasm32",
+            lens_tract,
+            all(target_os = "macos", target_arch = "x86_64")
+        )
+    ))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -420,7 +459,14 @@ pub fn set_emotion_model_directory(path: &str) {
     backend_impl::set_emotion_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(not(feature = "onnx"), any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+    #[cfg(any(
+        not(feature = "onnx"),
+        any(
+            target_arch = "wasm32",
+            lens_tract,
+            all(target_os = "macos", target_arch = "x86_64")
+        )
+    ))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -431,7 +477,14 @@ pub fn set_nli_model_directory(path: &str) {
     backend_impl::set_nli_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(not(feature = "onnx"), any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+    #[cfg(any(
+        not(feature = "onnx"),
+        any(
+            target_arch = "wasm32",
+            lens_tract,
+            all(target_os = "macos", target_arch = "x86_64")
+        )
+    ))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -442,7 +495,14 @@ pub fn set_nli_model_directory(path: &str) {
 /// model and tokenizer bytes in instead. Must be called before the first
 /// embedding; setters also replace or retry previous models. `model` is raw ONNX,
 /// `tokenizer` is the HuggingFace `tokenizer.json` bytes.
-#[cfg(all(feature = "onnx", any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+#[cfg(all(
+    feature = "onnx",
+    any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    )
+))]
 pub fn set_sbert_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_sbert_model_bytes(model, tokenizer);
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -451,7 +511,14 @@ pub fn set_sbert_model_bytes(model: &[u8], tokenizer: &[u8]) {
 /// Provide the NER model + tokenizer as in-memory bytes (wasm only).
 /// See [`set_sbert_model_bytes`]: the host supplies the bytes because wasm has
 /// no filesystem. May be called again to replace or retry a model.
-#[cfg(all(feature = "onnx", any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+#[cfg(all(
+    feature = "onnx",
+    any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    )
+))]
 pub fn set_ner_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_ner_model_bytes(model, tokenizer);
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -460,7 +527,14 @@ pub fn set_ner_model_bytes(model: &[u8], tokenizer: &[u8]) {
 /// Provide the emotion model + tokenizer as in-memory bytes (wasm only).
 /// See [`set_sbert_model_bytes`]: the host supplies the bytes because wasm has
 /// no filesystem. May be called again to replace or retry a model.
-#[cfg(all(feature = "onnx", any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+#[cfg(all(
+    feature = "onnx",
+    any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    )
+))]
 pub fn set_emotion_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_emotion_model_bytes(model, tokenizer);
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -469,7 +543,14 @@ pub fn set_emotion_model_bytes(model: &[u8], tokenizer: &[u8]) {
 /// Provide the NLI model + tokenizer as in-memory bytes (wasm only).
 /// See [`set_sbert_model_bytes`]: the host supplies the bytes because wasm has
 /// no filesystem. May be called again to replace or retry a model.
-#[cfg(all(feature = "onnx", any(target_arch = "wasm32", lens_tract, all(target_os = "macos", target_arch = "x86_64"))))]
+#[cfg(all(
+    feature = "onnx",
+    any(
+        target_arch = "wasm32",
+        lens_tract,
+        all(target_os = "macos", target_arch = "x86_64")
+    )
+))]
 pub fn set_nli_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_nli_model_bytes(model, tokenizer);
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
