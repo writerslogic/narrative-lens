@@ -29,7 +29,6 @@ type RunnableModel = TypedRunnableModel;
 struct TractModel {
     model: Arc<RunnableModel>,
     input_names: Vec<String>,
-    output_names: Vec<String>,
     tokenizer: Tokenizer,
     metadata: ModelMetadata,
 }
@@ -97,7 +96,7 @@ fn validate_model(model: &TypedModel, metadata: &ModelMetadata) -> Result<(), Mo
             .iter()
             .map(|outlet| model.node(outlet.node).name.as_str()),
     )?;
-    for (i, outlet) in model.inputs.iter().enumerate() {
+    for i in 0..model.inputs.len() {
         let rank = 2;
         let fact = model
             .input_fact(i)
@@ -156,22 +155,12 @@ fn load_model(
         .iter()
         .map(|outlet| typed.node(outlet.node).name.clone())
         .collect();
-    let output_names = typed
-        .outputs
-        .iter()
-        .map(|outlet| {
-            typed
-                .outlet_label(*outlet)
-                .map_or_else(|| typed.node(outlet.node).name.clone(), str::to_string)
-        })
-        .collect();
     let model = typed
         .into_runnable()
         .map_err(|_| ModelFailure::incompatible("model_load_failed"))?;
     Ok(Arc::new(TractModel {
         model,
         input_names,
-        output_names,
         tokenizer,
         metadata,
     }))
