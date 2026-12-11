@@ -71,9 +71,14 @@ bindings = ["ts-rs", "schemars", "dep:serde_json"]
 onnx = ["dep:tokenizers", "dep:ort", "dep:tract-onnx", "dep:getrandom04", "dep:serde_json", "narrative-graph/model"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokenizers = { version = "0.23", default-features = false, features = ["onig"], optional = true }
+# The pure-Rust backend runs on Intel Macs, and on any target under `--cfg lens_tract`.
+tract-onnx = { version = "0.23", optional = true }
+
+# ONNX Runtime publishes no library `ort` can link for Intel Macs.
+[target.'cfg(not(any(target_arch = "wasm32", all(target_os = "macos", target_arch = "x86_64"))))'.dependencies]
 # Later prereleases can change the session API without a semver-major bump.
 ort = { version = "=2.0.0-rc.15", optional = true }
-tokenizers = { version = "0.23", default-features = false, features = ["onig"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 tract-onnx = { version = "0.23", optional = true }
@@ -111,3 +116,6 @@ required-features = ["onnx"]
 [profile.release]
 # Older Rust/LLVM strip-debug emits dylibs rejected by macOS 27: rust-lang/rust#157750.
 strip = "none"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(lens_tract)"] }
