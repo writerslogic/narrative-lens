@@ -116,3 +116,6 @@ required-features = ["onnx"]
 [profile.release]
 # Older Rust/LLVM strip-debug emits dylibs rejected by macOS 27: rust-lang/rust#157750.
 strip = "none"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(lens_tract)"] }
