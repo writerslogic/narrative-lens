@@ -1,4 +1,4 @@
-//! Pure-Rust ([`tract`]) backend for [`InferenceBackend`], used on `wasm32`.
+//! Pure-Rust ([`tract`]) backend for [`InferenceBackend`], used on `wasm32` and on Intel Macs.
 //!
 //! `ort` (ONNX Runtime) officially dropped the `wasm32` target, so the wasm
 //! build runs inference through `tract-onnx`, a pure-Rust CPU runtime, and
@@ -29,7 +29,6 @@ type RunnableModel = TypedRunnableModel;
 struct TractModel {
     model: Arc<RunnableModel>,
     input_names: Vec<String>,
-    output_names: Vec<String>,
     tokenizer: Tokenizer,
     metadata: ModelMetadata,
 }
@@ -97,7 +96,7 @@ fn validate_model(model: &TypedModel, metadata: &ModelMetadata) -> Result<(), Mo
             .iter()
             .map(|outlet| model.node(outlet.node).name.as_str()),
     )?;
-    for (i, outlet) in model.inputs.iter().enumerate() {
+    for i in 0..model.inputs.len() {
         let rank = 2;
         let fact = model
             .input_fact(i)
@@ -156,22 +155,12 @@ fn load_model(
         .iter()
         .map(|outlet| typed.node(outlet.node).name.clone())
         .collect();
-    let output_names = typed
-        .outputs
-        .iter()
-        .map(|outlet| {
-            typed
-                .outlet_label(*outlet)
-                .map_or_else(|| typed.node(outlet.node).name.clone(), str::to_string)
-        })
-        .collect();
     let model = typed
         .into_runnable()
         .map_err(|_| ModelFailure::incompatible("model_load_failed"))?;
     Ok(Arc::new(TractModel {
         model,
         input_names,
-        output_names,
         tokenizer,
         metadata,
     }))
@@ -267,6 +256,33 @@ pub fn set_model_bytes_verified(
     };
     drop(previous);
     identity
+}
+
+/// Load the pinned files from `directory/<kind>-onnx/`, the layout the ONNX Runtime backend reads.
+/// Native tract builds have a filesystem; wasm hosts hand in bytes instead.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn set_model_directory_verified(
+    kind: ModelKind,
+    directory: &str,
+    manifest: &ModelManifest,
+) -> Result<ModelIdentity, ModelFailure> {
+    let subdirectory = match kind {
+        ModelKind::Embedding => "sbert-onnx",
+        ModelKind::Ner => "ner-onnx",
+        ModelKind::Emotion => "emotion-onnx",
+        ModelKind::Nli => "nli-onnx",
+        ModelKind::NarrativeMultitask => {
+            return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
+        }
+    };
+    manifest.validate(kind)?;
+    if directory.trim().is_empty() || directory.len() > 4096 || directory.contains('\0') {
+        return Err(ModelFailure::incompatible("model_directory_invalid"));
+    }
+    let path = std::path::PathBuf::from(directory).join(subdirectory);
+    let model = super::read_model_file(&path.join("model.onnx"), 1024 * 1024 * 1024)?;
+    let tokenizer = super::read_model_file(&path.join("tokenizer.json"), 64 * 1024 * 1024)?;
+    set_model_bytes_verified(kind, &model, &tokenizer, manifest)
 }
 
 /// A row's tokenization: BERT input ids / attention mask / token-type ids, plus
