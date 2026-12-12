@@ -5,12 +5,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-12
+
 ### Added
 
 - `docs/INTEGRATION.md` "Speaker attribution" documents every field StoryLogic receives for a dialogue line (byte and UTF-16 span, speaker name, character id, probability, basis, model identity), unscored quotations and over-limit texts; `tests/speaker_contract.rs` pins the serialized shape.
 - Dialogue extraction asks the speaker model (`continuity::speakers`) for quotation speakers first, then the narrative model for the quotations it did not score, then the heuristics. `LocatedDialogueLine` gains `speakerCharacter` (the graph character id), `probability` and `basis` (`SpeakerBasis`: `speaker_model`, `narrative_model`, `heuristic`). Quotations are matched to the model by byte span. An explicit speech tag still names the speaker; when the model names the same character the line keeps the model's `probability`, `speakerCharacter` and `basis`, and a tag the model contradicts adds the `speaker_tag_model_disagreement` diagnostic. A model character maps to the one cast entry whose name it equals or shares as whole words; `speakerCharacter` is unique within one extraction only. `DialogueExtractionResult.modelIdentity` is present only when a line has a model basis, and `narrativeModelIdentity` identifies the narrative model when both models attributed lines. `speakers::analyze_identified` returns an analysis with the identity of the model that produced it.
 - `ModelKind::SpeakerMultihead` (`speaker_multihead`) and `ModelProfile::SpeakerMultiheadV1`: `ModelManifest` carries the speaker model's `rosterSlots`, `quantization` and `inputs`, and `ModelIdentity::model_id()` returns the verified model digest.
 - `continuity::speakers` (feature `onnx`): `configure`/`configure_directory` through `onnx::set_model_*_verified`, `available`, `identity`, `analyze` and the `plan`, `run_window` and `decode` window API over Narrative Graph's `SpeakerModel`; a result is rejected when the model is replaced during analysis.
+- Input above a cap is truncated and reported instead of failing the analysis: `ner_entities_truncated`, `person_observations_truncated`, `person_candidates_truncated` and `person_surfaces_skipped` (10,000 entities, mentions or phrases; surfaces over 128 bytes), `historical_tokens_truncated` (250,000 tokens), `causal_events_truncated` (10,000 events) and `coreference_truncated` (10,000 mention candidates, reported with `Partial` availability). `NerBatchResult` gains `diagnostics`.
+- `THIRD_PARTY_NOTICES` records the CC BY-SA notice for the word frequency data, and the Dale-Chall citation (1995) is corrected.
+
+### Changed
+
+- Breaking: `ModelManifest` gains the public fields `roster_slots`, `quantization` and `inputs`, `LocatedDialogueLine` gains `speaker_character`, `probability` and `basis`, `DialogueExtractionResult` gains `narrative_model_identity`, and `NerBatchResult` gains `diagnostics`; struct literals and exhaustive destructuring of these types must be updated. The re-exported `narrative-graph` types are those of 0.5.
+- Breaking: `WorldStateResult` and `WorldStateCurrentResult` report `continuity_score` and `world_complexity` as `Option<f64>` (`null` in JSON and TypeScript), unavailable for empty input.
+- Breaking: `CausalAnalysisResult.causal_density` and `plot_coherence` are `Option<f64>`, and `DialogueRealismResult.voice_distinctiveness` is `Option<f64>`; each is `None` when it cannot be measured instead of a constant.
+- Breaking: `Error` is `#[non_exhaustive]`, `ModelKind` and `FailureKind` are `#[non_exhaustive]`, and `Error` implements `From<ModelFailure>`.
+- Breaking: `validate_structure` and `suggest_best_template` return an error for empty or non-finite tensions; beats match only inside their position window or by a whole-phrase purpose label, so health and the suggested template change.
+- Breaking: `build_promise_payoff_ledger`, `theme::detect_themes_smart` and `theme::detect_themes_sbert` return `Result`; a model failure other than an unavailable model is an error instead of empty maps, and more than 10,000 scenes is rejected. `build_promise_payoff_ledger` also rejects a scene count, word counts or setup index that disagree with the supplied scenes.
+- Depend on `bluepencil` 0.4 (replacing `bluepencil-core` 0.2) and `narrative-graph` 0.5; `manuscript::BluePencilReadability` re-exports the `bluepencil` 0.4 type.
+- `ModelManifest::from_json` accepts the speaker export's manifest, which has no `labels`; `labels` defaults to empty.
+- Opening analysis counts quotations without the speaker and narrative models, so its `quotation_candidates:*` diagnostics no longer depend on process-wide model state. The voice fingerprint argument of `analyzeOpening` only adds a diagnostic.
+- A scene longer than Narrative Graph's 1 MiB text limit is analysed up to the last paragraph boundary within the limit and reports a `graph_text_limit` diagnostic instead of failing the analysis. The diagnostic appears only when the graph analysis ran on the prefix, and a paragraph break at the start of the text no longer prevents cutting at the last line break.
+- Sentence segmentation keeps a speech tag with its quote, treats initials as abbreviations and splits on CJK, Arabic and Devanagari terminators; this changes sentence counts and everything derived from them.
+- Genre detection uses real text only, applies a similarity floor and reports non-finite metrics as unassessed; explicit genre labels refine a present boolean, and genre labels and compliance share one alias table.
+- The `heros_journey` template id seeds its structural beats in the promise ledger.
+- Manuscript-scope finding fingerprints (`NL-STRUCTURE-MISSING-BEAT`) no longer depend on the scene list, so they survive scene edits; stored suppressions for these findings must be recorded once more. The editorial feedback digest prefix is `narrative-lens-editorial-v2`, so earlier Incorrect and Intentional dispositions resurface as recheck.
+- Voice comparison uses fixed scales and measures word length in characters; same-sounding voice pairs and conversation edges are ordered deterministically.
+- The `narrative-lens` CLI keeps its exit status when stdout is a closed pipe, and terminal and SARIF columns on line 1 exclude the byte order mark.
+- The build fails on a missing or malformed word frequency table, and `build_freq_table.rs` is packaged.
+
+### Deprecated
+
+- Lossy unchecked wrappers, each superseded by its `_checked` function: `anachronism::analyze_scene`, `coreference::build_character_gender_map`, `ner::ner_extract_entities`, `ner::ner_extract_entities_batch`, `ner::ner_extract_persons`, `timeline::build_timeline`, `timeline::apply_overrides`, `dialogue::extract_dialogue` and `genre_compliance::check_genre_compliance`.
 
 ### Removed
 
@@ -26,25 +54,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   `ViolationType::{ImpossibleKnowledge, ObjectContinuity, TemporalParadox,
   UnestablishedRelationship, PhysicalImpossibility}` and
   `WorldFact::{ObjectAt, TemporalOrdering}`.
+- Breaking: the `types` module with `Options` and `AnalysisResult`, which had no fields or callers.
+- Breaking: the stub analyses `continuity::mental_model::build_mental_model`, `craft::subtext::analyze_subtext` and `structure::thematic_argument::track_thematic_argument` with their result types, and the Node functions `buildMentalModel`, `analyzeSubtext` and `trackThematicArgument`.
+- Breaking: fields that were constant or always empty. Causal analysis: `CausalLink.link_type` with `CausalLinkType`, `counterfactuals` with `Counterfactual`, and `plot_holes` with `PlotHole`. Epistemic analysis: `character_states` with `EpistemicState`, `peak_suspense_scene`, `information_density` and `manipulation_score`. Narrative entropy: `entropy_curve` with `EntropyPoint`, `entropy_rate_curve`, `subplot_integration` and `pacing_score`. Scene pacing: `entity_density`, `noun_density`, `information_novelty` and `action_density`, and the per-scene and average series built from them (also in the Node `PacingMetrics` input). Dialogue realism: `overall_realism` and `info_dump_count`. Promise ledger: `unearned_count` and `investment_curve`. Opening analysis: `promises_made`. Coreference: `pronoun_resolution_rate` (use `resolution_coverage`). `substrate::wordfreq::vocabulary_sophistication`.
 
-### Changed
+### Fixed
 
-- Breaking: `ModelManifest` gains the public fields `roster_slots`, `quantization` and `inputs`, `LocatedDialogueLine` gains `speaker_character`, `probability` and `basis`, and `DialogueExtractionResult` gains `narrative_model_identity`; struct literals and exhaustive destructuring of these types must be updated. The re-exported `narrative-graph` types are those of 0.5.
-- `ModelManifest::from_json` accepts the speaker export's manifest, which has no `labels`; `labels` defaults to empty.
-- Opening analysis counts quotations without the speaker and narrative models, so its `quotation_candidates:*` diagnostics no longer depend on process-wide model state.
-- Depend on `bluepencil` 0.4 (replacing `bluepencil-core` 0.2) and `narrative-graph` 0.5.
-- A scene longer than Narrative Graph's 1 MiB text limit is analysed up to the last paragraph boundary within the limit and reports a `graph_text_limit` diagnostic instead of failing the analysis. The diagnostic appears only when the graph analysis ran on the prefix, and a paragraph break at the start of the text no longer prevents cutting at the last line break.
-- Breaking: `Error` is `#[non_exhaustive]`.
-- Breaking: `validate_structure` and `suggest_best_template` return an error for empty or
-  non-finite tensions; beats match only inside their position window or by a whole-phrase
-  purpose label, so health and the suggested template change.
-- Breaking: `build_promise_payoff_ledger` and `theme::detect_themes_smart` return `Result`;
-  `ModelKind` and `FailureKind` are `#[non_exhaustive]`; `Error` implements
-  `From<ModelFailure>`.
-- The `heros_journey` template id seeds its structural beats in the promise ledger.
-- Sentence segmentation keeps a speech tag with its quote, treats initials as abbreviations
-  and splits on CJK, Arabic and Devanagari terminators; this changes sentence counts and
-  everything derived from them.
+- Characters and names: a speech tag stays with its quote; names ending in punctuation or written in caseless scripts are located; accented names stay whole; a possessive suffix is dropped from person candidates; `Mr.` and `Mrs.` of one surname remain separate characters; causal-engine names match as whole words; name evidence sits at the first word of quoted sentences and an attributed name counts once.
+- Model windows: NER windows over the model token limit are split and retried, and a failing legacy chunk is retried row by row, so one over-limit text no longer fails the batch or blanks the rest; the NER cache evicts the least recently used entry. A required model policy is satisfied when no candidates exist to score.
+- Continuity: promise resolutions located before their setup are flagged; foreshadow payoff status is reported independent of setup crowding; unspaced-script scenes are reported as outside the epistemic sentence gate; reader and character asymmetries need a supplied assertion on both sides; historical candidates follow scene position and a zero target year is unassessed; polysemous and mis-dated anachronism milestone words abstain; timeline hints require context for ambiguous month words, clock times and bare years; world-state location, lock, trap and possession patterns are tighter and facts are removed by key; the stale graph of pending scenes is ignored in `continuity_source`; the reasoning work limit is reported only when the budget is exhausted; the NLI `candidate_limit` diagnostic reports `model_input_bytes`.
+- Craft and readability: Dale-Chall counts inflected and possessive forms of listed words as familiar, FKGL ignores wordless paragraphs, scene-break paragraphs no longer enter `per_paragraph_fkgl` as 0.0; spelling checks only English letters and keeps the earliest findings at the limit; adverb clusters exclude names and common non-adverbs; floating-head dialogue counts only bare quoted lines and recognises dash and guillemet speech; bursts count once per run; prose examples are shared across scenes under one cap and cliches match as whole words; slow and fast scene lists agree with their labels; unique phrases are ranked by frequency before truncation; non-ASCII lexicon terms fold case; word frequencies keep ideographs and drop numbers.
+- Opening and structure analysis read the first non-blank line, count punctuated names as introduced characters, and split narrator questions by sentence; theme scenes are embedded through the checked model path.
+- Reports: diagnostics are capped at the validation limit with a `finding_limit` diagnostic, composed inference explanations stay within the report limit, graph observations containing control characters are omitted, legacy confidence is sanitised in `adapt_explanation`, malformed inference rows are skipped when comparing reports, and `window_tokens` overflow in a model manifest is rejected. Cached local data is invalidated when an analysis fails midway. Conflict findings that rely on an inferred correspondence say so in their confidence method.
+- Error messages restore the space before numbers.
 
 ## [0.3.0] - 2026-12-07
 

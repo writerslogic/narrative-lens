@@ -12,7 +12,7 @@ The WritersLogic tools have distinct roles: **Narrative Graph extracts** entitie
 
 ```toml
 [dependencies]
-narrative-lens = "0.3"
+narrative-lens = "0.4"
 ```
 
 ```sh
