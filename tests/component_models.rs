@@ -31,6 +31,7 @@ fn manifest(kind: ModelKind) -> ModelManifest {
             narrative_lens::substrate::nli::NLI_LABELS,
         ),
         ModelKind::NarrativeMultitask => (ModelProfile::NarrativeMultitaskV1, &BIO9),
+        _ => unreachable!("a new model kind needs a test manifest"),
     };
     let nominal_labels: &[&str] = if kind == ModelKind::NarrativeMultitask {
         &["O", "B-NOM", "I-NOM"]
@@ -406,6 +407,7 @@ mod runtime {
                     assert!(checked::entities(onnx::backend(), &["Alice"]).unwrap()[0].is_empty())
                 }
                 ModelKind::NarrativeMultitask => unreachable!("no small narrative fixture"),
+                _ => unreachable!("a new model kind needs a fixture"),
             }
         }
 

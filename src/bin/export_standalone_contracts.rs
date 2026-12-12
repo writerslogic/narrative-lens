@@ -309,7 +309,7 @@ fn main() {
     );
     emit!(
         ValidateStructureResult,
-        structure::validate_structure("three_act", vec![], vec![]).unwrap()
+        structure::validate_structure("three_act", vec![0.5], vec![]).unwrap()
     );
     emit!(
         AnalyzeForeshadowingResult,
@@ -318,6 +318,7 @@ fn main() {
     emit!(
         BuildPromisePayoffLedgerResult,
         promise_payoff::build_promise_payoff_ledger(&[], &[], "general", &[], &[], "three_act", 0)
+            .expect("empty ledger")
     );
     emit!(
         AnalyzeOpeningResult,
@@ -352,7 +353,7 @@ fn main() {
     );
     emit!(
         DetectThemesSmartResult,
-        theme::detect_themes_smart(&[], &[])
+        theme::detect_themes_smart(&[], &[]).expect("empty themes")
     );
     emit!(AnalyzeResolutionResult, theme::analyze_resolution(&[]));
     emit!(

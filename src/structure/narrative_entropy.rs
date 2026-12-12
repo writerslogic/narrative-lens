@@ -125,6 +125,9 @@ fn unavailable_result(diagnostic: &str) -> NarrativeEntropyResult {
 /// Legacy prose entry: obtain checked model embeddings and expose cosine novelty
 /// by name. Theme/genre/arc labels cannot create questions, outcomes or probabilities.
 /// Mathematical uncertainty requires `measure_narrative_uncertainty` inputs.
+///
+/// Input validation accepts scenes up to 16 MiB, but the embedding model rejects any scene
+/// over 64 KiB, so a larger scene yields an unavailable semantic result with a diagnostic.
 pub fn compute_narrative_entropy_checked(
     scenes: &[&str],
     _themes: &[(String, f64)],

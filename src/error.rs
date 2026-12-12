@@ -24,4 +24,10 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+impl From<crate::onnx::checked::ModelFailure> for Error {
+    fn from(failure: crate::onnx::checked::ModelFailure) -> Self {
+        Error::AnalysisFailed(format!("model {:?}: {}", failure.kind, failure.code))
+    }
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
