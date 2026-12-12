@@ -980,3 +980,44 @@ fn control_characters_in_a_recognized_sentence_do_not_fail_the_analysis() {
         );
     }
 }
+
+#[test]
+fn long_propositions_keep_the_explanation_within_the_report_limit() {
+    use NarrativeRole::*;
+    let m = book(&[
+        "The ferrywoman read the tide table aloud.",
+        "She untied the bow line.",
+    ]);
+    let explanation = |need_len: usize, act_len: usize| {
+        let need = fact(Knowledge, &"n".repeat(need_len), Some("alice"), true);
+        let act = fact(Decision, &"a".repeat(act_len), Some("alice"), true);
+        let cues = vec![
+            cue(&m, 0, "need", need.clone(), vec![]),
+            cue(&m, 1, "act", act, vec![need]),
+        ];
+        let report = AnalysisContext::default()
+            .analyze_with_evidence(&m, onnx::backend(), &Default::default(), &cues)
+            .unwrap_or_else(|e| panic!("{need_len}+{act_len} failed: {e}"));
+        report.validate_against(&m).unwrap();
+        report
+            .narrative
+            .unwrap()
+            .inferences
+            .into_iter()
+            .find(|row| row.premise.is_some())
+            .expect("declared requirement row")
+            .explanation
+    };
+    let overhead = explanation(1, 1).len() - 2;
+    for total in [4095, 4096, 4097] {
+        let rest = total - overhead;
+        let text = explanation(rest / 2, rest - rest / 2);
+        if total <= 4096 {
+            assert_eq!(text.len(), total, "explanations that fit stay verbatim");
+        } else {
+            assert!(text.len() <= 4096);
+        }
+    }
+    let text = explanation(2048, 2048);
+    assert!(text.len() <= 4096 && text.is_char_boundary(text.len()));
+}

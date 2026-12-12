@@ -489,7 +489,7 @@ fn inference(
         conflict: proof
             .as_ref()
             .map_or_else(Vec::new, |p| p.observations.clone()),
-        explanation,
+        explanation: fit_explanation(explanation),
         premise: None,
         connective: None,
         relation: None,

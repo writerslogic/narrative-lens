@@ -339,7 +339,7 @@ fn row(
     let explanation = if judgment.status == SupportStatus::Unassessed {
         "The evidence or proof exceeds the assessment budget for this conclusion.".into()
     } else {
-        explanation
+        fit_explanation(explanation)
     };
     NarrativeInference {
         kind,

@@ -34,6 +34,21 @@ pub(super) type Annotations = BTreeMap<String, Vec<Arc<NarrativeObservation>>>;
 pub(super) const MAX_OBSERVATIONS: usize = 32_768;
 const MAX_QUOTE: usize = 8192;
 const MAX_PROPOSITION_BYTES: usize = 2048;
+const MAX_EXPLANATION_BYTES: usize = 4096;
+
+/// Cuts a composed explanation that embeds long propositions down to the
+/// report limit on a character boundary; shorter text is returned unchanged.
+fn fit_explanation(mut text: String) -> String {
+    if text.len() > MAX_EXPLANATION_BYTES {
+        let mut end = MAX_EXPLANATION_BYTES - '…'.len_utf8();
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+        text.push('…');
+    }
+    text
+}
 const MAX_PREMISES: usize = 8;
 pub(super) const RULE: &str = "NL-NARRATIVE-DEPENDENCY";
 
@@ -1010,7 +1025,7 @@ impl NarrativeReading {
             if let Some(e) = &row.connective {
                 super::validation::validate_evidence(e, document, positions)?;
             }
-            if row.explanation.len() > 4096
+            if row.explanation.len() > MAX_EXPLANATION_BYTES
                 || row.support.len() + row.conflict.len() > 64
                 || row.support_groups.first() == Some(&0)
                 || row.support_groups.windows(2).any(|w| w[0] >= w[1])
