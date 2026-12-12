@@ -654,9 +654,10 @@ fn lexicon(config: &Configuration) -> WordMatcher {
     let terms = config
         .lexicon
         .iter()
-        .map(|s| s.to_ascii_lowercase())
-        .collect::<BTreeSet<_>>();
-    WordMatcher::new(&terms.iter().map(String::as_str).collect::<Vec<_>>())
+        .flat_map(|s| crate::craft::lexicon::unicode_case_variants(s))
+        .map(|variant| (variant.to_ascii_lowercase(), variant))
+        .collect::<BTreeMap<_, _>>();
+    WordMatcher::new(&terms.values().map(String::as_str).collect::<Vec<_>>())
 }
 
 fn grammar_selected(config: &Configuration) -> bool {

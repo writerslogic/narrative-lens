@@ -380,3 +380,18 @@ fn lexicon_hits_in_a_multi_megabyte_scene_stay_linear() {
     assert_eq!(r.findings.len(), 4096);
     assert!(elapsed < std::time::Duration::from_secs(20), "{elapsed:?}");
 }
+
+#[test]
+fn lexicon_terms_fold_case_for_non_ascii_letters() {
+    for (text, expected) in [
+        ("He said éclat twice.", 1),
+        ("He said ÉCLAT twice.", 1),
+        ("He said Éclat twice.", 1),
+        ("He said eclat twice.", 0),
+    ] {
+        let mut m = book(&[text], &["NL-PROSE-LEXICON"]);
+        m.configuration.lexicon = vec!["Éclat".into()];
+        let r = analyze_manuscript(&m).unwrap();
+        assert_eq!(r.findings.len(), expected, "{text}");
+    }
+}
