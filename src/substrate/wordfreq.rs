@@ -128,11 +128,14 @@ impl SpellingIndex {
 }
 
 /// Conservative Levenshtein-distance suggestions, ordered by distance, descending
-/// frequency, then lexical order. Candidates retain the input's first character.
+/// frequency, then lexical order. The query is lowercased, like `zipf_frequency`, and
+/// candidates retain its first character.
 pub fn spelling_suggestions(word: &str, limit: usize) -> Vec<String> {
     if limit == 0 || word.is_empty() {
         return Vec::new();
     }
+    let word = word.to_lowercase();
+    let word = word.as_str();
     static INDEX: std::sync::OnceLock<SpellingIndex> = std::sync::OnceLock::new();
     let index = INDEX.get_or_init(SpellingIndex::build);
     let length = word.chars().count();
@@ -230,6 +233,8 @@ mod tests {
     use super::*;
 
     fn reference_suggestions(word: &str) -> Vec<String> {
+        let word = word.to_lowercase();
+        let word = word.as_str();
         let first = word.chars().next();
         let length = word.chars().count();
         let mut matches: Vec<_> = FREQ_WORDS
@@ -285,9 +290,10 @@ mod tests {
                     "{query:?}, limit {limit}"
                 );
             }
+            let query = query.to_lowercase();
             for pair in expected.windows(2) {
-                let a = edit_distance_bounded(query, &pair[0], MAX_DISTANCE).unwrap();
-                let b = edit_distance_bounded(query, &pair[1], MAX_DISTANCE).unwrap();
+                let a = edit_distance_bounded(&query, &pair[0], MAX_DISTANCE).unwrap();
+                let b = edit_distance_bounded(&query, &pair[1], MAX_DISTANCE).unwrap();
                 if a == b && zipf_frequency(&pair[0]) == zipf_frequency(&pair[1]) {
                     saw_frequency_tie = true;
                     assert!(pair[0] < pair[1]);
@@ -344,6 +350,14 @@ mod tests {
                 reference_suggestions(&query)
             );
         }
+    }
+
+    #[test]
+    fn spelling_suggestions_ignore_query_case() {
+        let lower = spelling_suggestions("teh", 3);
+        assert!(!lower.is_empty());
+        assert_eq!(spelling_suggestions("Teh", 3), lower);
+        assert_eq!(spelling_suggestions("TEH", 3), lower);
     }
 
     #[test]
