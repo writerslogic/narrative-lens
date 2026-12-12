@@ -11839,7 +11839,7 @@
             "type": "integer"
           },
           "severity": {
-            "description": "0.0 = minor (object in wrong place), 1.0 = major (impossible knowledge).",
+            "description": "Review priority in 0.0..=1.0; an impossible location is reported at 0.8.",
             "format": "double",
             "type": "number"
           },
@@ -12325,7 +12325,7 @@
             "type": "integer"
           },
           "severity": {
-            "description": "0.0 = minor (object in wrong place), 1.0 = major (impossible knowledge).",
+            "description": "Review priority in 0.0..=1.0; an impossible location is reported at 0.8.",
             "format": "double",
             "type": "number"
           },

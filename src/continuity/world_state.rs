@@ -56,7 +56,7 @@ pub struct ContinuityViolation {
     pub description: String,
     /// The logical chain proving the violation.
     pub proof: String,
-    /// 0.0 = minor (object in wrong place), 1.0 = major (impossible knowledge).
+    /// Review priority in 0.0..=1.0; an impossible location is reported at 0.8.
     pub severity: f64,
     pub fix_suggestion: String,
 }

@@ -100,7 +100,7 @@ export type ContinuityViolation = { scene: number, violationType: ViolationType,
  */
 proof: string, 
 /**
- * 0.0 = minor (object in wrong place), 1.0 = major (impossible knowledge).
+ * Review priority in 0.0..=1.0; an impossible location is reported at 0.8.
  */
 severity: number, fixSuggestion: string, };
 export type ContractNote = { promiseId: number, noteType: string, description: string, urgency: number, suggestion: string | null, };
