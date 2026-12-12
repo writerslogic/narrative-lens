@@ -201,9 +201,9 @@ fn validate_inputs(
         bytes = bytes
             .checked_add(scene.len())
             .filter(|n| *n <= 64 * 1024 * 1024)
-            .ok_or_else(|| Error::InvalidInput("coreference source exceeds64MiB".into()))?;
+            .ok_or_else(|| Error::InvalidInput("coreference source exceeds 64 MiB".into()))?;
         if scene.len() > 16 * 1024 * 1024 {
-            return Err(Error::InvalidInput("coreference scene exceeds16MiB".into()));
+            return Err(Error::InvalidInput("coreference scene exceeds 16 MiB".into()));
         }
     }
     let mut names = BTreeSet::new();
@@ -246,7 +246,7 @@ fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<Vec<Mention>> {
         for matched in pattern.find_iter(text) {
             if found.len() == MAX_COREFERENCE_MENTIONS {
                 return Err(Error::InvalidInput(
-                    "coreference mention candidates exceed10000".into(),
+                    "coreference mention candidates exceed 10000".into(),
                 ));
             }
             found.push(Mention {
@@ -726,7 +726,7 @@ impl CoreferenceResolver {
             }
             if name_mentions.len() + pronouns.len() == MAX_COREFERENCE_MENTIONS {
                 return Err(Error::InvalidInput(
-                    "coreference mention candidates exceed10000".into(),
+                    "coreference mention candidates exceed 10000".into(),
                 ));
             }
             let mut mention = Mention {
@@ -1036,7 +1036,7 @@ pub fn resolve_author_coreference(
     manuscript.validate()?;
     if links.len() > MAX_COREFERENCE_MENTIONS {
         return Err(Error::InvalidInput(
-            "author coreference exceeds10000 links".into(),
+            "author coreference exceeds 10000 links".into(),
         ));
     }
     let characters: BTreeSet<_> = manuscript
@@ -1097,7 +1097,7 @@ pub fn resolve_author_coreference(
                     + link.antecedent.quote.len(),
             )
             .filter(|n| *n <= MAX_AUTHOR_COREFERENCE_BYTES)
-            .ok_or_else(|| Error::InvalidInput("author coreference metadata exceeds4MiB".into()))?;
+            .ok_or_else(|| Error::InvalidInput("author coreference metadata exceeds 4 MiB".into()))?;
         sources.extend([&link.mention, &link.antecedent]);
     }
     let mut evidence = validate_sources(manuscript, &sources)?.into_iter();

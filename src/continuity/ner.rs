@@ -249,7 +249,7 @@ struct Phase1 {
 fn candidate_name(surface: &str) -> crate::Result<String> {
     if surface.len() > 128 {
         return Err(crate::Error::InvalidInput(
-            "person candidate name exceeds128bytes".into(),
+            "person candidate name exceeds 128 bytes".into(),
         ));
     }
     let name = title_case(surface.trim());

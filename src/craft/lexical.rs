@@ -155,7 +155,7 @@ pub fn reciprocal_rank_fusion_checked(
 ) -> crate::Result<Vec<(String, f64)>> {
     if !k.is_finite() || k < 0.0 || rankings.len() > 10_000 {
         return Err(crate::Error::InvalidInput(
-            "RRF requires finite nonnegative k and at most10000 rankings".into(),
+            "RRF requires finite nonnegative k and at most 10000 rankings".into(),
         ));
     }
     let mut entries = 0usize;
@@ -163,7 +163,7 @@ pub fn reciprocal_rank_fusion_checked(
         entries = entries
             .checked_add(ranking.len())
             .filter(|count| *count <= 100_000)
-            .ok_or_else(|| crate::Error::InvalidInput("RRF exceeds100000 ranked entries".into()))?;
+            .ok_or_else(|| crate::Error::InvalidInput("RRF exceeds 100000 ranked entries".into()))?;
         for id in ranking {
             crate::manuscript::config::validate_id(id)?;
         }

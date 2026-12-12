@@ -654,3 +654,41 @@ fn docs_name_the_current_release_line() {
         .expect("SECURITY.md: no supported row");
     assert_eq!(row, format!("| {want}.x | Yes |"));
 }
+
+fn rust_sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_sources(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn message_literals_keep_the_space_before_numbers() {
+    let literal = regex::Regex::new(r#""(?:[^"\\]|\\.)*""#).unwrap();
+    let glued = regex::Regex::new(
+        r"\b(?:exceeds?|requires?|within|most|or|signed)\d|[a-z],\d|\d(?:MiB|bytes)\b|limit,\S",
+    )
+    .unwrap();
+    let raw_start = regex::Regex::new(r##"\br#*""##).unwrap();
+    let mut files = Vec::new();
+    rust_sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+    let mut bad = Vec::new();
+    for file in files {
+        for (number, line) in std::fs::read_to_string(&file).unwrap().lines().enumerate() {
+            if line.trim_start().starts_with("//") || raw_start.is_match(line) {
+                continue;
+            }
+            for found in literal.find_iter(line) {
+                let text = found.as_str();
+                if text.contains(' ') && glued.is_match(text) {
+                    bad.push(format!("{}:{}: {text}", file.display(), number + 1));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "glued words and numbers:\n{}", bad.join("\n"));
+}

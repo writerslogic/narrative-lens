@@ -85,7 +85,7 @@ pub fn compute_finding_confidence_checked(
         || !(0.0..=1.0).contains(&scene_confidence)
     {
         return Err(crate::Error::InvalidInput(
-            "confidence requires a signal subset and finite scene index within0..=1".into(),
+            "confidence requires a signal subset and finite scene index within 0..=1".into(),
         ));
     }
     if total_signals == 0 {

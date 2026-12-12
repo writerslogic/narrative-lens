@@ -66,7 +66,7 @@ fn signed_integer(value: f64) -> napi::Result<i32> {
         || !(i32::MIN as f64..=i32::MAX as f64).contains(&value)
     {
         return Err(napi::Error::from_reason(
-            "value must be a signed32-bit integer",
+            "value must be a signed 32-bit integer",
         ));
     }
     Ok(value as i32)
@@ -104,7 +104,7 @@ fn bounded_texts<'a>(
             .ok_or_else(|| napi::Error::from_reason("text byte limit exceeded"))?;
         if index >= max_items || text.len() > 16 * 1024 * 1024 || bytes > 64 * 1024 * 1024 {
             return Err(napi::Error::from_reason(
-                "text inputs exceed their item limit,16MiB per item or64MiB total",
+                "text inputs exceed their item limit, 16 MiB per item or 64 MiB total",
             ));
         }
     }

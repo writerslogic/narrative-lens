@@ -368,9 +368,9 @@ pub fn analyze_causality_checked(
         bytes = bytes
             .checked_add(scene.len())
             .filter(|n| *n <= 64 * 1024 * 1024)
-            .ok_or_else(|| Error::InvalidInput("causal source exceeds64MiB".into()))?;
+            .ok_or_else(|| Error::InvalidInput("causal source exceeds 64 MiB".into()))?;
         if scene.len() > 16 * 1024 * 1024 {
-            return Err(Error::InvalidInput("causal scene exceeds16MiB".into()));
+            return Err(Error::InvalidInput("causal scene exceeds 16 MiB".into()));
         }
     }
     for character in characters {
@@ -430,7 +430,7 @@ fn analyze_causality_inner(
 
             if events.len() == 10_000 {
                 return Err(crate::Error::InvalidInput(
-                    "causal candidate count exceeds10000".into(),
+                    "causal candidate count exceeds 10000".into(),
                 ));
             }
             let id = events.len();
@@ -760,7 +760,7 @@ pub fn analyze_author_causality(
     let invalid = |message: &str| Error::InvalidInput(message.into());
     if nodes.len() > MAX_AUTHOR_CAUSAL_NODES || interventions.len() > MAX_AUTHOR_CAUSAL_NODES {
         return Err(invalid(
-            "author causal model exceeds10000 nodes/interventions",
+            "author causal model exceeds 10000 nodes/interventions",
         ));
     }
     let mut by_id = BTreeMap::new();
@@ -776,11 +776,11 @@ pub fn analyze_author_causality(
         if !matches!(node.mechanism, AuthorCausalMechanism::Fixed { .. })
             && !(1..=32).contains(&parents.len())
         {
-            return Err(invalid("author causal mechanisms require1..32 parents"));
+            return Err(invalid("author causal mechanisms require 1..32 parents"));
         }
         parents_total += parents.len();
         if parents_total > MAX_AUTHOR_CAUSAL_EDGES {
-            return Err(invalid("author causal model exceeds30000 edges"));
+            return Err(invalid("author causal model exceeds 30000 edges"));
         }
         let mut unique = BTreeSet::new();
         for parent in parents {
@@ -797,7 +797,7 @@ pub fn analyze_author_causality(
                     + node.evidence.quote.len(),
             )
             .filter(|n| *n <= MAX_AUTHOR_CAUSAL_BYTES)
-            .ok_or_else(|| invalid("author causal metadata exceeds4MiB"))?;
+            .ok_or_else(|| invalid("author causal metadata exceeds 4 MiB"))?;
     }
     let mut overrides = BTreeMap::new();
     for intervention in interventions {
@@ -814,7 +814,7 @@ pub fn analyze_author_causality(
         metadata = metadata
             .checked_add(intervention.node_id.len())
             .filter(|n| *n <= MAX_AUTHOR_CAUSAL_BYTES)
-            .ok_or_else(|| invalid("author causal metadata exceeds4MiB"))?;
+            .ok_or_else(|| invalid("author causal metadata exceeds 4 MiB"))?;
     }
     let mut indegree = BTreeMap::new();
     let mut successors: BTreeMap<&str, Vec<&str>> = BTreeMap::new();

@@ -177,7 +177,7 @@ pub fn analyze_scene_info_density(
 pub fn aggregate_pacing(scene_metrics: Vec<PacingMetricsInput>) -> napi::Result<serde_json::Value> {
     if scene_metrics.len() > 10_000 {
         return Err(napi::Error::from_reason(
-            "pacing metrics exceed10000 scenes",
+            "pacing metrics exceed 10000 scenes",
         ));
     }
     let metrics: Vec<pacing::PacingMetrics> = scene_metrics
@@ -321,7 +321,7 @@ pub fn analyze_syntax_tension(scene_text: String) -> napi::Result<serde_json::Va
 pub fn get_tension_metrics(scene_scores: Vec<f64>) -> napi::Result<serde_json::Value> {
     if scene_scores.len() > 10_000 {
         return Err(napi::Error::from_reason(
-            "tension scores exceed10000 scenes",
+            "tension scores exceed 10000 scenes",
         ));
     }
     for value in &scene_scores {

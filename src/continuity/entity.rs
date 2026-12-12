@@ -76,7 +76,7 @@ fn validate_surface(surface: &str) -> crate::Result<()> {
 fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<Mention>> {
     if mentions.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
-            "entity mentions exceed10000".into(),
+            "entity mentions exceed 10000".into(),
         ));
     }
     let mut values = 0usize;
@@ -90,7 +90,7 @@ fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<Mention>> {
             .ok_or_else(|| crate::Error::InvalidInput("entity context budget exceeded".into()))?;
         if mention.context.len() > 4096 || mention.context.iter().any(|value| !value.is_finite()) {
             return Err(crate::Error::InvalidInput(
-                "entity contexts require at most4096 finite values".into(),
+                "entity contexts require at most 4096 finite values".into(),
             ));
         }
         let scale = mention
@@ -139,7 +139,7 @@ pub fn resolve_with_corrections_checked(
     let normalized = validated_mentions(mentions)?;
     if corrections.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
-            "entity corrections exceed10000".into(),
+            "entity corrections exceed 10000".into(),
         ));
     }
     let mut bytes = mentions
@@ -158,7 +158,7 @@ pub fn resolve_with_corrections_checked(
             .checked_add(correction.surface.len() + canonical)
             .filter(|n| *n <= 4 * 1024 * 1024)
             .ok_or_else(|| {
-                crate::Error::InvalidInput("entity correction metadata exceeds4MiB".into())
+                crate::Error::InvalidInput("entity correction metadata exceeds 4 MiB".into())
             })?;
     }
     if corrections.is_empty() {
@@ -242,7 +242,7 @@ pub(crate) fn resolve_counted(
 ) -> crate::Result<Vec<Entity>> {
     if surfaces.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
-            "entity surfaces exceed10000".into(),
+            "entity surfaces exceed 10000".into(),
         ));
     }
     let mut weights = std::collections::BTreeMap::<String, usize>::new();
