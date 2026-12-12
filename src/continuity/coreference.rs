@@ -169,8 +169,6 @@ pub struct CorefResult {
     pub mentions: Vec<Mention>,
     #[serde(serialize_with = "sorted_counts")]
     pub character_mentions: HashMap<String, usize>,
-    /// Compatibility coverage convention; use resolution_coverage for empty input.
-    pub pronoun_resolution_rate: f64,
     #[serde(default)]
     pub availability: AnalysisAvailability,
     #[serde(default)]
@@ -203,7 +201,9 @@ fn validate_inputs(
             .filter(|n| *n <= 64 * 1024 * 1024)
             .ok_or_else(|| Error::InvalidInput("coreference source exceeds 64 MiB".into()))?;
         if scene.len() > 16 * 1024 * 1024 {
-            return Err(Error::InvalidInput("coreference scene exceeds 16 MiB".into()));
+            return Err(Error::InvalidInput(
+                "coreference scene exceeds 16 MiB".into(),
+            ));
         }
     }
     let mut names = BTreeSet::new();
@@ -641,7 +641,6 @@ impl CoreferenceResolver {
             .unwrap_or_else(|error| CorefResult {
                 mentions: Vec::new(),
                 character_mentions: HashMap::new(),
-                pronoun_resolution_rate: 0.0,
                 availability: AnalysisAvailability::Unavailable,
                 diagnostics: vec![error.to_string()],
                 pronoun_count: 0,
@@ -903,7 +902,6 @@ impl CoreferenceResolver {
         Ok(CorefResult {
             mentions,
             character_mentions,
-            pronoun_resolution_rate: resolution_coverage.unwrap_or(1.0),
             availability: AnalysisAvailability::Partial,
             diagnostics,
             pronoun_count,
@@ -989,7 +987,6 @@ fn model_coreference(
     Ok(CorefResult {
         mentions,
         character_mentions,
-        pronoun_resolution_rate: resolution_coverage.unwrap_or(1.0),
         availability: AnalysisAvailability::Partial,
         diagnostics: vec![
             "Narrative-model antecedents are decoded greedily inside 400-token windows and clusters sharing an identical proper-name surface are merged across windows; confidences are softmax probabilities of the chosen link, not calibrated accuracies. Nominal mentions join clusters but are not reported.".into(),
@@ -1097,7 +1094,9 @@ pub fn resolve_author_coreference(
                     + link.antecedent.quote.len(),
             )
             .filter(|n| *n <= MAX_AUTHOR_COREFERENCE_BYTES)
-            .ok_or_else(|| Error::InvalidInput("author coreference metadata exceeds 4 MiB".into()))?;
+            .ok_or_else(|| {
+                Error::InvalidInput("author coreference metadata exceeds 4 MiB".into())
+            })?;
         sources.extend([&link.mention, &link.antecedent]);
     }
     let mut evidence = validate_sources(manuscript, &sources)?.into_iter();
@@ -1130,7 +1129,7 @@ mod tests {
         let resolver = CoreferenceResolver::new();
         let result = resolver.resolve("", &[], None);
         assert!(result.mentions.is_empty());
-        assert_eq!(result.pronoun_resolution_rate, 1.0);
+        assert_eq!(result.resolution_coverage, None);
     }
 
     #[test]
@@ -1148,7 +1147,7 @@ mod tests {
             .expect("should find 'He' pronoun");
         assert_eq!(he_mention.resolved_to.as_deref(), Some("John"));
         assert!(he_mention.confidence > 0.0);
-        assert!(result.pronoun_resolution_rate > 0.0);
+        assert!(result.resolution_coverage.unwrap() > 0.0);
     }
 
     #[test]

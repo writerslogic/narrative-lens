@@ -107,11 +107,7 @@ export type ContractNote = { promiseId: number, noteType: string, description: s
 export type ConventionStatus = "Unknown" | "Met" | "PartiallyMet" | "NotMet" | "Subverted";
 export type ConversationEdge = { from: string, to: string, count: number, };
 export type ConversationFlow = { edges: Array<ConversationEdge>, dominators: Array<string>, neverInitiators: Array<string>, monologues: Array<Monologue>, };
-export type CorefResult = { mentions: Array<Mention>, characterMentions: { [key in string]: number }, 
-/**
- * Compatibility coverage convention; use resolution_coverage for empty input.
- */
-pronounResolutionRate: number, availability: AnalysisAvailability, diagnostics: Array<string>, pronounCount: number, resolvedPronounCount: number, resolutionCoverage: number | null, 
+export type CorefResult = { mentions: Array<Mention>, characterMentions: { [key in string]: number }, availability: AnalysisAvailability, diagnostics: Array<string>, pronounCount: number, resolvedPronounCount: number, resolutionCoverage: number | null, 
 /**
  * The verified narrative model that produced the mentions, when one did.
  */

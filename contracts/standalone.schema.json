@@ -11228,11 +11228,6 @@
         "minimum": 0,
         "type": "integer"
       },
-      "pronounResolutionRate": {
-        "description": "Compatibility coverage convention; use resolution_coverage for empty input.",
-        "format": "double",
-        "type": "number"
-      },
       "resolutionCoverage": {
         "default": null,
         "format": "double",
@@ -11250,8 +11245,7 @@
     },
     "required": [
       "mentions",
-      "characterMentions",
-      "pronounResolutionRate"
+      "characterMentions"
     ],
     "title": "CorefResult",
     "type": "object"
