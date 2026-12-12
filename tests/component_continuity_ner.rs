@@ -198,6 +198,9 @@ fn native_verified_ner_reports_actual_token_budget_failure() {
         .collect(),
         nominal_labels: Vec::new(),
         window_tokens: None,
+        roster_slots: None,
+        quantization: None,
+        inputs: Vec::new(),
     };
     onnx::set_model_bytes_verified(ModelKind::Ner, bytes, &tokenizer, &profile).unwrap();
     for tokens in [0, 1, 2] {

@@ -49,6 +49,9 @@ fn manifest(kind: ModelKind) -> ModelManifest {
         labels: labels.iter().map(|label| (*label).into()).collect(),
         nominal_labels: nominal_labels.iter().map(|label| (*label).into()).collect(),
         window_tokens: None,
+        roster_slots: None,
+        quantization: None,
+        inputs: Vec::new(),
     }
 }
 

@@ -227,7 +227,7 @@ range: TextRange, quotationRange: TextRange | null, attributionRange: TextRange 
 export type Mention = { text: string, resolvedTo: string | null, start: number, isPronoun: boolean, confidence: number, range: TextRange | null, resolutionBasis: CoreferenceBasis | null, antecedentStart: number | null, };
 export type ModelFailure = { kind: FailureKind, code: string, };
 export type ModelIdentity = { kind: ModelKind, verification: ModelVerification, manifest: ModelManifest | null, };
-export type ModelKind = "embedding" | "ner" | "emotion" | "nli" | "narrative_multitask";
+export type ModelKind = "embedding" | "ner" | "emotion" | "nli" | "narrative_multitask" | "speaker_multihead";
 export type ModelManifest = { schemaVersion: number, kind: ModelKind, profile: ModelProfile, modelSha256: string, tokenizerSha256: string, maxTokens: number, paddingTokenId: number, 
 /**
  * Exact supported label names in source-logit order; empty for embeddings.
@@ -242,8 +242,20 @@ nominalLabels?: Array<string>,
 /**
  * Content tokens per narrative window (the training window); defaults to 400.
  */
-windowTokens?: number | null, };
-export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1" | "hugging_face_ekman7_v1" | "hugging_face_nli3_v1" | "narrative_multitask_v1";
+windowTokens?: number | null, 
+/**
+ * The speaker model's roster slots per window; absent for every other kind.
+ */
+rosterSlots?: number | null, 
+/**
+ * The speaker model's weight storage; absent for every other kind.
+ */
+quantization?: SpeakerQuantization | null, 
+/**
+ * The speaker model's graph input names in profile order; empty for every other kind.
+ */
+inputs?: Array<string>, };
+export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1" | "hugging_face_ekman7_v1" | "hugging_face_nli3_v1" | "narrative_multitask_v1" | "speaker_multihead_v1";
 export type ModelVerification = "unverified_legacy" | "verified_manifest_v1";
 export type Monologue = { speaker: string, lineCount: number, sceneId: number, };
 export type NarrativeEntropyResult = { availability: AnalysisAvailability, diagnostics: Array<string>, uncertaintyAssessed: boolean, semanticNovelty: SemanticNoveltyResult | null, questions: Array<NarrativeQuestion>, cdqEntropyCurve: Array<number>, redundantScenes: Array<[number, string]>, pacingDiagnosis: EntropyDiagnosis, complexityCurve: Array<number>, pacingFeedback: Array<PacingNote>, overallPacingAssessment: string, };
@@ -314,6 +326,7 @@ novelty: number | null, nearestPriorScene: number | null, nearestPriorSimilarity
 export type SemanticNoveltyResult = { availability: AnalysisAvailability, diagnostics: Array<string>, dimensions: number, window: number, points: Array<SemanticNoveltyPoint>, meanNovelty: number | null, noveltyStdDev: number | null, };
 export type SmogAnalysis = { availability: AnalysisAvailability, grade: number | null, method: string, totalSentenceCount: number, eligibleSentenceCount: number, polysyllableCount: number, sampledSentences: Array<SmogSample>, diagnostics: Array<string>, };
 export type SmogSample = { byteStart: number, byteEnd: number, };
+export type SpeakerQuantization = "none" | "weight_only_int8";
 export type StoryFact = { id: number, content: string, establishedScene: number, importance: number, };
 export type StructureBeat = { name: string, targetPct: number, tolerance: number, required: boolean, description: string, };
 export type StructureReport = { template: string, healthPct: number, matchedBeats: Array<string>, missingBeats: Array<string>, beatDetails: Array<BeatMatch>, suggestedTemplate: string, };

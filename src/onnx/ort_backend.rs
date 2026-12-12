@@ -149,7 +149,7 @@ fn slot_and_subdir(
         ModelKind::Emotion => (&EMOTION_MODEL, "emotion-onnx"),
         ModelKind::Nli => (&NLI_MODEL, "nli-onnx"),
         // Narrative Graph runs this model; `continuity::narrative` holds it.
-        ModelKind::NarrativeMultitask => {
+        ModelKind::NarrativeMultitask | ModelKind::SpeakerMultihead => {
             return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
         }
     })
@@ -944,6 +944,9 @@ impl InferenceBackend for OrtBackend {
             ModelKind::Nli => nli_model(),
             ModelKind::NarrativeMultitask => {
                 return crate::continuity::narrative::identity().map(|_| ());
+            }
+            ModelKind::SpeakerMultihead => {
+                return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
             }
         }
         .map(|_| ())

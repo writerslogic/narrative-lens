@@ -750,6 +750,9 @@ fn cli_loads_pinned_nli_and_reports_identity_then_rejects_tampering() {
             .into(),
         nominal_labels: Vec::new(),
         window_tokens: None,
+        roster_slots: None,
+        quantization: None,
+        inputs: Vec::new(),
     };
     let profile = f.file("pins.json", &serde_json::to_string(&manifest).unwrap());
     let root = root.to_str().unwrap();

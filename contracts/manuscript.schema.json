@@ -1889,13 +1889,24 @@
             "const": "narrative_multitask",
             "description": "Caller-supplied narrative model with entity, nominal-mention, antecedent, and speaker heads.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead",
+            "description": "Caller-supplied multi-head model that names the speaker of each quotation from raw text.",
+            "type": "string"
           }
         ]
       },
       "ModelManifest": {
         "additionalProperties": false,
-        "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.",
         "properties": {
+          "inputs": {
+            "description": "The speaker model's graph input names in profile order; empty for every other kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kind": {
             "$ref": "#/$defs/ModelKind"
           },
@@ -1928,6 +1939,26 @@
           },
           "profile": {
             "$ref": "#/$defs/ModelProfile"
+          },
+          "quantization": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SpeakerQuantization"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The speaker model's weight storage; absent for every other kind."
+          },
+          "rosterSlots": {
+            "description": "The speaker model's roster slots per window; absent for every other kind.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "schemaVersion": {
             "format": "uint32",
@@ -1992,6 +2023,11 @@
           {
             "const": "narrative_multitask_v1",
             "description": "Six int64 inputs (`input_ids`, `attention_mask`, `mention_starts`,\n`mention_ends`, `quote_starts`, `quote_ends`) and four float outputs\n(`entity_logits`, `nominal_logits`, `coref_scores`, `attribution_scores`)\nover one 400-token window wrapped in `[CLS]`/`[SEP]`.",
+            "type": "string"
+          },
+          {
+            "const": "speaker_multihead_v1",
+            "description": "One fixed 2,000-token window with a 24-slot character roster; Narrative Graph\nloads and runs it (`narrative_graph::SpeakerModel`).",
             "type": "string"
           }
         ]
@@ -2642,6 +2678,14 @@
           "suggestion",
           "warning",
           "error"
+        ],
+        "type": "string"
+      },
+      "SpeakerQuantization": {
+        "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.\nHow a speaker model's weights are stored.",
+        "enum": [
+          "none",
+          "weight_only_int8"
         ],
         "type": "string"
       },
