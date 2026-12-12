@@ -450,17 +450,20 @@ fn middle_grade_conventions() -> Vec<ConventionDef> {
     ]
 }
 
+/// Aliases shared with `genre::genre_from_label`. Labels with no checklist
+/// ("childrens", "general") are rejected here; checklist-only labels
+/// ("women's fiction", "upmarket", "middle-grade") have no `Genre` variant.
 fn canonical_genre(genre: &str) -> Result<&'static str> {
     if genre.len() > 128 {
         return Err(Error::InvalidInput("unsupported genre label".into()));
     }
     Ok(match genre.trim().to_lowercase().as_str() {
         "romance" => "romance",
-        "mystery" => "mystery",
-        "thriller" => "thriller",
+        "mystery" | "crime" | "detective" => "mystery",
+        "thriller" | "suspense" => "thriller",
         "literary" | "literary fiction" => "literary",
         "fantasy" => "fantasy",
-        "sci-fi" | "science fiction" => "sci-fi",
+        "sci-fi" | "scifi" | "science fiction" => "sci-fi",
         "horror" => "horror",
         "historical" | "historical fiction" => "historical",
         "ya" | "young adult" => "ya",
@@ -591,8 +594,15 @@ pub fn check_genre_compliance_checked(
     for def in definitions {
         let direct = direct_judgment(genre, def.name, evidence);
         let explicit = evidence.convention_judgments.get(def.name);
+        // A finer explicit label may refine a boolean that says "present"; an
+        // "absent" boolean admits no refinement.
         if let (Some(direct), Some(explicit)) = (&direct, explicit)
             && direct != explicit
+            && !(*direct == ConventionStatus::Met
+                && matches!(
+                    explicit,
+                    ConventionStatus::PartiallyMet | ConventionStatus::Subverted
+                ))
         {
             return Err(Error::InvalidInput(
                 "conflicting supplied convention judgments".into(),
@@ -706,6 +716,34 @@ pub fn check_genre_compliance(
 #[allow(deprecated)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explicit_labels_refine_a_present_boolean_but_not_an_absent_one_and_aliases_match_genre() {
+        let evidence = |has_hea: bool, label: ConventionStatus| GenreEvidence {
+            has_hea: Some(has_hea),
+            convention_judgments: BTreeMap::from([("HEA/HFN".to_string(), label)]),
+            ..GenreEvidence::default()
+        };
+        let refined =
+            check_genre_compliance_checked("romance", &evidence(true, ConventionStatus::PartiallyMet))
+                .unwrap();
+        assert!(refined.conventions.iter().any(
+            |c| c.name == "HEA/HFN" && c.status == ConventionStatus::PartiallyMet
+        ));
+        assert!(
+            check_genre_compliance_checked(
+                "romance",
+                &evidence(false, ConventionStatus::PartiallyMet)
+            )
+            .is_err()
+        );
+        for alias in ["scifi", "suspense", "crime", "detective"] {
+            assert!(
+                check_genre_compliance_checked(alias, &GenreEvidence::default()).is_ok(),
+                "{alias}"
+            );
+        }
+    }
 
     #[test]
     fn test_romance_hea_required() {
