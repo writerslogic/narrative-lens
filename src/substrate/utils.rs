@@ -148,7 +148,16 @@ pub fn sentence_spans(text: &str) -> Vec<(usize, usize)> {
             end = next + punctuation.len_utf8();
             chars.next();
         }
-        if ch == '.' && end == position + 1 && is_abbreviation_before(text, position) {
+        // A lone dot followed by a non-space, non-closer cannot end a sentence
+        // either way, so the abbreviation scan is only needed when it could.
+        if ch == '.'
+            && end == position + 1
+            && chars.peek().is_none_or(|&(_, next)| {
+                next.is_whitespace()
+                    || matches!(next, '\"' | '\'' | '\u{2019}' | '\u{201d}' | ')' | ']')
+            })
+            && is_abbreviation_before(text, position)
+        {
             continue;
         }
         while let Some(&(next, closing)) = chars.peek() {
@@ -230,6 +239,7 @@ pub fn is_honorific(word: &str) -> bool {
 
 /// Check if the character before position `dot_pos` ends a common abbreviation.
 fn is_abbreviation_before(text: &str, dot_pos: usize) -> bool {
+    const MAX_ABBREVIATION_BYTES: usize = 6;
     static ABBREVIATIONS: &[&str] = &[
         "Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr", "St", "Ave", "Blvd", "vs", "etc", "approx",
         "dept", "est", "vol", "Gen", "Gov", "Sgt", "Cpl", "Pvt", "Lt", "Col", "Capt", "Maj", "Rev",
@@ -240,7 +250,13 @@ fn is_abbreviation_before(text: &str, dot_pos: usize) -> bool {
     // than a raw +1 — multibyte whitespace (e.g. NEL `\u{85}` from Windows-1252
     // text, non-breaking spaces) would otherwise leave `word_start` inside a
     // character and panic on the slice below.
-    let before = &text[..dot_pos];
+    // The longest abbreviation ("approx") is 6 bytes, so a word that fills this window
+    // without hitting a delimiter is too long to match.
+    let mut window = dot_pos.saturating_sub(MAX_ABBREVIATION_BYTES + 1);
+    while !text.is_char_boundary(window) {
+        window -= 1;
+    }
+    let before = &text[window..dot_pos];
     let word_start = before
         .rfind(|c: char| c.is_whitespace() || c == '"' || c == '\'')
         .map(|p| crate::substrate::text::ceil_char_boundary(before, p + 1))
@@ -325,6 +341,120 @@ pub fn normalize(v: f64, lo: f64, hi: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Pre-optimization segmentation: unbounded backward word scan on every lone dot.
+    fn reference_sentence_spans(text: &str) -> Vec<(usize, usize)> {
+        fn abbreviation(text: &str, dot_pos: usize) -> bool {
+            let before = &text[..dot_pos];
+            let word_start = before
+                .rfind(|c: char| c.is_whitespace() || c == '"' || c == '\'')
+                .map(|p| crate::substrate::text::ceil_char_boundary(before, p + 1))
+                .unwrap_or(0);
+            let word = &before[word_start..];
+            let list = [
+                "Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr", "St", "Ave", "Blvd", "vs", "etc",
+                "approx", "dept", "est", "vol", "Gen", "Gov", "Sgt", "Cpl", "Pvt", "Lt", "Col",
+                "Capt", "Maj", "Rev", "Hon", "Inc", "Ltd", "Corp", "Vol", "e.g", "i.e", "a.m",
+                "p.m", "U.S.A", "U.S", "U.K",
+            ];
+            if ["a.m", "p.m", "U.S", "U.K", "U.S.A"]
+                .iter()
+                .any(|a| word.eq_ignore_ascii_case(a))
+                && text[dot_pos + 1..]
+                    .trim_start()
+                    .chars()
+                    .next()
+                    .is_some_and(char::is_uppercase)
+            {
+                return false;
+            }
+            list.iter().any(|a| word.eq_ignore_ascii_case(a))
+        }
+        let mut spans = Vec::new();
+        let mut start = 0;
+        let mut chars = text.char_indices().peekable();
+        while let Some((position, ch)) = chars.next() {
+            if !matches!(ch, '.' | '!' | '?' | '\u{2026}') {
+                continue;
+            }
+            let mut end = position + ch.len_utf8();
+            while let Some(&(next, p)) = chars.peek() {
+                if !matches!(p, '.' | '!' | '?' | '\u{2026}') {
+                    break;
+                }
+                end = next + p.len_utf8();
+                chars.next();
+            }
+            if ch == '.' && end == position + 1 && abbreviation(text, position) {
+                continue;
+            }
+            while let Some(&(next, c)) = chars.peek() {
+                if !matches!(c, '\"' | '\'' | '\u{2019}' | '\u{201d}' | ')' | ']') {
+                    break;
+                }
+                end = next + c.len_utf8();
+                chars.next();
+            }
+            if chars.peek().is_none_or(|(_, next)| next.is_whitespace()) {
+                if let Some(span) = trimmed_span(text, start, end) {
+                    spans.push(span);
+                }
+                while let Some(&(next, w)) = chars.peek() {
+                    if !w.is_whitespace() {
+                        break;
+                    }
+                    end = next + w.len_utf8();
+                    chars.next();
+                }
+                start = end;
+            }
+        }
+        if let Some(span) = trimmed_span(text, start, text.len()) {
+            spans.push(span);
+        }
+        spans
+    }
+
+    #[test]
+    fn sentence_spans_match_unbounded_reference_on_dense_dot_text() {
+        let atoms = [
+            ".", "a", "Dr", "U", "S", "e", "g", "i", "p", "m", "\"", ")", "'", " ", "\u{85}", "é",
+            "\u{2019}", "!", "etc", "Mr", "\n", "Zoë", "approx", "x", "1",
+        ];
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        let mut rng = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for _ in 0..4000 {
+            let len = 1 + (rng() % 40) as usize;
+            let text: String = (0..len)
+                .map(|_| atoms[(rng() % atoms.len() as u64) as usize])
+                .collect();
+            assert_eq!(
+                sentence_spans(&text),
+                reference_sentence_spans(&text),
+                "{text:?}"
+            );
+        }
+        for text in ["a.".repeat(50), "abcdefgh.".repeat(20), "U.S.A.".repeat(20)] {
+            assert_eq!(sentence_spans(&text), reference_sentence_spans(&text));
+        }
+    }
+
+    #[test]
+    #[ignore = "timing: run with --ignored --nocapture"]
+    fn sentence_spans_whitespace_free_text_stays_linear() {
+        let text = "a.".repeat(250_000);
+        let start = std::time::Instant::now();
+        let spans = sentence_spans(&text);
+        let elapsed = start.elapsed();
+        eprintln!("sentence_spans worst case: {elapsed:?}");
+        assert_eq!(spans.len(), 1);
+        assert!(elapsed < std::time::Duration::from_secs(5), "{elapsed:?}");
+    }
 
     #[test]
     fn test_sentence_spans_multibyte_whitespace_before_period() {
