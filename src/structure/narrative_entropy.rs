@@ -39,19 +39,6 @@ pub struct NarrativeQuestion {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct EntropyPoint {
-    pub scene: usize,
-    pub per_question_entropy: Vec<(usize, f64)>,
-    pub composite_entropy: f64,
-    pub entropy_rate: f64,
-    pub entropy_acceleration: f64,
-    pub information_gain: f64,
-    pub conditional_entropies: Vec<(usize, usize, f64)>,
-}
-
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub enum EntropyDiagnosis {
     Unavailable,
     WellPaced,
@@ -96,14 +83,8 @@ pub struct NarrativeEntropyResult {
     #[serde(default)]
     pub semantic_novelty: Option<SemanticNoveltyResult>,
     pub questions: Vec<NarrativeQuestion>,
-    /// Neutral placeholders retained per scene for legacy shape compatibility.
-    /// No Shannon uncertainty is inferred from prose.
-    pub entropy_curve: Vec<EntropyPoint>,
     pub cdq_entropy_curve: Vec<f64>,
-    pub entropy_rate_curve: Vec<f64>,
     pub redundant_scenes: Vec<(usize, String)>,
-    pub subplot_integration: f64,
-    pub pacing_score: f64,
     pub pacing_diagnosis: EntropyDiagnosis,
     pub complexity_curve: Vec<f64>,
     pub pacing_feedback: Vec<PacingNote>,
@@ -125,17 +106,18 @@ pub fn question_weight(q: &NarrativeQuestion) -> f64 {
     }
 }
 
-fn unavailable_result(scene_count: usize, diagnostic: &str) -> NarrativeEntropyResult {
+fn unavailable_result(diagnostic: &str) -> NarrativeEntropyResult {
     NarrativeEntropyResult {
         availability: crate::substrate::utils::AnalysisAvailability::Unavailable,
-        diagnostics: vec![diagnostic.into(), "legacy_entropy_fields_are_unassessed_compatibility_placeholders".into()],
-        uncertainty_assessed: false, semantic_novelty: None, questions: Vec::new(),
-        entropy_curve: (0..scene_count).map(|scene| EntropyPoint { scene, per_question_entropy: Vec::new(),
-            composite_entropy: 0.5, entropy_rate: 0.0, entropy_acceleration: 0.0, information_gain: 0.0,
-            conditional_entropies: Vec::new() }).collect(),
-        cdq_entropy_curve: Vec::new(), entropy_rate_curve: vec![0.0; scene_count], redundant_scenes: Vec::new(),
-        subplot_integration: 0.5, pacing_score: 0.5, pacing_diagnosis: EntropyDiagnosis::Unavailable,
-        complexity_curve: Vec::new(), pacing_feedback: Vec::new(),
+        diagnostics: vec![diagnostic.into()],
+        uncertainty_assessed: false,
+        semantic_novelty: None,
+        questions: Vec::new(),
+        cdq_entropy_curve: Vec::new(),
+        redundant_scenes: Vec::new(),
+        pacing_diagnosis: EntropyDiagnosis::Unavailable,
+        complexity_curve: Vec::new(),
+        pacing_feedback: Vec::new(),
         overall_pacing_assessment: "Editorial pacing and narrative uncertainty are unassessed; use explicit supplied distributions or measured semantic novelty.".into(),
     }
 }
@@ -155,7 +137,7 @@ pub fn compute_narrative_entropy_checked(
             "narrative scenes exceed 10000 scenes, 16 MiB per scene or 64 MiB total".into(),
         )
     })?;
-    let mut result = unavailable_result(scenes.len(), "no_scenes");
+    let mut result = unavailable_result("no_scenes");
     if scenes.is_empty() {
         return Ok(result);
     }
@@ -205,7 +187,7 @@ pub fn compute_narrative_entropy(
     character_arcs: &[(String, String)],
 ) -> NarrativeEntropyResult {
     compute_narrative_entropy_checked(scenes, themes, structure_template, genre, character_arcs)
-        .unwrap_or_else(|_| unavailable_result(0, "invalid_narrative_input;use_checked_api"))
+        .unwrap_or_else(|_| unavailable_result("invalid_narrative_input;use_checked_api"))
 }
 
 #[cfg(test)]
@@ -232,18 +214,14 @@ mod tests {
                 .to_lowercase()
                 .contains("unavailable")
         );
-        assert!(
-            result
-                .entropy_curve
-                .iter()
-                .all(|point| point.information_gain == 0.0)
-        );
     }
     #[test]
-    fn empty_prose_keeps_empty_compatibility_shape() {
+    fn empty_prose_is_unavailable_without_stand_in_scores() {
         let result = compute_narrative_entropy(&[], &[], "", "", &[]);
-        assert!(result.entropy_curve.is_empty());
         assert!(result.semantic_novelty.is_none());
-        assert_eq!(result.pacing_score, 0.5);
+        assert_eq!(
+            result.availability,
+            crate::substrate::utils::AnalysisAvailability::Unavailable
+        );
     }
 }

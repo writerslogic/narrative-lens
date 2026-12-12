@@ -166,7 +166,6 @@ export type Entity = { id: string, canonical: string, kind: EntityType, aliases:
 confidence: number, provenance: Provenance, };
 export type EntityType = "character" | "setting" | "symbol" | "other";
 export type EntropyDiagnosis = "unavailable" | "wellPaced" | { "predictable": { plateau_scene: number, } } | { "chaotic": { spike_scenes: Array<number>, } } | { "rushed": { drop_scene: number, drop_magnitude: number, } } | { "unresolved": { final_entropy: number, unresolved_questions: Array<string>, } } | { "mixed": Array<EntropyDiagnosis> };
-export type EntropyPoint = { scene: number, perQuestionEntropy: Array<[number, number]>, compositeEntropy: number, entropyRate: number, entropyAcceleration: number, informationGain: number, conditionalEntropies: Array<[number, number, number]>, };
 export type EpistemicAsymmetry = { scene: number, readerAdvantage: number, characterAdvantage: number, totalHiddenBits: number, dramaticIronyIntensity: number, };
 export type EpistemicCandidate = { factId: number, scene: number, range: TextRange, signals: Array<EpistemicSignal>, mentionedCharacters: Array<string>, };
 export type EpistemicResult = { candidates: Array<EpistemicCandidate>, analyzedSentences: number, candidateSceneCoverage: number | null, semanticMetricsAvailable: boolean, availability: AnalysisAvailability, diagnostics: Array<string>, facts: Array<StoryFact>, characterStates: { [key in string]: EpistemicState }, asymmetries: Array<EpistemicAsymmetry>, revelations: Array<RevelationEvent>, suspenseCurve: Array<SuspensePoint>, peakSuspenseScene: number, informationDensity: number, manipulationScore: number, epistemicInsights: Array<string>, };
@@ -251,12 +250,7 @@ windowTokens?: number | null, };
 export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1" | "hugging_face_ekman7_v1" | "hugging_face_nli3_v1" | "narrative_multitask_v1";
 export type ModelVerification = "unverified_legacy" | "verified_manifest_v1";
 export type Monologue = { speaker: string, lineCount: number, sceneId: number, };
-export type NarrativeEntropyResult = { availability: AnalysisAvailability, diagnostics: Array<string>, uncertaintyAssessed: boolean, semanticNovelty: SemanticNoveltyResult | null, questions: Array<NarrativeQuestion>, 
-/**
- * Neutral placeholders retained per scene for legacy shape compatibility.
- * No Shannon uncertainty is inferred from prose.
- */
-entropyCurve: Array<EntropyPoint>, cdqEntropyCurve: Array<number>, entropyRateCurve: Array<number>, redundantScenes: Array<[number, string]>, subplotIntegration: number, pacingScore: number, pacingDiagnosis: EntropyDiagnosis, complexityCurve: Array<number>, pacingFeedback: Array<PacingNote>, overallPacingAssessment: string, };
+export type NarrativeEntropyResult = { availability: AnalysisAvailability, diagnostics: Array<string>, uncertaintyAssessed: boolean, semanticNovelty: SemanticNoveltyResult | null, questions: Array<NarrativeQuestion>, cdqEntropyCurve: Array<number>, redundantScenes: Array<[number, string]>, pacingDiagnosis: EntropyDiagnosis, complexityCurve: Array<number>, pacingFeedback: Array<PacingNote>, overallPacingAssessment: string, };
 export type NarrativeEvent = { scene: number, magnitude: number, affectedBeliefs: Array<string>, eventType: EventType, preparationScore: number, };
 export type NarrativeGap = { gapType: GapType, description: string, location: GapLocation, suggestion: string, };
 export type NarrativePromise = { id: number, description: string, scene: number, promiseType: PromiseType, explicitness: number, status: PayoffStatus, payoffScene: number | null, payoffQuality: number | null, investment: number, urgency: number, parent: number | null, children: Array<number>, weight: number, };

@@ -8715,84 +8715,6 @@
           }
         ]
       },
-      "EntropyPoint": {
-        "properties": {
-          "compositeEntropy": {
-            "format": "double",
-            "type": "number"
-          },
-          "conditionalEntropies": {
-            "items": {
-              "maxItems": 3,
-              "minItems": 3,
-              "prefixItems": [
-                {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "format": "double",
-                  "type": "number"
-                }
-              ],
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "entropyAcceleration": {
-            "format": "double",
-            "type": "number"
-          },
-          "entropyRate": {
-            "format": "double",
-            "type": "number"
-          },
-          "informationGain": {
-            "format": "double",
-            "type": "number"
-          },
-          "perQuestionEntropy": {
-            "items": {
-              "maxItems": 2,
-              "minItems": 2,
-              "prefixItems": [
-                {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "format": "double",
-                  "type": "number"
-                }
-              ],
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "scene",
-          "perQuestionEntropy",
-          "compositeEntropy",
-          "entropyRate",
-          "entropyAcceleration",
-          "informationGain",
-          "conditionalEntropies"
-        ],
-        "type": "object"
-      },
       "NarrativeQuestion": {
         "properties": {
           "id": {
@@ -9092,20 +9014,6 @@
         },
         "type": "array"
       },
-      "entropyCurve": {
-        "description": "Neutral placeholders retained per scene for legacy shape compatibility.\nNo Shannon uncertainty is inferred from prose.",
-        "items": {
-          "$ref": "#/$defs/EntropyPoint"
-        },
-        "type": "array"
-      },
-      "entropyRateCurve": {
-        "items": {
-          "format": "double",
-          "type": "number"
-        },
-        "type": "array"
-      },
       "overallPacingAssessment": {
         "type": "string"
       },
@@ -9117,10 +9025,6 @@
           "$ref": "#/$defs/PacingNote"
         },
         "type": "array"
-      },
-      "pacingScore": {
-        "format": "double",
-        "type": "number"
       },
       "questions": {
         "items": {
@@ -9157,10 +9061,6 @@
         ],
         "default": null
       },
-      "subplotIntegration": {
-        "format": "double",
-        "type": "number"
-      },
       "uncertaintyAssessed": {
         "default": false,
         "type": "boolean"
@@ -9168,12 +9068,8 @@
     },
     "required": [
       "questions",
-      "entropyCurve",
       "cdqEntropyCurve",
-      "entropyRateCurve",
       "redundantScenes",
-      "subplotIntegration",
-      "pacingScore",
       "pacingDiagnosis",
       "complexityCurve",
       "pacingFeedback",
