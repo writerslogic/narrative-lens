@@ -47,6 +47,34 @@ impl TextRange {
             utf16_end,
         })
     }
+    /// Same result as `new`, with UTF-16 offsets taken from a shared index.
+    pub(crate) fn indexed(
+        offsets: &crate::substrate::offsets::OffsetIndex<'_>,
+        start: usize,
+        end: usize,
+    ) -> Result<Self> {
+        let text = offsets.text();
+        if start > end
+            || end > text.len()
+            || !text.is_char_boundary(start)
+            || !text.is_char_boundary(end)
+        {
+            return Err(Error::InvalidInput(
+                "range must follow UTF-8 boundaries within the original text".into(),
+            ));
+        }
+        let unit = |byte| {
+            offsets
+                .utf16(byte)
+                .ok_or_else(|| Error::InvalidInput("range exceeds UTF-16 offset limit".into()))
+        };
+        Ok(Self {
+            byte_start: start,
+            byte_end: end,
+            utf16_start: unit(start)?,
+            utf16_end: unit(end)?,
+        })
+    }
     pub fn from_utf16(text: &str, start: u32, end: u32) -> Result<Self> {
         if start > end {
             return Err(Error::InvalidInput("UTF-16 start exceeds end".into()));
@@ -113,6 +141,25 @@ pub struct Evidence {
     pub context: Option<EvidenceContext>,
 }
 impl Evidence {
+    pub(crate) fn indexed(
+        document: &str,
+        scene: &str,
+        offsets: &crate::substrate::offsets::OffsetIndex<'_>,
+        start: usize,
+        end: usize,
+        role: EvidenceRole,
+    ) -> Result<Self> {
+        let text = offsets.text();
+        let range = TextRange::indexed(offsets, start, end)?;
+        Ok(Self {
+            document_id: document.into(),
+            scene_id: scene.into(),
+            range,
+            quote: text[start..end].into(),
+            role,
+            context: Some(context(text, start, end)),
+        })
+    }
     pub fn new(
         document: &str,
         scene: &str,
@@ -359,6 +406,20 @@ pub(super) fn finding_heap_bytes(f: &Finding) -> usize {
 mod tests {
     use super::*;
     use crate::substrate::{confidence::ConfidenceBasis, explain::ExplainedFinding};
+
+    #[test]
+    fn indexed_evidence_equals_direct_evidence() {
+        let text = "Zoë très 🌙 peu. Ünï very 🌙🌙 end very";
+        let offsets = crate::substrate::offsets::OffsetIndex::new(text).unwrap();
+        for start in 0..=text.len() {
+            for end in start..=text.len() + 1 {
+                let direct = Evidence::new("d", "s", text, start, end, EvidenceRole::Primary);
+                let indexed =
+                    Evidence::indexed("d", "s", &offsets, start, end, EvidenceRole::Primary);
+                assert_eq!(direct.ok(), indexed.ok(), "{start}..{end}");
+            }
+        }
+    }
 
     #[test]
     #[allow(deprecated)]

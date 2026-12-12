@@ -780,6 +780,7 @@ fn collect_local(
         }
     }
     if config.selected("NL-PROSE-LEXICON") && !config.lexicon.is_empty() {
+        let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
         for (index, word) in lexicon.find_iter(&scene.text).enumerate() {
             if index == config.limits.scene_candidates {
                 local.diagnostics.push(Diagnostic {
@@ -803,10 +804,10 @@ fn collect_local(
                 Scope::Passage {
                     scene_id: scene.id.clone(),
                 },
-                vec![Evidence::new(
+                vec![Evidence::indexed(
                     document,
                     &scene.id,
-                    &scene.text,
+                    &offsets,
                     word.start,
                     word.end,
                     EvidenceRole::Primary,
