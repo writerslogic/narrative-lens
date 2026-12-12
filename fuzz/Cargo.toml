@@ -20,3 +20,10 @@ path = "fuzz_targets/text_analysis.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "manuscript_session"
+path = "fuzz_targets/manuscript_session.rs"
+test = false
+doc = false
+bench = false
