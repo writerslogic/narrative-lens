@@ -1832,9 +1832,6 @@
             "minimum": 0,
             "type": "integer"
           },
-          "linkType": {
-            "$ref": "#/$defs/CausalLinkType"
-          },
           "strength": {
             "format": "double",
             "type": "number"
@@ -1843,78 +1840,7 @@
         "required": [
           "cause",
           "effect",
-          "strength",
-          "linkType"
-        ],
-        "type": "object"
-      },
-      "CausalLinkType": {
-        "enum": [
-          "Association",
-          "Necessary",
-          "Enabling",
-          "Triggering",
-          "Coincidental"
-        ],
-        "type": "string"
-      },
-      "Counterfactual": {
-        "description": "A counterfactual: \"What if event X hadn't happened?\"",
-        "properties": {
-          "consequences": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "plotNecessity": {
-            "format": "double",
-            "type": "number"
-          },
-          "question": {
-            "type": "string"
-          },
-          "removedEvent": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "removedEvent",
-          "question",
-          "consequences",
-          "plotNecessity"
-        ],
-        "type": "object"
-      },
-      "PlotHole": {
-        "description": "A plot hole: weak or broken causal chain.",
-        "properties": {
-          "causalGap": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "problem": {
-            "type": "string"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "suggestion": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "scene",
-          "description",
-          "problem",
-          "causalGap",
-          "suggestion"
+          "strength"
         ],
         "type": "object"
       }
@@ -1926,14 +1852,12 @@
         "default": "unavailable"
       },
       "causalDensity": {
+        "description": "Links per event; `None` when no events were extracted.",
         "format": "double",
-        "type": "number"
-      },
-      "counterfactuals": {
-        "items": {
-          "$ref": "#/$defs/Counterfactual"
-        },
-        "type": "array"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "diagnostics": {
         "default": [],
@@ -1960,14 +1884,12 @@
         "type": "integer"
       },
       "plotCoherence": {
+        "description": "Share of non-opening events with a lexical predecessor; `None` when\nthere is nothing to assess.",
         "format": "double",
-        "type": "number"
-      },
-      "plotHoles": {
-        "items": {
-          "$ref": "#/$defs/PlotHole"
-        },
-        "type": "array"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "structuralInsights": {
         "items": {
@@ -1979,11 +1901,7 @@
     "required": [
       "events",
       "links",
-      "counterfactuals",
-      "plotHoles",
-      "causalDensity",
       "longestChain",
-      "plotCoherence",
       "structuralInsights"
     ],
     "title": "CausalAnalysisResult",

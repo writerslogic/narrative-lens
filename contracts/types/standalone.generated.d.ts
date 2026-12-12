@@ -53,11 +53,19 @@ export type AuthorThematicThesis = { id: string, statement: string, opposes: Arr
 export type AuthorUptake = "unchanged" | "belief" | "knowledge";
 export type BeatMatch = { beatName: string, expectedPct: number, actualPct: number, matched: boolean, confidence: number, };
 export type CascadePayoff = { scene: number, promisesResolved: Array<number>, elegance: number, };
-export type CausalAnalysisResult = { availability: AnalysisAvailability, diagnostics: Array<string>, events: Array<CausalEvent>, links: Array<CausalLink>, counterfactuals: Array<Counterfactual>, plotHoles: Array<PlotHole>, causalDensity: number, longestChain: number, plotCoherence: number, structuralInsights: Array<string>, };
+export type CausalAnalysisResult = { availability: AnalysisAvailability, diagnostics: Array<string>, events: Array<CausalEvent>, links: Array<CausalLink>, 
+/**
+ * Links per event; `None` when no events were extracted.
+ */
+causalDensity: number | null, longestChain: number, 
+/**
+ * Share of non-opening events with a lexical predecessor; `None` when
+ * there is nothing to assess.
+ */
+plotCoherence: number | null, structuralInsights: Array<string>, };
 export type CausalEvent = { id: number, scene: number, description: string, agent: string | null, eventType: CausalEventType, };
 export type CausalEventType = "Action" | "Reaction" | "Consequence" | "Discovery" | "Decision" | "External";
-export type CausalLink = { cause: number, effect: number, strength: number, linkType: CausalLinkType, };
-export type CausalLinkType = "Association" | "Necessary" | "Enabling" | "Triggering" | "Coincidental";
+export type CausalLink = { cause: number, effect: number, strength: number, };
 export type CharacterKnowledgeState = { character: string, 
 /**
  * Information they possess.
@@ -109,7 +117,6 @@ pronounResolutionRate: number, availability: AnalysisAvailability, diagnostics: 
  */
 modelIdentity?: ModelIdentity | null, };
 export type CoreferenceBasis = "literal_name" | "unique_preceding_candidate" | "adjacent_reflexive" | "bounded_cataphora" | "quote_local_named_candidate" | "pronoun_chain" | "narrative_model";
-export type Counterfactual = { removedEvent: number, question: string, consequences: Array<string>, plotNecessity: number, };
 export type DialogueAnalysis = { totalLines: number, attributedLines: number, attributionRate: number, perCharacter: { [key in string]: DialogueCharacterStats }, dialogueDistribution: { [key in string]: number }, mostTalkative: string, mostVerbose: string, voiceProfiles: { [key in string]: VoiceProfile }, sameSoundingPairs: Array<SameSoundingPair>, conversationFlow: ConversationFlow, };
 export type DialogueAttributionMode = "explicit_only" | "conservative_heuristic";
 export type DialogueCharacterStats = { lineCount: number, wordCount: number, avgLineLength: number, vocabularyRichness: number, questionRate: number, exclamationRate: number, };
@@ -283,7 +290,6 @@ export type PacingNote = { sceneRange: [number, number], issue: string, readerEx
 export type PayoffStatus = "unknown" | "confirmedFulfilled" | "outstanding" | { "fulfilled": { quality: number, } } | { "partiallyFulfilled": { completeness: number, } } | "broken" | { "subverted": { satisfaction: number, } } | { "overpaid": { excess: number, } } | { "deferred": { new_deadline: number | null, } };
 export type PersonExtractionResult = { modelEntities: Array<Array<[string, string, number, number]>>, persons: Array<[string, number]>, mentions: Array<PersonMention>, unassessedMentions: number, availability: AnalysisAvailability, diagnostics: Array<string>, modelIdentity: ModelIdentity | null, modelFailure: ModelFailure | null, modelGeneration: number, nerWindows: number, };
 export type PersonMention = { character: string, surface: string, scene: number, range: TextRange, };
-export type PlotHole = { scene: number, description: string, problem: string, causalGap: string, suggestion: string, };
 export type PossibleOutcome = { description: string, probability: number, realized: boolean, };
 export type PowerDynamic = { characterA: string, characterB: string, dominant: string, indicators: Array<string>, };
 export type PromisePayoffResult = { availability: AnalysisAvailability, diagnostics: Array<string>, promises: Array<NarrativePromise>, unearnedPayoffs: Array<UnearnedPayoff>, cascadePayoffs: Array<CascadePayoff>, fulfillmentRatio: number, brokenCount: number, unearnedCount: number, weightedHealth: number, actBreakdown: Array<ActLedger>, investmentCurve: Array<number>, maxNestingDepth: number, gratificationDelays: Array<GratificationDelay>, overpaidMoments: Array<[number, number]>, contractNotes: Array<ContractNote>, readerTrustAssessment: string, };

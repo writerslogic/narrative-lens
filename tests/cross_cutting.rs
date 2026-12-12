@@ -108,7 +108,7 @@ fn structure_and_causal_scores_share_their_declared_ranges() {
         "Alice decided to leave.",
     ];
     let report = causal_engine::analyze_causality(&scenes, &["Alice"]);
-    assert_eq!(report.plot_coherence, 1.0);
+    assert_eq!(report.plot_coherence, Some(1.0));
     for _ in 0..50 {
         assert_eq!(
             serde_json::to_value(causal_engine::analyze_causality(&scenes, &["Alice"])).unwrap(),
