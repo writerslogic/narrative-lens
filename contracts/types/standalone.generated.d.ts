@@ -398,7 +398,7 @@ export type WorldStateCurrentResult = { availability: AnalysisAvailability, diag
 /**
  * Zero-based last reduced scene; None for empty scenes or an empty cast.
  */
-afterScene: number | null, facts: Array<WorldFact>, deltas: Array<WorldStateDelta>, options: WorldStateOptions, violations: Array<ContinuityViolation>, characterKnowledge: Array<CharacterKnowledgeState>, locationTimeline: Array<[number, string, Array<string>]>, informationFlow: Array<[number, string, string, string]>, continuityScore: number, worldComplexity: number, };
+afterScene: number | null, facts: Array<WorldFact>, deltas: Array<WorldStateDelta>, options: WorldStateOptions, violations: Array<ContinuityViolation>, characterKnowledge: Array<CharacterKnowledgeState>, locationTimeline: Array<[number, string, Array<string>]>, informationFlow: Array<[number, string, string, string]>, continuityScore: number | null, worldComplexity: number | null, };
 export type WorldStateDelta = { afterScene: number, newFacts: Array<WorldFact>, invalidatedFacts: Array<WorldFact>, };
 export type WorldStateOptions = { 
 /**
@@ -420,13 +420,13 @@ locationTimeline: Array<[number, string, Array<string>]>,
  */
 informationFlow: Array<[number, string, string, string]>, 
 /**
- * 1.0 = no violations, 0.0 = full of holes.
+ * 1.0 = no violations, 0.0 = full of holes; `None` when nothing was assessed.
  */
-continuityScore: number, 
+continuityScore: number | null, 
 /**
- * Number of tracked facts / scenes.
+ * Number of tracked facts / scenes; `None` when nothing was assessed.
  */
-worldComplexity: number, };
+worldComplexity: number | null, };
 export type WorldStateSnapshot = { afterScene: number, facts: Array<WorldFact>, newFacts: Array<WorldFact>, invalidatedFacts: Array<WorldFact>, };
 export type AggregatePacingResult = AggregatedPacing | null;
 export type AnalyzeAuthorCausalityResult = AuthorCausalResult;

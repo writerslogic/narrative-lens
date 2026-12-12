@@ -113,10 +113,12 @@ pub struct WorldStateResult {
     pub location_timeline: Vec<(usize, String, Vec<String>)>,
     /// (scene, from, to, info).
     pub information_flow: Vec<(usize, String, String, String)>,
-    /// 1.0 = no violations, 0.0 = full of holes.
-    pub continuity_score: f64,
-    /// Number of tracked facts / scenes.
-    pub world_complexity: f64,
+    /// 1.0 = no violations, 0.0 = full of holes; `None` when nothing was assessed.
+    #[serde(default)]
+    pub continuity_score: Option<f64>,
+    /// Number of tracked facts / scenes; `None` when nothing was assessed.
+    #[serde(default)]
+    pub world_complexity: Option<f64>,
 }
 
 /// Retention for the additive current-state API. Current facts, knowledge,
@@ -165,8 +167,10 @@ pub struct WorldStateCurrentResult {
     pub character_knowledge: Vec<CharacterKnowledgeState>,
     pub location_timeline: Vec<(usize, String, Vec<String>)>,
     pub information_flow: Vec<(usize, String, String, String)>,
-    pub continuity_score: f64,
-    pub world_complexity: f64,
+    #[serde(default)]
+    pub continuity_score: Option<f64>,
+    #[serde(default)]
+    pub world_complexity: Option<f64>,
 }
 
 fn serialize_facts<S: serde::Serializer>(
@@ -569,8 +573,8 @@ pub fn track_world_state(scenes: &[&str], characters: &[&str]) -> WorldStateResu
         character_knowledge: Vec::new(),
         location_timeline: Vec::new(),
         information_flow: Vec::new(),
-        continuity_score: 0.0,
-        world_complexity: 0.0,
+        continuity_score: None,
+        world_complexity: None,
     })
 }
 
@@ -673,15 +677,15 @@ fn reduce_world_state(
     if scenes.is_empty() || cast.is_empty() {
         return Ok(WorldReduction {
             result: WorldStateResult {
-                availability: AnalysisAvailability::Complete,
-                diagnostics: Vec::new(),
+                availability: AnalysisAvailability::Unavailable,
+                diagnostics: vec!["no_scenes_or_characters".into()],
                 snapshots: Vec::new(),
                 violations: Vec::new(),
                 character_knowledge: Vec::new(),
                 location_timeline: Vec::new(),
                 information_flow: Vec::new(),
-                continuity_score: 1.0,
-                world_complexity: 0.0,
+                continuity_score: None,
+                world_complexity: None,
             },
             facts: HashSet::new(),
             deltas: Vec::new(),
@@ -947,8 +951,8 @@ fn reduce_world_state(
         character_knowledge,
         location_timeline,
         information_flow,
-        continuity_score: (1.0 - penalty / (scenes.len() as f64 * 0.5)).clamp(0.0, 1.0),
-        world_complexity: state.facts.len() as f64 / scenes.len() as f64,
+        continuity_score: Some((1.0 - penalty / (scenes.len() as f64 * 0.5)).clamp(0.0, 1.0)),
+        world_complexity: Some(state.facts.len() as f64 / scenes.len() as f64),
     };
     Ok(WorldReduction {
         result,
@@ -1002,7 +1006,8 @@ mod tests {
     #[test]
     fn test_empty_input() {
         let result = track_world_state(&[], &[]);
-        assert_eq!(result.continuity_score, 1.0);
+        assert_eq!(result.continuity_score, None);
+        assert_eq!(result.availability, AnalysisAvailability::Unavailable);
         assert!(result.violations.is_empty());
         assert!(result.snapshots.is_empty());
     }
@@ -1138,7 +1143,7 @@ mod tests {
         let result = track_world_state(&scenes.map(|s| s as &str), &characters);
 
         // No violations expected — movement is consistent
-        assert_eq!(result.continuity_score, 1.0);
+        assert_eq!(result.continuity_score, Some(1.0));
     }
 
     #[test]
@@ -1151,7 +1156,7 @@ mod tests {
         let result = track_world_state(&scenes.map(|s| s as &str), &characters);
 
         // Should have extracted multiple facts per scene
-        assert!(result.world_complexity > 0.0);
+        assert!(result.world_complexity.unwrap() > 0.0);
     }
 
     #[test]

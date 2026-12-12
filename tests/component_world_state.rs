@@ -142,7 +142,7 @@ fn current_and_net_deltas_equal_full_reduction_for_empty_and_unknown_inputs() {
             .all(|delta| delta.new_facts.is_empty() && delta.invalidated_facts.is_empty())
     );
     assert!(current.character_knowledge[0].knows.is_empty());
-    assert_eq!(current.continuity_score, 1.0);
+    assert_eq!(current.continuity_score, Some(1.0));
 }
 
 #[test]
@@ -382,7 +382,7 @@ fn oversized_names_fail_without_abort_and_legacy_abstains_explicitly() {
     assert_eq!(legacy.availability, AnalysisAvailability::Unavailable);
     assert_eq!(legacy.diagnostics, ["world_state_invalid_input"]);
     assert!(legacy.snapshots.is_empty());
-    assert_eq!(legacy.continuity_score, 0.0);
+    assert_eq!(legacy.continuity_score, None);
     assert!(
         !serde_json::to_string(&legacy)
             .unwrap()

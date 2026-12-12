@@ -12192,8 +12192,12 @@
         "type": "array"
       },
       "continuityScore": {
+        "default": null,
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "deltas": {
         "items": {
@@ -12273,8 +12277,12 @@
         "type": "array"
       },
       "worldComplexity": {
+        "default": null,
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       }
     },
     "required": [
@@ -12284,9 +12292,7 @@
       "violations",
       "characterKnowledge",
       "locationTimeline",
-      "informationFlow",
-      "continuityScore",
-      "worldComplexity"
+      "informationFlow"
     ],
     "title": "WorldStateCurrentResult",
     "type": "object"
@@ -12654,9 +12660,13 @@
         "type": "array"
       },
       "continuityScore": {
-        "description": "1.0 = no violations, 0.0 = full of holes.",
+        "default": null,
+        "description": "1.0 = no violations, 0.0 = full of holes; `None` when nothing was assessed.",
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "diagnostics": {
         "default": [],
@@ -12728,9 +12738,13 @@
         "type": "array"
       },
       "worldComplexity": {
-        "description": "Number of tracked facts / scenes.",
+        "default": null,
+        "description": "Number of tracked facts / scenes; `None` when nothing was assessed.",
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       }
     },
     "required": [
@@ -12738,9 +12752,7 @@
       "violations",
       "characterKnowledge",
       "locationTimeline",
-      "informationFlow",
-      "continuityScore",
-      "worldComplexity"
+      "informationFlow"
     ],
     "title": "WorldStateResult",
     "type": "object"
