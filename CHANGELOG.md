@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ### Added
 
 - `ModelKind::SpeakerMultihead` (`speaker_multihead`) and `ModelProfile::SpeakerMultiheadV1`: `ModelManifest` carries the speaker model's `rosterSlots`, `quantization` and `inputs`, and `ModelIdentity::model_id()` returns the verified model digest.
+- `continuity::speakers` (feature `onnx`): `configure`/`configure_directory` through `onnx::set_model_*_verified`, `available`, `identity`, `analyze` and the `plan`, `run_window` and `decode` window API over Narrative Graph's `SpeakerModel`; a result is rejected when the model is replaced during analysis.
 
 ### Removed
 

@@ -910,6 +910,9 @@ impl InferenceBackend for OrtBackend {
         if kind == ModelKind::NarrativeMultitask {
             return crate::continuity::narrative::identity();
         }
+        if kind == ModelKind::SpeakerMultihead {
+            return crate::continuity::speakers::identity();
+        }
         let (slot, subdir) = slot_and_subdir(kind)?;
         Ok(configured_model(slot, subdir)?.metadata.identity.clone())
     }
@@ -946,7 +949,7 @@ impl InferenceBackend for OrtBackend {
                 return crate::continuity::narrative::identity().map(|_| ());
             }
             ModelKind::SpeakerMultihead => {
-                return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
+                return crate::continuity::speakers::identity().map(|_| ());
             }
         }
         .map(|_| ())

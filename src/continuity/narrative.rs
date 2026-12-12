@@ -57,7 +57,7 @@ mod configured {
 
     static MODEL: RwLock<Option<Loaded>> = RwLock::new(None);
 
-    fn failure(error: NarrativeModelError) -> ModelFailure {
+    pub(crate) fn failure(error: NarrativeModelError) -> ModelFailure {
         ModelFailure {
             kind: match error.kind {
                 NarrativeFailureKind::Unavailable => FailureKind::Unavailable,
@@ -166,7 +166,7 @@ mod configured {
 }
 
 #[cfg(feature = "onnx")]
-pub(crate) use configured::configure;
+pub(crate) use configured::{configure, failure};
 #[cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
 pub(crate) use configured::configure_directory;
 

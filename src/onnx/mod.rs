@@ -193,6 +193,9 @@ pub fn set_model_directory_verified(
     if kind == checked::ModelKind::NarrativeMultitask {
         return crate::continuity::narrative::configure_directory(directory, manifest);
     }
+    if kind == checked::ModelKind::SpeakerMultihead {
+        return crate::continuity::speakers::configure_directory(directory, manifest);
+    }
     backend_impl::set_model_directory_verified(kind, directory, manifest)
 }
 
@@ -207,6 +210,9 @@ pub fn set_model_bytes_verified(
 ) -> Result<model::ModelIdentity, checked::ModelFailure> {
     if kind == checked::ModelKind::NarrativeMultitask {
         return crate::continuity::narrative::configure(manifest, model, tokenizer);
+    }
+    if kind == checked::ModelKind::SpeakerMultihead {
+        return crate::continuity::speakers::configure(manifest, model, tokenizer);
     }
     backend_impl::set_model_bytes_verified(kind, model, tokenizer, manifest)
 }
