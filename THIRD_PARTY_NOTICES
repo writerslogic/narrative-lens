@@ -56,9 +56,21 @@ Redistributing the table, or a work that is an adaptation of it, requires the
 same license for the table. The narrative-lens source code remains licensed
 under Apache-2.0; only this table is CC BY-SA 4.0.
 
-The wordfreq README requires credit to the sources it combines. For English
-these are Wikipedia, subtitles (SUBTLEX-US, Brysbaert and New 2009, and
-SUBTLEX-UK, van Heuven et al. 2014; OpenSubtitles), news text (NewsCrawl and
-Global Voices), books (Google Books Ngrams 2012), web text (OSCAR), and
-Twitter and Reddit. Consult the wordfreq README for the exact list for the
-release in use.
+The following is taken from the wordfreq README
+(https://github.com/rspeer/wordfreq/blob/master/README.md, as of v3.0.2).
+wordfreq draws on Luminoso's Exquisite Corpus. For English its sources are
+Wikipedia; subtitles (OpenSubtitles 2018 from OPUS, and SUBTLEX); news
+(NewsCrawl 2014 and GlobalVoices); books (Google Books Ngrams 2012); web text
+(OSCAR); Twitter; and Reddit. The wordfreq data files are distributed under
+CC BY-SA 4.0 and the wordfreq code under Apache-2.0. The data is a snapshot of
+language usage through about 2021 (wordfreq 3.x) and is not expected to be
+updated.
+
+Credits requested by the wordfreq README:
+- Google Books Ngram Viewer is the source of the books data
+  (https://books.google.com/ngrams).
+- SUBTLEX (Brysbaert et al.): the SUBTLEX authors are credited, and SUBTLEX
+  is freely available data.
+- Subtitle data is used with attribution to OpenSubtitles.
+- The Leeds Internet Corpus, Wikipedia and ParaCrawl are named as
+  CC-licensed sources.

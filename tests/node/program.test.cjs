@@ -179,7 +179,8 @@ test('epistemic checkpoint queries distinguish unassessed,uncertain,and conflict
   assert.throws(()=>api.analyzeAuthorEpistemics(knowledge.manuscript,knowledge.propositions,knowledge.events,[{...query,atSequence:-1}]),/invalid/);
   const literal=api.trackEpistemics(['Alice told Bob that the treasure was gone.'],['Alice','Bob'],['Alice']);
   assert.equal(literal.semanticMetricsAvailable,false);
-  assert.deepEqual(literal.characterStates.Alice.knows,[]);
+  assert.equal(literal.characterStates,undefined);
+  assert.deepEqual(literal.candidates[0].mentionedCharacters,['Alice','Bob']);
   assert.deepEqual((await import('../../index.mjs')).analyzeAuthorEpistemics(knowledge.manuscript,knowledge.propositions,knowledge.events,[query]),api.analyzeAuthorEpistemics(knowledge.manuscript,knowledge.propositions,knowledge.events,[query]));
 });
 

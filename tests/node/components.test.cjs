@@ -24,7 +24,11 @@ test('author events validate actual source evidence and preserve stable identiti
     assert.equal(text.slice(evidence.range.utf16Start,evidence.range.utf16End),evidence.quote);
   }
   const esm = await import('../../index.mjs');
-  assert.deepEqual(esm.analyzePromiseEvents({...manuscript,scenes:[...manuscript.scenes].reverse()},[...events].reverse()),ledger);
+  assert.deepEqual(esm.analyzePromiseEvents(manuscript,[...events].reverse()),ledger);
+  const reordered = {...manuscript,scenes:[...manuscript.scenes].reverse()};
+  const reversed = esm.analyzePromiseEvents(reordered,events);
+  assert.deepEqual(reversed,api.analyzePromiseEvents(reordered,[...events].reverse()));
+  assert.deepEqual(reversed.diagnostics,[...ledger.diagnostics,'resolution_precedes_setup: answer-key']);
   manuscript.scenes[1].text='Later: Alice stole the key.';
   assert.throws(()=>api.analyzePromiseEvents(manuscript,events),/quote does not match/);
 });

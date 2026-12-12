@@ -1,7 +1,9 @@
 //! Word frequency lookups using a build-time generated sorted table of 50,000 English words.
-//! Data derived from the `wordfreq` Python package, which combines Wikipedia, subtitles,
-//! news, books, web text, Twitter and Reddit (not COCA). The table is CC BY-SA 4.0 while the
-//! code stays Apache-2.0; see `THIRD_PARTY_NOTICES`.
+//! Data derived from the `wordfreq` Python package (Luminoso's Exquisite Corpus), which for
+//! English combines Wikipedia, subtitles (OpenSubtitles 2018, SUBTLEX), news (NewsCrawl 2014,
+//! GlobalVoices), books (Google Books Ngrams 2012, via the Google Books Ngram Viewer), web text
+//! (OSCAR), Twitter and Reddit, as a snapshot through about 2021. The table is CC BY-SA 4.0
+//! while the code stays Apache-2.0; credits are in `THIRD_PARTY_NOTICES`.
 //! Frequency lookups use binary search with zero runtime initialization cost.
 //! Spelling suggestions lazily share a compact trie of the eligible lexicon.
 
