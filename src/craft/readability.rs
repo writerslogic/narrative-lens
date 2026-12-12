@@ -6,6 +6,9 @@ use log::debug;
 use crate::substrate::text::{count_sentences, count_syllables};
 use crate::substrate::utils::{round2, safe_div};
 
+/// Familiar-word list from Chall and Dale (1995), The New Dale-Chall Readability
+/// Formula. Matching is exact on the normalized word, so unlisted inflections and
+/// proper nouns count as difficult; see `THIRD_PARTY_NOTICES`.
 fn dale_chall_familiar() -> &'static HashSet<&'static str> {
     static INST: OnceLock<HashSet<&str>> = OnceLock::new();
     INST.get_or_init(|| include_str!("data/dale_chall_1995.txt").lines().collect())

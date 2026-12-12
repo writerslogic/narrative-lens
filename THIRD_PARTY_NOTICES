@@ -4,6 +4,17 @@ Dale-Chall familiar-word data (The New Dale-Chall, 1995)
 Source: words/dale-chall 2.0.1, commit cc171e5a515ef67818fa17308dfceff38a21efa4
 Data is embedded into the native library. Original license follows.
 
+Reference: Chall, J. S., and Dale, E. (1995). Readability Revisited: The New
+Dale-Chall Readability Formula. Cambridge, MA: Brookline Books.
+
+Limitations: the table is a snapshot of 2,942 familiar-word entries derived
+from that list (American English, fourth-grade familiarity). Words are matched
+by exact lowercase form, so an inflected form that is not itself listed (for
+example "walked", where only "walk" is listed) counts as unfamiliar, and
+proper nouns count as unfamiliar. Scores therefore run higher than a
+hand-scored application of the published procedure and are suited to comparing
+passages with each other, not to certifying a grade level.
+
 (The MIT License)
 
 Copyright (c) 2014 Titus Wormer <tituswormer@gmail.com>
@@ -26,3 +37,28 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Word frequency table (src/substrate/freq_data.txt)
+Derived from the wordfreq data set by Robyn Speer and contributors
+(https://github.com/rspeer/wordfreq). The table lists the 50,000 most
+frequent English words with their Zipf frequency, one `word<TAB>zipf` per
+line. The wordfreq release it was taken from is not recorded in this
+repository, and the extraction script is not included.
+SHA-256 of src/substrate/freq_data.txt:
+41e2d20957079b8cf1385cb92c8fe5528645a6db92f10f7c7ab504198f8010fb
+
+License: the data is licensed under Creative Commons Attribution-ShareAlike
+4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+The data is embedded in this crate's compiled library as a sorted lookup
+table. This notice is the attribution; the table was reduced to its top
+50,000 entries and rounded to two decimals, and no other change is claimed.
+Redistributing the table, or a work that is an adaptation of it, requires the
+same license for the table. The narrative-lens source code remains licensed
+under Apache-2.0; only this table is CC BY-SA 4.0.
+
+The wordfreq README requires credit to the sources it combines. For English
+these are Wikipedia, subtitles (SUBTLEX-US, Brysbaert and New 2009, and
+SUBTLEX-UK, van Heuven et al. 2014; OpenSubtitles), news text (NewsCrawl and
+Global Voices), books (Google Books Ngrams 2012), web text (OSCAR), and
+Twitter and Reddit. Consult the wordfreq README for the exact list for the
+release in use.

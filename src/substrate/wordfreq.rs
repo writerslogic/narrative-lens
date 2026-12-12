@@ -1,5 +1,7 @@
 //! Word frequency lookups using a build-time generated sorted table of 50,000 English words.
-//! Data sourced from the `wordfreq` Python package (COCA + subtitles + Wikipedia corpus).
+//! Data derived from the `wordfreq` Python package, which combines Wikipedia, subtitles,
+//! news, books, web text, Twitter and Reddit (not COCA). The table is CC BY-SA 4.0 while the
+//! code stays Apache-2.0; see `THIRD_PARTY_NOTICES`.
 //! Frequency lookups use binary search with zero runtime initialization cost.
 //! Spelling suggestions lazily share a compact trie of the eligible lexicon.
 
