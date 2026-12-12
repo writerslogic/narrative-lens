@@ -7147,13 +7147,6 @@
         },
         "type": "array"
       },
-      "investmentCurve": {
-        "items": {
-          "format": "double",
-          "type": "number"
-        },
-        "type": "array"
-      },
       "maxNestingDepth": {
         "format": "uint",
         "minimum": 0,
@@ -7187,11 +7180,6 @@
       "readerTrustAssessment": {
         "type": "string"
       },
-      "unearnedCount": {
-        "format": "uint",
-        "minimum": 0,
-        "type": "integer"
-      },
       "unearnedPayoffs": {
         "items": {
           "$ref": "#/$defs/UnearnedPayoff"
@@ -7209,10 +7197,8 @@
       "cascadePayoffs",
       "fulfillmentRatio",
       "brokenCount",
-      "unearnedCount",
       "weightedHealth",
       "actBreakdown",
-      "investmentCurve",
       "maxNestingDepth",
       "gratificationDelays",
       "overpaidMoments",

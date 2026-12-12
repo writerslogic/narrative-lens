@@ -124,10 +124,8 @@ pub struct PromisePayoffResult {
     pub cascade_payoffs: Vec<CascadePayoff>,
     pub fulfillment_ratio: f64,
     pub broken_count: usize,
-    pub unearned_count: usize,
     pub weighted_health: f64,
     pub act_breakdown: Vec<ActLedger>,
-    pub investment_curve: Vec<f64>,
     pub max_nesting_depth: usize,
     pub gratification_delays: Vec<GratificationDelay>,
     pub overpaid_moments: Vec<(usize, f64)>,
@@ -621,10 +619,8 @@ pub fn build_promise_payoff_ledger(
         cascade_payoffs: Vec::new(),
         fulfillment_ratio,
         broken_count,
-        unearned_count: 0,
         weighted_health,
         act_breakdown,
-        investment_curve: vec![0.0; total_scenes],
         max_nesting_depth: 0,
         gratification_delays: Vec::new(),
         overpaid_moments: Vec::new(),
@@ -700,14 +696,13 @@ mod tests {
         assert!(!result.promises.is_empty());
         assert!(result.fulfillment_ratio >= 0.0);
         assert_eq!(result.act_breakdown.len(), 3);
-        assert_eq!(result.investment_curve.len(), 3);
     }
 
     #[test]
     fn test_build_ledger_empty() {
         let result = build_promise_payoff_ledger(&[], &[], "", &[], &[], "three_act", 0);
         assert_eq!(result.broken_count, 0);
-        assert_eq!(result.unearned_count, 0);
+        assert!(result.unearned_payoffs.is_empty());
     }
 
     #[test]
