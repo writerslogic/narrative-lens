@@ -236,6 +236,9 @@ impl AnalysisContext {
             ..Default::default()
         };
         let local_valid = self.configuration.as_ref() == Some(&m.configuration);
+        // Entries are rewritten for `m.configuration` below; an early error must
+        // not leave them marked valid for the previous configuration.
+        self.configuration = None;
         let mut data = Vec::with_capacity(m.scenes.len());
         for scene in &m.scenes {
             let empty = UpstreamScene::default();

@@ -1250,3 +1250,46 @@ fn diagnostics_are_capped_at_the_report_limit() {
     );
     report.validate_against(&m).unwrap();
 }
+
+#[test]
+fn a_failed_analysis_does_not_leave_stale_local_data_valid_for_the_old_configuration() {
+    use std::sync::Arc;
+    let mut a = manuscript(
+        &["The dusty lantern swung twice.", "Rain."],
+        &["NL-PROSE-LEXICON"],
+    );
+    a.configuration.lexicon = vec!["lantern".into()];
+    let mut b = a.clone();
+    b.configuration.lexicon = vec!["dusty".into()];
+    let mut context = AnalysisContext::default();
+    context.analyze(&a).unwrap();
+    // A graph built for other text fails validation on the second scene, after
+    // the first scene was already recomputed for configuration `b`.
+    let mismatched = Arc::new(
+        narrative_graph::analyze_document(
+            "Zoë learned that the bridge had fallen.",
+            &Default::default(),
+        )
+        .unwrap(),
+    );
+    let upstream = std::collections::BTreeMap::from([(
+        "s1".to_owned(),
+        UpstreamScene {
+            narrative: Some(mismatched),
+            readability: None,
+        },
+    )]);
+    assert!(
+        context
+            .analyze_with_evidence(&b, narrative_lens::onnx::backend(), &upstream, &[])
+            .is_err()
+    );
+    let reused = context.analyze(&a).unwrap();
+    assert_eq!(reused, AnalysisContext::default().analyze(&a).unwrap());
+    assert!(
+        reused
+            .findings
+            .iter()
+            .any(|f| f.evidence.iter().any(|e| e.quote == "lantern"))
+    );
+}
