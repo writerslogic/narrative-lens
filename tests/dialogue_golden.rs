@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Golden snapshot of dialogue extraction and pattern analysis for a fixed
 //! multi-speaker fixture (invented names and text), so later dialogue changes can
 //! be checked against "unchanged output". Regenerate after an intended change with

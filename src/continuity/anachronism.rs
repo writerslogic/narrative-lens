@@ -376,6 +376,7 @@ pub struct AnachronismAnalysisResult {
     pub abstained_terms: Vec<String>,
 }
 
+#[deprecated(since = "0.4.0", note = "returns no items on invalid or oversized input; use analyze_scene_checked")]
 pub fn analyze_scene(tokens: &[String], target_year: i32, scene_id: usize) -> Vec<AnachronismItem> {
     analyze_scene_checked(tokens, target_year, scene_id)
         .map(|r| r.items)
@@ -852,6 +853,7 @@ pub fn analyze_historical_catalogue(
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

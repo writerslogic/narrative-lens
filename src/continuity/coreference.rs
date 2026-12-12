@@ -627,6 +627,7 @@ impl CoreferenceResolver {
         Ok(finish_genders(counts, &groups))
     }
     /// Co-occurrence hints are heuristic pronoun categories, not verified gender.
+#[deprecated(since = "0.4.0", note = "returns an empty map on invalid input; use build_character_gender_map_checked")]
     pub fn build_character_gender_map(
         &self,
         scenes: &[&str],
@@ -1138,6 +1139,7 @@ pub fn resolve_author_coreference(
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

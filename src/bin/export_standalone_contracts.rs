@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::{continuity::*, craft::*, structure::*, substrate::*};
 use schemars::JsonSchema;
 use serde::Serialize;

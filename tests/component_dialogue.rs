@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::craft::dialogue::*;
 
 fn cast(names: &[&str]) -> Vec<String> {

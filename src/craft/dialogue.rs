@@ -222,6 +222,7 @@ static CONTRACTIONS: &[&str] = &[
 // ---------------------------------------------------------------------------
 
 /// Extract dialogue from a scene and attribute each quote to a speaker.
+#[deprecated(since = "0.4.0", note = "returns no lines when input exceeds a limit; use extract_dialogue_checked")]
 pub fn extract_dialogue(
     scene_text: &str,
     scene_id: usize,
@@ -579,6 +580,7 @@ fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow 
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

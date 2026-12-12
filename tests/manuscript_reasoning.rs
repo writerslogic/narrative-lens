@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::{manuscript::*, onnx, structure::author_events::AuthorSource};
 use std::{collections::BTreeMap, sync::Arc};
 

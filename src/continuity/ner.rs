@@ -52,10 +52,11 @@ const NER_WINDOW_BYTES: usize = 1500;
 ///
 /// Delegates to the active [`crate::onnx::InferenceBackend`] (ONNX Runtime natively,
 /// `tract` on wasm); returns an empty Vec when no model is available.
+#[deprecated(since = "0.4.0", note = "returns no entities when the model fails; use ner_extract_entities_batch_checked")]
 pub fn ner_extract_entities(text: &str) -> Vec<(String, String, usize, usize)> {
-    ner_extract_entities_batch(&[text])
-        .into_iter()
-        .next()
+    ner_extract_entities_batch_checked(&[text])
+        .ok()
+        .and_then(|result| result.entities.into_iter().next())
         .unwrap_or_default()
 }
 
@@ -72,16 +73,11 @@ const NER_BATCH: usize = 16;
 /// This turns the old one-inference-per-window cost (minutes on a real
 /// manuscript) into a handful of batched runs. Returns one entity list per
 /// input text, in order.
+#[deprecated(since = "0.4.0", note = "returns empty lists when the model or a limit fails; use ner_extract_entities_batch_checked")]
 pub fn ner_extract_entities_batch(texts: &[&str]) -> Vec<Vec<(String, String, usize, usize)>> {
     ner_extract_entities_batch_checked(texts)
         .map(|result| result.entities)
-        .unwrap_or_else(|_| {
-            if texts.len() <= MAX_NER_TEXTS {
-                vec![Vec::new(); texts.len()]
-            } else {
-                Vec::new()
-            }
-        })
+        .unwrap_or_else(|_| vec![Vec::new(); texts.len()])
 }
 
 pub fn ner_extract_entities_batch_checked(texts: &[&str]) -> Result<NerBatchResult, ModelFailure> {
@@ -668,6 +664,7 @@ pub struct PersonExtractionResult {
 
 /// Compatible candidate inventory. Counts are distinct located occurrences,
 /// never sums of correlated model/regex/capitalization votes.
+#[deprecated(since = "0.4.0", note = "returns no persons on failure; use ner_extract_persons_checked")]
 pub fn ner_extract_persons(scenes: Vec<String>) -> Vec<(String, usize)> {
     ner_extract_persons_checked(&scenes)
         .map(|r| r.persons)
@@ -943,6 +940,7 @@ fn title_case(s: &str) -> String {
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

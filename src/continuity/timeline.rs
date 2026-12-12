@@ -221,6 +221,7 @@ fn valid_calendar_hint(hint: &str) -> bool {
     true
 }
 
+#[deprecated(since = "0.4.0", note = "returns no entries when a document is rejected; use build_timeline_checked")]
 pub fn build_timeline(documents: &[(String, String)]) -> Vec<TimelineEntry> {
     build_timeline_checked(documents).unwrap_or_default()
 }
@@ -264,6 +265,7 @@ pub fn build_timeline_checked(documents: &[(String, String)]) -> Result<Vec<Time
         .collect())
 }
 
+#[deprecated(since = "0.4.0", note = "drops every override when one is invalid; use apply_overrides_checked")]
 pub fn apply_overrides(entries: &mut [TimelineEntry], overrides: &[TimelineOverride]) {
     let _ = apply_overrides_checked(entries, overrides);
 }
@@ -364,6 +366,7 @@ fn validate_fields(fields: [&Option<String>; 5], total: &mut usize) -> Result<()
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

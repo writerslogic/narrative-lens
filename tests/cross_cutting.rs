@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::{
     continuity::{causal_engine, coreference::CoreferenceResolver, epistemic_engine},
     craft::{readability, syntax_tension, voice},

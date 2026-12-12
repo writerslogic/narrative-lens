@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::{
     continuity::{anachronism, entity::*, ner, world_state::*},
     manuscript::*,

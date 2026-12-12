@@ -653,6 +653,7 @@ pub fn check_genre_compliance_checked(
     })
 }
 
+#[deprecated(since = "0.4.0", note = "every bool is treated as a supplied judgment and errors are hidden; use check_genre_compliance_checked")]
 pub fn check_genre_compliance(
     genre: &str,
     has_hea: bool,
@@ -702,6 +703,7 @@ pub fn check_genre_compliance(
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

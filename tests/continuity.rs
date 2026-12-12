@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Integration tests for the `continuity` analyzer category.
 
 use std::fs;
