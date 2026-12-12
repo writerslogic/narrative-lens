@@ -139,7 +139,7 @@ fn model_failure_is_explicit_while_bounded_heuristic_candidates_remain_useful() 
 }
 
 #[test]
-fn person_resource_and_name_boundaries_reject_without_panics_or_truncation() {
+fn person_name_and_candidate_limits_truncate_with_diagnostics_while_input_budgets_reject() {
     for count in [9999, 10_000, 10_001] {
         let scenes = vec![String::new(); count];
         assert_eq!(
@@ -172,9 +172,15 @@ fn person_resource_and_name_boundaries_reject_without_panics_or_truncation() {
     for bytes in [127, 128, 129, 200_000] {
         let name = format!("A{}", "a".repeat(bytes - 1));
         let text = format!("She saw {name}. She met {name}.");
+        let result = ner_extract_persons_with_backend_checked(&backend(), &[text]).unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
         assert_eq!(
-            ner_extract_persons_with_backend_checked(&backend(), &[text]).is_ok(),
-            bytes <= 128
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("person_surfaces_skipped")),
+            bytes > 128,
+            "{bytes}"
         );
     }
     for count in [
@@ -190,9 +196,15 @@ fn person_resource_and_name_boundaries_reject_without_panics_or_truncation() {
             }
             text.push_str(&format!("She met {name}. "));
         }
+        let result = ner_extract_persons_with_backend_checked(&backend(), &[text]).unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
         assert_eq!(
-            ner_extract_persons_with_backend_checked(&backend(), &[text]).is_ok(),
-            count <= MAX_PERSON_CANDIDATES
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("person_candidates_truncated")),
+            count > MAX_PERSON_CANDIDATES,
+            "{count}"
         );
     }
 }

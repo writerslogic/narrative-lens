@@ -9296,6 +9296,14 @@
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "diagnostics": {
+        "default": [],
+        "description": "Set when a limit cut the result short; empty when the result is whole.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "entities": {
         "items": {
           "items": {

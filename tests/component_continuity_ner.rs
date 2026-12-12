@@ -121,11 +121,15 @@ fn checked_ner_bounds_inputs_and_observed_entities() {
             count <= MAX_NER_TEXTS
         );
         let text = "Alice ".repeat(count);
-        let result = ner_extract_entities_batch_with_backend_checked(&Names, &[&text]);
-        assert_eq!(result.is_ok(), count <= MAX_NER_ENTITIES);
-        if let Ok(result) = result {
-            assert_eq!(result.entities[0].len(), count);
-        }
+        let result = ner_extract_entities_batch_with_backend_checked(&Names, &[&text]).unwrap();
+        assert_eq!(result.entities[0].len(), count.min(MAX_NER_ENTITIES));
+        assert_eq!(
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("ner_entities_truncated")),
+            count > MAX_NER_ENTITIES
+        );
     }
     for bytes in [
         MAX_NER_TEXT_BYTES - 1,

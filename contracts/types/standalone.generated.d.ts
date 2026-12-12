@@ -251,7 +251,11 @@ export type NarrativeGap = { gapType: GapType, description: string, location: Ga
 export type NarrativePromise = { id: number, description: string, scene: number, promiseType: PromiseType, explicitness: number, status: PayoffStatus, payoffScene: number | null, payoffQuality: number | null, investment: number, urgency: number, parent: number | null, children: Array<number>, weight: number, };
 export type NarrativeQuestion = { id: number, question: string, isCdq: boolean, thread: NarrativeThread, introducedAt: number, resolvedAt: number | null, outcomes: Array<PossibleOutcome>, };
 export type NarrativeThread = "MainPlot" | { "Subplot": string } | { "CharacterArc": string } | { "Relationship": [string, string] } | { "Mystery": string };
-export type NerBatchResult = { entities: Array<Array<[string, string, number, number]>>, modelIdentity: ModelIdentity | null, modelGeneration: number, windows: number, };
+export type NerBatchResult = { entities: Array<Array<[string, string, number, number]>>, modelIdentity: ModelIdentity | null, modelGeneration: number, windows: number, 
+/**
+ * Set when a limit cut the result short; empty when the result is whole.
+ */
+diagnostics: Array<string>, };
 export type OpeningAnalysisResult = { availability: AnalysisAvailability, diagnostics: Array<string>, qualityAssessed: boolean, firstLineRange: TextRange | null, firstSentenceRange: TextRange | null, paragraphs: Array<OpeningParagraph>, cues: Array<OpeningCue>, voiceComparison: VoiceDrift | null, voiceSample: VoiceSampleCounts, hookType: HookType | null, hookScore: number, firstLineQuality: number, firstParagraphQuality: number, backstoryRatio: number, voiceEstablishment: number, engagementTrajectory: Array<number>, 
 /**
  * Legacy alias: capped capitalized-token candidates, not verified introductions.
