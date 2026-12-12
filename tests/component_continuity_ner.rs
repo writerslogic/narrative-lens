@@ -215,3 +215,36 @@ fn native_verified_ner_reports_actual_token_budget_failure() {
         }
     }
 }
+
+#[test]
+fn one_over_limit_window_is_split_instead_of_failing_the_batch() {
+    struct Limited;
+    impl InferenceBackend for Limited {
+        fn embed(&self, texts: &[&str]) -> Vec<Vec<f64>> {
+            vec![Vec::new(); texts.len()]
+        }
+        fn check_model(&self, _: ModelKind) -> Result<(), ModelFailure> {
+            Ok(())
+        }
+        fn tag_batch_checked(&self, texts: &[&str]) -> Result<Vec<NerSpans>, ModelFailure> {
+            if texts.iter().any(|t| t.len() > 40) {
+                return Err(ModelFailure::execution("model_profile_token_limit"));
+            }
+            Ok(self.tag_batch(texts))
+        }
+        fn tag(&self, text: &str) -> NerSpans {
+            text.match_indices("Alice")
+                .map(|(s, _)| ("Alice".into(), "PER".into(), s, s + 5))
+                .collect()
+        }
+    }
+    let dense = format!("Alice {} Alice", "word ".repeat(40));
+    let short = "Alice waved.";
+    let result = ner_extract_entities_batch_with_backend_checked(&Limited, &[&dense, short]).unwrap();
+    assert_eq!(result.entities[0].len(), 2, "{:?}", result.entities[0]);
+    for (name, _, s, e) in &result.entities[0] {
+        assert_eq!(&dense[*s..*e], name);
+    }
+    assert_eq!(result.entities[1].len(), 1);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+}

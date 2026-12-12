@@ -151,13 +151,31 @@ fn extract_checked(
     let identity = backend.model_identity(ModelKind::Ner)?;
     identity.validate(ModelKind::Ner)?;
     let mut entity_count = 0usize;
+    let mut skipped_windows = 0usize;
+    let mut tagged_fragments = 0usize;
     let mut diagnostics = Vec::new();
     'windows: for base in (0..win_strs.len()).step_by(NER_BATCH) {
         let end = (base + NER_BATCH).min(win_strs.len());
-        for (k, ents) in onnx::checked::entities(backend, &win_strs[base..end])?
-            .into_iter()
-            .enumerate()
-        {
+        let batch = match onnx::checked::entities(backend, &win_strs[base..end]) {
+            Ok(batch) => batch,
+            // One dense window exceeded the model token limit and failed the
+            // padded batch; retry each window alone, splitting the offender.
+            Err(error) if error.code == TOKEN_LIMIT_CODE => {
+                let mut rows = Vec::with_capacity(end - base);
+                for window in &win_strs[base..end] {
+                    rows.push(tag_within_token_limit(
+                        backend,
+                        window,
+                        0,
+                        &mut skipped_windows,
+                        &mut tagged_fragments,
+                    )?);
+                }
+                rows
+            }
+            Err(error) => return Err(error),
+        };
+        for (k, ents) in batch.into_iter().enumerate() {
             let w = &wins[base + k];
             for (name, label, s, e) in ents {
                 if entity_count == MAX_NER_ENTITIES {
@@ -170,6 +188,14 @@ fn extract_checked(
                 out[w.text_idx].push((name, label, w.start + s, w.start + e));
             }
         }
+    }
+    if skipped_windows > 0 && tagged_fragments == 0 {
+        return Err(ModelFailure::execution(TOKEN_LIMIT_CODE));
+    }
+    if skipped_windows > 0 {
+        diagnostics.push(format!(
+            "ner_text_skipped_token_limit: {skipped_windows} text fragments exceeded the model token limit even when split and were not tagged"
+        ));
     }
     if generation_source() != generation {
         return Err(ModelFailure::execution("model_replaced_during_ner"));
@@ -190,6 +216,58 @@ fn extract_checked(
         windows: wins.len(),
         diagnostics,
     })
+}
+
+const TOKEN_LIMIT_CODE: &str = "model_profile_token_limit";
+/// Smallest fragment worth splitting further when a window is over the token limit.
+const MIN_SPLIT_BYTES: usize = 32;
+
+/// Tags one window alone, bisecting it on a character boundary (preferring
+/// whitespace) whenever it exceeds the model token limit. Entities that straddle
+/// a split are not found; fragments too small to split are counted in `skipped`.
+fn tag_within_token_limit(
+    backend: &dyn onnx::InferenceBackend,
+    window: &str,
+    offset: usize,
+    skipped: &mut usize,
+    tagged: &mut usize,
+) -> Result<Vec<(String, String, usize, usize)>, ModelFailure> {
+    match onnx::checked::entities(backend, &[window]) {
+        Ok(mut rows) => Ok({
+            *tagged += 1;
+            rows
+            .pop()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, label, s, e)| (name, label, offset + s, offset + e))
+            .collect()
+        }),
+        Err(error) if error.code == TOKEN_LIMIT_CODE => {
+            if window.len() < MIN_SPLIT_BYTES {
+                *skipped += 1;
+                return Ok(Vec::new());
+            }
+            let mut mid = window.len() / 2;
+            while !window.is_char_boundary(mid) {
+                mid += 1;
+            }
+            if let Some(space) = window[..mid].rfind(char::is_whitespace)
+                && space > 0
+            {
+                mid = space;
+            }
+            let mut left = tag_within_token_limit(backend, &window[..mid], offset, skipped, tagged)?;
+            left.extend(tag_within_token_limit(
+                backend,
+                &window[mid..],
+                offset + mid,
+                skipped,
+                tagged,
+            )?);
+            Ok(left)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Partition `text` into covering windows of at most `max` bytes, breaking on
