@@ -428,31 +428,57 @@ const GENRE_DESCRIPTIONS: &[(Genre, &str)] = &[
     ),
 ];
 
-/// Attempt SBERT-based genre detection. Returns `None` if the model is unavailable.
-fn detect_genre_sbert(manuscript_sample: &str) -> Option<Genre> {
-    // Encode genre descriptions; if all empty, model is unavailable
-    let genre_embeddings: Vec<(Genre, Vec<f64>)> = GENRE_DESCRIPTIONS
-        .iter()
-        .map(|(genre, desc)| (*genre, crate::substrate::sbert::encode_text(desc)))
-        .collect();
+/// Minimum cosine similarity, and minimum lead over the runner-up, for the
+/// embedding match to be trusted over the prose-statistics heuristic.
+const SBERT_MIN_SIMILARITY: f64 = 0.15;
+const SBERT_MIN_MARGIN: f64 = 0.01;
 
+/// Embeddings of the constant genre descriptions, cached per model generation
+/// so a model swap re-encodes them and an unavailable model is retried.
+fn genre_description_embeddings() -> std::sync::Arc<Vec<(Genre, Vec<f64>)>> {
+    type Cache = std::sync::Mutex<Option<(u64, std::sync::Arc<Vec<(Genre, Vec<f64>)>>)>>;
+    static CACHE: std::sync::OnceLock<Cache> = std::sync::OnceLock::new();
+    let generation = crate::onnx::model_generation();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some((cached, embeddings)) = cache.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+        && *cached == generation
+    {
+        return std::sync::Arc::clone(embeddings);
+    }
+    let embeddings = std::sync::Arc::new(
+        GENRE_DESCRIPTIONS
+            .iter()
+            .map(|(genre, desc)| (*genre, crate::substrate::sbert::encode_text(desc)))
+            .collect::<Vec<_>>(),
+    );
+    if embeddings.iter().all(|(_, emb)| !emb.is_empty()) {
+        *cache.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((generation, std::sync::Arc::clone(&embeddings)));
+    }
+    embeddings
+}
+
+/// Attempt SBERT-based genre detection on real manuscript text. Returns `None`
+/// if the model is unavailable or no genre is clearly closest.
+fn detect_genre_sbert(manuscript_sample: &str) -> Option<Genre> {
+    let genre_embeddings = genre_description_embeddings();
     if genre_embeddings.iter().all(|(_, emb)| emb.is_empty()) {
         return None;
     }
-
     let sample_emb = crate::substrate::sbert::encode_text(manuscript_sample);
     if sample_emb.is_empty() {
         return None;
     }
-
-    // Find the genre description with highest cosine similarity to the sample
-    let best = genre_embeddings
+    let mut scored: Vec<_> = genre_embeddings
         .iter()
         .filter(|(_, emb)| !emb.is_empty())
         .map(|(genre, emb)| (*genre, cosine_similarity(&sample_emb, emb)))
-        .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-
-    best.map(|(genre, _)| genre)
+        .collect();
+    scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let (best, best_score) = *scored.first()?;
+    let runner_up = scored.get(1).map_or(f64::NEG_INFINITY, |s| s.1);
+    (best_score >= SBERT_MIN_SIMILARITY && best_score - runner_up >= SBERT_MIN_MARGIN)
+        .then_some(best)
 }
 
 /// Theme keyword lists used for the heuristic fallback genre detection.
@@ -754,39 +780,22 @@ fn detect_genre_heuristic(
     }
 }
 
-/// Detect genre using SBERT cosine similarity against genre descriptions when the
-/// model is available, degrading to the keyword/prose-stats heuristic otherwise.
+/// Detect genre from theme names and prose statistics with the keyword and
+/// prose-statistics heuristic. It never embeds the numbers: use
+/// [`detect_genre_smart`] to compare real manuscript text with genre descriptions.
 pub fn detect_genre(
     themes: Vec<String>,
     tension_pattern: Vec<f64>,
     dialogue_ratio: f64,
     fkgl: f64,
 ) -> Genre {
-    // Build a representative sample from the theme names joined with prose stats
-    // context. This gives SBERT something meaningful to embed even when the full
-    // manuscript text is not passed in.
-    let sample = if themes.is_empty() {
-        format!(
-            "prose with fkgl {:.1} dialogue ratio {:.2}",
-            fkgl, dialogue_ratio
-        )
-    } else {
-        format!(
-            "{} fkgl {:.1} dialogue ratio {:.2}",
-            themes.join(" "),
-            fkgl,
-            dialogue_ratio
-        )
-    };
-
-    if let Some(genre) = detect_genre_sbert(&sample) {
-        return genre;
-    }
-
-    // Fallback: heuristic
     detect_genre_heuristic(&themes, &tension_pattern, dialogue_ratio, fkgl)
 }
 
+/// Compares the metrics with the genre's typical ranges. `tension_variance` is a
+/// standard deviation of the tension curve, in the units of the profile
+/// thresholds. A non-finite metric yields an `unassessed` finding instead of
+/// passing every range check.
 pub fn evaluate_against_genre(
     genre: Genre,
     fkgl: f64,
@@ -798,6 +807,23 @@ pub fn evaluate_against_genre(
 ) -> Vec<GenreFinding> {
     let profile = get_genre_profile(genre);
     let mut findings = Vec::new();
+    for (metric, value) in [
+        ("fkgl", fkgl),
+        ("velocity", velocity),
+        ("dialogue_ratio", dialogue_ratio),
+        ("tension_variance", tension_variance),
+    ] {
+        if !value.is_finite() {
+            findings.push(GenreFinding {
+                metric: metric.into(),
+                value: 0.0,
+                expected_min: 0.0,
+                expected_max: 0.0,
+                severity: "unassessed".into(),
+                message: format!("{metric} is not a finite number, so it was not assessed."),
+            });
+        }
+    }
 
     // Helper: how far outside the range a value falls, as fraction of range width
     let deviation_severity = |val: f64, lo: f64, hi: f64| -> &'static str {
@@ -983,6 +1009,18 @@ pub fn evaluate_against_genre(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn non_finite_metrics_are_reported_as_unassessed_not_in_range() {
+        let findings =
+            evaluate_against_genre(Genre::Literary, f64::NAN, 15.0, f64::INFINITY, f64::NAN, 0, 80_000);
+        let unassessed: Vec<_> = findings
+            .iter()
+            .filter(|f| f.severity == "unassessed")
+            .map(|f| f.metric.as_str())
+            .collect();
+        assert_eq!(unassessed, ["fkgl", "dialogue_ratio", "tension_variance"]);
+    }
+
     use super::*;
 
     #[test]
