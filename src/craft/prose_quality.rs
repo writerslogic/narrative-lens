@@ -264,7 +264,6 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
         scenes.len()
     );
     let mut per_scene: Vec<Vec<ProseExample>> = Vec::with_capacity(scenes.len());
-    let passive = crate::substrate::text::passive_regex();
     let cliche = cliche_matcher();
     let filter_matcher = filter_word_matcher();
 
@@ -297,7 +296,7 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
             }
 
             // Passive voice
-            if passive.is_match(sent) && wc > 8 {
+            if crate::substrate::text::contains_passive(sent) && wc > 8 {
                 examples.push(ProseExample {
                     scene_id: i,
                     issue_type: "passive_voice".into(),

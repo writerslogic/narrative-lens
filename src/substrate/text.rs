@@ -42,48 +42,110 @@ pub(crate) fn word_char_runs(text: &str) -> impl Iterator<Item = (usize, &str)> 
     })
 }
 
-/// Text inside each quotation: straight double quotes, curly double quotes
-/// and curly single quotes, scanned left to right without overlap and closed
-/// by the nearest matching mark (newlines included). An opening curly double
-/// quote with no closing mark runs to the end of the text (multi-paragraph
-/// dialogue); any other unpaired opening mark is skipped.
+/// Opening mark, its accepted closing marks, and whether the quote runs to the end
+/// of the text when unclosed (multi-paragraph dialogue).
+const QUOTE_PAIRS: &[(char, &[char], bool)] = &[
+    ('"', &['"'], false),
+    ('\u{201C}', &['\u{201D}'], true),
+    ('\u{2018}', &['\u{2019}'], false),
+    ('\u{201E}', &['\u{201C}', '\u{201D}'], false),
+    ('\u{00AB}', &['\u{00BB}'], false),
+    ('\u{2039}', &['\u{203A}'], false),
+    ('\u{300C}', &['\u{300D}'], false),
+    ('\u{300E}', &['\u{300F}'], false),
+];
+
+/// Byte offset of the first closing mark in `text`; a right single quote between two
+/// letters is an apostrophe ("don\u{2019}t"), not a closer.
+fn find_closer(text: &str, closers: &[char]) -> Option<usize> {
+    let mut previous: Option<char> = None;
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        if closers.contains(&c) {
+            let apostrophe = c == '\u{2019}'
+                && previous.is_some_and(char::is_alphabetic)
+                && chars.peek().is_some_and(|&(_, n)| n.is_alphabetic());
+            if !apostrophe {
+                return Some(i);
+            }
+        }
+        previous = Some(c);
+    }
+    None
+}
+
+/// Text inside each quotation: straight, curly, low-9, guillemet and corner-bracket
+/// pairs, scanned left to right without overlap and closed by the nearest closing mark
+/// (newlines included). An opening curly double quote with no closing mark runs to the
+/// end of the text (multi-paragraph dialogue); any other unpaired opening mark is skipped.
 fn quoted_spans(text: &str) -> impl Iterator<Item = &str> {
     let mut at = 0;
+    // Closer sets already known to be absent from the rest of the text.
+    let mut exhausted: Vec<&'static [char]> = Vec::new();
     std::iter::from_fn(move || {
         while let Some(open) = text[at..].chars().next() {
-            let close = match open {
-                '\u{201c}' => '\u{201d}',
-                '\u{2018}' => '\u{2019}',
-                '"' => '"',
-                _ => {
-                    at += open.len_utf8();
-                    continue;
-                }
+            let Some(&(_, closers, runs_on)) = QUOTE_PAIRS.iter().find(|(o, _, _)| *o == open)
+            else {
+                at += open.len_utf8();
+                continue;
             };
             let body = at + open.len_utf8();
             at = body;
-            match text[body..].find(close) {
-                Some(len) => {
-                    at = body + len + close.len_utf8();
-                    return Some(&text[body..body + len]);
-                }
-                None if open == '\u{201c}' => {
+            if exhausted.contains(&closers) {
+                if runs_on {
                     at = text.len();
                     return Some(&text[body..]);
                 }
-                None => {}
+                continue;
+            }
+            match find_closer(&text[body..], closers) {
+                Some(len) => {
+                    let close_len = text[body + len..].chars().next().map_or(1, char::len_utf8);
+                    at = body + len + close_len;
+                    return Some(&text[body..body + len]);
+                }
+                None => {
+                    exhausted.push(closers);
+                    if runs_on {
+                        at = text.len();
+                        return Some(&text[body..]);
+                    }
+                }
             }
         }
         None
     })
 }
 
-/// Passive-voice regex: a `be`-form auxiliary followed by an `-ed`/`-en` participle.
+/// Candidate passive-voice regex: a `be`-form auxiliary followed by an `-ed`/`-en`
+/// participle or a common irregular one. It over-matches ("is often", "was need"); use
+/// [`contains_passive`] to apply the non-participle stoplist.
 pub fn passive_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)\b(?:was|were|been|being|is|are)\s+\w+(?:ed|en)\b")
-            .expect("invalid passive regex")
+        Regex::new(
+            r"(?i)\b(?:was|were|been|being|is|are|am|be)\s+(\w+(?:ed|en)|made|done|found|lost|held|told|kept|sent|built|caught|taught|bought|paid|shown|sold)\b",
+        )
+        .expect("invalid passive regex")
+    })
+}
+
+/// Words ending in `-ed` or `-en` that are not participles.
+const NON_PARTICIPLES: &[&str] = &[
+    "then", "often", "even", "seven", "open", "ten", "women", "children", "men", "when",
+    "eleven", "kitchen", "garden", "golden", "wooden", "need", "indeed", "bed", "red", "hundred",
+    "speed", "seed", "feed", "breed", "weed", "sacred", "naked", "wicked", "beloved", "hen",
+    "ben", "ken", "den", "pen", "yen", "oxen", "linen", "siren", "citizen", "dozen", "heaven",
+];
+
+/// Whether `text` holds a heuristic passive construction: [`passive_regex`] with the
+/// non-participle stoplist applied.
+pub fn contains_passive(text: &str) -> bool {
+    passive_regex().captures_iter(text).any(|c| {
+        c.get(1).is_some_and(|m| {
+            let word = m.as_str().to_lowercase();
+            !NON_PARTICIPLES.contains(&word.as_str())
+        })
     })
 }
 
@@ -397,13 +459,20 @@ pub fn stopwords() -> &'static std::collections::HashSet<&'static str> {
     })
 }
 
+/// At least three characters. Word segmentation yields one token per ideograph, so
+/// content tokens deliberately contain no CJK text: a lone ideograph is as often a
+/// particle as a word and no segmenter is available to tell them apart.
+fn long_enough(word: &str) -> bool {
+    word.chars().count() >= 3
+}
+
 pub fn content_tokens(
     text: &str,
     stopwords: &std::collections::HashSet<&'static str>,
 ) -> Vec<String> {
     tokenize_words(text)
         .into_iter()
-        .filter(|w| w.len() >= 3 && !stopwords.contains(w.as_str()))
+        .filter(|w| long_enough(w) && !stopwords.contains(w.as_str()))
         .collect()
 }
 
@@ -769,41 +838,57 @@ pub fn detect_word_echoes(scene_text: &str, scene_id: usize) -> Vec<ProseIssue> 
     const MIN_REPEATS: usize = 3;
     const MAX_ISSUES: usize = 10;
 
-    // Echo detection runs on lowercased text and compares ASCII letter runs
-    // only, so "well-known" contributes "well" and "known" and "don't"
-    // contributes "don" and "t"; this is intentionally narrower than
-    // [`word_slices`].
-    let lower = scene_text.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_ascii_lowercase())
-        .filter(|word| !word.is_empty())
+    // Echo detection compares maximal letter runs ("well-known" contributes "well" and
+    // "known", "don't" contributes "don" and "t"); this is intentionally narrower than
+    // [`word_slices`]. Spans index the original text so snippets quote it.
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut run_start: Option<usize> = None;
+    for (i, c) in scene_text.char_indices() {
+        match (c.is_alphabetic(), run_start) {
+            (true, None) => run_start = Some(i),
+            (false, Some(start)) => {
+                spans.push((start, i));
+                run_start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(start) = run_start {
+        spans.push((start, scene_text.len()));
+    }
+    let words: Vec<String> = spans
+        .iter()
+        .map(|&(a, b)| scene_text[a..b].to_lowercase())
         .collect();
 
     if words.is_empty() {
         return Vec::new();
     }
 
-    let windows: Vec<&[&str]> = if words.len() < WINDOW_SIZE {
-        vec![&words[..]]
+    // Window start indices; a final window anchored at the end covers the tail.
+    let mut starts: Vec<usize> = if words.len() < WINDOW_SIZE {
+        vec![0]
     } else {
-        (0..=(words.len() - WINDOW_SIZE))
-            .step_by(STEP)
-            .map(|i| &words[i..i + WINDOW_SIZE])
-            .collect()
+        (0..=(words.len() - WINDOW_SIZE)).step_by(STEP).collect()
     };
+    if words.len() > WINDOW_SIZE && starts.last() != Some(&(words.len() - WINDOW_SIZE)) {
+        starts.push(words.len() - WINDOW_SIZE);
+    }
 
     let stopwords = echo_stopwords();
     let mut seen_words = std::collections::HashSet::new();
     let mut results = Vec::new();
 
-    for window in &windows {
+    for window_start in starts {
         if results.len() >= MAX_ISSUES {
             break;
         }
+        let window_end = (window_start + WINDOW_SIZE).min(words.len());
+        let window = &words[window_start..window_end];
         let mut freq: HashMap<&str, usize> = HashMap::new();
-        for &w in *window {
-            if w.len() >= MIN_WORD_LEN && !stopwords.contains(w) {
-                *freq.entry(w).or_insert(0) += 1;
+        for w in window {
+            if w.chars().count() >= MIN_WORD_LEN && !stopwords.contains(w.as_str()) {
+                *freq.entry(w.as_str()).or_insert(0) += 1;
             }
         }
         let mut echoes: Vec<(&str, usize)> = freq
@@ -816,13 +901,14 @@ pub fn detect_word_echoes(scene_text: &str, scene_id: usize) -> Vec<ProseIssue> 
                 break;
             }
             seen_words.insert(w.to_string());
-            let snippet_text = window
-                .iter()
-                .take(30)
-                .copied()
-                .collect::<Vec<_>>()
-                .join(" ")
-                + "...";
+            let first = window_start
+                + window
+                    .iter()
+                    .position(|candidate| candidate == w)
+                    .unwrap_or(0);
+            let from = spans[first.saturating_sub(5).max(window_start)].0;
+            let to = spans[(first + 5).min(window_end - 1)].1;
+            let snippet_text = format!("{}...", &scene_text[from..to]);
             results.push(ProseIssue {
                 scene_id,
                 issue_type: "word_echo".to_string(),
@@ -877,6 +963,49 @@ pub fn byte_to_utf16_offset(s: &str, byte_offset: usize) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quoted_spans_cover_more_pairs_and_skip_apostrophes() {
+        let text = "\u{00AB}one\u{00BB} \u{201E}two\u{201C} \u{300C}three\u{300D} \u{2018}don\u{2019}t go\u{2019} \"four\"";
+        let spans: Vec<&str> = quoted_spans(text).collect();
+        assert_eq!(spans, vec!["one", "two", "three", "don\u{2019}t go", "four"]);
+    }
+
+    #[test]
+    fn unclosed_single_quote_opener_is_skipped_without_rescanning() {
+        let text = "\u{2018}a \u{2018}b \u{2018}c";
+        assert_eq!(quoted_spans(text).count(), 0);
+        assert_eq!(quoted_spans("\u{201C}runs on to the end").collect::<Vec<_>>(), vec!["runs on to the end"]);
+    }
+
+    #[test]
+    fn passive_detection_applies_the_stoplist_and_irregular_participles() {
+        assert!(contains_passive("The door was closed by the wind."));
+        assert!(contains_passive("The letter was found under the bed."));
+        assert!(contains_passive("It was written long ago."));
+        assert!(!contains_passive("It was often quiet."));
+        assert!(!contains_passive("They were seven men in the kitchen."));
+        assert!(!contains_passive("It is then that she left."));
+    }
+
+    #[test]
+    fn content_tokens_count_characters_not_bytes() {
+        let stop = std::collections::HashSet::new();
+        // Two accented letters are four bytes but only two characters.
+        assert!(content_tokens("\u{00E9}\u{00E9} ab", &stop).is_empty());
+        assert_eq!(content_tokens("\u{00E9}t\u{00E9}", &stop), vec!["\u{00E9}t\u{00E9}"]);
+        assert!(content_tokens("\u{96EA}\u{5C71}", &stop).is_empty());
+    }
+
+    #[test]
+    fn word_echoes_cover_the_tail_and_quote_the_original_text() {
+        let filler = "alpha beta gamma delta ".repeat(30);
+        let tail = "The Lantern swayed, the lantern flickered, and the lantern died. ";
+        let text = format!("{filler}{tail}");
+        let issues = detect_word_echoes(&text, 0);
+        let echo = issues.iter().find(|i| i.suggestion.contains("'lantern'")).expect("tail echo");
+        assert!(echo.snippet.contains("Lantern swayed"), "{}", echo.snippet);
+    }
 
     #[test]
     fn utf16_offsets_require_utf8_boundaries() {
