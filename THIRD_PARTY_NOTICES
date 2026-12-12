@@ -56,6 +56,8 @@ Redistributing the table, or a work that is an adaptation of it, requires the
 same license for the table. The narrative-lens source code remains licensed
 under Apache-2.0; only this table is CC BY-SA 4.0.
 
+The following is taken from the wordfreq README
+(https://github.com/rspeer/wordfreq/blob/master/README.md, as of v3.0.2).
 wordfreq draws on Luminoso's Exquisite Corpus. For English its sources are
 Wikipedia; subtitles (OpenSubtitles 2018 from OPUS, and SUBTLEX); news
 (NewsCrawl 2014 and GlobalVoices); books (Google Books Ngrams 2012); web text
