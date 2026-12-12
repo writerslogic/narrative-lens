@@ -1,8 +1,8 @@
 /// Dialogue extraction and attribution: identifies who said what.
 ///
-/// Ports the Python `DialogueAttributor` as standalone functions. Attributes
-/// dialogue lines to characters via speech tags, proximity, continuation,
-/// and alternation patterns.
+/// Attributes dialogue lines to characters via speech tags, an optional
+/// narrative model, proximity to recent speakers, and speaker-pattern rules,
+/// and reports indirect speech separately.
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 

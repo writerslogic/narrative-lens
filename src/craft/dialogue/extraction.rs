@@ -1147,12 +1147,10 @@ pub fn extract_dialogue_checked(
     if lines.iter().any(|line| line.line.speaker == "Unknown") {
         diagnostics.push("speaker_attribution_incomplete".into());
     }
-    if lines.iter().any(|line| {
-        matches!(
-            line.line.method.as_str(),
-            "proximity" | "pattern" | "continuation"
-        )
-    }) {
+    if lines
+        .iter()
+        .any(|line| matches!(line.line.method.as_str(), "proximity" | "pattern"))
+    {
         diagnostics.push("heuristic_speakers_unverified".into());
     }
     let partial = !diagnostics.is_empty();
