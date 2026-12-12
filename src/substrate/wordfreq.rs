@@ -208,28 +208,6 @@ fn edit_distance_bounded(a: &str, b: &str, maximum: usize) -> Option<usize> {
     (previous[b.len()] <= maximum).then_some(previous[b.len()])
 }
 
-/// Compute vocabulary sophistication score (0-100).
-/// Analyzes content words (4+ letters, alphabetic) and computes mean Zipf frequency.
-/// Lower mean Zipf = rarer words = higher sophistication score.
-/// Score = 100 - (mean_zipf - 2.0) * 25.0, clamped to [0, 100].
-pub fn vocabulary_sophistication(tokens: Vec<String>) -> f64 {
-    let content: Vec<&str> = tokens
-        .iter()
-        .filter(|t| t.len() >= 4 && t.chars().all(|c| c.is_alphabetic()))
-        .map(|s| s.as_str())
-        .collect();
-
-    if content.is_empty() {
-        return 50.0; // neutral default
-    }
-
-    let total_zipf: f64 = content.iter().map(|w| zipf_frequency(w) as f64).sum();
-    let mean_zipf = total_zipf / content.len() as f64;
-
-    // Transform: lower Zipf = more sophisticated
-    (100.0 - (mean_zipf - 2.0) * 25.0).clamp(0.0, 100.0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -390,21 +368,5 @@ mod tests {
     #[test]
     fn test_case_insensitive() {
         assert_eq!(zipf_frequency("The"), zipf_frequency("the"));
-    }
-
-    #[test]
-    fn test_sophistication_simple() {
-        let score = vocabulary_sophistication(
-            vec!["the", "quick", "brown", "good", "make"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
-        );
-        assert!(score < 80.0, "Simple words should score < 80, got {score}");
-    }
-
-    #[test]
-    fn test_sophistication_empty() {
-        assert_eq!(vocabulary_sophistication(vec![]), 50.0);
     }
 }
