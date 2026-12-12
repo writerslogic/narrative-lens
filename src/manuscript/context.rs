@@ -45,6 +45,8 @@ pub(super) struct Intermediate {
     local: Arc<Local>,
     graph: Option<Arc<narrative_graph::DocumentAnalysis>>,
     graph_bytes: usize,
+    /// Narrative Graph analysed only a prefix of the scene (the text exceeds its limit).
+    graph_limited: bool,
     pub(super) projected: Arc<reasoning::Projected>,
 }
 impl Intermediate {
@@ -594,13 +596,14 @@ impl Prepared {
             || (config.nli != ModelPolicy::Disabled && config.selected("NL-CONTINUITY-NLI"));
         let cached_projection = old.filter(|d| world_hit && d.local.narrative_selected);
         let project_graph = config.selected(reasoning::RULE) && cached_projection.is_none();
-        let (graph, graph_bytes) = if upstream.narrative.is_some()
+        let (graph, graph_bytes, graph_limited) = if upstream.narrative.is_some()
             || scene.text.trim().is_empty()
-            || (!retain_graph && !project_graph)
         {
-            (None, 0)
+            (None, 0, false)
+        } else if !retain_graph && !project_graph {
+            (None, 0, cached_projection.is_some_and(|d| d.graph_limited))
         } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
-            (old.graph.clone(), old.graph_bytes)
+            (old.graph.clone(), old.graph_bytes, old.graph_limited)
         } else {
             let graph = self.extract_graph(&scene.text)?;
             let charge = if retain_graph {
@@ -608,7 +611,8 @@ impl Prepared {
             } else {
                 0
             };
-            (Some(Arc::new(graph)), charge)
+            let limited = scene.text.len() > narrative_graph::error::TEXT_LIMIT;
+            (Some(Arc::new(graph)), charge, limited)
         };
         let projected = if !config.selected(reasoning::RULE) {
             Arc::default()
@@ -632,6 +636,7 @@ impl Prepared {
             local: Arc::default(),
             graph: if retain_graph { graph } else { None },
             graph_bytes,
+            graph_limited,
             projected,
         };
         intermediate.local = if let Some(old) =
@@ -665,8 +670,8 @@ fn graph_prefix(text: &str, limit: usize) -> &str {
     let head = &text[..end];
     let cut = head
         .rfind("\n\n")
-        .or_else(|| head.rfind('\n'))
         .filter(|&i| i > 0)
+        .or_else(|| head.rfind('\n').filter(|&i| i > 0))
         .unwrap_or(end);
     &text[..cut]
 }
@@ -739,9 +744,7 @@ fn collect_local(
         nonempty: !scene.text.trim().is_empty(),
         ..Local::default()
     };
-    if scene.text.len() > narrative_graph::error::TEXT_LIMIT
-        && (local.narrative_selected || d.graph.is_some())
-    {
+    if d.graph_limited {
         local.diagnostics.push(Diagnostic {
             code: "graph_text_limit".into(),
             message: format!(
@@ -1354,6 +1357,9 @@ mod graph_prefix_tests {
         assert_eq!(graph_prefix(&over, limit).len(), limit);
         let t = para(40);
         assert_eq!(graph_prefix(&t, limit), "a".repeat(40));
+        // A paragraph break at index 0 is not a cut; the last line break is.
+        let leading = format!("\n\n{}\n{}", "a".repeat(30), "b".repeat(200));
+        assert_eq!(graph_prefix(&leading, limit), format!("\n\n{}", "a".repeat(30)));
         let multibyte = "é".repeat(limit);
         let cut = graph_prefix(&multibyte, limit);
         assert!(cut.len() <= limit && cut.chars().all(|c| c == 'é'));
