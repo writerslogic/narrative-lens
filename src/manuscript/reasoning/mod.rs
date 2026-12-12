@@ -1196,3 +1196,64 @@ fn proposition(content: &str) -> (String, bool) {
     }
     (words, true)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::proposition;
+
+    #[test]
+    fn proposition_negates_only_a_single_unqualified_locative_complement() {
+        let cases = [
+            // negated locative: the negation is lifted into the polarity flag
+            (
+                "The key was not in the drawer.",
+                ("the key was in the drawer", false),
+            ),
+            ("Marsh is not at the gate!", ("marsh is at the gate", false)),
+            // case and whitespace are normalised
+            (
+                "  THE  KEY\twas NOT in the DRAWER ?",
+                ("the key was in the drawer", false),
+            ),
+            // subject of three words is negated, four words keep their literal form
+            (
+                "The old man was not in the barn.",
+                ("the old man was in the barn", false),
+            ),
+            (
+                "The very old tired man was not in the barn.",
+                ("the very old tired man was not in the barn", true),
+            ),
+            // exclusions: if, whether, no and other quantifier words
+            (
+                "If the key was not in the drawer.",
+                ("if the key was not in the drawer", true),
+            ),
+            (
+                "Whether the key was not in the drawer.",
+                ("whether the key was not in the drawer", true),
+            ),
+            (
+                "Nobody was not in the house.",
+                ("nobody was not in the house", true),
+            ),
+            // other prepositions and longer complements stay literal
+            (
+                "The key was not near the gate.",
+                ("the key was not near the gate", true),
+            ),
+            (
+                "The key was not in the old drawer.",
+                ("the key was not in the old drawer", true),
+            ),
+            // an affirmative sentence is unchanged apart from normalisation
+            (
+                "The key was in the drawer.",
+                ("the key was in the drawer", true),
+            ),
+        ];
+        for (input, (text, positive)) in cases {
+            assert_eq!(proposition(input), (text.to_string(), positive), "{input}");
+        }
+    }
+}
