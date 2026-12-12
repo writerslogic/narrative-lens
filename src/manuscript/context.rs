@@ -1264,7 +1264,7 @@ fn analyze_nli<'a>(
                     cov.status = Status::HeuristicFallback;
                     cov.diagnostics.push(format!(
                         "candidate_limit; max_pairs={}, candidates_per_scene={}, model_input_bytes={}",
-                        limits.nli_pairs, limits.nli_sentences_per_scene, limits.nli_window_scenes
+                        limits.nli_pairs, limits.nli_sentences_per_scene, limits.model_input_bytes
                     ));
                 }
             }

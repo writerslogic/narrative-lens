@@ -263,6 +263,33 @@ fn required_model_policy_is_satisfied_when_there_is_nothing_to_score() {
     assert!(r.findings.is_empty());
 }
 #[test]
+fn nli_candidate_limit_diagnostic_reports_the_model_input_bytes_limit() {
+    let mut m = manuscript(
+        &[
+            "Zoë had blue eyes.",
+            "Zoë had brown eyes.",
+            "Zoë had green eyes.",
+        ],
+        &["NL-CONTINUITY-NLI"],
+    );
+    m.configuration.nli = ModelPolicy::Fallback;
+    m.configuration.limits.nli_pairs = 1;
+    m.configuration.limits.model_input_bytes = 4096;
+    let backend = TestBackend {
+        failure: None,
+        output: vec![0.95, 0.03, 0.02],
+    };
+    let r = analyze_with_backend(&m, &backend).unwrap();
+    let c = r.coverage.iter().find(|c| c.analyzer == "nli").unwrap();
+    assert_eq!(
+        c.diagnostics.last().unwrap(),
+        &format!(
+            "candidate_limit; max_pairs=1, candidates_per_scene={}, model_input_bytes=4096",
+            m.configuration.limits.nli_sentences_per_scene
+        )
+    );
+}
+#[test]
 fn model_missing_incompatible_and_execution_failures_are_distinct_and_strict() {
     let mut m = manuscript(
         &["Zoë had blue eyes.", "Zoë had brown eyes."],
