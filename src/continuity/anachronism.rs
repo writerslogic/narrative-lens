@@ -1048,8 +1048,8 @@ mod tests {
             .map(String::from)
             .collect();
         let results = analyze_scene(&tokens, 1900, 0);
-        // These words are not in the regular milestones, so should not appear
-        assert!(!results.iter().any(|a| a.word.contains("democracy")));
+        // These words are not in the regular milestones, so nothing is flagged.
+        assert!(results.is_empty(), "{results:?}");
     }
 
     #[test]

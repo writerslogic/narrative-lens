@@ -954,8 +954,11 @@ mod tests {
         let scene2 = "The bridge exploded as a result of what Thomas had done.";
         let result = analyze_causality(&[scene1, scene2], &["Thomas"]);
 
-        // Should detect cross-scene causality via shared content (Thomas, bridge)
-        assert!(result.events.len() >= 2);
+        // Shared content (Thomas, bridge) links the scenes.
+        assert_eq!(result.events.len(), 2);
+        assert_eq!(result.links.len(), 1);
+        assert_eq!((result.links[0].cause, result.links[0].effect), (0, 1));
+        assert_eq!(result.plot_coherence, Some(1.0));
     }
 
     #[test]
@@ -977,9 +980,10 @@ mod tests {
         let scene2 = "Bob suddenly realized the secret code. As a result, the vault opened.";
         let result = analyze_causality(&[scene1, scene2], &["Alice", "Bob"]);
 
-        // Bob's discovery has no established cause from scene 1
-        // Check that we get insights or plot holes
-        assert!(result.plot_coherence.is_none_or(|c| c <= 1.0));
+        // Bob's discovery (event 1) has no established cause from scene 1.
+        assert_eq!(result.events[1].event_type, CausalEventType::Discovery);
+        assert!(result.links.iter().all(|l| l.effect != 1), "{:?}", result.links);
+        assert_eq!(result.plot_coherence, Some(0.5));
     }
 
     #[test]

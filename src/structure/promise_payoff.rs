@@ -694,7 +694,7 @@ mod tests {
         );
 
         assert!(!result.promises.is_empty());
-        assert!(result.fulfillment_ratio >= 0.0);
+        assert!((0.0..=1.0).contains(&result.fulfillment_ratio));
         assert_eq!(result.act_breakdown.len(), 3);
     }
 

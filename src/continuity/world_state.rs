@@ -1153,18 +1153,19 @@ mod tests {
             .iter()
             .find(|c| c.character == "Bob");
         assert!(bob.is_some(), "Bob should be in character_knowledge");
-        assert!(
-            !bob.unwrap().knows.is_empty() || !bob.unwrap().witnessed.is_empty(),
-            "Bob should know or have witnessed something"
-        );
+        assert_eq!(bob.unwrap().knows, ["the safe was empty"]);
 
         // Alice should have been told (if extraction detected it)
         let alice = result
             .character_knowledge
             .iter()
             .find(|c| c.character == "Alice");
-        // Relaxed: extraction may not catch all formulations
-        assert!(alice.is_some(), "Alice should be in character_knowledge");
+        let alice = alice.expect("Alice should be in character_knowledge");
+        assert_eq!(alice.knows, ["the empty safe"]);
+        assert_eq!(
+            alice.told_by,
+            [("bob".to_string(), "the empty safe".to_string())]
+        );
     }
 
     #[test]

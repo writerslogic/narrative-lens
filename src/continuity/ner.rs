@@ -1265,7 +1265,8 @@ mod tests {
 
     #[test]
     fn test_graceful_no_model() {
+        // Without a model a single uncorroborated mention is not a person.
         let result = ner_extract_persons(vec!["John went to Paris.".to_string()]);
-        let _ = result;
+        assert!(result.is_empty(), "{result:?}");
     }
 }

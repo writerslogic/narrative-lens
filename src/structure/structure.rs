@@ -531,7 +531,11 @@ mod tests {
 
         let report = validate_structure("three_act", tensions, purposes).unwrap();
         assert_eq!(report.template, "three_act");
-        assert!(report.health_pct > 0.0, "health should be positive");
+        assert!(
+            (report.health_pct - 56.911).abs() < 0.01,
+            "health {}",
+            report.health_pct
+        );
     }
 
     #[test]
@@ -541,10 +545,7 @@ mod tests {
 
         let report = validate_structure("nonlinear", tensions, purposes).unwrap();
         assert_eq!(report.template, "nonlinear");
-        assert!(
-            report.health_pct > 0.0,
-            "nonlinear with arc should score > 0"
-        );
+        assert_eq!(report.health_pct, 100.0);
     }
 
     #[test]
@@ -553,7 +554,7 @@ mod tests {
         let purposes: Vec<String> = (0..10).map(|_| "scene".into()).collect();
 
         let report = validate_structure("nonlinear", tensions, purposes).unwrap();
-        assert!(report.health_pct < 20.0, "flat tension should score low");
+        assert_eq!(report.health_pct, 10.0, "flat tension scores the floor");
     }
 
     #[test]
