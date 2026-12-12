@@ -895,10 +895,17 @@ fn run(a: Args) -> Result<u8, String> {
         ),
         _ => terminal(&mut out, &report, &sources, comparison.as_ref(), a.verbose),
     };
-    match written
-        .and_then(|_| writeln!(out))
-        .and_then(|_| out.flush())
-    {
+    finish(
+        written
+            .and_then(|_| writeln!(out))
+            .and_then(|_| out.flush()),
+        code,
+        incomplete,
+    )
+}
+
+fn finish(written: io::Result<()>, code: u8, incomplete: bool) -> Result<u8, String> {
+    match written {
         Ok(()) => {
             if incomplete {
                 eprintln!(
@@ -907,7 +914,7 @@ fn run(a: Args) -> Result<u8, String> {
             }
             Ok(code)
         }
-        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(0),
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(code),
         Err(e) => Err(format!("cannot write report: {e}")),
     }
 }
@@ -971,6 +978,14 @@ mod tests {
             windows_uri(r"\\?\UNC\server\share\a.md"),
             "file://server/share/a.md"
         );
+    }
+    #[test]
+    fn broken_pipe_keeps_the_computed_exit_code() {
+        let pipe = || Err(io::Error::from(io::ErrorKind::BrokenPipe));
+        for code in [0, 1, 2] {
+            assert_eq!(finish(pipe(), code, false), Ok(code));
+        }
+        assert!(finish(Err(io::Error::other("disk full")), 1, false).is_err());
     }
     #[test]
     fn source_positions_count_cr_lf_crlf_and_utf16() {
