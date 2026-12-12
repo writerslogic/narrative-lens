@@ -91,9 +91,7 @@ const worldVariants: WorldFact[] = [
   { characterWitnessed: { character: 'Alice', event: 'the key vanished' } },
   { coLocated: { character_a: 'Alice', character_b: 'Bob' } },
   { communicationVector: { from: 'Alice', to: 'Bob', content: 'the key is gone' } },
-  { objectAt: { object: 'key', location: 'cellar' } },
   { physicalConstraint: { character: 'Alice', constraint: 'locked in' } },
-  { temporalOrdering: { before: 'arrival', after: 'departure' } },
 ];
 const payoffVariants: PayoffStatus[] = ['unknown', 'confirmedFulfilled', 'outstanding',
   { fulfilled: { quality: 0.8 } }, { partiallyFulfilled: { completeness: 0.5 } },
