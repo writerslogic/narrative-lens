@@ -834,8 +834,9 @@ pub(super) fn derive(
                 && reading.omitted_observations == 0
                 && reading.omitted_relations == 0
         });
+    let history_exhausted = history.budget_exhausted(reading);
     output.extend(history.inferences);
-    reading.reasoning_limited |= history.limited;
+    reading.reasoning_limited |= history_exhausted;
     for r in &output {
         if r.status == Contradicted
             && r.premise.is_none_or(|i| {

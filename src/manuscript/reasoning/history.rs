@@ -16,6 +16,15 @@ pub(super) struct Assessment {
     pub(super) inferences: Vec<NarrativeInference>,
 }
 
+impl Assessment {
+    /// True when the search stopped because it ran out of budget. Omitted
+    /// observations or relations also leave the assessment limited, but that is
+    /// the candidate limit, which has its own diagnostic.
+    pub(super) fn budget_exhausted(&self, reading: &NarrativeReading) -> bool {
+        self.limited && reading.omitted_observations == 0 && reading.omitted_relations == 0
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Requirement<'a> {
     anchor: u32,
@@ -459,7 +468,11 @@ fn derive_bounded(
         let (status, explanation) = if assessment.limited {
             (
                 SupportStatus::Unassessed,
-                "The number of readings or the supporting evidence exceeds the assessment budget.",
+                if reading.omitted_observations != 0 || reading.omitted_relations != 0 {
+                    "Observations or relations beyond the candidate limit were omitted, so this was not assessed."
+                } else {
+                    "The number of readings or the supporting evidence exceeds the assessment budget."
+                },
             )
         } else {
             (
@@ -584,6 +597,17 @@ mod tests {
             status(derive_bounded(&reading, &units, 30, &|| false).unwrap()),
             SupportStatus::Unassessed
         );
+        assert!(
+            derive_bounded(&reading, &units, 30, &|| false)
+                .unwrap()
+                .budget_exhausted(&reading)
+        );
+
+        reading.omitted_observations = 1;
+        let omitted = derive(&reading, &units, &|| false).unwrap();
+        assert!(omitted.limited);
+        assert!(!omitted.budget_exhausted(&reading));
+        reading.omitted_observations = 0;
 
         Arc::make_mut(&mut reading.observations[1])
             .semantics
