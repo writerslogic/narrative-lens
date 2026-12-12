@@ -402,7 +402,8 @@ pub fn analyze_dialogue_patterns(
 
 fn find_same_sounding_pairs(profiles: &HashMap<String, VoiceProfile>) -> Vec<SameSoundingPair> {
     let mut pairs = Vec::new();
-    let chars: Vec<(&String, &VoiceProfile)> = profiles.iter().collect();
+    let mut chars: Vec<(&String, &VoiceProfile)> = profiles.iter().collect();
+    chars.sort_by(|a, b| a.0.cmp(b.0));
 
     for i in 0..chars.len() {
         for j in (i + 1)..chars.len() {
@@ -423,6 +424,8 @@ fn find_same_sounding_pairs(profiles: &HashMap<String, VoiceProfile>) -> Vec<Sam
         b.similarity
             .partial_cmp(&a.similarity)
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.character_a.cmp(&b.character_a))
+            .then_with(|| a.character_b.cmp(&b.character_b))
     });
     pairs
 }
@@ -929,8 +932,6 @@ mod tests {
     /// `speech_verbs_used` for the attributed character.
     #[test]
     fn test_speech_verbs_used_from_tag() {
-        let text = r#""I have a secret," she whispered."#;
-        // Use a known character so attribution succeeds
         let known = chars(&["Alice"]);
         // Manually build a DialogueLine as attribution would produce
         let lines = vec![DialogueLine {
@@ -943,18 +944,7 @@ mod tests {
         }];
         let analysis = analyze_dialogue_patterns(&lines, &known);
         let profile = &analysis.voice_profiles["Alice"];
-        assert!(
-            profile.speech_verbs_used.contains(&"whispered".to_string()),
-            "speech_verbs_used should contain 'whispered', got: {:?}",
-            profile.speech_verbs_used
-        );
-        // Should NOT contain unrelated narration verbs
-        assert!(
-            !profile.speech_verbs_used.contains(&"said".to_string()),
-            "speech_verbs_used should not contain 'said' when it wasn't used"
-        );
-        // Suppress unused variable warning
-        let _ = text;
+        assert_eq!(profile.speech_verbs_used, vec!["whispered".to_string()]);
     }
 
     #[test]
