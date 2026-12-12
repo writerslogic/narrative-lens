@@ -20,11 +20,9 @@ fn substring_collisions_do_not_create_action_backstory_or_promises() {
     )
     .unwrap();
     assert_eq!(result.backstory_ratio, 0.0);
-    assert!(result.promises_made.is_empty());
     let topics =
         analyze_opening_checked("A secret journey ended in love and death.", "romance", None)
             .unwrap();
-    assert!(topics.promises_made.is_empty());
     assert!(
         topics
             .cues

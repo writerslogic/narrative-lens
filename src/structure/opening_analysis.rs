@@ -53,7 +53,6 @@ pub struct OpeningAnalysisResult {
     pub backstory_ratio: f64,
     pub voice_establishment: f64,
     pub engagement_trajectory: Vec<f64>,
-    pub promises_made: Vec<String>,
     /// Legacy alias: capped capitalized-token candidates, not verified introductions.
     pub characters_introduced: usize,
     /// Legacy alias: setting/sensory wordlist threshold, not verified world clarity.
@@ -415,9 +414,6 @@ pub fn analyze_opening_checked(
     // Engagement trajectory (structural signals only)
     let engagement_trajectory = engagement_per_paragraph(&paragraphs, &measured.paragraphs);
 
-    // Promises
-    let promises_made = Vec::new();
-
     // Characters introduced
     let characters_introduced = count_characters_introduced(text);
 
@@ -563,7 +559,6 @@ pub fn analyze_opening_checked(
         backstory_ratio,
         voice_establishment,
         engagement_trajectory,
-        promises_made,
         characters_introduced,
         world_established,
         genre_alignment,

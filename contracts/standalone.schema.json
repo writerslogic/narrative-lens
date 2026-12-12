@@ -3390,12 +3390,6 @@
         },
         "type": "array"
       },
-      "promisesMade": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
       "qualityAssessed": {
         "default": false,
         "type": "boolean"
@@ -3449,7 +3443,6 @@
       "backstoryRatio",
       "voiceEstablishment",
       "engagementTrajectory",
-      "promisesMade",
       "charactersIntroduced",
       "worldEstablished",
       "genreAlignment",
