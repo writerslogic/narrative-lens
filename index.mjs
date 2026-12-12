@@ -88,7 +88,6 @@ export const {
   resolveEntitiesWithCorrections,
   suggestBestTemplate,
   trackEpistemics,
-  trackThematicArgument,
   trackWorldState,
   trainAndFindNearest,
   trainAndSimilarity,

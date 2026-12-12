@@ -88,7 +88,6 @@ const samples = {
   ValidateStructureResult: api.validateStructure('nonlinear', [0.1, 0.5, 0.9, 0.4], []),
   AnalyzeForeshadowingResult: api.analyzeForeshadowing([['silver','key'], ['garden'], ['silver','key']], 3),
   BuildPromisePayoffLedgerResult: api.buildPromisePayoffLedger(['Who stole the silver key?', 'Alice stole the silver key.', 'Alice returned it.'], [5,5,3], 'general', [['silver key', 0, true]], [], 'three_act', 3),
-  TrackThematicArgumentResult: api.trackThematicArgument(scenes, [], ['Alice'], [], 'general'),
   AnalyzeOpeningResult: api.analyzeOpening(scenes[0], 'general', []),
   CheckGenreComplianceResult: api.checkGenreCompliance('romance', false, false, false, true, false, false, 1000, 0.9, 'rising'),
   ComputeNarrativeEntropyResult: api.computeNarrativeEntropy(scenes, [], 'three_act', 'general', []),

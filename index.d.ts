@@ -389,9 +389,6 @@ export declare function suggestBestTemplate(sceneTensions: Array<number>, sceneP
  */
 export declare function trackEpistemics(scenes: Array<string>, characters: Array<string>, povCharacters: Array<string>): import('./contracts/types/standalone.generated').TrackEpistemicsResult
 
-/** Track the thematic argument across the manuscript. */
-export declare function trackThematicArgument(scenes: Array<string>, themes: Array<[string, number]>, characters: Array<string>, characterDecisions: Array<[string, number, string]>, genre: string): import('./contracts/types/standalone.generated').TrackThematicArgumentResult
-
 /**
  * Analyze scenes and characters to produce a full world state analysis
  * (facts, continuity violations, character knowledge, information flow).

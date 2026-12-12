@@ -138,34 +138,6 @@ pub fn build_promise_payoff_ledger(
     super::encode_result(result)
 }
 
-/// Track the thematic argument across the manuscript.
-#[napi(
-    js_name = "trackThematicArgument",
-    ts_return_type = "import('./contracts/types/standalone.generated').TrackThematicArgumentResult"
-)]
-pub fn track_thematic_argument(
-    scenes: Vec<String>,
-    themes: Vec<(String, f64)>,
-    characters: Vec<String>,
-    character_decisions: Vec<(String, f64, String)>,
-    genre: String,
-) -> napi::Result<serde_json::Value> {
-    let scene_refs: Vec<&str> = scenes.iter().map(|s| s.as_str()).collect();
-    let character_refs: Vec<&str> = characters.iter().map(|s| s.as_str()).collect();
-    let decisions: Vec<(String, usize, String)> = character_decisions
-        .into_iter()
-        .map(|(name, scene, decision)| Ok((name, super::unsigned_index(scene)?, decision)))
-        .collect::<napi::Result<_>>()?;
-    let result = thematic_argument::track_thematic_argument(
-        &scene_refs,
-        &themes,
-        &character_refs,
-        &decisions,
-        &genre,
-    );
-    super::encode_result(result)
-}
-
 /// Analyze the opening pages of a manuscript for hook strength and agent appeal.
 #[napi(
     js_name = "analyzeOpening",

@@ -327,10 +327,6 @@ fn main() {
         promise_payoff::build_promise_payoff_ledger(&[], &[], "general", &[], &[], "three_act", 0)
     );
     emit!(
-        TrackThematicArgumentResult,
-        thematic_argument::track_thematic_argument(&[], &[], &[], &[], "general")
-    );
-    emit!(
         AnalyzeOpeningResult,
         opening_analysis::analyze_opening("", "general", None)
     );

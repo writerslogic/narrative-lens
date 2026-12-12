@@ -155,10 +155,6 @@ fn thematic_links_and_counts_are_author_supplied_not_quality_scores() {
     let encoded = serde_json::to_value(result).unwrap();
     assert!(encoded.get("argumentStrength").is_none());
     assert!(encoded.get("propagandaRisk").is_none());
-    assert_eq!(
-        track_thematic_argument(&["A passage"], &[], &[], &[], "literary").availability,
-        AnalysisAvailability::Unavailable
-    );
 }
 
 #[test]

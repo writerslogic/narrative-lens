@@ -77,11 +77,6 @@ toldBy: Array<[string, string]>,
  * (scene, location).
  */
 locationsVisited: Array<[number, string]>, currentLocation: string | null, };
-export type CharacterThematicRole = { character: string, thesisId: number, position: EvidenceValence, articulacy: number, fairHearing: number, 
-/**
- * (start_position, end_position)
- */
-thematicArc: [string, string] | null, };
 export type CharacterVoice = { character: string, avgTurnLength: number, vocabularyRichness: number, formalityLevel: number, contractionRate: number, questionRate: number, exclamationRate: number, 
 /**
  * Top words by normalized frequency (freq > 0.02) within this character's
@@ -356,9 +351,6 @@ export type SuspensePoint = { scene: number, suspenseLevel: number, source: stri
 export type TensionSummary = { maxSuspenseScore: number, averageSuspenseScore: number, pacingStyle: string, };
 export type TextRange = { byteStart: number, byteEnd: number, utf16Start: number, utf16End: number, };
 export type ThematicAnnotationResult = { documentId: string, availability: AnalysisAvailability, diagnostics: Array<string>, theses: Array<AuthorThematicThesis>, evidence: Array<AnnotatedThematicEvidence>, summaries: Array<ThematicThesisSummary>, oppositions: Array<[string, string]>, unassessedThesisIds: Array<string>, sceneCoverage: Array<AuthorAnnotationCoverage>, };
-export type ThematicArgumentResult = { availability: AnalysisAvailability, diagnostics: Array<string>, theses: Array<ThematicThesis>, evidence: Array<ThematicEvidence>, characterRoles: Array<CharacterThematicRole>, themeInteractions: Array<ThemeInteraction>, dialecticalScore: number, deliveryDistribution: { [key in string]: number }, embodiedRatio: number, conclusionEarned: number, evidenceBalance: number, argumentStrength: number, actEvolution: Array<[number, string]>, propagandaRisk: number, thematicNotes: Array<ThematicNote>, };
-export type ThematicEvidence = { scene: number, thesisId: number, valence: EvidenceValence, delivery: EvidenceDelivery, content: string, weight: number, character: string | null, };
-export type ThematicNote = { noteType: string, description: string, suggestion: string | null, };
 export type ThematicResolution = { themeName: string, act1Presence: number, act2Presence: number, act3Presence: number, isResolved: boolean, status: string, quartilePresence: Array<number>, chapterCurve: Array<number>, peakChapter: number, consistency: number, 
 /**
  * Theme momentum: positive means increasing presence, negative means decreasing.
@@ -369,10 +361,7 @@ momentum: number,
  * "increasing", "decreasing", or "steady"
  */
 momentumLabel: string, };
-export type ThematicThesis = { id: number, statement: string, confidence: number, isPrimary: boolean, antithesis: string | null, synthesis: string | null, };
 export type ThematicThesisSummary = { thesisId: string, evidenceCount: number, valenceCounts: { [key in string]: number }, deliveryCounts: { [key in string]: number }, sceneIds: Array<string>, characterCounts: { [key in string]: number }, };
-export type ThemeInteraction = { themeA: number, themeB: number, interactionType: ThemeInteractionType, keyScenes: Array<number>, };
-export type ThemeInteractionType = "Reinforcing" | "Tensioning" | "Independent" | "Subsumes";
 export type TimelineEntry = { 
 /**
  * The document's stable id (as supplied by the caller).
@@ -540,7 +529,6 @@ export type SemanticNoveltyOptionsContract = SemanticNoveltyOptions;
 export type SuppliedUncertaintyObservations = Array<SuppliedUncertainty>;
 export type TimelineOverrides = Array<TimelineOverride>;
 export type TrackEpistemicsResult = EpistemicResult;
-export type TrackThematicArgumentResult = ThematicArgumentResult;
 export type TrackWorldStateCurrentResult = WorldStateCurrentResult;
 export type TrackWorldStateResult = WorldStateResult;
 export type ValidateStructureResult = StructureReport;
