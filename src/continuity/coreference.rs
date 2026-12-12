@@ -240,14 +240,15 @@ fn patterns<'a>(characters: &[&'a str]) -> Result<Vec<(&'a str, Regex)>> {
         })
         .collect()
 }
-fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<Vec<Mention>> {
+/// Literal-name mentions in text order, and whether the candidate cap cut the scan short.
+fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<(Vec<Mention>, bool)> {
     let mut found = Vec::new();
-    for (name, pattern) in patterns {
+    let mut truncated = false;
+    'scan: for (name, pattern) in patterns {
         for matched in pattern.find_iter(text) {
             if found.len() == MAX_COREFERENCE_MENTIONS {
-                return Err(Error::InvalidInput(
-                    "coreference mention candidates exceed 10000".into(),
-                ));
+                truncated = true;
+                break 'scan;
             }
             found.push(Mention {
                 text: matched.as_str().into(),
@@ -284,7 +285,7 @@ fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<Vec<Mention>> {
         }
         names.push(candidate);
     }
-    Ok(names)
+    Ok((names, truncated))
 }
 
 fn inside(ranges: &[(usize, usize)], position: usize) -> bool {
@@ -614,7 +615,7 @@ impl CoreferenceResolver {
             let scopes = quotation_scopes(text)?;
             gender_counts(
                 text,
-                &names_in(text, &patterns)?,
+                &names_in(text, &patterns)?.0,
                 &mut counts,
                 &scopes.spans,
                 &groups,
@@ -667,11 +668,16 @@ impl CoreferenceResolver {
             }
             Err(_) => {}
         }
-        let name_mentions = names_in(text, &patterns(characters)?)?;
+        let (name_mentions, names_truncated) = names_in(text, &patterns(characters)?)?;
         let scopes = quotation_scopes(text)?;
         let quote_ranges = scopes.spans;
         let quote_boundaries = scopes.boundaries;
         let mut diagnostics = scopes.diagnostics;
+        if names_truncated {
+            diagnostics.push(format!(
+                "coreference_truncated: name mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later names and all pronouns are not resolved"
+            ));
+        }
         diagnostics.append(&mut model_diagnostics);
         let groups = alias_groups(characters);
         let group = |name: &Mention| name.resolved_to.as_deref().map(|name| groups[name]);
@@ -723,10 +729,13 @@ impl CoreferenceResolver {
             {
                 continue;
             }
-            if name_mentions.len() + pronouns.len() == MAX_COREFERENCE_MENTIONS {
-                return Err(Error::InvalidInput(
-                    "coreference mention candidates exceed 10000".into(),
-                ));
+            if name_mentions.len() + pronouns.len() >= MAX_COREFERENCE_MENTIONS {
+                if !names_truncated {
+                    diagnostics.push(format!(
+                        "coreference_truncated: mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later pronouns are not resolved"
+                    ));
+                }
+                break;
             }
             let mut mention = Mention {
                 text: token.text.into(),
