@@ -437,3 +437,24 @@ fn lexical_sentence_marker_scene_and_cast_budgets_are_enforced() {
         );
     }
 }
+
+#[test]
+fn lowercase_common_words_do_not_name_a_character() {
+    let result = track_epistemics(
+        &["The rose in the vase was hidden from every guest. Rose hid the key from every guest."],
+        &["Rose"],
+        &[],
+    );
+    let named: Vec<_> = result
+        .candidates
+        .iter()
+        .filter(|c| c.signals.contains(&EpistemicSignal::NamedCharacter))
+        .collect();
+    assert_eq!(named.len(), 1, "{:#?}", result.candidates);
+    assert!(
+        result
+            .candidates
+            .iter()
+            .any(|c| c.mentioned_characters.is_empty())
+    );
+}

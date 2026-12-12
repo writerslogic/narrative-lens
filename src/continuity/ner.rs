@@ -825,6 +825,12 @@ fn observe_persons(
                 continue;
             }
             let index = *candidates.first().expect("one literal identity");
+            if crate::substrate::utils::lowercase_common_word_hit(
+                &entities[index].canonical,
+                hit.as_str(),
+            ) {
+                continue;
+            }
             let surface = hit
                 .as_str()
                 .split_whitespace()

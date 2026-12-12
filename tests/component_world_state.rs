@@ -394,3 +394,28 @@ fn oversized_names_fail_without_abort_and_legacy_abstains_explicitly() {
     let imported: WorldStateResult = serde_json::from_value(old).unwrap();
     assert_eq!(imported.availability, AnalysisAvailability::Unavailable);
 }
+
+#[test]
+fn lowercase_common_words_are_not_mentions_of_capitalised_characters() {
+    let result = track_world_state(
+        &[
+            "The wind will stood in the cellar. The room was dark.",
+            "The old rose stood in the garden. Rose entered the attic.",
+        ],
+        &["Rose", "Will"],
+    );
+    let rose = result
+        .character_knowledge
+        .iter()
+        .find(|c| c.character.eq_ignore_ascii_case("rose"))
+        .expect("Rose tracked");
+    let places: Vec<_> = rose.locations_visited.iter().map(|(_, l)| l.as_str()).collect();
+    assert_eq!(places, ["attic"], "{result:#?}");
+    assert!(
+        result
+            .character_knowledge
+            .iter()
+            .all(|c| !c.character.eq_ignore_ascii_case("will") || c.locations_visited.is_empty()),
+        "{result:#?}"
+    );
+}

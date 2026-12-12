@@ -208,3 +208,11 @@ fn person_name_and_candidate_limits_truncate_with_diagnostics_while_input_budget
         );
     }
 }
+
+#[test]
+fn lowercase_common_words_are_not_person_mentions() {
+    let text = "Alice said, \"Hello.\" Alice waited. Alice said, \"Goodbye.\" She alice-ish smiled. Later alice sat down.";
+    let result = ner_extract_persons_with_backend_checked(&backend(), &[text.into()]).unwrap();
+    assert_eq!(result.persons, [("Alice".into(), 3)], "{:?}", result.persons);
+    assert!(result.mentions.iter().all(|m| m.surface == "Alice"));
+}

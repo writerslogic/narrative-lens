@@ -311,7 +311,15 @@ fn unqualified_constraint_prefix(text: &str, start: usize) -> bool {
     })
 }
 
-fn events(text: &str, patterns: &Patterns) -> Vec<Event> {
+fn events(text: &str, patterns: &Patterns, cast: &[&str]) -> Vec<Event> {
+    let common_word_hit = |surface: Option<regex::Match<'_>>| {
+        surface.is_some_and(|m| {
+            cast.iter().any(|name| {
+                name.to_lowercase() == m.as_str().to_lowercase()
+                    && crate::substrate::utils::lowercase_common_word_hit(name, m.as_str())
+            })
+        })
+    };
     let mut events = Vec::new();
     for (pattern, kind) in [
         (&patterns.location, 0),
@@ -327,6 +335,10 @@ fn events(text: &str, patterns: &Patterns) -> Vec<Event> {
     ] {
         for capture in pattern.captures_iter(text) {
             let matched = capture.get(0).expect("matched event");
+            if common_word_hit(capture.name("actor")) || common_word_hit(capture.name("recipient"))
+            {
+                continue;
+            }
             let actor = capture
                 .name("actor")
                 .map(|m| m.as_str().to_lowercase())
@@ -709,7 +721,7 @@ fn reduce_world_state(
     for (scene, text) in scenes.iter().enumerate() {
         let mut changes = FactChanges::new(retain_snapshots, include_deltas);
         let mut participants = BTreeSet::new();
-        for event in events(text, &patterns) {
+        for event in events(text, &patterns, &cast) {
             match event.kind {
                 EventKind::Location(character, location) => {
                     if let Some(old) = state

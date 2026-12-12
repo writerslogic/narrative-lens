@@ -198,6 +198,14 @@ fn trimmed_span(text: &str, start: usize, end: usize) -> Option<(usize, usize)> 
     if s < e { Some((s, e)) } else { None }
 }
 
+/// Whether a case-insensitive hit of a capitalised cast name is really a common
+/// word: the name starts with an uppercase letter but the text surface starts
+/// with a lowercase one ("will", "mark" for characters Will and Mark).
+pub fn lowercase_common_word_hit(name: &str, surface: &str) -> bool {
+    let first = |text: &str| text.chars().find(|c| c.is_alphabetic());
+    first(name).is_some_and(char::is_uppercase) && first(surface).is_some_and(char::is_lowercase)
+}
+
 /// Whether `word` is an honorific or title that precedes a personal name
 /// without being part of any name (`Mrs.`, `Sir`, `Colonel`). Case-insensitive;
 /// a trailing period is ignored.

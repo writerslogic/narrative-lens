@@ -279,7 +279,14 @@ fn named_characters(
         let before = sentence[..hit.start()].chars().next_back();
         let after = sentence[hit.end()..].chars().next();
         if before.is_none_or(|ch| !is_word(ch)) && after.is_none_or(|ch| !is_word(ch)) {
-            found.extend(identities.matches(hit.as_str()).iter());
+            found.extend(
+                identities
+                    .matches(hit.as_str())
+                    .iter()
+                    .filter(|&i| {
+                        !crate::substrate::utils::lowercase_common_word_hit(cast[i], hit.as_str())
+                    }),
+            );
             cursor = hit.end();
         } else {
             cursor = hit.start()
