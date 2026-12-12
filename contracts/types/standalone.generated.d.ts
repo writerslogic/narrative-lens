@@ -125,9 +125,17 @@ export type DialogueCueKind = "exposition_marker" | "formal_marker" | "long_turn
 export type DialogueExtractionOptions = { attribution: DialogueAttributionMode, includeIndirect: boolean, };
 export type DialogueExtractionResult = { availability: AnalysisAvailability, diagnostics: Array<string>, lines: Array<LocatedDialogueLine>, 
 /**
- * The verified narrative model that attributed speakers, when one did.
+ * The model behind the lines with a model basis: the speaker model when
+ * any line has basis `speaker_model`, else the narrative model when any
+ * line has basis `narrative_model`. Absent when no line has a model basis.
  */
-modelIdentity?: ModelIdentity | null, };
+modelIdentity?: ModelIdentity | null, 
+/**
+ * The narrative model, when lines with basis `narrative_model` occur
+ * beside lines with basis `speaker_model` (then `model_identity` is the
+ * speaker model). Absent otherwise.
+ */
+narrativeModelIdentity?: ModelIdentity | null, };
 export type DialogueIssue = { scene: number, issueType: string, description: string, severity: number, characters: Array<string>, };
 export type DialogueKind = "direct" | "indirect";
 export type DialogueLine = { sceneId: number, quote: string, speaker: string, confidence: number, method: string, 
@@ -221,11 +229,14 @@ export type HookType = "Action" | "Question" | "Voice" | "Situation" | "Characte
 export type HypothesisProbability = { id: string, probability: number, };
 export type LocatedDialogueLine = { line: DialogueLine, 
 /**
- * The speaker model's character id for `line.speaker`; absent for other bases.
+ * The speaker model's character id for `line.speaker`; absent for other
+ * bases. The id is only unique within one extraction: the same character
+ * can have another id in another scene, so do not key a book on it.
  */
 speakerCharacter?: string | null, 
 /**
- * The model's probability of the speaker; absent for heuristic attribution.
+ * The model's probability of the speaker; absent for heuristic attribution
+ * and when an explicit tag names a different character than the model.
  */
 probability?: number | null, 
 /**
@@ -243,7 +254,8 @@ export type ModelKind = "embedding" | "ner" | "emotion" | "nli" | "narrative_mul
 export type ModelManifest = { schemaVersion: number, kind: ModelKind, profile: ModelProfile, modelSha256: string, tokenizerSha256: string, maxTokens: number, paddingTokenId: number, 
 /**
  * Exact supported label names in source-logit order; empty for embeddings.
- * The narrative model lists its entity head here.
+ * The narrative model lists its entity head here. The speaker export
+ * ships none, so the field may be absent.
  */
 labels: Array<string>, 
 /**

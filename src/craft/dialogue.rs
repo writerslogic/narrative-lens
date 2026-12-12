@@ -14,7 +14,7 @@ pub use extraction::{
     DialogueAttributionMode, DialogueExtractionOptions, DialogueExtractionResult, DialogueKind,
     LocatedDialogueLine, SpeakerBasis, extract_dialogue_checked,
 };
-pub(crate) use extraction::{QuotationScopes, quotation_scopes};
+pub(crate) use extraction::{QuotationScopes, extract_dialogue_heuristic, quotation_scopes};
 
 // ---------------------------------------------------------------------------
 // Constants & compiled patterns

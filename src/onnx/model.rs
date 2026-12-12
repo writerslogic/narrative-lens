@@ -38,10 +38,6 @@ impl ModelProfile {
     }
 }
 
-/// V1 profiles encode with tokenizer special tokens, reject tokenizer-side
-/// truncation/padding, and right-pad IDs with `padding_token_id` and masks/types
-/// with zero. Embeddings use masked mean pooling without normalization; class
-/// logits are softmaxed and remapped to the crate's canonical label order.
 /// How a speaker model's weights are stored.
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +51,10 @@ pub(super) const SPEAKER_MAX_TOKENS: usize = 2000;
 pub(super) const SPEAKER_ROSTER_SLOTS: usize = 24;
 pub(super) const SPEAKER_PADDING_TOKEN_ID: u32 = 50283;
 
+/// V1 profiles encode with tokenizer special tokens, reject tokenizer-side
+/// truncation/padding, and right-pad IDs with `padding_token_id` and masks/types
+/// with zero. Embeddings use masked mean pooling without normalization; class
+/// logits are softmaxed and remapped to the crate's canonical label order.
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -67,7 +67,9 @@ pub struct ModelManifest {
     pub max_tokens: usize,
     pub padding_token_id: u32,
     /// Exact supported label names in source-logit order; empty for embeddings.
-    /// The narrative model lists its entity head here.
+    /// The narrative model lists its entity head here. The speaker export
+    /// ships none, so the field may be absent.
+    #[serde(default)]
     pub labels: Vec<String>,
     /// The narrative model's nominal-mention labels in source-logit order
     /// (`O`, `B-NOM`, `I-NOM`); empty for every other kind.

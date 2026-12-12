@@ -96,6 +96,12 @@ mod configured {
         identity
     }
 
+    #[cfg(test)]
+    pub(super) fn clear() {
+        crate::onnx::bump_model_generation();
+        *MODEL.write().unwrap() = None;
+    }
+
     pub(super) fn current() -> Loaded {
         MODEL
             .read()
@@ -123,6 +129,17 @@ mod configured {
         guarded(|| {
             let loaded = current()?;
             loaded.0.analyze(text).map_err(failure)
+        })
+    }
+
+    /// The analysis and the identity of the very model that produced it.
+    pub(super) fn analyze_identified(
+        text: &str,
+    ) -> Result<(SpeakerAnalysis, ModelIdentity), ModelFailure> {
+        guarded(|| {
+            let loaded = current()?;
+            let analysis = loaded.0.analyze(text).map_err(failure)?;
+            Ok((analysis, loaded.1.clone()))
         })
     }
 
@@ -165,6 +182,12 @@ pub fn identity() -> Result<ModelIdentity, ModelFailure> {
 /// The speaker of every quotation in `text`, from the configured model.
 pub fn analyze(text: &str) -> Result<SpeakerAnalysis, ModelFailure> {
     configured::analyze(text)
+}
+
+/// [`analyze`] together with the identity of the model that scored `text`, read
+/// from the same configuration.
+pub fn analyze_identified(text: &str) -> Result<(SpeakerAnalysis, ModelIdentity), ModelFailure> {
+    configured::analyze_identified(text)
 }
 
 /// Read `text` and prepare its windows; each window's `key` binds its inputs
@@ -222,7 +245,12 @@ mod tests {
             roster_slots: speaker.then_some(24),
             quantization: speaker.then_some(SpeakerQuantization::WeightOnlyInt8),
             inputs: if speaker {
-                vec!["input_ids".into()]
+                [
+                    "ids", "quote", "name", "mention", "kind", "linked", "cue", "act", "st", "kn",
+                    "kn_char", "ctx",
+                ]
+                .map(String::from)
+                .to_vec()
             } else {
                 Vec::new()
             },
@@ -252,6 +280,7 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(failure.kind, FailureKind::Incompatible);
+        assert_eq!(failure.code, "speaker_model_digest");
         assert!(!available());
 
         // A narrative manifest cannot configure the speaker model.
@@ -268,6 +297,31 @@ mod tests {
         .unwrap_err();
         assert_eq!(failure.code, "model_profile_kind");
         assert!(!available());
+        // The failed loads above left the process-wide slot in the failed state;
+        // other tests in this process must see no model at all.
+        configured::clear();
+    }
+
+    #[test]
+    fn the_exported_speaker_manifest_parses_without_labels() {
+        let json = serde_json::json!({
+            "schemaVersion": 1,
+            "kind": "speaker_multihead",
+            "profile": "speaker_multihead_v1",
+            "modelSha256": "a".repeat(64),
+            "tokenizerSha256": "b".repeat(64),
+            "maxTokens": 2000,
+            "paddingTokenId": 50283,
+            "rosterSlots": 24,
+            "quantization": "weight_only_int8",
+            "inputs": [
+                "ids", "quote", "name", "mention", "kind", "linked", "cue", "act", "st", "kn",
+                "kn_char", "ctx"
+            ],
+        });
+        let manifest = ModelManifest::from_json(&serde_json::to_vec(&json).unwrap()).unwrap();
+        assert!(manifest.labels.is_empty());
+        assert_eq!(manifest.kind, ModelKind::SpeakerMultihead);
     }
 
     #[test]

@@ -24,10 +24,7 @@ fn lens_speaker_analysis_equals_graph() {
     let model = std::fs::read(directory.join("model.onnx")).unwrap();
     let tokenizer = std::fs::read(directory.join("tokenizer.json")).unwrap();
 
-    // Lens's manifest also lists entity labels, which a speaker model has none of.
-    let mut value: serde_json::Value = serde_json::from_slice(&graph_manifest).unwrap();
-    value["labels"] = serde_json::json!([]);
-    let manifest = ModelManifest::from_json(&serde_json::to_vec(&value).unwrap()).unwrap();
+    let manifest = ModelManifest::from_json(&graph_manifest).unwrap();
 
     let identity =
         onnx::set_model_bytes_verified(ModelKind::SpeakerMultihead, &model, &tokenizer, &manifest)

@@ -11,7 +11,8 @@ export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1
 export type ModelManifest = { schemaVersion: number, kind: ModelKind, profile: ModelProfile, modelSha256: string, tokenizerSha256: string, maxTokens: number, paddingTokenId: number,
 /**
  * Exact supported label names in source-logit order; empty for embeddings.
- * The narrative model lists its entity head here.
+ * The narrative model lists its entity head here. The speaker export
+ * ships none, so the field may be absent.
  */
 labels: Array<string>,
 /**

@@ -104,6 +104,7 @@ fn model_attributed_result_keeps_the_documented_shape() {
             line(TEXT, quotes[2], "Unknown", None, None, None),
         ],
         model_identity: Some(speaker_identity()),
+        narrative_model_identity: None,
     };
     let lines = serde_json::to_value(&result).unwrap();
     let span = |quote: &str| serde_json::to_value(range(TEXT, quote)).unwrap();

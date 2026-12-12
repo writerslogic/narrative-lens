@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ### Added
 
 - `docs/INTEGRATION.md` "Speaker attribution" documents every field StoryLogic receives for a dialogue line (byte and UTF-16 span, speaker name, character id, probability, basis, model identity), unscored quotations and over-limit texts; `tests/speaker_contract.rs` pins the serialized shape.
-- Dialogue extraction asks the speaker model (`continuity::speakers`) for quotation speakers first, then the narrative model for the quotations it did not score, then the heuristics. `LocatedDialogueLine` gains `speakerCharacter` (the graph character id), `probability` and `basis` (`SpeakerBasis`: `speaker_model`, `narrative_model`, `heuristic`). Quotations are matched to the model by byte span. Explicit speech tags still win and carry the `heuristic` basis.
+- Dialogue extraction asks the speaker model (`continuity::speakers`) for quotation speakers first, then the narrative model for the quotations it did not score, then the heuristics. `LocatedDialogueLine` gains `speakerCharacter` (the graph character id), `probability` and `basis` (`SpeakerBasis`: `speaker_model`, `narrative_model`, `heuristic`). Quotations are matched to the model by byte span. An explicit speech tag still names the speaker; when the model names the same character the line keeps the model's `probability`, `speakerCharacter` and `basis`, and a tag the model contradicts adds the `speaker_tag_model_disagreement` diagnostic. A model character maps to the one cast entry whose name it equals or shares as whole words; `speakerCharacter` is unique within one extraction only. `DialogueExtractionResult.modelIdentity` is present only when a line has a model basis, and `narrativeModelIdentity` identifies the narrative model when both models attributed lines. `speakers::analyze_identified` returns an analysis with the identity of the model that produced it.
 - `ModelKind::SpeakerMultihead` (`speaker_multihead`) and `ModelProfile::SpeakerMultiheadV1`: `ModelManifest` carries the speaker model's `rosterSlots`, `quantization` and `inputs`, and `ModelIdentity::model_id()` returns the verified model digest.
 - `continuity::speakers` (feature `onnx`): `configure`/`configure_directory` through `onnx::set_model_*_verified`, `available`, `identity`, `analyze` and the `plan`, `run_window` and `decode` window API over Narrative Graph's `SpeakerModel`; a result is rejected when the model is replaced during analysis.
 
@@ -29,6 +29,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Changed
 
+- Breaking: `ModelManifest` gains the public fields `roster_slots`, `quantization` and `inputs`, `LocatedDialogueLine` gains `speaker_character`, `probability` and `basis`, and `DialogueExtractionResult` gains `narrative_model_identity`; struct literals and exhaustive destructuring of these types must be updated. The re-exported `narrative-graph` types are those of 0.5.
+- `ModelManifest::from_json` accepts the speaker export's manifest, which has no `labels`; `labels` defaults to empty.
+- Opening analysis counts quotations without the speaker and narrative models, so its `quotation_candidates:*` diagnostics no longer depend on process-wide model state.
 - Depend on `bluepencil` 0.4 (replacing `bluepencil-core` 0.2) and `narrative-graph` 0.5.
 - A scene longer than Narrative Graph's 1 MiB text limit is analysed up to the last paragraph boundary within the limit and reports a `graph_text_limit` diagnostic instead of failing the analysis. The diagnostic appears only when the graph analysis ran on the prefix, and a paragraph break at the start of the text no longer prevents cutting at the last line break.
 - Breaking: `Error` is `#[non_exhaustive]`.

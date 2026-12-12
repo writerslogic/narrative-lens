@@ -1899,6 +1899,7 @@
       },
       "ModelManifest": {
         "additionalProperties": false,
+        "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.",
         "properties": {
           "inputs": {
             "description": "The speaker model's graph input names in profile order; empty for every other kind.",
@@ -1911,7 +1912,8 @@
             "$ref": "#/$defs/ModelKind"
           },
           "labels": {
-            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here.",
+            "default": [],
+            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here. The speaker export\nships none, so the field may be absent.",
             "items": {
               "type": "string"
             },
@@ -1985,8 +1987,7 @@
           "modelSha256",
           "tokenizerSha256",
           "maxTokens",
-          "paddingTokenId",
-          "labels"
+          "paddingTokenId"
         ],
         "type": "object"
       },
@@ -2682,7 +2683,7 @@
         "type": "string"
       },
       "SpeakerQuantization": {
-        "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.\nHow a speaker model's weights are stored.",
+        "description": "How a speaker model's weights are stored.",
         "enum": [
           "none",
           "weight_only_int8"

@@ -66,10 +66,13 @@ pub enum SpeakerBasis {
 #[serde(rename_all = "camelCase")]
 pub struct LocatedDialogueLine {
     pub line: DialogueLine,
-    /// The speaker model's character id for `line.speaker`; absent for other bases.
+    /// The speaker model's character id for `line.speaker`; absent for other
+    /// bases. The id is only unique within one extraction: the same character
+    /// can have another id in another scene, so do not key a book on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speaker_character: Option<String>,
-    /// The model's probability of the speaker; absent for heuristic attribution.
+    /// The model's probability of the speaker; absent for heuristic attribution
+    /// and when an explicit tag names a different character than the model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub probability: Option<f64>,
     /// Absent when no speaker was found.
@@ -89,9 +92,16 @@ pub struct DialogueExtractionResult {
     pub availability: AnalysisAvailability,
     pub diagnostics: Vec<String>,
     pub lines: Vec<LocatedDialogueLine>,
-    /// The verified narrative model that attributed speakers, when one did.
+    /// The model behind the lines with a model basis: the speaker model when
+    /// any line has basis `speaker_model`, else the narrative model when any
+    /// line has basis `narrative_model`. Absent when no line has a model basis.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_identity: Option<crate::onnx::model::ModelIdentity>,
+    /// The narrative model, when lines with basis `narrative_model` occur
+    /// beside lines with basis `speaker_model` (then `model_identity` is the
+    /// speaker model). Absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narrative_model_identity: Option<crate::onnx::model::ModelIdentity>,
 }
 
 fn name_char(ch: char) -> bool {
@@ -905,6 +915,7 @@ fn range(index: &OffsetIndex<'_>, start: usize, end: usize) -> TextRange {
 #[derive(Clone, Debug)]
 struct Scored {
     name: String,
+    aliases: Vec<String>,
     character: Option<String>,
     probability: f64,
 }
@@ -922,12 +933,17 @@ struct Sources {
     narrative: Option<Attribution>,
 }
 
+/// The diagnostic for a model that could not attribute; none when no model is
+/// configured, which is not a failure.
+fn fallback_diagnostic(failure: &crate::onnx::checked::ModelFailure) -> Option<String> {
+    (failure.kind != crate::onnx::checked::FailureKind::Unavailable)
+        .then(|| format!("model_fallback:{}", failure.code))
+}
+
 impl Sources {
     fn query(text: &str, spans: &[(usize, usize)], diagnostics: &mut Vec<String>) -> Self {
         let mut note = |failure: crate::onnx::checked::ModelFailure| {
-            if failure.kind != crate::onnx::checked::FailureKind::Unavailable {
-                diagnostics.push(format!("model_fallback:{}", failure.code));
-            }
+            diagnostics.extend(fallback_diagnostic(&failure));
         };
         #[cfg(feature = "onnx")]
         let speaker = match speaker_attribution(text, spans) {
@@ -951,6 +967,7 @@ impl Sources {
                         .map(|position| {
                             analysis.speaker_name(position).map(|name| Scored {
                                 name: name.to_string(),
+                                aliases: Vec::new(),
                                 character: None,
                                 probability: analysis.quotes[position].confidence,
                             })
@@ -977,8 +994,7 @@ fn speaker_attribution(
     text: &str,
     spans: &[(usize, usize)],
 ) -> std::result::Result<Attribution, crate::onnx::checked::ModelFailure> {
-    let identity = crate::continuity::speakers::identity()?;
-    let analysis = crate::continuity::speakers::analyze(text)?;
+    let (analysis, identity) = crate::continuity::speakers::analyze_identified(text)?;
     let per_quote = spans
         .iter()
         .map(|&(start, end)| {
@@ -996,6 +1012,7 @@ fn speaker_attribution(
             let character = analysis.characters.get(quote.speaker?)?;
             Some(Scored {
                 name: character.name.clone(),
+                aliases: character.aliases.clone(),
                 character: Some(character.id.clone()),
                 probability: f64::from(quote.probability),
             })
@@ -1005,6 +1022,39 @@ fn speaker_attribution(
         per_quote,
         identity,
     })
+}
+
+/// Whether two names can be one person: equal, or one a whole-word prefix or
+/// suffix of the other ("Mara" and "Mara Quill").
+fn related_names(a: &str, b: &str) -> bool {
+    let a = normalize_name(a);
+    let b = normalize_name(b);
+    let (a, b): (Vec<_>, Vec<_>) = (a.split(' ').collect(), b.split(' ').collect());
+    let (short, long) = if a.len() <= b.len() { (&a, &b) } else { (&b, &a) };
+    !short.is_empty()
+        && !short[0].is_empty()
+        && (long.starts_with(short) || long.ends_with(short))
+}
+
+/// The one cast entry a model character is: an exact name match, else a
+/// related name. `None` when nothing or several cast entries qualify.
+fn cast_entry<'a>(cast: &'a [String], scored: &Scored) -> Option<&'a str> {
+    let labels = || std::iter::once(&scored.name).chain(&scored.aliases);
+    let exact: Vec<_> = cast
+        .iter()
+        .filter(|entry| labels().any(|l| normalize_name(l) == normalize_name(entry)))
+        .collect();
+    let found = if exact.is_empty() {
+        cast.iter()
+            .filter(|entry| labels().any(|l| related_names(l, entry)))
+            .collect()
+    } else {
+        exact
+    };
+    match found.as_slice() {
+        [one] => Some(one.as_str()),
+        _ => None,
+    }
 }
 
 /// Extract paired quotation candidates and explicit grammatical speakers. Rule
@@ -1017,6 +1067,17 @@ pub fn extract_dialogue_checked(
     options: &DialogueExtractionOptions,
 ) -> Result<DialogueExtractionResult> {
     extract_with(text, scene_id, cast, options, Sources::query)
+}
+
+/// [`extract_dialogue_checked`] without the speaker and narrative models: the
+/// quotations and the heuristics only, independent of process-wide model state.
+pub(crate) fn extract_dialogue_heuristic(
+    text: &str,
+    scene_id: usize,
+    cast: &[String],
+    options: &DialogueExtractionOptions,
+) -> Result<DialogueExtractionResult> {
+    extract_with(text, scene_id, cast, options, |_, _, _| Sources::default())
 }
 
 fn extract_with(
@@ -1044,10 +1105,11 @@ fn extract_with(
     } else {
         Some(OffsetIndex::new(text)?)
     };
-    // Models score a speaker for every quotation they can; explicit tags still
-    // win because they are exact, the speaker model is asked first, then the
-    // narrative model for the quotations it left out, and the heuristics only
-    // fill what neither attributes.
+    // The speaker model is asked first, then the narrative model for the
+    // quotations it left out. An explicit tag names the speaker where it
+    // resolves (it is exact), and the model's probability and character id are
+    // kept when the model names the same character. The heuristics fill what
+    // neither attributes.
     let sources = if quotes.is_empty() {
         Sources::default()
     } else {
@@ -1057,16 +1119,6 @@ fn extract_with(
             .collect();
         query(text, &spans, &mut diagnostics)
     };
-    let normalize = |name: &str| {
-        name.split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase()
-    };
-    let cast_names: std::collections::HashMap<String, &str> = cast
-        .iter()
-        .map(|name| (normalize(name), name.as_str()))
-        .collect();
     let mut lines = Vec::new();
     let mut recent = Vec::<String>::new();
     let mut previous_speaker = None;
@@ -1115,13 +1167,7 @@ fn extract_with(
         let mut tag_verb = None;
         let mut attribution = None;
         let mut model_score = None::<(Option<String>, f64, SpeakerBasis)>;
-        if let Some(tag) = chosen {
-            speaker = tag.speaker.clone().expect("resolved tag");
-            confidence = if post.is_some() { 0.95 } else { 0.9 };
-            method = "explicit_tag".into();
-            tag_verb = Some(tag.verb.clone());
-            attribution = Some(range(index, tag.start, tag.end));
-        } else if let Some((scored, from)) = [
+        let model_hit = [
             (&sources.speaker, SpeakerBasis::SpeakerModel),
             (&sources.narrative, SpeakerBasis::NarrativeModel),
         ]
@@ -1132,10 +1178,30 @@ fn extract_with(
                 .and_then(|a| a.per_quote.get(position))
                 .and_then(Option::as_ref)
                 .map(|scored| (scored, basis))
-        }) {
-            speaker = cast_names
-                .get(&normalize(&scored.name))
-                .map_or_else(|| scored.name.clone(), |cast| (*cast).to_string());
+        });
+        if let Some(tag) = chosen {
+            speaker = tag.speaker.clone().expect("resolved tag");
+            confidence = if post.is_some() { 0.95 } else { 0.9 };
+            method = "explicit_tag".into();
+            tag_verb = Some(tag.verb.clone());
+            attribution = Some(range(index, tag.start, tag.end));
+            if let Some((scored, from)) = model_hit {
+                let same = cast_entry(cast, scored).map_or_else(
+                    || {
+                        std::iter::once(&scored.name)
+                            .chain(&scored.aliases)
+                            .any(|label| related_names(label, &speaker))
+                    },
+                    |entry| related_names(entry, &speaker),
+                );
+                if same {
+                    model_score = Some((scored.character.clone(), scored.probability, from));
+                } else {
+                    diagnostics.push("speaker_tag_model_disagreement".into());
+                }
+            }
+        } else if let Some((scored, from)) = model_hit {
+            speaker = cast_entry(cast, scored).map_or_else(|| scored.name.clone(), str::to_string);
             confidence = scored.probability;
             method = if from == SpeakerBasis::SpeakerModel {
                 "speaker_model"
@@ -1304,9 +1370,9 @@ fn extract_with(
         }
     }
     lines.sort_by_key(|line| (line.range.byte_start, line.range.byte_end));
-    let used_speaker_model = lines
-        .iter()
-        .any(|line| line.basis == Some(SpeakerBasis::SpeakerModel));
+    let used = |basis| lines.iter().any(|line| line.basis == Some(basis));
+    let (used_speaker_model, used_narrative_model) =
+        (used(SpeakerBasis::SpeakerModel), used(SpeakerBasis::NarrativeModel));
     if lines.iter().any(|line| line.line.speaker == "Unknown") {
         diagnostics.push("speaker_attribution_incomplete".into());
     }
@@ -1330,9 +1396,16 @@ fn extract_with(
         diagnostics,
         lines,
         model_identity: if used_speaker_model {
-            sources.speaker.map(|a| a.identity)
+            sources.speaker.as_ref().map(|a| a.identity.clone())
+        } else if used_narrative_model {
+            sources.narrative.as_ref().map(|a| a.identity.clone())
         } else {
-            sources.narrative.map(|a| a.identity)
+            None
+        },
+        narrative_model_identity: if used_speaker_model && used_narrative_model {
+            sources.narrative.as_ref().map(|a| a.identity.clone())
+        } else {
+            None
         },
     })
 }
@@ -1430,7 +1503,7 @@ mod indirect_tests {
             include_indirect: indirect,
             ..Default::default()
         };
-        let result = extract_dialogue_checked(text, 0, &cast, &options).unwrap();
+        let result = extract_dialogue_heuristic(text, 0, &cast, &options).unwrap();
         let mut out = format!("{:?}\n", result.diagnostics);
         for line in &result.lines {
             out += &format!(
@@ -1571,6 +1644,7 @@ mod source_tests {
     use super::*;
     use crate::onnx::{checked::ModelKind, model::ModelIdentity, model::ModelVerification};
 
+    const LIMIT: usize = 1024 * 1024;
     const TEXT: &str = "\"Light the lamp.\" \"Not yet.\" \"Then we wait,\" said Odile.";
 
     fn identity(kind: ModelKind) -> ModelIdentity {
@@ -1584,6 +1658,7 @@ mod source_tests {
     fn scored(name: &str, character: Option<&str>, probability: f64) -> Option<Scored> {
         Some(Scored {
             name: name.into(),
+            aliases: Vec::new(),
             character: character.map(Into::into),
             probability,
         })
@@ -1627,7 +1702,7 @@ mod source_tests {
             Some(vec![
                 scored("Brannoc", Some("c1"), 0.9),
                 scored("Odile", Some("c0"), 0.8),
-                scored("Brannoc", Some("c1"), 0.7),
+                scored("Odile", Some("c0"), 0.7),
             ]),
             Some(vec![scored("Other", None, 0.5); 3]),
         );
@@ -1636,13 +1711,17 @@ mod source_tests {
             [
                 Some(SpeakerBasis::SpeakerModel),
                 Some(SpeakerBasis::SpeakerModel),
-                Some(SpeakerBasis::Heuristic),
+                Some(SpeakerBasis::SpeakerModel),
             ]
         );
         assert_eq!(result.lines[0].line.speaker, "Brannoc");
         assert_eq!(result.lines[0].speaker_character.as_deref(), Some("c1"));
         assert_eq!(result.lines[0].probability, Some(0.9));
-        assert_eq!(result.lines[2].line.speaker, "Odile", "explicit tag wins");
+        assert_eq!(result.lines[2].line.speaker, "Odile");
+        assert_eq!(result.lines[2].line.method, "explicit_tag");
+        assert_eq!(result.lines[2].speaker_character.as_deref(), Some("c0"));
+        assert_eq!(result.lines[2].probability, Some(0.7));
+        assert!(result.narrative_model_identity.is_none());
         assert_eq!(
             result.model_identity.unwrap().kind,
             ModelKind::SpeakerMultihead
@@ -1696,5 +1775,135 @@ mod source_tests {
         .unwrap();
         assert_eq!(result.lines[0].line.speaker, "Brannoc");
         assert_eq!(result.lines[0].basis, Some(SpeakerBasis::Heuristic));
+    }
+
+    #[test]
+    fn a_tag_naming_another_character_than_the_model_keeps_the_tag_and_reports_it() {
+        let result = run(
+            Some(vec![
+                scored("Brannoc", Some("c1"), 0.9),
+                None,
+                scored("Brannoc", Some("c1"), 0.7),
+            ]),
+            None,
+        );
+        let line = &result.lines[2];
+        assert_eq!(line.line.speaker, "Odile");
+        assert_eq!(line.basis, Some(SpeakerBasis::Heuristic));
+        assert_eq!((line.speaker_character.as_deref(), line.probability), (None, None));
+        assert!(
+            result
+                .diagnostics
+                .contains(&"speaker_tag_model_disagreement".to_string())
+        );
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
+    }
+
+    #[test]
+    fn a_model_character_is_matched_to_the_cast_by_a_whole_word_name() {
+        let cast = vec!["Odile Marrow".to_string(), "Brannoc Vell".to_string()];
+        let options = DialogueExtractionOptions::default();
+        let text = "\"Light the lamp.\" \"Not yet.\"";
+        let result = extract_with(text, 0, &cast, &options, |_, _, _| Sources {
+            speaker: Some(Attribution {
+                per_quote: vec![
+                    scored("Odile", Some("odile"), 0.9),
+                    scored("Marrowfield", Some("marrowfield"), 0.8),
+                ],
+                identity: identity(ModelKind::SpeakerMultihead),
+            }),
+            narrative: None,
+        })
+        .unwrap();
+        assert_eq!(result.lines[0].line.speaker, "Odile Marrow");
+        assert_eq!(result.lines[0].speaker_character.as_deref(), Some("odile"));
+        assert_eq!(result.lines[1].line.speaker, "Marrowfield", "not a whole word");
+        let ambiguous = vec!["Odile Marrow".to_string(), "Odile Vell".to_string()];
+        let result = extract_with(text, 0, &ambiguous, &options, |_, _, _| Sources {
+            speaker: Some(Attribution {
+                per_quote: vec![scored("Odile", None, 0.9), None],
+                identity: identity(ModelKind::SpeakerMultihead),
+            }),
+            narrative: None,
+        })
+        .unwrap();
+        assert_eq!(result.lines[0].line.speaker, "Odile");
+    }
+
+    #[test]
+    fn model_identity_names_only_models_that_attributed_a_line() {
+        // The narrative model was consulted, but tags and Unknown account for every line.
+        let result = run(None, Some(vec![None, None, None]));
+        assert!(result.model_identity.is_none());
+        assert!(result.narrative_model_identity.is_none());
+        // Both models attributed lines: each line's model is identified.
+        let result = run(
+            Some(vec![scored("Brannoc", Some("c1"), 0.9), None, None]),
+            Some(vec![None, scored("Odile", None, 0.4), None]),
+        );
+        assert_eq!(
+            result.model_identity.unwrap().kind,
+            ModelKind::SpeakerMultihead
+        );
+        assert_eq!(
+            result.narrative_model_identity.unwrap().kind,
+            ModelKind::NarrativeMultitask
+        );
+        // The speaker model was consulted but a tag won every line it scored differently.
+        let result = run(Some(vec![None, None, scored("Brannoc", Some("c1"), 0.9)]), None);
+        assert!(result.model_identity.is_none());
+    }
+
+    #[test]
+    fn a_model_failure_leaves_the_heuristic_lines_and_makes_the_result_partial() {
+        use crate::onnx::checked::ModelFailure;
+        assert_eq!(
+            fallback_diagnostic(&ModelFailure::execution("speaker_text_limit")).as_deref(),
+            Some("model_fallback:speaker_text_limit")
+        );
+        assert_eq!(
+            fallback_diagnostic(&ModelFailure::unavailable("model_bytes_missing")),
+            None
+        );
+        let cast = vec!["Odile".to_string()];
+        let result = extract_with(
+            TEXT,
+            0,
+            &cast,
+            &DialogueExtractionOptions::default(),
+            |_, _, diagnostics| {
+                diagnostics.extend(fallback_diagnostic(&ModelFailure::execution(
+                    "speaker_text_limit",
+                )));
+                Sources::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
+        assert!(
+            result
+                .diagnostics
+                .contains(&"model_fallback:speaker_text_limit".to_string())
+        );
+        assert_eq!(result.lines[2].basis, Some(SpeakerBasis::Heuristic));
+        assert_eq!(result.lines[0].basis, None, "untagged quotes stay unattributed");
+        assert!(result.model_identity.is_none());
+    }
+
+    #[test]
+    fn texts_around_one_mebibyte_are_extracted_without_a_model() {
+        let opening = "\"Light the lamp,\" said Odile. ";
+        let filler = "The tide rose slowly. ";
+        let cast = vec!["Odile".to_string()];
+        for len in [LIMIT - 1, LIMIT, LIMIT + 1] {
+            let mut text = format!("{opening}{}", filler.repeat(len / filler.len() + 1));
+            text.truncate(len);
+            let result =
+                extract_dialogue_checked(&text, 0, &cast, &DialogueExtractionOptions::default())
+                    .unwrap();
+            assert!(!result.lines.is_empty(), "len {len}");
+            assert!(result.diagnostics.iter().all(|d| !d.starts_with("model_fallback")));
+            assert!(result.model_identity.is_none());
+        }
     }
 }
