@@ -1334,3 +1334,85 @@ fn a_failed_analysis_does_not_leave_stale_local_data_valid_for_the_old_configura
             .any(|f| f.evidence.iter().any(|e| e.quote == "lantern"))
     );
 }
+
+fn drained(session: &mut ManuscriptSession) {
+    for _ in 0..8 {
+        let delta = session
+            .step(
+                session.revision(),
+                &AnalysisRequest {
+                    max_millis: 30_000,
+                    ..Default::default()
+                },
+                &Cancellation::default(),
+            )
+            .unwrap();
+        if delta.priority == AnalysisPriority::Deep {
+            return;
+        }
+    }
+    panic!("session did not converge");
+}
+
+#[test]
+fn continuity_source_spans_index_the_joined_multibyte_text_and_truncate_at_the_byte_limit() {
+    let scenes = [
+        "Zoë ran home. Éloïse hid.",
+        "雪 fell on Zoë. 😀 laughed.",
+        "Last scene here.",
+    ];
+    let mut m = manuscript(&scenes, &["NL-CONTINUITY-NLI"]);
+    m.configuration.chronology = true;
+    let mut session = ManuscriptSession::new(m).unwrap();
+    drained(&mut session);
+    let source = session
+        .continuity_source(session.revision(), &Cancellation::default())
+        .unwrap();
+    let joined = scenes.join("\n\n");
+    assert!(!source.passages.is_empty());
+    for p in &source.passages {
+        assert_eq!(&joined[p.span[0]..p.span[1]], p.text);
+    }
+    assert_eq!(source.omitted_scenes, 0);
+
+    // A byte limit that admits the first scene but not the second.
+    let mut limited = manuscript(&scenes, &["NL-CONTINUITY-NLI"]);
+    limited.configuration.chronology = true;
+    limited.configuration.limits.model_input_bytes = 1;
+    let mut session = ManuscriptSession::new(limited).unwrap();
+    drained(&mut session);
+    let source = session
+        .continuity_source(session.revision(), &Cancellation::default())
+        .unwrap();
+    assert!(source.omitted_scenes >= 1);
+    assert!(source.passages.iter().all(|p| p.scene_id != "s2"));
+}
+
+#[test]
+fn continuity_source_ignores_stale_graphs_of_pending_scenes_after_a_controls_edit() {
+    let text = "Mary Jane opened the door. She saw Robert. Mary left the room.";
+    let mut m = manuscript(&[text], &["NL-CONTINUITY-NLI"]);
+    m.known_characters.clear();
+    m.configuration.chronology = true;
+    let mut stale = ManuscriptSession::new(m.clone()).unwrap();
+    drained(&mut stale);
+    let controls = ManuscriptEdit::Controls {
+        configuration: m.configuration.clone(),
+        known_characters: vec!["Mary".into()],
+    };
+    stale.update(stale.revision(), controls).unwrap();
+    let after_edit = stale
+        .continuity_source(stale.revision(), &Cancellation::default())
+        .unwrap();
+
+    m.known_characters = vec!["Mary".into()];
+    let mut reference = ManuscriptSession::new(m).unwrap();
+    let fresh = reference
+        .continuity_source(reference.revision(), &Cancellation::default())
+        .unwrap();
+    assert!(!fresh.hints.is_empty());
+    assert_eq!(
+        serde_json::to_value(&after_edit.hints).unwrap(),
+        serde_json::to_value(&fresh.hints).unwrap()
+    );
+}
