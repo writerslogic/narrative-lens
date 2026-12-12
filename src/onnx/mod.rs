@@ -20,15 +20,9 @@
 //! -- so callers (`substrate::sbert`, `continuity::ner`, `substrate::nli`,
 //! `craft::emotion`) need no `#[cfg]` of their own.
 
-/// A model runtime that can produce sentence embeddings and NER tags.
-///
-/// Return types mirror the free functions in [`crate::substrate::sbert`] and
-/// [`crate::continuity::ner`] so callers are unaffected by the indirection:
-/// - `embed` returns one `Vec<f64>` per input text (empty when unavailable),
-///   matching `sbert::encode_batch`.
-/// - `tag` returns `(entity_text, label, start_byte, end_byte)` tuples, matching
-///   `ner::ner_extract_entities`.
+/// Diagnostic model calls that report why a model is unavailable instead of returning empty output.
 pub mod checked;
+/// Model manifests and identity records.
 pub mod model;
 
 static MODEL_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -49,6 +43,14 @@ pub(crate) fn bump_model_generation() {
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// A model runtime that can produce sentence embeddings and NER tags.
+///
+/// Return types mirror the free functions in [`crate::substrate::sbert`] and
+/// [`crate::continuity::ner`] so callers are unaffected by the indirection:
+/// - `embed` returns one `Vec<f64>` per input text (empty when unavailable),
+///   matching `sbert::encode_batch`.
+/// - `tag` returns `(entity_text, label, start_byte, end_byte)` tuples, matching
+///   `ner::ner_extract_entities`.
 pub trait InferenceBackend: Sync {
     fn model_identity(
         &self,

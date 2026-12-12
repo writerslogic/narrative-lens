@@ -1,7 +1,9 @@
 //! narrative-lens: local, deterministic prose and narrative-craft analysis.
 //!
-//! Three analyzer categories, each a pure function -- text in, a structured,
-//! confidence-scored result out. No project model, storage, or network access
+//! Analyzers (`continuity`, `craft`, `structure`, `substrate`) are pure
+//! functions -- text in, a structured, confidence-scored result out -- with
+//! `manuscript` for caller-owned multi-scene contexts and `onnx` for the
+//! optional bring-your-own-model runtime. No project model, storage, or network access
 //! lives here; that belongs in the consuming application.
 
 pub mod continuity;
