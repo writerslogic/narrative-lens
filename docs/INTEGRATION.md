@@ -73,7 +73,7 @@ StoryLogic or another caller persists the document-bound `feedbackSnapshot` and 
 
 ## Local models
 
-Enable Cargo feature `onnx` for optional SBERT embeddings, named-entity recognition, natural-language inference, and emotion analysis. Supply `model.onnx` and `tokenizer.json` explicitly through the model setters or verified loader; weights are not bundled, discovered, or downloaded. Native targets use ONNX Runtime (`ort`); wasm32 uses `tract`. Compatibility depends on the model profile, tokenizer settings, labels, and target runtime. The verified loader checks byte hashes and declared preprocessing/profile metadata; that check is not an accuracy guarantee. Legacy setters are unverified. Consult [Architecture](ARCHITECTURE.md) and the public model types before selecting an export.
+Enable Cargo feature `onnx` for optional SBERT embeddings, named-entity recognition, natural-language inference, and emotion analysis. Supply `model.onnx` and `tokenizer.json` explicitly through the model setters or verified loader; weights are not bundled, discovered, or downloaded. Native targets use ONNX Runtime (`ort`) for these models and `tract` for the Narrative Graph multi-task model (mentions, coreference, quotation speakers); wasm32 uses `tract` for all of them. Compatibility depends on the model profile, tokenizer settings, labels, and target runtime. The verified loader checks byte hashes and declared preprocessing/profile metadata; that check is not an accuracy guarantee. Legacy setters are unverified. Consult [Architecture](ARCHITECTURE.md) and the public model types before selecting an export.
 
 ## CLI
 
