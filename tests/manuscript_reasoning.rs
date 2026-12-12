@@ -899,3 +899,55 @@ fn a_shared_action_name_does_not_join_independent_actors_requirements() {
     assert_eq!(report, snapshot(&m, &observations));
     assert_eq!(report.findings.len(), 1);
 }
+
+#[test]
+fn comparing_reports_with_out_of_range_indices_does_not_panic() {
+    use NarrativeRole::*;
+    let m = book(&[
+        "The lamplighter counted the brass keys.",
+        "He hid the spare key under the pump.",
+        "The gate stayed shut until dawn.",
+    ]);
+    let know = fact(Knowledge, "the spare key", Some("alice"), true);
+    let choice = fact(Decision, "hide the key", Some("alice"), true);
+    let cues = vec![
+        cue(&m, 0, "count", know.clone(), vec![]),
+        cue(&m, 1, "hide", choice.clone(), vec![know]),
+        cue(
+            &m,
+            2,
+            "gate",
+            fact(Event, "the gate", None, true),
+            vec![choice],
+        ),
+    ];
+    let base = snapshot(&m, &cues);
+    let reading = base.narrative.as_ref().unwrap();
+    let row = reading
+        .inferences
+        .iter()
+        .position(|r| !r.support.is_empty())
+        .expect("an inference with support");
+    let corruptions: [(&str, fn(&mut NarrativeInference)); 4] = [
+        ("support index", |r| r.support = vec![9999]),
+        ("anchor index", |r| r.anchor = 9999),
+        ("group end", |r| r.support_groups = vec![200]),
+        ("relation index", |r| r.relation = Some(9999)),
+    ];
+    for (name, corrupt) in corruptions {
+        for corrupt_before in [false, true] {
+            let mut broken = base.clone();
+            corrupt(&mut broken.narrative.as_mut().unwrap().inferences[row]);
+            let (before, after) = if corrupt_before {
+                (&broken, &base)
+            } else {
+                (&base, &broken)
+            };
+            let result = std::panic::catch_unwind(|| compare_reports(before, after));
+            assert!(
+                result.is_ok(),
+                "{name} (corrupt before: {corrupt_before}) panicked"
+            );
+        }
+    }
+}

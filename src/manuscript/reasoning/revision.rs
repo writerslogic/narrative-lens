@@ -48,6 +48,34 @@ fn relation<'a>(
     row.relation.and_then(|i| r.relations.get(i as usize))
 }
 
+/// Whether every index the row (and the rows it points at) carries is in range.
+/// `compare` is reachable with an unvalidated deserialized report, so malformed
+/// rows are skipped instead of indexed.
+fn well_formed(r: &NarrativeReading, row: &NarrativeInference) -> bool {
+    let Some(anchor) = r.observations.get(row.anchor as usize) else {
+        return false;
+    };
+    let observation = |&i: &u32| (i as usize) < r.observations.len();
+    let relation = |&i: &u32| {
+        r.relations
+            .get(i as usize)
+            .is_some_and(|link| observation(&link.from) && observation(&link.to))
+    };
+    let proofs = || row.proofs.iter().chain(&row.counterproofs);
+    row.premise
+        .is_none_or(|p| usize::from(p) < anchor.premises.len())
+        && row.support_groups.first() != Some(&0)
+        && row.support_groups.windows(2).all(|w| w[0] < w[1])
+        && row
+            .support_groups
+            .last()
+            .is_none_or(|&end| usize::from(end) <= row.support.len())
+        && row.support.iter().chain(&row.conflict).all(observation)
+        && row.relation.iter().all(relation)
+        && proofs()
+            .all(|p| p.observations.iter().all(observation) && p.relations.iter().all(relation))
+}
+
 fn causal(r: &NarrativeReading, row: &NarrativeInference) -> bool {
     row.carries_consequences(&r.observations[row.anchor as usize])
         || relation(r, row).is_some_and(|link| link.kind == NarrativeRelationKind::Prerequisite)
@@ -110,7 +138,7 @@ pub(in crate::manuscript) fn compare(
         .map(|(i, o)| (old_name(&o.id).unwrap_or(&o.id), i as u32))
         .collect();
     let mut prev = BTreeMap::<_, VecDeque<_>>::new();
-    for link in &before.inferences {
+    for link in before.inferences.iter().filter(|l| well_formed(before, l)) {
         if let Some(o) = before.observations.get(link.anchor as usize) {
             prev.entry(identity(before, link, &o.id))
                 .or_default()
@@ -148,6 +176,9 @@ pub(in crate::manuscript) fn compare(
             .collect::<Vec<_>>()
     };
     for (i, link) in after.inferences.iter().enumerate() {
+        if !well_formed(after, link) {
+            continue;
+        }
         let Some(o) = after.observations.get(link.anchor as usize) else {
             continue;
         };
