@@ -56,7 +56,12 @@ export declare function analyzeManuscript(manuscript: import('./contracts/types/
 
 export declare function analyzeManuscriptAsync(manuscript: import('./contracts/types/manuscript').Manuscript): Promise<import('./contracts/types/manuscript').Report>
 
-/** Analyze the opening pages of a manuscript for hook strength and agent appeal. */
+/**
+ * Analyze the opening pages of a manuscript for hook strength and agent appeal.
+ *
+ * `fullManuscriptVoiceFingerprint` is not used for scoring: a non-empty value only adds
+ * a diagnostic. Use `analyzeOpeningChecked` with a typed baseline for voice comparison.
+ */
 export declare function analyzeOpening(text: string, genre: string, fullManuscriptVoiceFingerprint?: Array<number> | undefined | null): import('./contracts/types/standalone.generated').AnalyzeOpeningResult
 
 export declare function analyzeOpeningChecked(text: string, genre: string, baseline?: import('./contracts/types/standalone.generated').CharacterVoiceProfile): import('./contracts/types/standalone.generated').AnalyzeOpeningResult
