@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 mod extraction;
 pub use extraction::{
     DialogueAttributionMode, DialogueExtractionOptions, DialogueExtractionResult, DialogueKind,
-    LocatedDialogueLine, extract_dialogue_checked,
+    LocatedDialogueLine, SpeakerBasis, extract_dialogue_checked,
 };
 pub(crate) use extraction::{QuotationScopes, quotation_scopes};
 

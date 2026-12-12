@@ -221,6 +221,18 @@ export type HookType = "Action" | "Question" | "Voice" | "Situation" | "Characte
 export type HypothesisProbability = { id: string, probability: number, };
 export type LocatedDialogueLine = { line: DialogueLine, 
 /**
+ * The speaker model's character id for `line.speaker`; absent for other bases.
+ */
+speakerCharacter?: string | null, 
+/**
+ * The model's probability of the speaker; absent for heuristic attribution.
+ */
+probability?: number | null, 
+/**
+ * Absent when no speaker was found.
+ */
+basis?: SpeakerBasis | null, 
+/**
  * Selects the exact original line.quote; delimiters and outside whitespace are excluded.
  */
 range: TextRange, quotationRange: TextRange | null, attributionRange: TextRange | null, kind: DialogueKind, };
@@ -326,6 +338,7 @@ novelty: number | null, nearestPriorScene: number | null, nearestPriorSimilarity
 export type SemanticNoveltyResult = { availability: AnalysisAvailability, diagnostics: Array<string>, dimensions: number, window: number, points: Array<SemanticNoveltyPoint>, meanNovelty: number | null, noveltyStdDev: number | null, };
 export type SmogAnalysis = { availability: AnalysisAvailability, grade: number | null, method: string, totalSentenceCount: number, eligibleSentenceCount: number, polysyllableCount: number, sampledSentences: Array<SmogSample>, diagnostics: Array<string>, };
 export type SmogSample = { byteStart: number, byteEnd: number, };
+export type SpeakerBasis = "speaker_model" | "narrative_model" | "heuristic";
 export type SpeakerQuantization = "none" | "weight_only_int8";
 export type StoryFact = { id: number, content: string, establishedScene: number, importance: number, };
 export type StructureBeat = { name: string, targetPct: number, tolerance: number, required: boolean, description: string, };

@@ -8877,11 +8877,30 @@
               }
             ]
           },
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SpeakerBasis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when no speaker was found."
+          },
           "kind": {
             "$ref": "#/$defs/DialogueKind"
           },
           "line": {
             "$ref": "#/$defs/DialogueLine"
+          },
+          "probability": {
+            "description": "The model's probability of the speaker; absent for heuristic attribution.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "quotationRange": {
             "anyOf": [
@@ -8896,6 +8915,13 @@
           "range": {
             "$ref": "#/$defs/TextRange",
             "description": "Selects the exact original line.quote; delimiters and outside whitespace are excluded."
+          },
+          "speakerCharacter": {
+            "description": "The speaker model's character id for `line.speaker`; absent for other bases.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9075,6 +9101,26 @@
           "verified_manifest_v1"
         ],
         "type": "string"
+      },
+      "SpeakerBasis": {
+        "description": "What attributed a quotation's speaker.",
+        "oneOf": [
+          {
+            "const": "speaker_model",
+            "description": "The multi-head speaker model (`continuity::speakers`).",
+            "type": "string"
+          },
+          {
+            "const": "narrative_model",
+            "description": "The narrative model's quotation speaker (`continuity::narrative`).",
+            "type": "string"
+          },
+          {
+            "const": "heuristic",
+            "description": "Explicit speech tags, proximity and alternation rules.",
+            "type": "string"
+          }
+        ]
       },
       "SpeakerQuantization": {
         "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.\nHow a speaker model's weights are stored.",
