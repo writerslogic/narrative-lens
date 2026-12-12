@@ -419,6 +419,15 @@ pub fn analyze_scene_checked(
     }
     let lower: Vec<_> = tokens.iter().map(|t| t.to_lowercase()).collect();
     let mut ambiguous: BTreeSet<&str> = [
+        "cricket",
+        "mortar",
+        "tennis",
+        "telegraph",
+        "ketchup",
+        "ok",
+        "groovy",
+        "dude",
+        "rocket",
         "computer",
         "viral",
         "streaming",
@@ -1029,6 +1038,19 @@ mod tests {
         let results = analyze_scene(&tokens, 1900, 0);
         // These words are not in the regular milestones, so should not appear
         assert!(!results.iter().any(|a| a.word.contains("democracy")));
+    }
+
+    #[test]
+    fn polysemous_or_misdated_words_abstain_instead_of_flagging() {
+        let words = [
+            "cricket", "mortar", "tennis", "telegraph", "ketchup", "ok", "groovy", "dude", "rocket",
+        ];
+        let tokens: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+        let result = analyze_scene_checked(&tokens, 1300, 0).unwrap();
+        assert!(result.items.is_empty(), "{:?}", result.items);
+        for word in words {
+            assert!(result.abstained_terms.iter().any(|t| t == word), "{word}");
+        }
     }
 
     #[test]
