@@ -341,8 +341,19 @@ fn cli_reports_filters_baselines_errors_and_official_sarif_schema() {
         "strict.json",
         r#"{"nli":"required","rules":["NL-CONTINUITY-NLI"]}"#,
     );
+    // One observation per subject leaves no candidate pair, so a required model has nothing to score.
     assert_eq!(
-        run(&["--config", &strict, &first, &second]).status.code(),
+        run(&["--characters", "Zoë", "--config", &strict, &first, &second])
+            .status
+            .code(),
+        Some(0)
+    );
+    let blue = f.file("blue.txt", "Zoë had blue eyes.");
+    let brown = f.file("brown.txt", "Zoë had brown eyes.");
+    assert_eq!(
+        run(&["--characters", "Zoë", "--config", &strict, &blue, &brown])
+            .status
+            .code(),
         Some(2)
     );
     validate_sarif(&[&sarif_file, &conflict_file]);
