@@ -918,13 +918,13 @@
             "id": "setup",
             "text": "Zoë found a letter at the harbor.",
             "intentions": [],
-            "purpose": "setup inciting incident"
+            "purpose": "opening inciting incident"
           },
           {
             "id": "middle",
             "text": "Zoë followed the trail across the sea.",
             "intentions": [],
-            "purpose": "confrontation midpoint"
+            "purpose": "first plot point midpoint second plot point"
           },
           {
             "id": "ending",
@@ -1952,13 +1952,13 @@
             "id": "setup",
             "text": "Mara found a letter at the observatory.",
             "intentions": [],
-            "purpose": "setup inciting incident"
+            "purpose": "opening inciting incident"
           },
           {
             "id": "middle",
             "text": "Mara followed the trail across the sea.",
             "intentions": [],
-            "purpose": "confrontation midpoint"
+            "purpose": "first plot point midpoint second plot point"
           },
           {
             "id": "ending",
