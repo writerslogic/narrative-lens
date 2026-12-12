@@ -127,6 +127,55 @@ fn is_dialogue(sent: &str) -> bool {
         || t.starts_with('\u{201c}')
         || t.starts_with('\u{2018}')
         || t.starts_with('\'')
+        || t.starts_with('\u{ab}')
+        || t.starts_with('\u{2014}')
+}
+
+/// Longest speech tag (words outside the quotes) that still counts as bare dialogue.
+const MAX_TAG_WORDS: usize = 3;
+
+/// True when the line is quoted speech with no more than a short speech tag
+/// and no action beat. Handles straight, curly and guillemet quotes and
+/// dialogue introduced by an em dash.
+fn is_bare_dialogue(line: &str) -> bool {
+    let t = line.trim();
+    let Some(first) = t.chars().next() else {
+        return false;
+    };
+    let outside = match first {
+        '"' | '\u{201c}' | '\u{ab}' => {
+            let mut outside = String::new();
+            let mut inside = false;
+            for c in t.chars() {
+                match c {
+                    '"' => inside = !inside,
+                    '\u{201c}' | '\u{ab}' => inside = true,
+                    '\u{201d}' | '\u{bb}' => inside = false,
+                    _ if !inside => outside.push(c),
+                    _ => {}
+                }
+            }
+            outside
+        }
+        '\'' | '\u{2018}' => match t.rfind(['\'', '\u{2019}']) {
+            Some(i) if i > 0 => {
+                t[i + t[i..].chars().next().map_or(1, char::len_utf8)..].to_string()
+            }
+            _ => return false,
+        },
+        '\u{2014}' => t
+            .char_indices()
+            .skip(1)
+            .find(|(_, c)| *c == '\u{2014}')
+            .map(|(i, c)| t[i + c.len_utf8()..].to_string())
+            .unwrap_or_default(),
+        _ => return false,
+    };
+    outside
+        .split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
+        <= MAX_TAG_WORDS
 }
 
 // ---------------------------------------------------------------------------
@@ -497,7 +546,7 @@ fn detect_floating_head(scene_text: &str, scene_id: usize, examples: &mut Vec<Pr
     let mut consecutive_dialogue = 0usize;
     let mut run_start = 0usize;
     for (idx, line) in lines.iter().enumerate() {
-        if is_dialogue(line) {
+        if is_bare_dialogue(line) {
             if consecutive_dialogue == 0 {
                 run_start = idx;
             }
@@ -599,6 +648,22 @@ mod tests {
         assert!(!nouns.iter().any(|p| p.issue_type == "adverb_cluster"));
         let real = collect_prose_examples(&["He slowly, quietly, and sadly left.".into()]);
         assert!(real.iter().any(|p| p.issue_type == "adverb_cluster"));
+    }
+
+    #[test]
+    fn floating_head_ignores_lines_with_action_beats() {
+        let beats = vec!["\"Stop,\" he said, slamming the desk."; 5].join("\n");
+        let r = collect_prose_examples(&[beats]);
+        assert!(!r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
+        let bare = vec!["\"Stop,\" he said."; 5].join("\n");
+        let r = collect_prose_examples(&[bare]);
+        assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
+        let dash = vec!["\u{2014} Stop now."; 5].join("\n");
+        let r = collect_prose_examples(&[dash]);
+        assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
+        let guillemets = vec!["\u{ab} Stop. \u{bb}"; 5].join("\n");
+        let r = collect_prose_examples(&[guillemets]);
+        assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
     }
 
     #[test]
