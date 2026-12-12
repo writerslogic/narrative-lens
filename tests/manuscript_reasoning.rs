@@ -951,3 +951,32 @@ fn comparing_reports_with_out_of_range_indices_does_not_panic() {
         }
     }
 }
+
+#[test]
+fn control_characters_in_a_recognized_sentence_do_not_fail_the_analysis() {
+    let manuscript = |text: &str| Manuscript {
+        document_id: "pier".into(),
+        scenes: vec![Scene::new("s0", text)],
+        known_characters: vec!["Mara".into()],
+        configuration: Configuration {
+            rules: Some(["NL-NARRATIVE-DEPENDENCY".into()].into()),
+            ..Default::default()
+        },
+    };
+    let clean = analyze_manuscript(&manuscript("Mara learned that the gate was locked.")).unwrap();
+    let observed = |r: &Report| r.narrative.as_ref().map_or(0, |n| n.observations.len());
+    assert!(observed(&clean) > 0, "sentence must project an observation");
+    for control in ['\u{1b}', '\u{0}', '\u{7}', '\u{7f}'] {
+        let text = format!("Mara learned that the gate was locked{control}.");
+        let report = analyze_manuscript(&manuscript(&text))
+            .unwrap_or_else(|e| panic!("{control:?} failed the manuscript: {e}"));
+        report.validate_against(&manuscript(&text)).unwrap();
+        assert_eq!(
+            report
+                .narrative
+                .as_ref()
+                .map_or(0, |n| n.omitted_observations),
+            1
+        );
+    }
+}

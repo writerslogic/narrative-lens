@@ -510,10 +510,11 @@ pub(super) fn project(
             || span[1] - span[0] > MAX_QUOTE
             || thread.trim().is_empty()
             || thread.len() > 256
+            || thread.chars().any(char::is_control)
             || [actor, counterpart]
                 .into_iter()
                 .flatten()
-                .any(|a| a.trim().is_empty() || a.len() > 256)
+                .any(|a| a.trim().is_empty() || a.len() > 256 || a.chars().any(char::is_control))
             || out.observations.len() >= limit
             || out.bytes >= 4 * 1024 * 1024
         {
