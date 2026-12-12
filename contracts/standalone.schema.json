@@ -11615,48 +11615,6 @@
         ],
         "type": "string"
       },
-      "EpistemicState": {
-        "description": "Per-character knowledge state.",
-        "properties": {
-          "believesFalse": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "character": {
-            "type": "string"
-          },
-          "knows": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "uncertainAbout": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": true
-          }
-        },
-        "required": [
-          "character",
-          "knows",
-          "believesFalse",
-          "uncertainAbout"
-        ],
-        "type": "object"
-      },
       "RevelationEvent": {
         "description": "Information revelation event.",
         "properties": {
@@ -11807,12 +11765,6 @@
         },
         "type": "array"
       },
-      "characterStates": {
-        "additionalProperties": {
-          "$ref": "#/$defs/EpistemicState"
-        },
-        "type": "object"
-      },
       "diagnostics": {
         "default": [],
         "items": {
@@ -11831,19 +11783,6 @@
           "$ref": "#/$defs/StoryFact"
         },
         "type": "array"
-      },
-      "informationDensity": {
-        "format": "double",
-        "type": "number"
-      },
-      "manipulationScore": {
-        "format": "double",
-        "type": "number"
-      },
-      "peakSuspenseScene": {
-        "format": "uint",
-        "minimum": 0,
-        "type": "integer"
       },
       "revelations": {
         "items": {
@@ -11864,13 +11803,9 @@
     },
     "required": [
       "facts",
-      "characterStates",
       "asymmetries",
       "revelations",
       "suspenseCurve",
-      "peakSuspenseScene",
-      "informationDensity",
-      "manipulationScore",
       "epistemicInsights"
     ],
     "title": "EpistemicResult",

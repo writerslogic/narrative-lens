@@ -362,14 +362,6 @@ fn lexical_candidates_preserve_unicode_sources_and_never_invent_knowledge_or_sus
             && result.revelations.is_empty()
             && result.suspense_curve.is_empty()
     );
-    assert_eq!(result.manipulation_score, 0.0);
-    for state in result.character_states.values() {
-        assert!(
-            state.knows.is_empty()
-                && state.believes_false.is_empty()
-                && state.uncertain_about.is_empty()
-        );
-    }
     for candidate in &result.candidates {
         let quote = &text[candidate.range.byte_start..candidate.range.byte_end];
         assert_eq!(
