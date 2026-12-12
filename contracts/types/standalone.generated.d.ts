@@ -137,13 +137,10 @@ export type DialogueLine = { sceneId: number, quote: string, speaker: string, co
 tagVerb: string | null, };
 export type DialogueRealismResult = { availability: AnalysisAvailability, diagnostics: Array<string>, realismAssessed: boolean, sample: DialogueSampleCoverage, voiceSamples: Array<CharacterVoiceSample>, voiceComparisonAvailability: AnalysisAvailability, cues: Array<DialogueCue>, expositionCueCount: number, characterVoices: Array<CharacterVoice>, voicePairs: Array<VoicePair>, issues: Array<DialogueIssue>, powerDynamics: Array<PowerDynamic>, 
 /**
- * Compatibility placeholder 0.5; automatic editorial realism is unassessed.
+ * One minus the mean pairwise lexical similarity; `None` when fewer than
+ * two configured speakers have comparable profiles.
  */
-overallRealism: number, voiceDistinctiveness: number, 
-/**
- * Compatibility placeholder 0; cues do not prove information dumping.
- */
-infoDumpCount: number, };
+voiceDistinctiveness: number | null, };
 export type DialogueSampleCoverage = { inputTurnCount: number, 
 /**
  * Configured-speaker turns, including zero-word turns.

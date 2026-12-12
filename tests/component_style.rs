@@ -36,9 +36,10 @@ fn phrases_seen_once_by_another_speaker_are_not_unique() {
 }
 
 #[test]
-fn no_sample_does_not_report_three_quarter_realism() {
+fn no_sample_reports_no_voice_distinctiveness() {
     let result = analyze_dialogue_realism(&[], &[]);
-    assert_eq!(result.overall_realism, 0.5);
+    assert_eq!(result.voice_distinctiveness, None);
+    assert!(!result.realism_assessed);
 }
 
 use narrative_lens::craft::dialogue_realism::{DialogueCueKind, analyze_dialogue_realism_checked};
@@ -117,11 +118,10 @@ fn lexical_cues_preserve_original_turn_coordinates_and_do_not_assert_realism() {
     }
     assert_eq!(result.cues[0].kind, DialogueCueKind::ExpositionMarker);
     assert_eq!(result.cues[1].kind, DialogueCueKind::FormalMarker);
-    assert_eq!(result.overall_realism, 0.5);
+    assert_eq!(result.voice_distinctiveness, None);
     assert!(!result.realism_assessed);
     assert!(result.power_dynamics.is_empty());
     assert!(result.issues.is_empty());
-    assert_eq!(result.info_dump_count, 0);
     assert_eq!(
         result.voice_comparison_availability,
         AnalysisAvailability::Unavailable
@@ -159,8 +159,9 @@ fn exact_lexical_overlap_has_deterministic_cosine_without_identity_claims() {
     )
     .unwrap();
     assert!(
-        (reordered.voice_distinctiveness - expected["voiceDistinctiveness"].as_f64().unwrap())
-            .abs()
+        (reordered.voice_distinctiveness.unwrap()
+            - expected["voiceDistinctiveness"].as_f64().unwrap())
+        .abs()
             < 1e-15
     );
 }

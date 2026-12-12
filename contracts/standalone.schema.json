@@ -2760,22 +2760,11 @@
         "minimum": 0,
         "type": "integer"
       },
-      "infoDumpCount": {
-        "description": "Compatibility placeholder 0; cues do not prove information dumping.",
-        "format": "uint",
-        "minimum": 0,
-        "type": "integer"
-      },
       "issues": {
         "items": {
           "$ref": "#/$defs/DialogueIssue"
         },
         "type": "array"
-      },
-      "overallRealism": {
-        "description": "Compatibility placeholder 0.5; automatic editorial realism is unassessed.",
-        "format": "double",
-        "type": "number"
       },
       "powerDynamics": {
         "items": {
@@ -2803,8 +2792,13 @@
         "default": "unavailable"
       },
       "voiceDistinctiveness": {
+        "default": null,
+        "description": "One minus the mean pairwise lexical similarity; `None` when fewer than\ntwo configured speakers have comparable profiles.",
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "voicePairs": {
         "items": {
@@ -2824,10 +2818,7 @@
       "characterVoices",
       "voicePairs",
       "issues",
-      "powerDynamics",
-      "overallRealism",
-      "voiceDistinctiveness",
-      "infoDumpCount"
+      "powerDynamics"
     ],
     "title": "DialogueRealismResult",
     "type": "object"
