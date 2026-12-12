@@ -119,3 +119,8 @@ strip = "none"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(lens_tract)"] }
+
+[[bin]]
+name = "discourse-tool"
+path = "src/bin/discourse_tool.rs"
+required-features = ["onnx"]

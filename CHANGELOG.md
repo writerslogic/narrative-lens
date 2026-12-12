@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+### Added
+
+- `craft::discourse_mode` labels paragraphs and sentences as action, dialogue, description, interiority, exposition or free indirect discourse. Dialogue comes from quotation spans and is reliable; the narration modes are a weak signal on published prose (see `docs/EVALUATION.md`).
+- `craft::narration` reports the narration tense of a scene with the sentences that leave it, and the named characters whose thoughts the narration enters. English only; other text is reported unassessed.
+- `craft::emotion::emotion_arc` aggregates the emotion model's output per scene into valence, intensity and the largest shift between scenes.
+
 ## [0.3.0] - 2026-12-07
 
 ### Security

@@ -1,0 +1,454 @@
+{
+ "classifier": "emathy-core discourse_mode::analyze_discourse_modes (frozen copy, genre=literary)",
+ "note": "Original paragraph classifier scored on the same cases; reference only.",
+ "predictions": {
+  "act-01": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "act-02": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "act-03": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "act-04": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "act-05": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "act-06": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "act-07": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "act-08": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "act-09": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "act-10": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "act-11": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "act-12": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-act-1": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "b-act-2": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "b-act-3": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-act-4": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "b-act-5": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-act-6": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "b-des-1": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-des-2": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "b-des-3": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-des-4": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-des-5": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-des-6": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-dia-1": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-dia-2": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-dia-3": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-dia-4": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-dia-5": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-dia-6": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-exp-1": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-exp-2": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "b-exp-3": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-exp-4": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-exp-5": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-exp-6": {
+   "mode": "exposition",
+   "temporal": "pause"
+  },
+  "b-fid-1": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "b-fid-2": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "b-fid-3": {
+   "mode": "free_indirect",
+   "temporal": "scenic"
+  },
+  "b-fid-4": {
+   "mode": "free_indirect",
+   "temporal": "scenic"
+  },
+  "b-fid-5": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "b-fid-6": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "b-int-1": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "b-int-2": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "b-int-3": {
+   "mode": "exposition",
+   "temporal": "pause"
+  },
+  "b-int-4": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "b-int-5": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "b-int-6": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "des-01": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "des-02": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "des-03": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "des-04": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "des-05": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "des-06": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "des-07": {
+   "mode": "exposition",
+   "temporal": "pause"
+  },
+  "des-08": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "des-09": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "des-10": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "des-11": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "des-12": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "dia-01": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-02": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-03": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-04": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-05": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-06": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-07": {
+   "mode": "free_indirect",
+   "temporal": "scenic"
+  },
+  "dia-08": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-09": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-10": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-11": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "dia-12": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "exp-01": {
+   "mode": "exposition",
+   "temporal": "pause"
+  },
+  "exp-02": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "exp-03": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "exp-04": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "exp-05": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "exp-06": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "exp-07": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "exp-08": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "exp-09": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "exp-10": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "exp-11": {
+   "mode": "exposition",
+   "temporal": "pause"
+  },
+  "exp-12": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "fid-01": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "fid-02": {
+   "mode": "free_indirect",
+   "temporal": "scenic"
+  },
+  "fid-03": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "fid-04": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "fid-05": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "fid-06": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "fid-07": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "fid-08": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "fid-09": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "fid-10": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "fid-11": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "fid-12": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "int-01": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "int-02": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "int-03": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "int-04": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "int-05": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "int-06": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "int-07": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "int-08": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "int-09": {
+   "mode": "dialogue",
+   "temporal": "scenic"
+  },
+  "int-10": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "int-11": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "int-12": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "sum-01": {
+   "mode": "action",
+   "temporal": "scenic"
+  },
+  "sum-02": {
+   "mode": "interiority",
+   "temporal": "pause"
+  },
+  "sum-03": {
+   "mode": "description",
+   "temporal": "pause"
+  },
+  "sum-04": {
+   "mode": "description",
+   "temporal": "summary"
+  }
+ }
+}
