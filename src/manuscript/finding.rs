@@ -284,7 +284,14 @@ pub fn adapt_explanation(
         },
         message: legacy.explanation.clone(),
         suggestion: legacy.suggestion.clone(),
-        confidence: Confidence::heuristic(legacy.confidence, "legacy-explanation-v1; uncalibrated"),
+        confidence: Confidence::heuristic(
+            if legacy.confidence.is_nan() {
+                0.0
+            } else {
+                legacy.confidence.clamp(0.0, 1.0)
+            },
+            "legacy-explanation-v1; uncalibrated",
+        ),
         scope: Scope::Manuscript { scene_ids },
         evidence: Vec::new(),
         fingerprint: String::new(),
@@ -346,4 +353,35 @@ pub(super) fn finding_heap_bytes(f: &Finding) -> usize {
         }
         + f.evidence.capacity() * size_of::<Evidence>()
         + f.evidence.iter().map(evidence_heap_bytes).sum::<usize>()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::substrate::{confidence::ConfidenceBasis, explain::ExplainedFinding};
+
+    #[test]
+    #[allow(deprecated)]
+    fn adapt_explanation_accepts_non_finite_legacy_confidence() {
+        let legacy = |confidence| ExplainedFinding {
+            finding_type: "pacing".into(),
+            severity: "info".into(),
+            title: "Slow stretch".into(),
+            explanation: "The middle scenes repeat one beat.".into(),
+            evidence: "scenes 2-4".into(),
+            suggestion: "Trim one repeat.".into(),
+            confidence,
+            confidence_basis: ConfidenceBasis::HeuristicRule,
+            calibrated: false,
+        };
+        for (input, expected) in [
+            (f64::NAN, 0.0),
+            (f64::INFINITY, 1.0),
+            (f64::NEG_INFINITY, 0.0),
+            (0.25, 0.25),
+        ] {
+            let finding = adapt_explanation("doc", "NL-RULE", vec![], &legacy(input));
+            assert_eq!(finding.confidence.score, expected, "input {input}");
+        }
+    }
 }
