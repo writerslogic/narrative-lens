@@ -62,7 +62,9 @@ flowchart LR
     D[Dispatch Release] --> CI2[validate = ci.yml]
     CI2 --> PA[platform-assurance.yml<br/>build 4 targets · install · smoke on Node 18-26]
     PA --> NP[publish job<br/>npm-release environment]
-    G[Publish GitHub release vX.Y.Z] --> PC[publish-crate.yml<br/>tag must equal Cargo.toml version]
+    G[Publish GitHub release vX.Y.Z] --> CI3[validate = ci.yml]
+    CI3 --> PA2[platform-assurance.yml]
+    PA2 --> PC[publish-crate.yml<br/>tag must equal Cargo.toml version]
 ```
 
 Cutting a release:
@@ -70,8 +72,9 @@ Cutting a release:
 1. Bump `version` in `Cargo.toml`, `Cargo.lock`, `package.json`, and `package-lock.json`. Update the `narrative-lens = "X.Y"` snippets in `README.md` and `docs/INTEGRATION.md` and the supported-versions table in `SECURITY.md` (`tests/release_integrity.rs` checks them).
 2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version and date.
 3. Commit, tag `vX.Y.Z`, and push the tag.
-4. Publish a GitHub release for the tag: `publish-crate.yml` verifies the tag matches
-   `Cargo.toml` and runs `cargo publish` (needs the `CARGO_REGISTRY_TOKEN` secret).
+4. Publish a GitHub release for the tag: `publish-crate.yml` runs CI and
+   `platform-assurance.yml`, then verifies the tag matches `Cargo.toml` and runs
+   `cargo publish` (needs the `CARGO_REGISTRY_TOKEN` secret).
 5. Dispatch the `Release` workflow on `main`: it runs CI, builds and smoke-tests every
    declared target through `platform-assurance.yml`, then publishes only tarballs whose
    digests and smoke attestations match (npm trusted publishing; no token).
