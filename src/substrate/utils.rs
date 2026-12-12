@@ -137,14 +137,18 @@ pub fn sentence_spans(text: &str) -> Vec<(usize, usize)> {
     let mut start = 0;
     let mut chars = text.char_indices().peekable();
     while let Some((position, ch)) = chars.next() {
-        if !matches!(ch, '.' | '!' | '?' | '\u{2026}') {
+        if !is_sentence_terminator(ch) {
             continue;
         }
         let mut end = position + ch.len_utf8();
+        let mut unspaced_terminator = is_unspaced_terminator(ch);
+        let mut asks_or_exclaims = matches!(ch, '!' | '?' | '\u{FF01}' | '\u{FF1F}');
         while let Some(&(next, punctuation)) = chars.peek() {
-            if !matches!(punctuation, '.' | '!' | '?' | '\u{2026}') {
+            if !is_sentence_terminator(punctuation) {
                 break;
             }
+            unspaced_terminator |= is_unspaced_terminator(punctuation);
+            asks_or_exclaims |= matches!(punctuation, '!' | '?' | '\u{FF01}' | '\u{FF1F}');
             end = next + punctuation.len_utf8();
             chars.next();
         }
@@ -160,14 +164,24 @@ pub fn sentence_spans(text: &str) -> Vec<(usize, usize)> {
         {
             continue;
         }
+        let mut closed_quote = false;
         while let Some(&(next, closing)) = chars.peek() {
-            if !matches!(closing, '\"' | '\'' | '\u{2019}' | '\u{201d}' | ')' | ']') {
+            if !matches!(
+                closing,
+                '\"' | '\'' | '\u{2019}' | '\u{201d}' | ')' | ']' | '\u{300D}' | '\u{300F}' | '\u{FF09}'
+            ) {
                 break;
             }
+            closed_quote |= !matches!(closing, ')' | ']' | '\u{FF09}');
             end = next + closing.len_utf8();
             chars.next();
         }
-        if chars.peek().is_none_or(|(_, next)| next.is_whitespace()) {
+        // `"Where is she?" he asked.` is one sentence: a lowercase word after a
+        // closed question or exclamation continues the speech tag.
+        if closed_quote && asks_or_exclaims && lowercase_follows(text, end) {
+            continue;
+        }
+        if unspaced_terminator || chars.peek().is_none_or(|(_, next)| next.is_whitespace()) {
             if let Some(span) = trimmed_span(text, start, end) {
                 spans.push(span);
             }
@@ -185,6 +199,26 @@ pub fn sentence_spans(text: &str) -> Vec<(usize, usize)> {
         spans.push(span);
     }
     spans
+}
+
+fn is_sentence_terminator(ch: char) -> bool {
+    matches!(
+        ch,
+        '.' | '!' | '?' | '\u{2026}' | '\u{0964}' | '\u{061F}' | '\u{06D4}'
+    ) || is_unspaced_terminator(ch)
+}
+
+/// Terminators of scripts written without spaces between sentences.
+fn is_unspaced_terminator(ch: char) -> bool {
+    matches!(ch, '\u{3002}' | '\u{FF01}' | '\u{FF1F}' | '\u{FF0E}')
+}
+
+/// Whether the first non-space character at or after `from` is lowercase.
+fn lowercase_follows(text: &str, from: usize) -> bool {
+    text[from..]
+        .chars()
+        .find(|c| !c.is_whitespace())
+        .is_some_and(char::is_lowercase)
 }
 
 /// Trim leading/trailing whitespace from `text[start..end]` and return the
@@ -293,10 +327,23 @@ fn is_abbreviation_before(text: &str, dot_pos: usize) -> bool {
     }
     let before = &text[window..dot_pos];
     let word_start = before
-        .rfind(|c: char| c.is_whitespace() || c == '"' || c == '\'')
+        .rfind(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '(' | '['))
         .map(|p| crate::substrate::text::ceil_char_boundary(before, p + 1))
         .unwrap_or(0);
     let word = &before[word_start..];
+    // A lone capital before a dot is an initial ("J. R. Tolkien") when a capitalised
+    // word follows; "I" stays a sentence-final pronoun.
+    if word.len() == 1
+        && word.as_bytes()[0].is_ascii_uppercase()
+        && word != "I"
+        && text[dot_pos + 1..]
+            .trim_start()
+            .chars()
+            .next()
+            .is_some_and(char::is_uppercase)
+    {
+        return true;
+    }
     let sentence_final_abbreviation = ["a.m", "p.m", "U.S", "U.K", "U.S.A"]
         .iter()
         .any(|abbreviation| word.eq_ignore_ascii_case(abbreviation));
@@ -382,10 +429,21 @@ mod tests {
         fn abbreviation(text: &str, dot_pos: usize) -> bool {
             let before = &text[..dot_pos];
             let word_start = before
-                .rfind(|c: char| c.is_whitespace() || c == '"' || c == '\'')
+                .rfind(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '(' | '['))
                 .map(|p| crate::substrate::text::ceil_char_boundary(before, p + 1))
                 .unwrap_or(0);
             let word = &before[word_start..];
+            if word.len() == 1
+                && word.as_bytes()[0].is_ascii_uppercase()
+                && word != "I"
+                && text[dot_pos + 1..]
+                    .trim_start()
+                    .chars()
+                    .next()
+                    .is_some_and(char::is_uppercase)
+            {
+                return true;
+            }
             let list = [
                 "Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr", "St", "Ave", "Blvd", "vs", "etc",
                 "approx", "dept", "est", "vol", "Gen", "Gov", "Sgt", "Cpl", "Pvt", "Lt", "Col",
@@ -423,12 +481,24 @@ mod tests {
             if ch == '.' && end == position + 1 && abbreviation(text, position) {
                 continue;
             }
+            let mut closed_quote = false;
             while let Some(&(next, c)) = chars.peek() {
                 if !matches!(c, '\"' | '\'' | '\u{2019}' | '\u{201d}' | ')' | ']') {
                     break;
                 }
+                closed_quote |= !matches!(c, ')' | ']');
                 end = next + c.len_utf8();
                 chars.next();
+            }
+            let asks_or_exclaims = text[position..end].contains(['!', '?']);
+            if closed_quote
+                && asks_or_exclaims
+                && text[end..]
+                    .chars()
+                    .find(|c| !c.is_whitespace())
+                    .is_some_and(char::is_lowercase)
+            {
+                continue;
             }
             if chars.peek().is_none_or(|(_, next)| next.is_whitespace()) {
                 if let Some(span) = trimmed_span(text, start, end) {
@@ -504,6 +574,37 @@ mod tests {
                 .iter()
                 .any(|&(s, e)| text[s..e].contains("Dr. Smith arrived"))
         );
+    }
+
+    #[test]
+    fn test_sentence_spans_keep_a_speech_tag_with_its_quote() {
+        let text = "\"Where is she?\" he asked. \"Gone!\" she said. \"Stay.\" Then he left.";
+        let spans: Vec<&str> = sentence_spans(text).iter().map(|&(a, b)| &text[a..b]).collect();
+        assert_eq!(
+            spans,
+            vec![
+                "\"Where is she?\" he asked.",
+                "\"Gone!\" she said.",
+                "\"Stay.\"",
+                "Then he left."
+            ]
+        );
+    }
+
+    #[test]
+    fn test_sentence_spans_initials_and_parenthesised_abbreviations() {
+        let text = "J. R. Ward wrote it. (Mr. Hale agreed.) I left. I. Then home.";
+        let spans: Vec<&str> = sentence_spans(text).iter().map(|&(a, b)| &text[a..b]).collect();
+        assert_eq!(spans[0], "J. R. Ward wrote it.");
+        assert_eq!(spans[1], "(Mr. Hale agreed.)");
+        assert_eq!(spans[2], "I left.");
+    }
+
+    #[test]
+    fn test_sentence_spans_split_unspaced_and_non_latin_terminators() {
+        let text = "\u{4ECA}\u{65E5}\u{306F}\u{96E8}\u{3067}\u{3059}\u{3002}\u{660E}\u{65E5}\u{306F}\u{6674}\u{308C}\u{307E}\u{3059}\u{3002}";
+        assert_eq!(sentence_spans(text).len(), 2);
+        assert_eq!(sentence_spans("\u{0645}\u{0627}\u{0630}\u{0627}\u{061F} \u{0646}\u{0639}\u{0645}\u{06D4}").len(), 2);
     }
 
     #[test]
