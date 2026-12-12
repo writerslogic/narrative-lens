@@ -861,6 +861,12 @@ fn conflict_finding(
 ) -> Finding {
     let anchor = &obs[row.anchor as usize];
     let mut evidence = vec![anchor.source.clone()];
+    let inferred_correspondence = row.counterproofs.first().is_some_and(|proof| {
+        proof
+            .relations
+            .iter()
+            .any(|&i| relations[i as usize].kind == NarrativeRelationKind::Correspondence)
+    });
     if let Some(proof) = row.counterproofs.first() {
         for mut source in proof
             .observations
@@ -928,7 +934,11 @@ fn conflict_finding(
         suggestion: suggestion.into(),
         confidence: Confidence::heuristic(
             1.0,
-            "The cited typed evidence violates a declared story constraint.",
+            if inferred_correspondence {
+                "The cited typed evidence violates a declared story constraint, relying on an inferred correspondence between states. Score measures rule satisfaction only."
+            } else {
+                "The cited typed evidence violates a declared story constraint. Score measures rule satisfaction only."
+            },
         ),
         scope: Scope::Passage {
             scene_id: anchor.source.scene_id.clone(),
