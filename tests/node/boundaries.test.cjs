@@ -41,7 +41,6 @@ test('finite metric populations and array alignment are enforced before computat
   assert.throws(()=>api.explainReadability(8,10,5,'general'),/inverted/);
   assert.throws(()=>api.explainTension(0.2,0.2,0,3,1,3,0.5),/range/);
   assert.equal(api.explainTension(0,0,0,0,0,0,0),null);
-  assert.throws(()=>api.analyzeSubtext([],[],['Alice'],[],[],[],[],[],'general'),/equal lengths/);
   assert.throws(()=>api.buildPromisePayoffLedger(['Opening.'],[],'general',[],[],'three_act',1),/equal lengths/);
 });
 

@@ -544,14 +544,4 @@ fn reader_projection_preserves_unassessed_and_explicit_uptake_and_repeated_asser
         build_author_mental_model(&input, &propositions, &events).unwrap(),
         result
     );
-    assert_eq!(
-        build_mental_model(
-            &["Alice thought about the lost key."],
-            &["Alice"],
-            &["Alice"],
-            &[]
-        )
-        .availability,
-        AnalysisAvailability::Unavailable
-    );
 }

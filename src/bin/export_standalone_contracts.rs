@@ -241,10 +241,6 @@ fn main() {
         entity::resolve_with_corrections(&[], entity::EntityType::Character, &[])
     );
     emit!(
-        BuildMentalModelResult,
-        mental_model::build_mental_model(&[], &[], &[], &[])
-    );
-    emit!(
         AnalyzeGapsResult,
         gap_analysis::analyze_gaps(&[], &[], &[], &[], 0, 0)
     );
@@ -305,10 +301,6 @@ fn main() {
     emit!(
         AnalyzeCharacterVoicesResult,
         voice::analyze_character_voices(vec![])
-    );
-    emit!(
-        AnalyzeSubtextResult,
-        subtext::analyze_subtext(&[], &[], &[], "general")
     );
     emit!(
         GetStructureTemplateResult,

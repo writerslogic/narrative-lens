@@ -78,10 +78,6 @@ fn subtext_overlaps_use_union_coverage_and_explicit_resolution_links() {
     assert_eq!(result.type_counts["VerbalIrony"], 2);
     assert!(result.instances[1].resolution.is_some());
     assert_eq!(result.availability, AnalysisAvailability::Complete);
-    assert_eq!(
-        analyze_subtext(&[&m.scenes[0].text], &[], &[], "literary").availability,
-        AnalysisAvailability::Unavailable
-    );
 }
 
 #[test]

@@ -87,12 +87,6 @@ export declare function analyzeSceneInfoDensity(sceneText: string, seenNouns: Ar
 
 export declare function analyzeSmog(text: string): import('./contracts/types/standalone.generated').AnalyzeSmogResult
 
-/**
- * Analyze subtext across scenes (currently a reserved-for-reasoner stub:
- * always returns empty instances with zero density).
- */
-export declare function analyzeSubtext(scenes: Array<string>, dialogueSegmentScenes: Array<number>, dialogueSegmentSpeakers: Array<string>, dialogueSegmentQuotes: Array<string>, dialogueSegmentContexts: Array<string>, emotionalStateCharacters: Array<string>, emotionalStateScenes: Array<number>, emotionalStateEmotions: Array<string>, genre: string): import('./contracts/types/standalone.generated').AnalyzeSubtextResult
-
 export declare function analyzeSubtextAnnotations(manuscript: import('./contracts/types/manuscript').Manuscript, annotations: import('./contracts/types/standalone.generated').AuthorSubtextAnnotation[]): import('./contracts/types/standalone.generated').AnalyzeSubtextAnnotationsResult
 
 /** Analyze syntax tension in scene text using the fallback (regex-only) path. */
@@ -109,12 +103,6 @@ export declare function buildAuthorMentalModel(manuscript: import('./contracts/t
  * characters with too few nearby pronouns stay "unknown". Never emits "neutral".
  */
 export declare function buildCharacterGenderMap(scenes: Array<string>, characters: Array<string>): Record<string, string>
-
-/**
- * Build the reader's evolving mental model (belief trajectory, dramatic
- * ironies, revelations/twists) across scenes.
- */
-export declare function buildMentalModel(scenes: Array<string>, characters: Array<string>, povCharacters: Array<string>, themeKeywords: Array<string>): import('./contracts/types/standalone.generated').BuildMentalModelResult
 
 /** Build the promise-payoff ledger from analysis data. */
 export declare function buildPromisePayoffLedger(scenes: Array<string>, sceneWordCounts: Array<number>, genre: string, foreshadowingItems: Array<[string, number, boolean]>, characterFirstAppearances: Array<[string, number]>, structureTemplate: string, totalScenes: number): import('./contracts/types/standalone.generated').BuildPromisePayoffLedgerResult

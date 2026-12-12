@@ -52,8 +52,6 @@ export type AuthorThematicAnnotation = { id: string, thesisId: string, source: A
 export type AuthorThematicThesis = { id: string, statement: string, opposes: Array<string>, };
 export type AuthorUptake = "unchanged" | "belief" | "knowledge";
 export type BeatMatch = { beatName: string, expectedPct: number, actualPct: number, matched: boolean, confidence: number, };
-export type BeliefCategory = "Identity" | "Motivation" | "Allegiance" | "EventCause" | "Prediction" | "WorldRule" | "EmotionalState" | "Capability";
-export type BeliefState = { afterScene: number, beliefs: Array<ReaderBelief>, invalidated: Array<ReaderBelief>, introduced: Array<ReaderBelief>, beliefGap: number, gapDelta: number, activeIronies: Array<DramaticIrony>, archetypeDivergence: number, };
 export type CascadePayoff = { scene: number, promisesResolved: Array<number>, elegance: number, };
 export type CausalAnalysisResult = { availability: AnalysisAvailability, diagnostics: Array<string>, events: Array<CausalEvent>, links: Array<CausalLink>, counterfactuals: Array<Counterfactual>, plotHoles: Array<PlotHole>, causalDensity: number, longestChain: number, plotCoherence: number, structuralInsights: Array<string>, };
 export type CausalEvent = { id: number, scene: number, description: string, agent: string | null, eventType: CausalEventType, };
@@ -158,7 +156,6 @@ wordCount: number, unmatchedTurnCount: number,
  * Zero-word turns, across both configured and unconfigured speakers.
  */
 emptyTurnCount: number, };
-export type DramaticIrony = { knowledge: string, ignorantCharacter: string, establishedAt: number, resolvedAt: number | null, tension: number, };
 export type Entity = { id: string, canonical: string, kind: EntityType, aliases: Array<string>, mentionCount: number, 
 /**
  * Heuristic support tier, not a calibrated semantic-accuracy probability.
@@ -171,7 +168,6 @@ export type EpistemicCandidate = { factId: number, scene: number, range: TextRan
 export type EpistemicResult = { candidates: Array<EpistemicCandidate>, analyzedSentences: number, candidateSceneCoverage: number | null, semanticMetricsAvailable: boolean, availability: AnalysisAvailability, diagnostics: Array<string>, facts: Array<StoryFact>, characterStates: { [key in string]: EpistemicState }, asymmetries: Array<EpistemicAsymmetry>, revelations: Array<RevelationEvent>, suspenseCurve: Array<SuspensePoint>, peakSuspenseScene: number, informationDensity: number, manipulationScore: number, epistemicInsights: Array<string>, };
 export type EpistemicSignal = "named_character" | "secrecy" | "plan" | "identity" | "relationship" | "event";
 export type EpistemicState = { character: string, knows: Array<number>, believesFalse: Array<number>, uncertainAbout: Array<number>, };
-export type EventType = "Revelation" | "Twist" | "Confirmation" | "Complication" | "DramaticIronyEstablished" | "DramaticIronyResolved";
 export type Evidence = { documentId: string, sceneId: string, range: TextRange, quote: string, role: EvidenceRole, context?: EvidenceContext | null, };
 export type EvidenceContext = { before: string, after: string, };
 export type EvidenceDelivery = { "CharacterAction": { character: string, decision: string, } } | { "PlotConsequence": { cause: string, } } | { "Dialogue": { speaker: string, } } | "Narration" | { "Symbolism": { symbol: string, } } | { "StructuralParallel": { parallel_scene: number, } } | { "StructuralParallelById": { scene_id: string, } };
@@ -221,13 +217,11 @@ export type HistoricalEntry = { id: string, term: string, earliestYear: number, 
 export type HistoricalUsage = { id: string, entryId: string, evidence: AuthorSource, };
 export type HookType = "Action" | "Question" | "Voice" | "Situation" | "Character" | "Image";
 export type HypothesisProbability = { id: string, probability: number, };
-export type InferenceChain = { conclusionId: number, premiseIds: Array<number>, strength: number, description: string, };
 export type LocatedDialogueLine = { line: DialogueLine, 
 /**
  * Selects the exact original line.quote; delimiters and outside whitespace are excluded.
  */
 range: TextRange, quotationRange: TextRange | null, attributionRange: TextRange | null, kind: DialogueKind, };
-export type MentalModelResult = { availability: AnalysisAvailability, diagnostics: Array<string>, trajectory: Array<BeliefState>, revelations: Array<NarrativeEvent>, twists: Array<NarrativeEvent>, stasisZones: Array<[number, number]>, gapCurve: Array<number>, managementScore: number, dramaticIronies: Array<DramaticIrony>, archetypeDivergencePeaks: Array<[number, number, string]>, narratorReliability: NarratorReliability, inferenceChains: Array<InferenceChain>, readerExperience: Array<ReaderExperienceNote>, engagementDiagnosis: string, };
 export type Mention = { text: string, resolvedTo: string | null, start: number, isPronoun: boolean, confidence: number, range: TextRange | null, resolutionBasis: CoreferenceBasis | null, antecedentStart: number | null, };
 export type ModelFailure = { kind: FailureKind, code: string, };
 export type ModelIdentity = { kind: ModelKind, verification: ModelVerification, manifest: ModelManifest | null, };
@@ -251,12 +245,10 @@ export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1
 export type ModelVerification = "unverified_legacy" | "verified_manifest_v1";
 export type Monologue = { speaker: string, lineCount: number, sceneId: number, };
 export type NarrativeEntropyResult = { availability: AnalysisAvailability, diagnostics: Array<string>, uncertaintyAssessed: boolean, semanticNovelty: SemanticNoveltyResult | null, questions: Array<NarrativeQuestion>, cdqEntropyCurve: Array<number>, redundantScenes: Array<[number, string]>, pacingDiagnosis: EntropyDiagnosis, complexityCurve: Array<number>, pacingFeedback: Array<PacingNote>, overallPacingAssessment: string, };
-export type NarrativeEvent = { scene: number, magnitude: number, affectedBeliefs: Array<string>, eventType: EventType, preparationScore: number, };
 export type NarrativeGap = { gapType: GapType, description: string, location: GapLocation, suggestion: string, };
 export type NarrativePromise = { id: number, description: string, scene: number, promiseType: PromiseType, explicitness: number, status: PayoffStatus, payoffScene: number | null, payoffQuality: number | null, investment: number, urgency: number, parent: number | null, children: Array<number>, weight: number, };
 export type NarrativeQuestion = { id: number, question: string, isCdq: boolean, thread: NarrativeThread, introducedAt: number, resolvedAt: number | null, outcomes: Array<PossibleOutcome>, };
 export type NarrativeThread = "MainPlot" | { "Subplot": string } | { "CharacterArc": string } | { "Relationship": [string, string] } | { "Mystery": string };
-export type NarratorReliability = { overallScore: number, unreliabilityEvidence: Array<[number, string]>, intentional: boolean, };
 export type NerBatchResult = { entities: Array<Array<[string, string, number, number]>>, modelIdentity: ModelIdentity | null, modelGeneration: number, windows: number, };
 export type OpeningAnalysisResult = { availability: AnalysisAvailability, diagnostics: Array<string>, qualityAssessed: boolean, firstLineRange: TextRange | null, firstSentenceRange: TextRange | null, paragraphs: Array<OpeningParagraph>, cues: Array<OpeningCue>, voiceComparison: VoiceDrift | null, voiceSample: VoiceSampleCounts, hookType: HookType | null, hookScore: number, firstLineQuality: number, firstParagraphQuality: number, backstoryRatio: number, voiceEstablishment: number, engagementTrajectory: Array<number>, promisesMade: Array<string>, 
 /**
@@ -299,13 +291,10 @@ export type PromiseType = "OpeningHook" | { "GenreContract": string } | { "Chara
 export type ProseExample = { sceneId: number, issueType: string, snippet: string, suggestion: string, };
 export type Provenance = "ai_derived" | "user_edited";
 export type ReadabilityConfidence = { confidenceBasis: ConfidenceBasis, calibrated: boolean, fkglConfidence: number, overall: number, sampleAdequacy: number, };
-export type ReaderBelief = { id: number, subject: string, proposition: string, confidence: number, establishedAt: number, lastReinforced: number, matchesTruth: boolean | null, category: BeliefCategory, salience: number, sourceReliability: number, inferenceChain: Array<number>, };
-export type ReaderExperienceNote = { scene: number, noteType: string, description: string, craftImplication: string, };
 export type ResolvedAuthorCoreference = { id: string, characterId: string, mention: Evidence, antecedent: Evidence, };
 export type RevelationEvent = { scene: number, factId: number, revealedTo: string, bitsRevealed: number, dramaticEffect: string, };
 export type SameSoundingPair = { characterA: string, characterB: string, similarity: number, };
 export type SceneConfidence = { confidenceBasis: ConfidenceBasis, calibrated: boolean, sceneId: number, dataQuality: number, wordCountFactor: number, overall: number, };
-export type SceneSubtext = { scene: number, averageDensity: number, instanceCount: number, dominantType: SubtextType | null, appropriateness: number, };
 export type SceneTensionResult = { score: number, lengthVariation: number, burstCount: number, sentenceCount: number, avgSentenceLength: number, questionDensity: number, dialogueShiftScore: number, paragraphBurstScore: number, exclamationDensity: number, suspenseKeywordScore: number, };
 export type SemanticNoveltyOptions = { window: number, includeNearest: boolean, };
 export type SemanticNoveltyPoint = { scene: number, contextStart: number, 
@@ -324,18 +313,11 @@ export type StoryFact = { id: number, content: string, establishedScene: number,
 export type StructureBeat = { name: string, targetPct: number, tolerance: number, required: boolean, description: string, };
 export type StructureReport = { template: string, healthPct: number, matchedBeats: Array<string>, missingBeats: Array<string>, beatDetails: Array<BeatMatch>, suggestedTemplate: string, };
 export type StructureTemplate = { name: string, description: string, beats: Array<StructureBeat>, flexibility: number, };
-export type SubtextAdvice = { scene: number, issueType: string, quotedText: string, explanation: string, suggestion: string | null, };
 export type SubtextAnnotationResult = { documentId: string, availability: AnalysisAvailability, diagnostics: Array<string>, instances: Array<AnnotatedSubtext>, 
 /**
  * Union of surface anchors only; resolution evidence is excluded.
  */
 sceneCoverage: Array<AuthorAnnotationCoverage>, unresolvedIds: Array<string>, typeCounts: { [key in string]: number }, characterCounts: { [key in string]: number }, resolvedCount: number, };
-export type SubtextInstance = { scene: number, paragraph: number, surface: string, implied: string, subtextType: SubtextType, 
-/**
- * 0.0 = transparent, 1.0 = fully oblique
- */
-density: number, evidence: Array<string>, characters: Array<string>, resolved: boolean, resolutionScene: number | null, };
-export type SubtextResult = { availability: AnalysisAvailability, diagnostics: Array<string>, instances: Array<SubtextInstance>, sceneSummaries: Array<SceneSubtext>, globalDensity: number, genreCalibratedScore: number, onTheNose: Array<[number, string]>, unresolvedSubtext: Array<SubtextInstance>, typeDistribution: { [key in string]: number }, characterPatterns: { [key in string]: [number, string] }, advice: Array<SubtextAdvice>, craftNotes: Array<string>, };
 export type SubtextType = "EmotionalDenial" | "PowerPlay" | "SelfDeception" | "CodedCommunication" | "DramaticIronySubtext" | "Deflection" | "VerbalIrony" | "ActionContradiction";
 export type SuppliedUncertainty = { questionId: string, sceneId: string, outcomes: Array<HypothesisProbability>, };
 export type SuspensePoint = { scene: number, suspenseLevel: number, source: string, };
@@ -460,7 +442,6 @@ export type AnalyzeSceneCheckedResult = AnachronismAnalysisResult;
 export type AnalyzeSceneResult = Array<AnachronismItem>;
 export type AnalyzeSmogResult = SmogAnalysis;
 export type AnalyzeSubtextAnnotationsResult = SubtextAnnotationResult;
-export type AnalyzeSubtextResult = SubtextResult;
 export type AnalyzeSyntaxTensionResult = SceneTensionResult;
 export type AnalyzeThematicAnnotationsResult = ThematicAnnotationResult;
 export type AuthorCausalNodes = Array<AuthorCausalNode>;
@@ -474,7 +455,6 @@ export type AuthorSubtextAnnotations = Array<AuthorSubtextAnnotation>;
 export type AuthorThematicAnnotations = Array<AuthorThematicAnnotation>;
 export type AuthorThematicTheses = Array<AuthorThematicThesis>;
 export type BuildAuthorMentalModelResult = AuthorMentalModelResult;
-export type BuildMentalModelResult = MentalModelResult;
 export type BuildPromisePayoffLedgerResult = PromisePayoffResult;
 export type BuildTimelineResult = Array<TimelineEntry>;
 export type BuildVoiceProfileCheckedResult = VoiceProfileMeasurement;

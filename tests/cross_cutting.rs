@@ -1,6 +1,6 @@
 use narrative_lens::{
-    continuity::{causal_engine, coreference::CoreferenceResolver, epistemic_engine, mental_model},
-    craft::{readability, subtext, syntax_tension, voice},
+    continuity::{causal_engine, coreference::CoreferenceResolver, epistemic_engine},
+    craft::{readability, syntax_tension, voice},
     structure::{genre_compliance, narrative_entropy, opening_analysis, promise_payoff, structure},
     substrate::{
         embedding::{CorpusEmbedding, EmbeddingOptions, SemanticIndex},
@@ -119,14 +119,6 @@ fn structure_and_causal_scores_share_their_declared_ranges() {
 
 #[test]
 fn unsupported_judgments_are_explicit_and_do_not_claim_success() {
-    assert_eq!(
-        subtext::analyze_subtext(&["I'm fine."], &[], &[], "literary").availability,
-        AnalysisAvailability::Unavailable
-    );
-    assert_eq!(
-        mental_model::build_mental_model(&["She left."], &[], &[], &[]).availability,
-        AnalysisAvailability::Unavailable
-    );
     let genre = genre_compliance::check_genre_compliance(
         "romance", true, false, false, true, true, false, 80_000, 1.0, "rising",
     );
