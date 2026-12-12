@@ -21,7 +21,35 @@ pub struct ProseExample {
 const MAX_PROSE_EXAMPLES: usize = 25;
 
 const NON_ADVERBS: &[&str] = &[
-    "only", "early", "likely", "family", "holy", "ugly", "lonely",
+    "only",
+    "early",
+    "likely",
+    "family",
+    "holy",
+    "ugly",
+    "lonely",
+    "fly",
+    "reply",
+    "supply",
+    "apply",
+    "imply",
+    "comply",
+    "multiply",
+    "rely",
+    "ally",
+    "belly",
+    "bully",
+    "jelly",
+    "rally",
+    "folly",
+    "july",
+    "italy",
+    "butterfly",
+    "assembly",
+    "anomaly",
+    "monopoly",
+    "silly",
+    "lily",
 ];
 
 // ---------------------------------------------------------------------------
@@ -246,8 +274,13 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
             }
 
             // Adverb clusters: whole words ending in "ly" (case-sensitive).
+            // Capitalised words after the first are names, not adverbs.
             let adverbs: Vec<&str> = unicode_words(sent)
-                .map(|(_, word)| word)
+                .enumerate()
+                .filter(|(n, (_, word))| {
+                    *n == 0 || !word.chars().next().is_some_and(char::is_uppercase)
+                })
+                .map(|(_, (_, word))| word)
                 .filter(|word| word.ends_with("ly"))
                 .filter(|a| !NON_ADVERBS.contains(&a.to_lowercase().as_str()))
                 .collect();
@@ -556,6 +589,16 @@ mod tests {
         let text = "The only family likely arrived early.".to_string();
         let results = collect_prose_examples(&[text]);
         assert!(!results.iter().any(|p| p.issue_type == "adverb_cluster"));
+    }
+
+    #[test]
+    fn adverb_cluster_skips_names_and_non_adverbs() {
+        let names = collect_prose_examples(&["Emily and Molly and Sally smiled.".into()]);
+        assert!(!names.iter().any(|p| p.issue_type == "adverb_cluster"));
+        let nouns = collect_prose_examples(&["They reply, supply and apply it.".into()]);
+        assert!(!nouns.iter().any(|p| p.issue_type == "adverb_cluster"));
+        let real = collect_prose_examples(&["He slowly, quietly, and sadly left.".into()]);
+        assert!(real.iter().any(|p| p.issue_type == "adverb_cluster"));
     }
 
     #[test]
