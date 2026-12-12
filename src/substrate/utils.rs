@@ -198,6 +198,33 @@ fn trimmed_span(text: &str, start: usize, end: usize) -> Option<(usize, usize)> 
     if s < e { Some((s, e)) } else { None }
 }
 
+/// Whether `ch` belongs to a script written without spaces between words, where
+/// a regex `\b` never separates a name from the running text around it.
+fn is_unspaced_script(ch: char) -> bool {
+    matches!(u32::from(ch),
+        0x0E00..=0x0EFF | 0x1000..=0x109F | 0x1780..=0x17FF | 0x3040..=0x30FF | 0x3400..=0x4DBF
+        | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF66..=0xFF9F | 0x20000..=0x2FA1F)
+}
+
+/// Regex that finds `name` as a whole word. A `\b` is applied only on sides
+/// where the name edge is a word character of a spaced script, so "Smith Jr."
+/// (edge `.`) and "李雷" (running CJK text) still match.
+pub fn whole_name_pattern(name: &str) -> String {
+    let edge = |ch: Option<char>| {
+        if ch.is_some_and(|c| (c.is_alphanumeric() || c == '_') && !is_unspaced_script(c)) {
+            r"\b"
+        } else {
+            ""
+        }
+    };
+    format!(
+        "{}{}{}",
+        edge(name.chars().next()),
+        regex::escape(name),
+        edge(name.chars().next_back())
+    )
+}
+
 /// Whether a case-insensitive hit of a capitalised cast name is really a common
 /// word: the name starts with an uppercase letter but the text surface starts
 /// with a lowercase one ("will", "mark" for characters Will and Mark).

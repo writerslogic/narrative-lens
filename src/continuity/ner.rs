@@ -474,6 +474,14 @@ fn literal_pattern(surface: &str) -> String {
         .collect::<Vec<_>>()
         .join(r"\s+")
 }
+/// Escaped, whitespace-flexible alias with word boundaries only where the
+/// alias edge is a word character of a spaced script. Takes the raw alias.
+fn bounded_literal(alias: &str) -> String {
+    let probe = crate::substrate::utils::whole_name_pattern(alias);
+    let start = if probe.starts_with(r"\b") { r"\b" } else { "" };
+    let end = if probe.ends_with(r"\b") { r"\b" } else { "" };
+    format!("{start}{}{end}", literal_pattern(alias))
+}
 fn name_suffix(name: &str) -> Option<String> {
     (name.chars().count() >= 4).then(|| {
         name.chars()
@@ -781,20 +789,24 @@ fn observe_persons(
     let mut aliases = Vec::new();
     for (index, entity) in entities.iter().enumerate() {
         for alias in std::iter::once(&entity.canonical).chain(&entity.aliases) {
-            aliases.push((index, literal_pattern(alias)));
+            aliases.push((index, literal_pattern(alias), bounded_literal(alias)));
         }
     }
     let identities =
-        regex::RegexSetBuilder::new(aliases.iter().map(|(_, alias)| format!("(?i)^{alias}$")))
+        regex::RegexSetBuilder::new(aliases.iter().map(|(_, alias, _)| format!("(?i)^{alias}$")))
             .size_limit(8 * 1024 * 1024)
             .build()
             .map_err(|_| {
                 crate::Error::InvalidInput("person identity matcher exceeds limits".into())
             })?;
-    let mut literals: Vec<_> = aliases.iter().map(|(_, alias)| alias.as_str()).collect();
-    literals.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
-    literals.dedup();
-    let words = regex::RegexBuilder::new(&format!(r"(?i)\b(?:{})\b", literals.join("|")))
+    let mut literals: Vec<_> = aliases
+        .iter()
+        .map(|(_, alias, bounded)| (alias.as_str(), bounded.clone()))
+        .collect();
+    literals.sort_unstable_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.0.cmp(b.0)));
+    literals.dedup_by(|a, b| a.0 == b.0);
+    let literals: Vec<_> = literals.into_iter().map(|(_, bounded)| bounded).collect();
+    let words = regex::RegexBuilder::new(&format!("(?i)(?:{})", literals.join("|")))
         .size_limit(8 * 1024 * 1024)
         .build()
         .map_err(|_| crate::Error::InvalidInput("person literal matcher exceeds limits".into()))?;

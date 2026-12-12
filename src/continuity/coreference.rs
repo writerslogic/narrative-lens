@@ -232,7 +232,10 @@ fn patterns<'a>(characters: &[&'a str]) -> Result<Vec<(&'a str, Regex)>> {
     characters
         .iter()
         .map(|&name| {
-            Regex::new(&format!(r"(?i)\b{}\b", regex::escape(name)))
+            Regex::new(&format!(
+                "(?i){}",
+                crate::substrate::utils::whole_name_pattern(name)
+            ))
                 .map(|pattern| (name, pattern))
                 .map_err(|_| {
                     Error::InvalidInput("coreference name regex exceeds runtime limits".into())
@@ -1132,6 +1135,19 @@ pub fn resolve_author_coreference(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_with_punctuation_or_caseless_script_edges_are_located() {
+        let resolver = CoreferenceResolver::new();
+        for (text, name) in [
+            ("Smith Jr. left. Smith Jr. returned.", "Smith Jr."),
+            ("李雷说话。李雷走了。", "李雷"),
+        ] {
+            let result = resolver.resolve(text, &[name], None);
+            let hits = result.mentions.iter().filter(|m| !m.is_pronoun).count();
+            assert_eq!(hits, 2, "{name}: {result:?}");
+        }
+    }
 
     #[test]
     fn test_empty_input() {

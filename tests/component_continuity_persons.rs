@@ -216,3 +216,30 @@ fn lowercase_common_words_are_not_person_mentions() {
     assert_eq!(result.persons, [("Alice".into(), 3)], "{:?}", result.persons);
     assert!(result.mentions.iter().all(|m| m.surface == "Alice"));
 }
+
+#[test]
+fn caseless_script_and_punctuation_edged_names_are_located() {
+    struct Cjk;
+    impl InferenceBackend for Cjk {
+        fn embed(&self, texts: &[&str]) -> Vec<Vec<f64>> {
+            vec![Vec::new(); texts.len()]
+        }
+        fn check_model(&self, _: ModelKind) -> Result<(), ModelFailure> {
+            Ok(())
+        }
+        fn tag(&self, text: &str) -> NerSpans {
+            text.match_indices("李明")
+                .map(|(s, n)| (n.to_string(), "PER".into(), s, s + n.len()))
+                .collect()
+        }
+        fn tag_batch_checked(&self, texts: &[&str]) -> Result<Vec<NerSpans>, ModelFailure> {
+            Ok(self.tag_batch(texts))
+        }
+    }
+    let text = "李明说他会来。李明走了。";
+    let result = ner_extract_persons_with_backend_checked(&Cjk, &[text.into()]).unwrap();
+    assert_eq!(result.persons, [("李明".into(), 2)], "{result:?}");
+    for mention in &result.mentions {
+        assert_eq!(&text[mention.range.byte_start..mention.range.byte_end], "李明");
+    }
+}
