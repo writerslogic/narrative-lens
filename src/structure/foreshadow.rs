@@ -122,39 +122,123 @@ pub struct ForeshadowingItem {
     pub suggestion: String,
 }
 
-/// Check if a word appears near any emphasis word within a window of tokens.
-fn has_nearby_emphasis(tokens: &[String], word: &str, window: usize) -> bool {
-    let emphasis: HashSet<&str> = EMPHASIS_WORDS.iter().copied().collect();
-    for (i, tok) in tokens.iter().enumerate() {
-        if tok == word {
-            let start = i.saturating_sub(window);
-            let end = (i + window + 1).min(tokens.len());
-            for neighbor in &tokens[start..end] {
-                if emphasis.contains(neighbor.as_str()) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+/// Per-scene token index: window queries cost O(occurrences of the word)
+/// instead of a rescan of every token.
+struct SceneIndex<'a> {
+    len: usize,
+    /// Positions of tokens exactly equal to a key.
+    exact: HashMap<&'a str, Vec<usize>>,
+    /// Positions of tokens whose lowercase form equals a key.
+    lower: HashMap<String, Vec<usize>>,
+    /// Prefix counts of emphasis tokens (exact match).
+    emphasis: Vec<usize>,
+    /// Prefix counts of tension tokens (exact match).
+    tension: Vec<usize>,
+    /// Prefix counts of resolution verbs (lowercased match).
+    verbs: Vec<usize>,
 }
 
-/// Count how many tension words appear within a window around occurrences of `word`.
-fn tension_density_near(tokens: &[String], word: &str, window: usize) -> usize {
-    let tension: HashSet<&str> = TENSION_WORDS.iter().copied().collect();
-    let mut count = 0;
-    for (i, tok) in tokens.iter().enumerate() {
-        if tok == word {
-            let start = i.saturating_sub(window);
-            let end = (i + window + 1).min(tokens.len());
-            for neighbor in &tokens[start..end] {
-                if tension.contains(neighbor.as_str()) {
-                    count += 1;
-                }
+fn prefix_counts(tokens: &[String], hit: impl Fn(&String) -> bool) -> Vec<usize> {
+    let mut out = Vec::with_capacity(tokens.len() + 1);
+    out.push(0);
+    for tok in tokens {
+        out.push(out[out.len() - 1] + usize::from(hit(tok)));
+    }
+    out
+}
+
+impl<'a> SceneIndex<'a> {
+    /// Build only the parts a scene's role needs.
+    fn new(
+        tokens: &'a [String],
+        sets: &Sets<'_>,
+        with_exact: bool,
+        with_tension: bool,
+        with_lower: bool,
+    ) -> Self {
+        let mut exact: HashMap<&str, Vec<usize>> = HashMap::new();
+        let mut lower: HashMap<String, Vec<usize>> = HashMap::new();
+        if with_exact {
+            for (i, tok) in tokens.iter().enumerate() {
+                exact.entry(tok.as_str()).or_default().push(i);
             }
         }
+        let verbs = if with_lower {
+            let lowered: Vec<String> = tokens.iter().map(|t| t.to_lowercase()).collect();
+            let counts = {
+                let mut out = Vec::with_capacity(tokens.len() + 1);
+                out.push(0);
+                for l in &lowered {
+                    out.push(out[out.len() - 1] + usize::from(sets.verbs.contains(l.as_str())));
+                }
+                out
+            };
+            for (i, l) in lowered.into_iter().enumerate() {
+                lower.entry(l).or_default().push(i);
+            }
+            counts
+        } else {
+            Vec::new()
+        };
+        SceneIndex {
+            len: tokens.len(),
+            exact,
+            lower,
+            emphasis: if with_exact {
+                prefix_counts(tokens, |t| sets.emphasis.contains(t.as_str()))
+            } else {
+                Vec::new()
+            },
+            tension: if with_tension {
+                prefix_counts(tokens, |t| sets.tension.contains(t.as_str()))
+            } else {
+                Vec::new()
+            },
+            verbs,
+        }
     }
-    count
+
+    fn window(&self, i: usize, window: usize) -> (usize, usize) {
+        (i.saturating_sub(window), (i + window + 1).min(self.len))
+    }
+
+    /// True if an exact occurrence of `word` has an emphasis word within `window` tokens.
+    fn has_nearby_emphasis(&self, word: &str, window: usize) -> bool {
+        self.exact.get(word).is_some_and(|ps| {
+            ps.iter().any(|&i| {
+                let (s, e) = self.window(i, window);
+                self.emphasis[e] > self.emphasis[s]
+            })
+        })
+    }
+
+    /// Tension words within `window` tokens of each exact occurrence of `word`.
+    fn tension_density_near(&self, word: &str, window: usize) -> usize {
+        self.exact.get(word).map_or(0, |ps| {
+            ps.iter()
+                .map(|&i| {
+                    let (s, e) = self.window(i, window);
+                    self.tension[e] - self.tension[s]
+                })
+                .sum()
+        })
+    }
+
+    /// True if a case-insensitive occurrence of `word` has a resolution verb within `window` tokens.
+    fn has_nearby_resolution_verb(&self, word: &str, window: usize) -> bool {
+        self.lower.get(word).is_some_and(|ps| {
+            ps.iter().any(|&i| {
+                let (s, e) = self.window(i, window);
+                self.verbs[e] > self.verbs[s]
+            })
+        })
+    }
+}
+
+struct Sets<'a> {
+    emphasis: HashSet<&'a str>,
+    tension: HashSet<&'a str>,
+    verbs: HashSet<&'a str>,
 }
 
 /// Detect symbolic objects: nouns preceded by symbolic adjectives in "the [adj] [noun]" patterns.
@@ -185,23 +269,6 @@ fn contains_promise_phrase(scene_lower: &str) -> bool {
         .any(|phrase| scene_lower.contains(phrase))
 }
 
-/// Check if a word appears near resolution action verbs within a token window.
-fn has_nearby_resolution_verb(tokens: &[String], word: &str, window: usize) -> bool {
-    let verbs: HashSet<&str> = RESOLUTION_VERBS.iter().copied().collect();
-    for (i, tok) in tokens.iter().enumerate() {
-        if tok.to_lowercase() == word {
-            let start = i.saturating_sub(window);
-            let end = (i + window + 1).min(tokens.len());
-            for neighbor in &tokens[start..end] {
-                if verbs.contains(neighbor.to_lowercase().as_str()) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
 /// Analyze foreshadowing setup-payoff arcs across scenes.
 ///
 /// `scenes_tokens`: pre-tokenized words for each scene.
@@ -225,6 +292,24 @@ pub fn analyze_foreshadowing(
     let first_third = n / 3;
     let last_third_start = n - n / 3;
     let climax_start = n - n.max(7) / 7; // last ~15%
+
+    let final_quarter_start = n - n / 4;
+    let sets = Sets {
+        emphasis: EMPHASIS_WORDS.iter().copied().collect(),
+        tension: TENSION_WORDS.iter().copied().collect(),
+        verbs: RESOLUTION_VERBS.iter().copied().collect(),
+    };
+    let indexes: Vec<Option<SceneIndex>> = scenes_tokens
+        .iter()
+        .enumerate()
+        .map(|(idx, tokens)| {
+            let setup = idx < first_third;
+            let payoff = idx >= last_third_start;
+            let resolution = idx >= final_quarter_start;
+            (setup || payoff || resolution)
+                .then(|| SceneIndex::new(tokens, &sets, setup || payoff, payoff, resolution))
+        })
+        .collect();
 
     // Build per-third word occurrence sets and counts
     let mut setup_counts: HashMap<String, usize> = HashMap::new();
@@ -259,7 +344,10 @@ pub fn analyze_foreshadowing(
             }
             // Check emphasis
             for word in &seen_in_scene {
-                if has_nearby_emphasis(tokens, word, 5) {
+                let near = indexes[scene_idx]
+                    .as_ref()
+                    .is_some_and(|ix| ix.has_nearby_emphasis(word, 5));
+                if near {
                     emphasized_words.insert(word.clone());
                 }
             }
@@ -380,10 +468,8 @@ pub fn analyze_foreshadowing(
 
             // Bonus for tension context in payoff scenes
             let mut total_tension = 0;
-            for (scene_idx, tokens) in scenes_tokens.iter().enumerate().take(n) {
-                if scene_idx >= last_third_start {
-                    total_tension += tension_density_near(tokens, term, 8);
-                }
+            for ix in indexes[last_third_start..].iter().flatten() {
+                total_tension += ix.tension_density_near(term, 8);
             }
             if total_tension >= 2 {
                 q += 0.15;
@@ -392,14 +478,10 @@ pub fn analyze_foreshadowing(
             }
 
             // Improved resolution: bonus if term appears with action verbs in final 25%
-            let final_quarter_start = n - n / 4;
-            let has_resolution = scenes_tokens
+            let has_resolution = indexes[final_quarter_start..]
                 .iter()
-                .enumerate()
-                .take(n)
-                .any(|(idx, tokens)| {
-                    idx >= final_quarter_start && has_nearby_resolution_verb(tokens, term, 6)
-                });
+                .flatten()
+                .any(|ix| ix.has_nearby_resolution_verb(term, 6));
             if has_resolution {
                 q += 0.15;
             }
