@@ -75,6 +75,42 @@ StoryLogic or another caller persists the document-bound `feedbackSnapshot` and 
 
 Enable Cargo feature `onnx` for optional SBERT embeddings, named-entity recognition, natural-language inference, and emotion analysis. Supply `model.onnx` and `tokenizer.json` explicitly through the model setters or verified loader; weights are not bundled, discovered, or downloaded. Native targets use ONNX Runtime (`ort`) for these models and `tract` for the Narrative Graph multi-task model (mentions, coreference, quotation speakers); wasm32 uses `tract` for all of them. Compatibility depends on the model profile, tokenizer settings, labels, and target runtime. The verified loader checks byte hashes and declared preprocessing/profile metadata; that check is not an accuracy guarantee. Legacy setters are unverified. Consult [Architecture](ARCHITECTURE.md) and the public model types before selecting an export.
 
+## Speaker attribution
+
+`craft::dialogue::extract_dialogue_checked(text, scene_id, cast, options)` returns a `DialogueExtractionResult` (camelCase JSON). Each quotation is attributed by the first source that scores it: the speaker model (`continuity::speakers`, feature `onnx`), then the narrative model, then explicit speech tags and the proximity and alternation rules. Explicit speech tags still win and carry the `heuristic` basis. Without a configured model every line has the `heuristic` basis.
+
+Fields of `DialogueExtractionResult`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `availability` | `"complete"`, `"partial"`, `"unavailable"` | `partial` when `diagnostics` holds a model fallback, an unattributed quotation or an unverified heuristic speaker. |
+| `diagnostics` | string[] | Sorted, de-duplicated codes (see below). |
+| `lines` | `LocatedDialogueLine[]` | One per quotation, sorted by `range.byteStart`. |
+| `modelIdentity` | `ModelIdentity`, absent when no model attributed a line | The verified model that produced the attribution: the speaker model when any line has basis `speaker_model`, otherwise the narrative model. |
+
+Fields of each `LocatedDialogueLine`:
+
+| Field | Type | Unit or values | Meaning |
+| --- | --- | --- | --- |
+| `range` | `TextRange` | `byteStart`/`byteEnd`: UTF-8 bytes; `utf16Start`/`utf16End`: UTF-16 code units; zero-based, half-open, into the exact scene text | The quotation, without its delimiters or outside whitespace. |
+| `quotationRange`, `attributionRange` | `TextRange` or null | same | The full quoted scope and the speech tag, when there is one. |
+| `line.quote` | string | | The text selected by `range`. |
+| `line.speaker` | string | A cast name, a name the model read from the text, or `"Unknown"` | The speaker name. |
+| `speakerCharacter` | string, absent unless the basis is `speaker_model` | The speaker model's character id for `line.speaker` | Stable only within one analysis of one text. |
+| `probability` | number, absent for heuristic attribution | 0 to 1 | The model's probability of this speaker. |
+| `line.confidence` | number | 0 to 1 | Uncalibrated rule weight or model probability; never a calibrated probability for heuristic lines. |
+| `basis` | `"speaker_model"`, `"narrative_model"`, `"heuristic"`, absent when no speaker was found | | What attributed the speaker. New values may be added. |
+| `line.method` | string | | The rule or model that produced `line.speaker`. |
+| `line.tagVerb` | string, absent without an explicit speech tag | | The tag's speech verb. |
+| `line.sceneId` | integer | | The caller's scene id. |
+| `kind` | `"direct"`, `"indirect"` | | Quoted or reported speech. |
+
+Fields of `modelIdentity`: `kind` (`"speaker_multihead"` or `"narrative_multitask"`), `verification` (`"verified_manifest_v1"` or `"unverified_legacy"`) and `manifest`, which for a verified model holds `modelSha256` and `tokenizerSha256` (lowercase hex SHA-256 of the model and tokenizer files), `maxTokens`, `paddingTokenId`, `profile`, and for the speaker model `rosterSlots`, `quantization` (`"none"`, `"weight_only_int8"`) and `inputs`. `ModelIdentity::model_id()` returns `modelSha256`; it is the key to bind a cached result to the model. An identity is evidence of provenance, not of accuracy. Reported accuracy for a model is an aggregate over its evaluation set and does not predict a single line.
+
+Quotations without a model score. The speaker model lists every quotation it finds; a quotation that no scoring window covered has no model answer, so the next source is asked. A line with no speaker from any source has `line.speaker` `"Unknown"`, no `basis`, and adds `speaker_attribution_incomplete` to `diagnostics`. Lines attributed by `proximity` or `pattern` rules add `heuristic_speakers_unverified`. Treat `heuristic` lines as unverified.
+
+Texts above the limits. Narrative Graph refuses text longer than 1 MiB (1,048,576 bytes) for the speaker and narrative models. Dialogue extraction then does not fail: the refusal appears in `diagnostics` as `model_fallback:<code>` (for example `model_fallback:speaker_text_limit`), `availability` is `partial`, and the lines carry the `heuristic` basis. A model that is not configured adds no diagnostic. Extraction itself rejects a scene text above 16 MiB or a cast above 256 names with an error. In a manuscript analysis a scene above 1 MiB adds the `graph_text_limit` diagnostic and the graph reads only its leading paragraphs. When Narrative Graph refuses a document, `bluepencil::Document::graph_error` holds the reason. Split long texts into chapters or scenes before analysis. Run a model-backed check with `LENS_SPEAKER_MODEL` (a model directory) and `LENS_SPEAKER_TEXT` (a text file); weights and text are never bundled. `tests/speaker_contract.rs` pins this JSON shape.
+
 ## CLI
 
 The optional Cargo `cli` feature builds `narrative-lens`, a filesystem adapter for text and Markdown. It emits terminal, JSON, or SARIF results and supports rule selection, suppressions, severity thresholds, baselines, and failure thresholds. Run `narrative-lens --help` for current flags.
