@@ -387,11 +387,13 @@ pub fn analyze_scene_checked(
     target_year: i32,
     scene_id: usize,
 ) -> Result<AnachronismAnalysisResult> {
-    if tokens.len() > MAX_HISTORICAL_TOKENS || scene_id >= 10_000 {
+    if scene_id >= 10_000 {
         return Err(Error::InvalidInput(
-            "historical token count or scene index exceeds limit".into(),
+            "historical scene index exceeds limit".into(),
         ));
     }
+    let truncated = tokens.len() > MAX_HISTORICAL_TOKENS;
+    let tokens = &tokens[..tokens.len().min(MAX_HISTORICAL_TOKENS)];
     let mut bytes = 0usize;
     for token in tokens {
         bytes += token.len();
@@ -407,6 +409,11 @@ pub fn analyze_scene_checked(
             "polysemous_slang_and_unsourced_period_concepts_abstain; use_referenced_catalogue_and_explicit_sense_annotations".into()],
         abstained_terms: Vec::new(),
     };
+    if truncated {
+        result.diagnostics.push(format!(
+            "historical_tokens_truncated: only the first {MAX_HISTORICAL_TOKENS} tokens were scanned"
+        ));
+    }
     if target_year == 0 {
         return Ok(result);
     }
@@ -727,18 +734,18 @@ pub fn analyze_historical_catalogue(
     }
     let mut candidates = Vec::new();
     let mut total_tokens = 0;
-    for scene in &manuscript.scenes {
+    let mut truncated = false;
+    'scenes: for scene in &manuscript.scenes {
         let text = &scene.text;
         let mut active: Vec<(usize, usize, u32)> = Vec::new();
         let mut previous_end = 0;
         let mut previous_utf16 = 0u32;
         for (token_start, token) in historical_tokens(text) {
-            total_tokens += 1;
-            if total_tokens > MAX_HISTORICAL_TOKENS {
-                return Err(Error::InvalidInput(
-                    "historical source token budget exceeded".into(),
-                ));
+            if total_tokens == MAX_HISTORICAL_TOKENS {
+                truncated = true;
+                break 'scenes;
             }
+            total_tokens += 1;
             let utf16_start =
                 previous_utf16 + text[previous_end..token_start].encode_utf16().count() as u32;
             let utf16_end = utf16_start + token.encode_utf16().count() as u32;
@@ -799,7 +806,7 @@ pub fn analyze_historical_catalogue(
             active = next;
         }
     }
-    if !confirmed.is_empty() {
+    if !truncated && !confirmed.is_empty() {
         return Err(Error::InvalidInput(
             "historical usage does not align with a whole located term".into(),
         ));
@@ -813,11 +820,16 @@ pub fn analyze_historical_catalogue(
     });
     let mut catalogue = catalogue.to_vec();
     catalogue.sort_unstable_by(|a, b| a.id.cmp(&b.id));
-    Ok(HistoricalAnalysisResult { document_id: manuscript.document_id.clone(), target_year, tolerance_years,
-        catalogue, candidates, availability: AnalysisAvailability::Partial,
-        diagnostics: vec!["caller_catalogue_dates_and_context_not_independently_verified; matches_are_review_candidates".into(),
+    let mut diagnostics = vec!["caller_catalogue_dates_and_context_not_independently_verified; matches_are_review_candidates".into(),
             "first_attestation_is_not_first_use; source_annotations_confirm_location_and_declared_sense_only".into(),
-            "integer_year_constraints_not_calendar_conversion_or_inferred_scene_chronology".into()] })
+            "integer_year_constraints_not_calendar_conversion_or_inferred_scene_chronology".into()];
+    if truncated {
+        diagnostics.push(format!(
+            "historical_tokens_truncated: only the first {MAX_HISTORICAL_TOKENS} tokens were scanned; later text and usage annotations beyond it were not checked"
+        ));
+    }
+    Ok(HistoricalAnalysisResult { document_id: manuscript.document_id.clone(), target_year, tolerance_years,
+        catalogue, candidates, availability: AnalysisAvailability::Partial, diagnostics })
 }
 
 #[cfg(test)]

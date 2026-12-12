@@ -301,9 +301,14 @@ fn candidate_usage_and_source_token_budgets_are_exact() {
     ] {
         let m = input(&"a ".repeat(count));
         let catalogue = [entry("e", "b", false)];
+        let result = analyze_historical_catalogue(&m, &catalogue, &[], 0, 0).unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
         assert_eq!(
-            analyze_historical_catalogue(&m, &catalogue, &[], 0, 0).is_ok(),
-            count <= MAX_HISTORICAL_TOKENS
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("historical_tokens_truncated")),
+            count > MAX_HISTORICAL_TOKENS
         );
     }
 }
@@ -339,9 +344,14 @@ fn legacy_lexicon_checks_whole_phrases_and_abstains_on_ambiguous_senses() {
         MAX_HISTORICAL_TOKENS + 1,
     ] {
         let tokens = vec!["x".into(); count];
+        let result = analyze_scene_checked(&tokens, 1200, 0).unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
         assert_eq!(
-            analyze_scene_checked(&tokens, 1200, 0).is_ok(),
-            count <= MAX_HISTORICAL_TOKENS
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("historical_tokens_truncated")),
+            count > MAX_HISTORICAL_TOKENS
         );
     }
 }
