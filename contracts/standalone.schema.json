@@ -11,14 +11,6 @@
             "format": "double",
             "type": "number"
           },
-          "avgActionDensity": {
-            "format": "double",
-            "type": "number"
-          },
-          "avgEntityDensity": {
-            "format": "double",
-            "type": "number"
-          },
           "fastScenes": {
             "items": {
               "format": "uint",
@@ -29,13 +21,6 @@
           },
           "pacingTrend": {
             "type": "string"
-          },
-          "perSceneActionDensity": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
           },
           "perSceneAssessment": {
             "items": {
@@ -50,23 +35,9 @@
             },
             "type": "array"
           },
-          "perSceneEntityDensity": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
           "perSceneLabel": {
             "items": {
               "type": "string"
-            },
-            "type": "array"
-          },
-          "perSceneNovelty": {
-            "items": {
-              "format": "double",
-              "type": "number"
             },
             "type": "array"
           },
@@ -115,12 +86,7 @@
           "pacingTrend",
           "velocityVariance",
           "slowScenes",
-          "fastScenes",
-          "perSceneEntityDensity",
-          "perSceneActionDensity",
-          "perSceneNovelty",
-          "avgEntityDensity",
-          "avgActionDensity"
+          "fastScenes"
         ],
         "type": "object"
       }
@@ -3502,28 +3468,12 @@
   "AnalyzePacingResult": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
-      "actionDensity": {
-        "format": "double",
-        "type": "number"
-      },
       "dialogueRatio": {
-        "format": "double",
-        "type": "number"
-      },
-      "entityDensity": {
-        "format": "double",
-        "type": "number"
-      },
-      "informationNovelty": {
         "format": "double",
         "type": "number"
       },
       "isTalkingHead": {
         "type": "boolean"
-      },
-      "nounDensity": {
-        "format": "double",
-        "type": "number"
       },
       "sceneId": {
         "format": "uint",
@@ -3545,11 +3495,7 @@
       "dialogueRatio",
       "isTalkingHead",
       "velocity",
-      "wordCount",
-      "entityDensity",
-      "nounDensity",
-      "informationNovelty",
-      "actionDensity"
+      "wordCount"
     ],
     "title": "PacingMetrics",
     "type": "object"

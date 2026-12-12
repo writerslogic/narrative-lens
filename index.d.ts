@@ -309,10 +309,6 @@ export interface PacingMetricsInput {
   isTalkingHead: boolean
   velocity: number
   wordCount: number
-  entityDensity: number
-  nounDensity: number
-  informationNovelty: number
-  actionDensity: number
 }
 
 export declare function parseManuscriptReport(value: unknown): import('./contracts/types/manuscript').Report

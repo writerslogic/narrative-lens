@@ -2,7 +2,7 @@
 // Edit Rust wire types and regenerate.
 
 export type ActLedger = { act: number, promisesMade: number, promisesFulfilled: number, netBalance: number, outstandingWeight: number, };
-export type AggregatedPacing = { averageDialogueRatio: number, averageVelocity: number, perSceneVelocity: Array<number>, perSceneDialogueRatio: Array<number>, perSceneLabel: Array<string>, perSceneAssessment: Array<string>, talkingHeadScenes: Array<number>, thsCount: number, pacingTrend: string, velocityVariance: number, slowScenes: Array<number>, fastScenes: Array<number>, perSceneEntityDensity: Array<number>, perSceneActionDensity: Array<number>, perSceneNovelty: Array<number>, avgEntityDensity: number, avgActionDensity: number, };
+export type AggregatedPacing = { averageDialogueRatio: number, averageVelocity: number, perSceneVelocity: Array<number>, perSceneDialogueRatio: Array<number>, perSceneLabel: Array<string>, perSceneAssessment: Array<string>, talkingHeadScenes: Array<number>, thsCount: number, pacingTrend: string, velocityVariance: number, slowScenes: Array<number>, fastScenes: Array<number>, };
 export type AnachronismAnalysisResult = { items: Array<AnachronismItem>, availability: AnalysisAvailability, diagnostics: Array<string>, abstainedTerms: Array<string>, };
 export type AnachronismItem = { word: string, introducedYear: number, targetYear: number, sceneId: number, };
 export type AnalysisAvailability = "complete" | "partial" | "unavailable";
@@ -280,7 +280,7 @@ export type OpeningParagraph = { range: TextRange, wordCount: number, sentenceCo
  * Paired quotation candidates whose opening delimiter is in this paragraph.
  */
 quotationCandidateCount: number, };
-export type PacingMetrics = { sceneId: number, dialogueRatio: number, isTalkingHead: boolean, velocity: number, wordCount: number, entityDensity: number, nounDensity: number, informationNovelty: number, actionDensity: number, };
+export type PacingMetrics = { sceneId: number, dialogueRatio: number, isTalkingHead: boolean, velocity: number, wordCount: number, };
 export type PacingNote = { sceneRange: [number, number], issue: string, readerExperience: string, fix: string, };
 export type PayoffStatus = "unknown" | "confirmedFulfilled" | "outstanding" | { "fulfilled": { quality: number, } } | { "partiallyFulfilled": { completeness: number, } } | "broken" | { "subverted": { satisfaction: number, } } | { "overpaid": { excess: number, } } | { "deferred": { new_deadline: number | null, } };
 export type PersonExtractionResult = { modelEntities: Array<Array<[string, string, number, number]>>, persons: Array<[string, number]>, mentions: Array<PersonMention>, unassessedMentions: number, availability: AnalysisAvailability, diagnostics: Array<string>, modelIdentity: ModelIdentity | null, modelFailure: ModelFailure | null, modelGeneration: number, nerWindows: number, };

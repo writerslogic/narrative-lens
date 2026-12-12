@@ -37,10 +37,6 @@ pub struct PacingMetricsInput {
     pub is_talking_head: bool,
     pub velocity: f64,
     pub word_count: f64,
-    pub entity_density: f64,
-    pub noun_density: f64,
-    pub information_novelty: f64,
-    pub action_density: f64,
 }
 
 fn to_pacing_metrics(m: PacingMetricsInput) -> napi::Result<pacing::PacingMetrics> {
@@ -50,10 +46,6 @@ fn to_pacing_metrics(m: PacingMetricsInput) -> napi::Result<pacing::PacingMetric
         is_talking_head: m.is_talking_head,
         velocity: super::finite_range(m.velocity, 0.0, u32::MAX as f64)?,
         word_count: super::unsigned_index(m.word_count)?,
-        entity_density: super::finite_range(m.entity_density, 0.0, 100.0)?,
-        noun_density: super::finite_range(m.noun_density, 0.0, 100.0)?,
-        information_novelty: super::finite_range(m.information_novelty, 0.0, 1.0)?,
-        action_density: super::finite_range(m.action_density, 0.0, 100.0)?,
     })
 }
 

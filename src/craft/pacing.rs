@@ -118,10 +118,6 @@ pub struct PacingMetrics {
     pub is_talking_head: bool,
     pub velocity: f64,
     pub word_count: usize,
-    pub entity_density: f64,
-    pub noun_density: f64,
-    pub information_novelty: f64,
-    pub action_density: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -144,11 +140,6 @@ pub struct AggregatedPacing {
     pub velocity_variance: f64,
     pub slow_scenes: Vec<usize>,
     pub fast_scenes: Vec<usize>,
-    pub per_scene_entity_density: Vec<f64>,
-    pub per_scene_action_density: Vec<f64>,
-    pub per_scene_novelty: Vec<f64>,
-    pub avg_entity_density: f64,
-    pub avg_action_density: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -176,10 +167,6 @@ pub fn analyze_scene(
         is_talking_head,
         velocity,
         word_count: total_tokens,
-        entity_density: 0.0,
-        noun_density: 0.0,
-        information_novelty: 0.0,
-        action_density: 0.0,
     }
 }
 
@@ -452,24 +439,6 @@ pub fn aggregate_pacing(scene_metrics: &[PacingMetrics]) -> Option<AggregatedPac
         velocity_variance: round4(variance),
         slow_scenes,
         fast_scenes,
-        per_scene_entity_density: scene_metrics
-            .iter()
-            .map(|m| round2(m.entity_density))
-            .collect(),
-        per_scene_action_density: scene_metrics
-            .iter()
-            .map(|m| round2(m.action_density))
-            .collect(),
-        per_scene_novelty: scene_metrics
-            .iter()
-            .map(|m| round3(m.information_novelty))
-            .collect(),
-        avg_entity_density: round2(
-            scene_metrics.iter().map(|m| m.entity_density).sum::<f64>() / len,
-        ),
-        avg_action_density: round2(
-            scene_metrics.iter().map(|m| m.action_density).sum::<f64>() / len,
-        ),
     })
 }
 
