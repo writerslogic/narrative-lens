@@ -129,7 +129,7 @@ fn dialogue_attr_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
-            r"(?:said|asked|replied|whispered|shouted|called|cried|muttered|exclaimed|answered|declared|insisted|demanded|pleaded|murmured|stammered|snapped|groaned|sighed)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)"
+            r"\b(?:said|asked|replied|whispered|shouted|muttered|exclaimed|answered|declared|insisted|demanded|pleaded|murmured|stammered|snapped|groaned|sighed)\s+(\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+)?)\b"
         ).expect("invalid dialogue attr regex")
     })
 }
@@ -138,53 +138,64 @@ fn dialogue_attr_reverse_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
-            r"([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(?:said|asked|replied|whispered|shouted|called|cried|muttered|exclaimed|answered|declared|insisted|demanded|pleaded|murmured|stammered|snapped|groaned|sighed)"
+            r"\b(\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+)?)\s+(?:said|asked|replied|whispered|shouted|muttered|exclaimed|answered|declared|insisted|demanded|pleaded|murmured|stammered|snapped|groaned|sighed)\b"
         ).expect("invalid dialogue attr reverse regex")
     })
 }
 
-/// End of the `[A-Z][a-z]+` run starting at byte `at`, if there is one. ASCII
-/// only and unanchored on purpose: "McDonald" yields "Mc" then "Donald", and a
-/// run may start inside a longer token, exactly as the original pattern did.
-fn capitalized_run_end(bytes: &[u8], at: usize) -> Option<usize> {
-    if !bytes[at].is_ascii_uppercase() {
+/// End of the capitalised-word run (an uppercase letter and one or more lowercase
+/// letters, combining marks allowed) starting at byte `at`, if there is one. A run
+/// followed by another letter is a truncated surface ("Mc" of "McDonald") and is
+/// rejected. Unanchored on purpose: a run may start inside a longer token.
+fn capitalized_run_end(text: &str, at: usize) -> Option<usize> {
+    let first = text[at..].chars().next()?;
+    if !first.is_uppercase() {
         return None;
     }
-    let end = at
-        + 1
-        + bytes[at + 1..]
-            .iter()
-            .take_while(|b| b.is_ascii_lowercase())
-            .count();
-    (end > at + 1).then_some(end)
+    let mut end = at + first.len_utf8();
+    let mut lowercase = 0;
+    for ch in text[end..].chars() {
+        if ch.is_lowercase() {
+            lowercase += 1;
+        } else if !matches!(u32::from(ch), 0x0300..=0x036F) {
+            break;
+        }
+        end += ch.len_utf8();
+    }
+    if lowercase == 0 || text[end..].chars().next().is_some_and(char::is_alphabetic) {
+        return None;
+    }
+    Some(end)
 }
 
-/// Non-overlapping matches of `[A-Z][a-z]+` with byte offsets.
+fn next_boundary(text: &str, at: usize) -> usize {
+    at + text[at..].chars().next().map_or(1, char::len_utf8)
+}
+
+/// Non-overlapping capitalised-word runs with byte offsets.
 fn capitalized_words(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    let bytes = text.as_bytes();
     let mut at = 0;
     std::iter::from_fn(move || {
-        while at < bytes.len() {
-            if let Some(end) = capitalized_run_end(bytes, at) {
+        while at < text.len() {
+            if let Some(end) = capitalized_run_end(text, at) {
                 let start = at;
                 at = end;
                 return Some((start, &text[start..end]));
             }
-            at += 1;
+            at = next_boundary(text, at);
         }
         None
     })
 }
 
-/// Non-overlapping matches of `[A-Z][a-z]+\s+[A-Z][a-z]+` with byte offsets.
+/// Non-overlapping pairs of capitalised-word runs separated by whitespace, with byte offsets.
 fn capitalized_pairs(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    let bytes = text.as_bytes();
     let mut at = 0;
     std::iter::from_fn(move || {
-        while at < bytes.len() {
+        while at < text.len() {
             let start = at;
-            at += 1;
-            let Some(first_end) = capitalized_run_end(bytes, start) else {
+            at = next_boundary(text, at);
+            let Some(first_end) = capitalized_run_end(text, start) else {
                 continue;
             };
             let gap: usize = text[first_end..]
@@ -192,10 +203,10 @@ fn capitalized_pairs(text: &str) -> impl Iterator<Item = (usize, &str)> {
                 .take_while(|c| c.is_whitespace())
                 .map(char::len_utf8)
                 .sum();
-            if gap == 0 || first_end + gap >= bytes.len() {
+            if gap == 0 || first_end + gap >= text.len() {
                 continue;
             }
-            if let Some(end) = capitalized_run_end(bytes, first_end + gap) {
+            if let Some(end) = capitalized_run_end(text, first_end + gap) {
                 at = end;
                 return Some((start, &text[start..end]));
             }
@@ -217,9 +228,20 @@ fn count_attributions(
     fp: &HashSet<String>,
     counts: &mut HashMap<String, usize>,
     strong: &mut HashSet<String>,
+    attributed_offsets: &mut HashSet<usize>,
 ) {
     for cap in re.captures_iter(scene) {
         if let Some(m) = cap.get(1) {
+            // One occurrence counts once, whichever frame found it first.
+            if !attributed_offsets.insert(m.start()) {
+                continue;
+            }
+            let mut word_start = m.start();
+            for word in m.as_str().split_whitespace() {
+                let offset = word_start + m.as_str()[word_start - m.start()..].find(word).unwrap_or(0);
+                attributed_offsets.insert(offset);
+                word_start = offset + word.len();
+            }
             let name = m.as_str().to_string();
             if !fp.contains(&name.to_lowercase()) {
                 *counts.entry(name.clone()).or_insert(0) += 1;
@@ -231,11 +253,27 @@ fn count_attributions(
 
 /// Byte offsets at which the shared abbreviation-aware segmenter starts a
 /// sentence in `scene`; capitalized tokens at these offsets are not name evidence.
+///
+/// A span that opens with a quote or bracket also contributes the offset of its first
+/// word, since the capitalised word inside the quote is what begins the sentence.
 pub(crate) fn sentence_starts(scene: &str) -> HashSet<usize> {
-    crate::substrate::utils::sentence_spans(scene)
-        .into_iter()
-        .map(|(start, _)| start)
-        .collect()
+    let mut starts = HashSet::new();
+    for (start, _) in crate::substrate::utils::sentence_spans(scene) {
+        starts.insert(start);
+        let opener_len: usize = scene[start..]
+            .chars()
+            .take_while(|c| {
+                matches!(
+                    c,
+                    '"' | '\'' | '(' | '[' | '\u{201C}' | '\u{2018}' | '\u{00AB}' | '\u{2039}' | '\u{201E}'
+                        | '\u{300C}' | '\u{300E}' | '-' | '\u{2014}'
+                )
+            })
+            .map(char::len_utf8)
+            .sum();
+        starts.insert(start + opener_len);
+    }
+    starts
 }
 
 /// Everything one pass of the attribution and capitalization regexes yields
@@ -268,12 +306,27 @@ pub(crate) fn regex_name_evidence<S: AsRef<str>>(
     for (scene, sentence_starts) in scenes.iter().zip(sentence_starts) {
         let scene = scene.as_ref();
         // Dialogue attribution ("X said" and "said X"): a strong person signal.
-        count_attributions(attr_re, scene, fp, &mut counts, &mut strong);
-        count_attributions(attr_rev_re, scene, fp, &mut counts, &mut strong);
+        let mut attributed_offsets = HashSet::new();
+        count_attributions(
+            attr_re,
+            scene,
+            fp,
+            &mut counts,
+            &mut strong,
+            &mut attributed_offsets,
+        );
+        count_attributions(
+            attr_rev_re,
+            scene,
+            fp,
+            &mut counts,
+            &mut strong,
+            &mut attributed_offsets,
+        );
 
         // Single capitalized words not at sentence starts.
         for (start, name) in capitalized_words(scene) {
-            if sentence_starts.contains(&start) {
+            if sentence_starts.contains(&start) || attributed_offsets.contains(&start) {
                 continue;
             }
             let name = name.to_string();
@@ -284,7 +337,7 @@ pub(crate) fn regex_name_evidence<S: AsRef<str>>(
 
         // Two-word capitalized names (e.g. "Mary Smith").
         for (start, name) in capitalized_pairs(scene) {
-            if sentence_starts.contains(&start) {
+            if sentence_starts.contains(&start) || attributed_offsets.contains(&start) {
                 continue;
             }
             let name = name.to_string();
@@ -696,6 +749,41 @@ pub fn detect_themes_keywords(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quote_opening_sentences_do_not_count_their_first_word_as_a_name() {
+        let scene = "\"Rowan went home,\" she said. He nodded.";
+        let starts = sentence_starts(scene);
+        let rowan = scene.find("Rowan").unwrap();
+        assert!(starts.contains(&rowan));
+        assert!(
+            capitalized_words(scene).any(|(at, w)| w == "Rowan" && starts.contains(&at))
+        );
+    }
+
+    #[test]
+    fn accented_names_are_whole_and_truncated_runs_are_dropped() {
+        let text = "met \u{00C9}mile and Jos\u{00E9} at McDonald";
+        let words: Vec<&str> = capitalized_words(text).map(|(_, w)| w).collect();
+        assert_eq!(words, vec!["\u{00C9}mile", "Jos\u{00E9}", "Donald"]);
+    }
+
+    #[test]
+    fn an_attributed_name_is_counted_once_per_occurrence() {
+        let scene = "He walked on. Thackeray said hello to the room. Later, in the dark, Thackeray said nothing at all.";
+        let starts = vec![sentence_starts(scene)];
+        let evidence = regex_name_evidence(&[scene], &starts);
+        let count = evidence.names.iter().find(|(n, _)| n == "Thackeray").map(|(_, c)| *c);
+        assert_eq!(count, Some(2));
+    }
+
+    #[test]
+    fn called_and_cried_are_not_attribution_verbs() {
+        let scene = "They called Paris home. Later they cried Tuesday away.";
+        let starts = vec![sentence_starts(scene)];
+        let evidence = regex_name_evidence(&[scene], &starts);
+        assert!(evidence.attributed.is_empty());
+    }
 
     #[test]
     fn test_cosine_similarity_identical() {
