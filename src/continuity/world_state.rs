@@ -204,7 +204,7 @@ impl Patterns {
         };
         Ok(Self {
             location: compile(&format!(
-                r"(?i)\b(?P<actor>{cp})\s+(?:(?:was|were|stood|sat|waited|remained)\s+(?:alone\s+)?(?:in|at|inside)|entered|walked into|stepped into|arrived at|went to|came to|moved to|returned to)\s+(?:the\s+)?(?P<value>\w[\w\s]{{0,30}}?)(?:[.,;!?]|$|\s+(?:when|while|and|but|as)\b)"
+                r"(?i)\b(?P<actor>{cp})\s+(?:(?:was|were|stood|sat|waited|remained)\s+(?:alone\s+)?(?:in|at|inside)|entered|walked into|stepped into|arrived at|went to|came to|moved to|returned to)\s+(?:(?:the|a|an|her|his|their|my|our|its)\s+)?(?P<value>\w[\w \t]{{0,30}}?)(?:[.,;!?]|$|\s+(?:when|while|and|but|as|to|for|with|because|so|then|after|before|until|where|which|that|from)\b)"
             ))?,
             told: compile(&format!(
                 r"(?i)\b(?P<actor>{cp})\s+(?:told|informed|explained to|said to|whispered to|mentioned to)\s+(?P<recipient>{cp})\s+(?:about|that)\s+(?P<value>[^.;!?]+)(?:[.;!?]|$)"
@@ -228,7 +228,7 @@ impl Patterns {
                 r"(?i)\b(?:(?P<actor>{cp})\s+)?(?:unlocked|unbolted|unbarred|unsealed|opened)\s+(?:the\s+)?(?P<value>door|gate|room|exit)\b"
             ))?,
             trapped: compile(&format!(
-                r"(?i)\b(?P<actor>{cp})\s+(?:couldn't leave|could not leave|was trapped|was stuck|was imprisoned)\b"
+                r"(?i)\b(?P<actor>{cp})\s+(?:couldn['’]t leave|could not leave|was trapped|was stuck\s+(?:in|inside|behind|under|there|here)|was imprisoned)\b"
             ))?,
             released: compile(&format!(
                 r"(?i)\b(?P<actor>{cp})\s+(?:was freed|was released|escaped|broke free|was no longer trapped|could leave)\b"
@@ -357,6 +357,16 @@ fn events(text: &str, patterns: &Patterns, cast: &[&str]) -> Vec<Event> {
                 .name("value")
                 .map(|m| m.as_str().trim())
                 .unwrap_or_default();
+            let value = if matches!(kind, 1..=3) {
+                clause_head(value)
+            } else {
+                value
+            };
+            if matches!(kind, 0) && is_abstract_location(value)
+                || matches!(kind, 4) && is_idiomatic_possession(value)
+            {
+                continue;
+            }
             let event = match kind {
                 0 if is_valid_location(value) => EventKind::Location(actor, value.to_lowercase()),
                 1 if !value.is_empty() => EventKind::Tell(actor, recipient, value.into()),
@@ -830,6 +840,7 @@ fn reduce_world_state(
                     possess(&mut state, to, object, &mut changes);
                 }
                 EventKind::Lock(exit, actor) => {
+                    let locker = actor.clone();
                     let location = if let Some(actor) = actor {
                         participants.insert(actor.clone());
                         state.locations.get(&actor).cloned()
@@ -837,10 +848,12 @@ fn reduce_world_state(
                         observed_location(&state, &participants)
                     };
                     if let Some(location) = location {
+                        // The one who locks holds the key and can leave; only
+                        // the others in the room are shut in.
                         for character in state
                             .locations
                             .iter()
-                            .filter(|(_, loc)| **loc == location)
+                            .filter(|(who, loc)| **loc == location && Some(*who) != locker.as_ref())
                             .map(|(c, _)| c.clone())
                             .collect::<Vec<_>>()
                         {
@@ -971,6 +984,55 @@ fn reduce_world_state(
         facts: state.facts,
         deltas,
         after_scene: Some(scenes.len() - 1),
+    })
+}
+
+/// First clause of a free-text value, bounded so one sentence cannot store its
+/// whole remainder as a knowledge item.
+fn clause_head(value: &str) -> &str {
+    const MAX_CHARS: usize = 120;
+    let mut end = value.len();
+    for separator in [" and ", " but ", " while ", " when ", " because ", " as "] {
+        if let Some(at) = value.to_lowercase().find(separator).filter(|at| *at < end) {
+            end = at;
+        }
+    }
+    let head = value[..end].trim();
+    match head.char_indices().nth(MAX_CHARS) {
+        Some((cut, _)) => head[..cut].rsplit_once(' ').map_or(&head[..cut], |(a, _)| a),
+        None => head,
+    }
+}
+
+/// States and activities that follow "was in" or "came to" ("in love",
+/// "came to realize the truth", "went to bed") rather than naming a place.
+fn is_abstract_location(value: &str) -> bool {
+    const ABSTRACT: &[&str] = &[
+        "love", "bed", "trouble", "pain", "danger", "doubt", "tears", "shock", "awe", "fear",
+        "debt", "charge", "hurry", "mind", "peace", "terms", "sleep", "pieces", "motion", "power",
+        "order", "play", "question", "need", "view", "effect", "use", "time", "line", "step",
+        "realize", "understand", "see", "know", "believe", "think", "learn", "feel", "accept",
+        "appreciate", "regret", "trust", "expect", "rest",
+    ];
+    value
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| ABSTRACT.contains(&word.to_lowercase().as_str()))
+}
+
+/// Idioms built on the same verbs as holding an object ("took a deep breath",
+/// "held her tongue", "kept going", "took place").
+fn is_idiomatic_possession(value: &str) -> bool {
+    const IDIOM_NOUNS: &[&str] = &[
+        "breath", "tongue", "place", "care", "heart", "control", "aim", "seat", "turn", "look",
+        "step", "steps", "chance", "time", "advantage", "pride", "comfort", "courage", "stock",
+        "charge", "offense", "offence", "position", "stand", "notice", "part", "hold", "shape",
+        "form", "sight", "silent", "quiet", "still", "calm",
+    ];
+    let words: Vec<_> = value.split_whitespace().collect();
+    words.last().is_some_and(|last| {
+        IDIOM_NOUNS.contains(&last.to_lowercase().as_str())
+            || words.len() == 1 && last.to_lowercase().ends_with("ing")
     })
 }
 

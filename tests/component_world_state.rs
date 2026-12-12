@@ -4,11 +4,11 @@ use narrative_lens::continuity::world_state::*;
 fn named_lock_uses_the_actors_previously_observed_location() {
     let result = track_world_state(
         &[
-            "Alice was in the cellar.",
+            "Alice was in the cellar. Bob was in the cellar.",
             "Alice locked the door.",
-            "Alice entered the garden.",
+            "Bob entered the garden.",
         ],
-        &["Alice"],
+        &["Alice", "Bob"],
     );
     assert_eq!(result.violations.len(), 1, "{:#?}", result.violations);
     assert_eq!(
@@ -205,7 +205,7 @@ fn net_deltas_cancel_within_scene_transfers_movements_and_lock_transitions() {
 #[test]
 fn optional_event_history_does_not_change_learning_constraints_or_violations() {
     let scenes = [
-        "Alice was in the cellar. Alice learned that the safe was empty. Alice locked the door.",
+        "Alice was in the cellar. Alice learned that the safe was empty. Someone locked the door.",
         "Alice told Bob that the safe was empty. Bob saw the bridge collapse.",
         "Alice entered the garden.",
         "Alice was freed. Alice entered the roof.",
@@ -266,7 +266,7 @@ fn unconfigured_named_unlock_does_not_borrow_the_sole_lock_location() {
     for subject in ["Charlie", "Charlie Brown", "He", "The stranger"] {
         let unlock = format!("{subject} unlocked the door.");
         let scenes = [
-            "Alice was in the cellar. Alice locked the door.",
+            "Alice was in the cellar. Someone locked the door.",
             unlock.as_str(),
             "Alice entered the garden.",
         ];
@@ -418,4 +418,75 @@ fn lowercase_common_words_are_not_mentions_of_capitalised_characters() {
             .all(|c| !c.character.eq_ignore_ascii_case("will") || c.locations_visited.is_empty()),
         "{result:#?}"
     );
+}
+
+fn violation_count(scenes: &[&str], cast: &[&str]) -> usize {
+    track_world_state(scenes, cast).violations.len()
+}
+
+#[test]
+fn location_values_stop_at_the_place_and_exclude_states() {
+    let cast = ["Bob", "Alice"];
+    assert_eq!(
+        violation_count(
+            &[
+                "Bob was in the cellar. Someone locked the door.",
+                "Bob came to the cellar to find the lamp.",
+            ],
+            &cast
+        ),
+        0
+    );
+    let result = track_world_state(&["Alice was in love. Bob was in love. Bob went to bed."], &cast);
+    assert!(result.location_timeline.is_empty(), "{result:#?}");
+}
+
+#[test]
+fn the_character_who_locks_is_not_shut_in_but_others_are() {
+    let cast = ["Alice", "Bob"];
+    assert_eq!(
+        violation_count(
+            &["Alice was in the hall. Alice locked the door. Alice walked into the garden."],
+            &cast
+        ),
+        0
+    );
+    assert_eq!(
+        violation_count(
+            &[
+                "Alice was in the hall. Bob was in the hall. Alice locked the door.",
+                "Bob walked into the garden.",
+            ],
+            &cast
+        ),
+        1
+    );
+}
+
+#[test]
+fn curly_apostrophe_restrictions_match_ascii_ones() {
+    for apostrophe in ["'", "\u{2019}"] {
+        let text = format!("Alice was in the cellar. Alice couldn{apostrophe}t leave the cellar.");
+        assert_eq!(
+            violation_count(&[&text, "Alice entered the garden."], &["Alice"]),
+            1,
+            "{apostrophe}"
+        );
+    }
+}
+
+#[test]
+fn idioms_and_long_clauses_do_not_become_possessions_or_knowledge() {
+    let result = track_world_state(
+        &[
+            "Bob took a coin. Alice took a deep breath. Alice held her tongue. Alice kept going. Alice noticed the lamp had gone out and the whole house fell silent while the clock ticked on.",
+        ],
+        &["Alice", "Bob"],
+    );
+    let facts: Vec<_> = result.snapshots[0].facts.iter().map(|f| format!("{f:?}")).collect();
+    assert!(facts.iter().any(|f| f.contains("coin")), "{facts:?}");
+    for idiom in ["breath", "tongue", "going"] {
+        assert!(facts.iter().all(|f| !f.contains(idiom)), "{idiom}: {facts:?}");
+    }
+    assert!(facts.iter().all(|f| !f.contains("silent")), "{facts:?}");
 }
