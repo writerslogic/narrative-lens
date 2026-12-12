@@ -50,12 +50,6 @@ pub struct GenreProfile {
     pub exposition_tolerance: f64,
 }
 
-impl GenreProfile {
-    fn __repr__(&self) -> String {
-        format!("GenreProfile(genre={:?}, name='{}')", self.genre, self.name)
-    }
-}
-
 pub fn get_genre_profile(genre: Genre) -> GenreProfile {
     let base = match genre {
         Genre::Literary => (
@@ -384,15 +378,6 @@ pub struct GenreFinding {
     pub expected_max: f64,
     pub severity: String,
     pub message: String,
-}
-
-impl GenreFinding {
-    fn __repr__(&self) -> String {
-        format!(
-            "GenreFinding(metric='{}', severity='{}', message='{}')",
-            self.metric, self.severity, self.message
-        )
-    }
 }
 
 /// Short semantic descriptions for each genre, used for SBERT cosine similarity.

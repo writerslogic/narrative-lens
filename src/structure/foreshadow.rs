@@ -324,8 +324,6 @@ pub fn analyze_foreshadowing(
     let mut symbolic_objects: HashSet<String> = HashSet::new();
     // Track words near promise/payoff language
     let mut promise_words: HashSet<String> = HashSet::new();
-    // Track structurally prominent words (first/last scene of each third)
-    let mut structurally_prominent: HashSet<String> = HashSet::new();
 
     for (scene_idx, tokens) in scenes_tokens.iter().enumerate().take(n) {
         if scene_idx < first_third {
@@ -360,12 +358,6 @@ pub fn analyze_foreshadowing(
             if contains_promise_phrase(&scene_text) {
                 for word in &seen_in_scene {
                     promise_words.insert(word.clone());
-                }
-            }
-            // Structurally prominent: first and last scene of setup
-            if scene_idx == 0 || scene_idx == first_third.saturating_sub(1) {
-                for word in &seen_in_scene {
-                    structurally_prominent.insert(word.clone());
                 }
             }
         } else if scene_idx < last_third_start {
