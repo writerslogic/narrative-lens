@@ -915,12 +915,12 @@ mod tests {
             ("AliceClone".to_string(), clone_lines()),
         ];
         let result = analyze_character_voices(data);
-        // They are very similar; distinct_voices should be false
-        // (depends on threshold; at least the similarity should be high)
         assert!(
-            result.similarities[0].similarity > 0.8,
-            "Clone pair should score high similarity"
+            result.similarities[0].similarity > SIMILARITY_THRESHOLD,
+            "Clone pair should exceed the similarity threshold, got {}",
+            result.similarities[0].similarity
         );
+        assert!(!result.similarities[0].suggestion.is_empty());
     }
 
     #[test]
@@ -979,12 +979,15 @@ mod tests {
         let alice = build_voice_profile("Alice", &alice_lines());
         let clone = build_voice_profile("AliceClone", &clone_lines());
         let sims = compare_voices(&[alice, clone]);
-        if sims[0].similarity > SIMILARITY_THRESHOLD {
-            assert!(
-                !sims[0].suggestion.is_empty(),
-                "Similar voices should have a suggestion"
-            );
-        }
+        assert!(
+            sims[0].similarity > SIMILARITY_THRESHOLD,
+            "the clone fixture must exceed the threshold, got {}",
+            sims[0].similarity
+        );
+        assert!(
+            !sims[0].suggestion.is_empty(),
+            "Similar voices should have a suggestion"
+        );
     }
 
     #[test]
