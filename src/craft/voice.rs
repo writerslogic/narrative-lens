@@ -246,7 +246,7 @@ pub(crate) fn profile_measurement(
         let mut ranked: Vec<_> = content_word_freq.into_iter().collect();
         ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         profile.top_words = ranked.into_iter().take(5).map(|(word, _)| word).collect();
-        profile.unique_phrases = phrase_freq
+        let mut phrases: Vec<_> = phrase_freq
             .into_iter()
             .filter(|(phrase, count)| {
                 *count > 2
@@ -254,9 +254,10 @@ pub(crate) fn profile_measurement(
                         .split_whitespace()
                         .all(|word| stopwords().contains(word))
             })
-            .map(|(phrase, _)| phrase)
             .collect();
-        profile.unique_phrases.sort();
+        // Most frequent first, so the later truncation keeps the characteristic phrases.
+        phrases.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        profile.unique_phrases = phrases.into_iter().map(|(phrase, _)| phrase).collect();
     }
     VoiceProfileMeasurement {
         availability: if sample.word_count == 0 {
@@ -1075,5 +1076,37 @@ mod tests {
         let current = build_voice_profile("N", &bob_lines());
         let from_profiles = measure_voice_drift(&baseline, &current);
         assert!((from_text.overall - from_profiles.overall).abs() < 1e-12);
+    }
+
+    #[test]
+    fn unique_phrases_keep_the_most_frequent_not_the_alphabetical_first() {
+        let mut lines: Vec<String> = Vec::new();
+        for word in [
+            "aardvark", "badger", "cobra", "dolphin", "egret", "ferret", "gecko", "heron",
+            "iguana", "jackal", "koala", "lemur",
+        ] {
+            for _ in 0..3 {
+                lines.push(format!("aaa {word} here"));
+            }
+        }
+        for _ in 0..20 {
+            lines.push("zeta omega".into());
+        }
+        let other = vec!["Something else entirely, nothing shared.".to_string()];
+        let result = analyze_character_voices_checked(&[
+            ("Ann".to_string(), lines),
+            ("Ben".to_string(), other),
+        ])
+        .unwrap();
+        let ann = result
+            .profiles
+            .iter()
+            .find(|p| p.character == "Ann")
+            .unwrap();
+        assert_eq!(
+            ann.unique_phrases.first().map(String::as_str),
+            Some("zeta omega")
+        );
+        assert!(ann.unique_phrases.len() <= 10);
     }
 }
