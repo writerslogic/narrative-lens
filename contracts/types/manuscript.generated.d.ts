@@ -52,7 +52,13 @@ surface: string,
  */
 action: CorrectionAction, };
 export type CorrectionAction = { "kind": "assign", canonical: string, } | { "kind": "reject" };
-export type Chronology = { key: string, lane: string, };
+export type Chronology = {
+/**
+ * Position within the lane. Keys are compared as strings, byte by byte, so
+ * `"10"` sorts before `"2"`: use zero-padded keys of equal width (`"02"`, `"10"`)
+ * for numeric order.
+ */
+key: string, lane: string, };
 export type Scene = { id: string, text: string, chronology: Chronology | null, chronologyLane: string | null, intentions: Array<Intention>, purpose: string, };
 export type Manuscript = { documentId: string, scenes: Array<Scene>, knownCharacters: Array<string>, configuration: Configuration, };
 export type TextRange = { byteStart: number, byteEnd: number, utf16Start: number, utf16End: number, };

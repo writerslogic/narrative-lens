@@ -364,6 +364,7 @@
         "additionalProperties": false,
         "properties": {
           "key": {
+            "description": "Position within the lane. Keys are compared as strings, byte by byte, so\n`\"10\"` sorts before `\"2\"`: use zero-padded keys of equal width (`\"02\"`, `\"10\"`)\nfor numeric order.",
             "type": "string"
           },
           "lane": {

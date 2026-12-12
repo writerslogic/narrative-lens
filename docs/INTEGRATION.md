@@ -61,6 +61,8 @@ Callers select a phase and can prioritize visible scene IDs. `visibleOnly` caps 
 
 NLI retrieves opposing observations using proposition identity, chronology lanes and evidence boundaries. A retained proposition index refreshes edited scenes and the neighboring observations they affect. Deltas expose the number of scenes refreshed through `semanticScenesRefreshed`. `nliWindowScenes` remains accepted for configuration compatibility. `nliPairs`, `nliSentencesPerScene` and `modelInputBytes` bound inference and appear in coverage when they limit input.
 
+Scene `chronology` gives each scene a `lane` and a `key`. Scenes order within a lane by comparing keys as strings, byte by byte, so `"10"` sorts before `"2"`. Use zero-padded keys of equal width for numeric order.
+
 ## Editorial feedback
 
 Call `editorialReview(revision, request)` on a Node session or `editorial_review` in Rust. The review presents current findings with the source evidence, analyzer method, its limitations, the reader-facing consequence and a revision option. Coverage and assessment indicate how much analysis has run. Visible scenes and explicitly focused rules guide ranking. Consequential continuity findings retain priority. A model suggestion with the same source pair as a visible explicit continuity finding is combined into one review item by default.

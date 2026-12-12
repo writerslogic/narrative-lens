@@ -263,6 +263,22 @@ fn required_model_policy_is_satisfied_when_there_is_nothing_to_score() {
     assert!(r.findings.is_empty());
 }
 #[test]
+fn chronology_keys_order_bytewise_within_a_lane() {
+    let mut m = manuscript(
+        &["Zoë entered the garden.", "Zoë was in the cellar."],
+        &["NL-CONTINUITY-LOCKED"],
+    );
+    m.configuration.chronology = true;
+    for (scene, key) in m.scenes.iter_mut().zip(["2", "10"]) {
+        scene.chronology = Some(Chronology {
+            key: key.into(),
+            lane: "main".into(),
+        });
+    }
+    let r = analyze_manuscript(&m).unwrap();
+    assert_eq!(r.chronology.lanes["main"], vec!["s1", "s0"]);
+}
+#[test]
 fn nli_candidate_limit_diagnostic_reports_the_model_input_bytes_limit() {
     let mut m = manuscript(
         &[
