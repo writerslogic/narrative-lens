@@ -1,4 +1,3 @@
-use aho_corasick::AhoCorasick;
 use std::sync::OnceLock;
 
 use crate::craft::lexicon::WordMatcher;
@@ -91,19 +90,9 @@ const CLICHE_PHRASES: &[&str] = &[
     "tip of the iceberg",
 ];
 
-struct ClicheMatcher {
-    automaton: AhoCorasick,
-}
-
-fn cliche_matcher() -> &'static ClicheMatcher {
-    static INST: OnceLock<ClicheMatcher> = OnceLock::new();
-    INST.get_or_init(|| {
-        let automaton = AhoCorasick::builder()
-            .ascii_case_insensitive(true)
-            .build(CLICHE_PHRASES)
-            .expect("cliche automaton");
-        ClicheMatcher { automaton }
-    })
+fn cliche_matcher() -> &'static WordMatcher {
+    static INST: OnceLock<WordMatcher> = OnceLock::new();
+    INST.get_or_init(|| WordMatcher::new(CLICHE_PHRASES))
 }
 
 // ---------------------------------------------------------------------------
@@ -274,15 +263,13 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
         "[prose_quality] collect_prose_examples — {} scenes",
         scenes.len()
     );
-    let mut examples = Vec::new();
+    let mut per_scene: Vec<Vec<ProseExample>> = Vec::with_capacity(scenes.len());
     let passive = crate::substrate::text::passive_regex();
     let cliche = cliche_matcher();
     let filter_matcher = filter_word_matcher();
 
     for (i, scene_text) in scenes.iter().enumerate() {
-        if examples.len() >= MAX_PROSE_EXAMPLES {
-            break;
-        }
+        let mut examples: Vec<ProseExample> = Vec::new();
 
         // Abbreviation-aware sentence split via the shared primitive.
         let sents = crate::substrate::text::split_sentences(scene_text);
@@ -292,9 +279,6 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
         let mut sent_word_counts: Vec<usize> = Vec::new();
 
         for sent in &sents {
-            if examples.len() >= MAX_PROSE_EXAMPLES {
-                break;
-            }
             let words: Vec<&str> = sent.split_whitespace().collect();
             let wc = words.len();
             sent_word_counts.push(wc);
@@ -431,28 +415,33 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
             }
         }
 
-        // Cliche detection (whole scene)
-        for mat in cliche.automaton.find_iter(scene_text) {
-            if examples.len() >= MAX_PROSE_EXAMPLES {
-                break;
+        // Cliche detection (whole scene): whole-word phrases over whitespace-normalised
+        // text, so line breaks and doubled spaces inside a phrase still match.
+        let normalized = scene_text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut cliche_matches: Vec<_> = cliche.find_iter(&normalized).collect();
+        cliche_matches.sort_by_key(|m| (m.start, std::cmp::Reverse(m.end)));
+        let mut cliche_end = 0usize;
+        for mat in cliche_matches {
+            if mat.start < cliche_end {
+                continue;
             }
-            let matched = &scene_text[mat.start()..mat.end()];
+            cliche_end = mat.end;
             let ctx_start = crate::substrate::text::floor_char_boundary(
-                scene_text,
-                mat.start().saturating_sub(20),
+                &normalized,
+                mat.start.saturating_sub(20),
             );
             let ctx_end = crate::substrate::text::ceil_char_boundary(
-                scene_text,
-                (mat.end() + 20).min(scene_text.len()),
+                &normalized,
+                (mat.end + 20).min(normalized.len()),
             );
-            let context = &scene_text[ctx_start..ctx_end];
+            let context = &normalized[ctx_start..ctx_end];
             examples.push(ProseExample {
                 scene_id: i,
                 issue_type: "cliche".into(),
                 snippet: truncate_snippet(context, 120),
                 suggestion: format!(
                     "Cliche '{}' weakens the prose. Find a fresh, specific image.",
-                    matched
+                    mat.text
                 ),
             });
         }
@@ -474,7 +463,7 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
                 };
                 if !similar {
                     let run_len = j - run_start;
-                    if run_len >= 4 && examples.len() < MAX_PROSE_EXAMPLES {
+                    if run_len >= 4 {
                         let avg_len =
                             sent_word_counts[run_start..j].iter().sum::<usize>() / run_len;
                         examples.push(ProseExample {
@@ -492,7 +481,7 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
             }
             // Check final run
             let run_len = sent_word_counts.len() - run_start;
-            if run_len >= 4 && examples.len() < MAX_PROSE_EXAMPLES {
+            if run_len >= 4 {
                 let avg_len = sent_word_counts[run_start..].iter().sum::<usize>() / run_len;
                 examples.push(ProseExample {
                     scene_id: i,
@@ -505,34 +494,49 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
                 });
             }
         }
+
+        // Show-don't-tell and word echo issues from crate::substrate::text
+        for issue in crate::substrate::text::detect_show_dont_tell(scene_text, i)
+            .into_iter()
+            .chain(crate::substrate::text::detect_word_echoes(scene_text, i))
+        {
+            examples.push(ProseExample {
+                scene_id: issue.scene_id,
+                issue_type: issue.issue_type,
+                snippet: issue.snippet,
+                suggestion: issue.suggestion,
+            });
+        }
+        per_scene.push(examples);
     }
 
-    // Also collect show-don't-tell and word echo issues from crate::substrate::text
-    for (i, scene_text) in scenes.iter().enumerate() {
-        if examples.len() >= MAX_PROSE_EXAMPLES * 2 {
+    select_examples(per_scene)
+}
+
+/// Keep at most `MAX_PROSE_EXAMPLES` examples, taking them round-robin across
+/// scenes so a first scene full of issues cannot starve later ones, and return
+/// them grouped by scene in detection order.
+fn select_examples(per_scene: Vec<Vec<ProseExample>>) -> Vec<ProseExample> {
+    let mut taken = vec![0usize; per_scene.len()];
+    let mut budget = MAX_PROSE_EXAMPLES;
+    while budget > 0 {
+        let mut progressed = false;
+        for (scene, list) in per_scene.iter().enumerate() {
+            if budget > 0 && taken[scene] < list.len() {
+                taken[scene] += 1;
+                budget -= 1;
+                progressed = true;
+            }
+        }
+        if !progressed {
             break;
         }
-        let sdt = crate::substrate::text::detect_show_dont_tell(scene_text, i);
-        for issue in sdt {
-            examples.push(ProseExample {
-                scene_id: issue.scene_id,
-                issue_type: issue.issue_type,
-                snippet: issue.snippet,
-                suggestion: issue.suggestion,
-            });
-        }
-        let echoes = crate::substrate::text::detect_word_echoes(scene_text, i);
-        for issue in echoes {
-            examples.push(ProseExample {
-                scene_id: issue.scene_id,
-                issue_type: issue.issue_type,
-                snippet: issue.snippet,
-                suggestion: issue.suggestion,
-            });
-        }
     }
-
-    examples
+    per_scene
+        .into_iter()
+        .zip(taken)
+        .flat_map(|(list, n)| list.into_iter().take(n))
+        .collect()
 }
 
 /// Detect "floating head" dialogue: 5+ consecutive lines that are quoted speech
@@ -552,7 +556,7 @@ fn detect_floating_head(scene_text: &str, scene_id: usize, examples: &mut Vec<Pr
             }
             consecutive_dialogue += 1;
         } else {
-            if consecutive_dialogue >= 5 && examples.len() < MAX_PROSE_EXAMPLES {
+            if consecutive_dialogue >= 5 {
                 examples.push(ProseExample {
                     scene_id,
                     issue_type: "floating_head_dialogue".into(),
@@ -567,7 +571,7 @@ fn detect_floating_head(scene_text: &str, scene_id: usize, examples: &mut Vec<Pr
         }
     }
     // Check trailing run
-    if consecutive_dialogue >= 5 && examples.len() < MAX_PROSE_EXAMPLES {
+    if consecutive_dialogue >= 5 {
         examples.push(ProseExample {
             scene_id,
             issue_type: "floating_head_dialogue".into(),
@@ -629,8 +633,19 @@ mod tests {
             })
             .collect();
         let results = collect_prose_examples(&scenes);
-        // Should be capped, not unlimited
-        assert!(results.len() <= MAX_PROSE_EXAMPLES * 3);
+        assert_eq!(results.len(), MAX_PROSE_EXAMPLES);
+    }
+
+    #[test]
+    fn later_scenes_are_not_starved_by_the_cap() {
+        let passive = "The report was completed by the team after a long and careful review. ";
+        let scenes = vec![
+            passive.repeat(30),
+            (0..55).map(|_| "word").collect::<Vec<_>>().join(" ") + ".",
+        ];
+        let results = collect_prose_examples(&scenes);
+        assert_eq!(results.len(), MAX_PROSE_EXAMPLES);
+        assert!(results.iter().any(|p| p.scene_id == 1));
     }
 
     #[test]
@@ -664,6 +679,18 @@ mod tests {
         let guillemets = vec!["\u{ab} Stop. \u{bb}"; 5].join("\n");
         let r = collect_prose_examples(&[guillemets]);
         assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
+    }
+
+    #[test]
+    fn cliche_needs_whole_words_and_spans_whitespace() {
+        let r = collect_prose_examples(&["They ate the last strawberry.".into()]);
+        assert!(!r.iter().any(|p| p.issue_type == "cliche"));
+        let r = collect_prose_examples(&["The air was crystal clearing.".into()]);
+        assert!(!r.iter().any(|p| p.issue_type == "cliche"));
+        let r = collect_prose_examples(&["It was the last\n  straw for him.".into()]);
+        assert_eq!(r.iter().filter(|p| p.issue_type == "cliche").count(), 1);
+        let r = collect_prose_examples(&["She would breathe a sigh of relief.".into()]);
+        assert_eq!(r.iter().filter(|p| p.issue_type == "cliche").count(), 1);
     }
 
     #[test]
