@@ -250,38 +250,30 @@ fn detect_chekhov_guns(text: &str) -> Vec<String> {
     results
 }
 
-/// Detect questions in non-dialogue narration that promise answers.
-fn narrator_question_re() -> &'static Regex {
+fn quoted_span_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r#"([^""\u{201C}\u{201D}]{10,}\?)"#).expect("narrator question regex")
+        Regex::new(r#""[^"]*"|\u{201C}[^\u{201D}]*\u{201D}"#).expect("quoted span regex")
     })
 }
 
+/// Questions asked by the narrator: one sentence each, with quoted speech removed.
 fn detect_narrator_questions(text: &str) -> Vec<String> {
     let mut results = Vec::new();
-
-    // Split into sentences, skip dialogue lines
     for line in text.lines() {
-        let trimmed = line.trim();
-        // Skip dialogue (starts with quote or contains quote attribution)
-        if trimmed.starts_with('"')
-            || trimmed.starts_with('\u{201C}')
-            || trimmed.starts_with('\u{2018}')
-        {
-            continue;
-        }
-
-        // Find question marks in non-dialogue text
-        for caps in narrator_question_re().captures_iter(trimmed) {
-            let q = caps.get(1).map(|m| m.as_str().trim()).unwrap_or("");
-            // Filter out very short or rhetorical questions
-            if q.split_whitespace().count() >= 5 {
-                results.push(q.to_string());
+        let narration = quoted_span_re().replace_all(line, " . ");
+        let mut sentence = String::new();
+        for c in narration.chars() {
+            sentence.push(c);
+            if matches!(c, '.' | '!' | '?') {
+                let q = sentence.trim();
+                if q.ends_with('?') && q.split_whitespace().count() >= 5 {
+                    results.push(q.to_string());
+                }
+                sentence.clear();
             }
         }
     }
-
     results
 }
 
@@ -330,7 +322,17 @@ fn compute_act_breakdown(promises: &[NarrativePromise], total_scenes: usize) -> 
 
         ledgers[act_idx].promises_made += 1;
 
-        if let Some(payoff_scene) = p.payoff_scene {
+        let fulfilled_flag = matches!(
+            p.status,
+            PayoffStatus::Fulfilled { .. }
+                | PayoffStatus::ConfirmedFulfilled
+                | PayoffStatus::PartiallyFulfilled { .. }
+                | PayoffStatus::Subverted { .. }
+        );
+        if p.payoff_scene.is_none() && fulfilled_flag {
+            // A supplied flag carries no payoff position; count it in the act of its setup.
+            ledgers[act_idx].promises_fulfilled += 1;
+        } else if let Some(payoff_scene) = p.payoff_scene {
             let payoff_act = if payoff_scene < act1_end {
                 0
             } else if payoff_scene < act2_end {
@@ -365,7 +367,7 @@ fn compute_act_breakdown(promises: &[NarrativePromise], total_scenes: usize) -> 
 /// - genre: detected genre name
 /// - foreshadowing_items: items from foreshadow module (description, setup_scene, resolved bool)
 /// - character_first_appearances: (character_name, first_scene_index)
-/// - structure_template: which structure template ("three_act", "hero_journey", etc.)
+/// - structure_template: which structure template ("three_act", "heros_journey", etc.)
 /// - total_scenes: total number of scenes
 pub fn build_promise_payoff_ledger(
     scenes: &[&str],
@@ -375,7 +377,16 @@ pub fn build_promise_payoff_ledger(
     character_first_appearances: &[(String, usize)],
     structure_template: &str,
     total_scenes: usize,
-) -> PromisePayoffResult {
+) -> Result<PromisePayoffResult, crate::error::Error> {
+    let invalid = |m: &str| Err(crate::error::Error::InvalidInput(m.into()));
+    if total_scenes != scenes.len() || scene_word_counts.len() != scenes.len() {
+        return invalid("total_scenes and scene_word_counts must match the supplied scenes");
+    }
+    if foreshadowing_items.iter().any(|(_, s, _)| *s >= total_scenes)
+        || character_first_appearances.iter().any(|(_, s)| *s >= total_scenes)
+    {
+        return invalid("a setup scene index is outside the supplied scenes");
+    }
     let mut promises: Vec<NarrativePromise> = Vec::new();
 
     // --- 1. Seed genre contracts ---
@@ -512,7 +523,7 @@ pub fn build_promise_payoff_ledger(
 
     // --- 7. Seed structural beats ---
     let beat_names: Vec<&str> = match structure_template {
-        "hero_journey" => vec![
+        "heros_journey" => vec![
             "Call to Adventure",
             "Crossing the Threshold",
             "Ordeal",
@@ -550,11 +561,9 @@ pub fn build_promise_payoff_ledger(
         });
     }
     // This compatibility API receives setup positions and fulfillment flags, never payoff positions.
-    let mut suffix_words = vec![0usize; scene_word_counts.len().min(total_scenes) + 1];
-    if total_scenes <= scene_word_counts.len() {
-        for i in (0..total_scenes).rev() {
-            suffix_words[i] = suffix_words[i + 1].saturating_add(scene_word_counts[i]);
-        }
+    let mut suffix_words = vec![0usize; total_scenes + 1];
+    for i in (0..total_scenes).rev() {
+        suffix_words[i] = suffix_words[i + 1].saturating_add(scene_word_counts[i]);
     }
     for p in &mut promises {
         let delay = total_scenes.saturating_sub(1).saturating_sub(p.scene);
@@ -609,7 +618,7 @@ pub fn build_promise_payoff_ledger(
     let reader_trust_assessment = format!(
         "{fulfilled} setups have a supplied fulfillment flag. Payoff positions and reader response require additional evidence."
     );
-    PromisePayoffResult {
+    Ok(PromisePayoffResult {
         availability: crate::substrate::utils::AnalysisAvailability::Partial,
         diagnostics: vec![
             "candidate_setups_only; automatic_fulfillment_and_payoff_locations_unavailable".into(),
@@ -626,7 +635,7 @@ pub fn build_promise_payoff_ledger(
         overpaid_moments: Vec::new(),
         contract_notes: Vec::new(),
         reader_trust_assessment,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -691,7 +700,8 @@ mod tests {
             &characters,
             "three_act",
             3,
-        );
+        )
+        .unwrap();
 
         assert!(!result.promises.is_empty());
         assert!((0.0..=1.0).contains(&result.fulfillment_ratio));
@@ -700,7 +710,7 @@ mod tests {
 
     #[test]
     fn test_build_ledger_empty() {
-        let result = build_promise_payoff_ledger(&[], &[], "", &[], &[], "three_act", 0);
+        let result = build_promise_payoff_ledger(&[], &[], "", &[], &[], "three_act", 0).unwrap();
         assert_eq!(result.broken_count, 0);
         assert!(result.unearned_payoffs.is_empty());
     }
@@ -726,6 +736,48 @@ mod tests {
         assert_eq!(breakdown.len(), 3);
         assert_eq!(breakdown[0].promises_made, 1); // scene 0 is in act 1
         assert_eq!(breakdown[2].promises_fulfilled, 1); // scene 9 is in act 3
+    }
+
+    #[test]
+    fn test_ledger_rejects_inconsistent_scene_counts() {
+        let scenes = ["one", "two"];
+        let run = |total: usize, counts: &[usize], fs: &[(String, usize, bool)]| {
+            build_promise_payoff_ledger(&scenes, counts, "general", fs, &[], "three_act", total)
+        };
+        assert!(run(2, &[1, 1], &[]).is_ok());
+        assert!(run(usize::MAX, &[1, 1], &[]).is_err());
+        assert!(run(3, &[1, 1], &[]).is_err());
+        assert!(run(2, &[1], &[]).is_err());
+        assert!(run(2, &[1, 1], &[("x".into(), 2, false)]).is_err());
+    }
+
+    #[test]
+    fn test_supplied_fulfilled_flags_count_in_the_act_breakdown() {
+        let scenes = ["a", "b", "c", "d"];
+        let items = vec![("lamp".to_string(), 0usize, true), ("door".to_string(), 3, false)];
+        let r = build_promise_payoff_ledger(
+            &scenes, &[1, 1, 1, 1], "general", &items, &[], "three_act", 4,
+        )
+        .unwrap();
+        assert_eq!(r.act_breakdown[0].promises_fulfilled, 1);
+        assert_eq!(r.act_breakdown[2].promises_fulfilled, 0);
+    }
+
+    #[test]
+    fn test_heros_journey_beats_are_seeded() {
+        let r = build_promise_payoff_ledger(&["x"], &[1], "general", &[], &[], "heros_journey", 1)
+            .unwrap();
+        assert!(r
+            .promises
+            .iter()
+            .any(|p| matches!(&p.promise_type, PromiseType::StructuralBeat(b) if b == "Ordeal")));
+    }
+
+    #[test]
+    fn test_narrator_questions_exclude_speech_and_earlier_sentences() {
+        let text = "The rain stopped at dawn. Why had nobody come back for the lantern? \"Where is the old man going tonight?\" she asked.";
+        let qs = detect_narrator_questions(text);
+        assert_eq!(qs, vec!["Why had nobody come back for the lantern?".to_string()]);
     }
 
     #[test]

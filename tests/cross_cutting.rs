@@ -162,7 +162,8 @@ fn promise_ledger_preserves_unknown_resolution_and_location() {
         &[],
         "three_act",
         3,
-    );
+    )
+    .unwrap();
     assert_eq!(report.broken_count, 0);
     assert!(report.unearned_payoffs.is_empty());
     let question = report
