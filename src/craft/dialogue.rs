@@ -509,10 +509,12 @@ fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow 
         prev_speaker = Some((&line.speaker, line.scene_id));
     }
 
-    let edges: Vec<ConversationEdge> = edge_counts
+    // HashMap order differs per process; edges are ordered by speaker pair.
+    let mut edges: Vec<ConversationEdge> = edge_counts
         .into_iter()
         .map(|((from, to), count)| ConversationEdge { from, to, count })
         .collect();
+    edges.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
 
     // Dominators: characters with >50% of lines in any scene
     let mut dominators: HashSet<String> = HashSet::new();
@@ -533,11 +535,12 @@ fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow 
     }
 
     // Never-initiators: speakers who appear but never speak first in any scene
-    let never_initiators: Vec<String> = all_speakers
+    let mut never_initiators: Vec<String> = all_speakers
         .iter()
         .filter(|s| !initiators.contains(*s))
         .cloned()
         .collect();
+    never_initiators.sort();
 
     // Monologues: 5+ consecutive lines from the same speaker within a scene
     let mut monologues = Vec::new();
@@ -819,6 +822,25 @@ mod tests {
                 .iter()
                 .any(|e| e.from == "Bob" && e.to == "Alice")
         );
+    }
+
+    #[test]
+    fn conversation_flow_edges_are_ordered_by_speaker_pair() {
+        let round = "Merrow told Teller that the gate was open. Teller told her that he was tired \
+            and that it was late. She asked whether the key was lost. He replied that nobody knew. \
+            \"Fine,\" she said. He said that, honestly, nothing mattered. ";
+        let text = round.repeat(6);
+        let known = chars(&["Merrow", "Teller"]);
+        let lines = extract_dialogue(&text, 0, &known);
+        for _ in 0..8 {
+            let flow = analyze_dialogue_patterns(&lines, &known).conversation_flow;
+            let edges: Vec<(&str, &str, usize)> = flow
+                .edges
+                .iter()
+                .map(|e| (e.from.as_str(), e.to.as_str(), e.count))
+                .collect();
+            assert_eq!(edges, [("Merrow", "Teller", 6), ("Teller", "Merrow", 5)]);
+        }
     }
 
     #[test]
