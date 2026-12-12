@@ -313,7 +313,16 @@ impl LineIndex {
             .starts
             .partition_point(|(b, _)| *b <= byte)
             .saturating_sub(1);
-        (row + 1, utf16 - self.starts[row].1 + 1)
+        let column = utf16 - self.starts[row].1 + 1;
+        // Columns exclude the BOM unit, matching SARIF's character offsets.
+        (
+            row + 1,
+            if row == 0 {
+                column.saturating_sub(self.bom_utf16).max(1)
+            } else {
+                column
+            },
+        )
     }
 }
 fn encode_path(path: &str) -> String {
@@ -514,17 +523,9 @@ fn physical(
             .position(e.range.byte_start, e.range.utf16_start);
         let (el, ec) = source.lines.position(e.range.byte_end, e.range.utf16_end);
         region["startLine"] = json!(sl);
-        region["startColumn"] = json!(if sl == 1 {
-            sc.saturating_sub(bom_utf16).max(1)
-        } else {
-            sc
-        });
+        region["startColumn"] = json!(sc);
         region["endLine"] = json!(el);
-        region["endColumn"] = json!(if el == 1 {
-            ec.saturating_sub(bom_utf16).max(1)
-        } else {
-            ec
-        });
+        region["endColumn"] = json!(ec);
     }
     Some(json!({"artifactLocation":{"uri":uri},"region":region}))
 }
@@ -986,6 +987,14 @@ mod tests {
             assert_eq!(finish(pipe(), code, false), Ok(code));
         }
         assert!(finish(Err(io::Error::other("disk full")), 1, false).is_err());
+    }
+    #[test]
+    fn first_line_columns_exclude_the_bom() {
+        let index = LineIndex::new("\u{feff}ab\ncd");
+        assert_eq!(index.position(3, 1), (1, 1));
+        assert_eq!(index.position(4, 2), (1, 2));
+        assert_eq!(index.position(0, 0), (1, 1));
+        assert_eq!(index.position(8, 5), (2, 2));
     }
     #[test]
     fn source_positions_count_cr_lf_crlf_and_utf16() {

@@ -98,6 +98,32 @@ fn new_only_requires_the_entire_population_even_when_retained_findings_persist()
 }
 
 #[test]
+fn terminal_and_sarif_first_line_columns_ignore_the_bom() {
+    let f = Fixture::new();
+    for bom in ["", "\u{feff}"] {
+        let file = f.file("bom-start.txt", &format!("{bom}Saw saw the bird.\n"));
+        let args = |format: &'static str| {
+            vec![
+                "--rules",
+                "NL-GRAMMAR-REPETITION",
+                "--format",
+                format,
+                file.as_str(),
+            ]
+        };
+        let sarif: Value = serde_json::from_slice(&run(&args("sarif")).stdout).unwrap();
+        let region = &sarif["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["region"];
+        assert_eq!(region["startLine"], 1);
+        assert_eq!(region["startColumn"], 5);
+        let terminal = String::from_utf8(run(&args("terminal")).stdout).unwrap();
+        assert!(
+            terminal.contains(&format!("{file}:1:5: ")),
+            "bom {bom:?}: {terminal}"
+        );
+    }
+}
+
+#[test]
 fn sarif_bom_offsets_and_historical_locations_preserve_text_semantics() {
     let f = Fixture::new();
     let mut regions = Vec::new();
