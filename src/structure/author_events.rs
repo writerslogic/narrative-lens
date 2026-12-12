@@ -204,7 +204,27 @@ pub fn analyze_promise_events(
         subverted_count: 0,
         abandoned_count: 0,
     };
+    let scene_index: BTreeMap<&str, usize> = manuscript
+        .scenes
+        .iter()
+        .enumerate()
+        .map(|(index, scene)| (scene.id.as_str(), index))
+        .collect();
     for promise in &ledger.promises {
+        if let Some(resolution) = &promise.resolution {
+            let position = |evidence: &Evidence| {
+                (
+                    scene_index.get(evidence.scene_id.as_str()).copied(),
+                    evidence.range.byte_start,
+                )
+            };
+            if position(&resolution.evidence) < position(&promise.setup) {
+                ledger.diagnostics.push(format!(
+                    "resolution_precedes_setup: {}",
+                    resolution.event_id
+                ));
+            }
+        }
         match promise
             .resolution
             .as_ref()

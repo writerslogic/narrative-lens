@@ -85,7 +85,11 @@ fn identities_survive_reorder_and_source_edits_require_refreshed_ranges() {
     let before = analyze_promise_events(&input, &events).unwrap();
     input.scenes.reverse();
     events.reverse();
-    assert_eq!(analyze_promise_events(&input, &events).unwrap(), before);
+    let mut reordered = analyze_promise_events(&input, &events).unwrap();
+    // Reversing the scenes puts the answer before the question, which is flagged.
+    assert_eq!(reordered.diagnostics.len(), before.diagnostics.len() + 1);
+    reordered.diagnostics.truncate(before.diagnostics.len());
+    assert_eq!(reordered, before);
     input.scenes[0].text.insert_str(0, "Later: ");
     assert!(analyze_promise_events(&input, &events).is_err());
     if let AuthorPromiseEvent::Resolution { evidence, .. } = &mut events[0] {
@@ -244,4 +248,31 @@ fn quote_and_total_annotation_byte_budgets_are_enforced_at_the_boundary() {
             limit <= MAX_AUTHOR_EVENT_BYTES
         );
     }
+}
+
+#[test]
+fn a_resolution_located_before_its_setup_is_flagged() {
+    let input = manuscript();
+    let mut events = events();
+    let ordered = analyze_promise_events(&input, &events).unwrap();
+    assert!(ordered.diagnostics.iter().all(|d| !d.starts_with("resolution_precedes_setup")));
+    events[0] = AuthorPromiseEvent::Setup {
+        id: "missing-key".into(),
+        description: "Identity of the thief".into(),
+        evidence: source("answer", "Alice stole the silver key.", 0),
+    };
+    events[1] = AuthorPromiseEvent::Resolution {
+        id: "thief-revealed".into(),
+        setup_id: "missing-key".into(),
+        outcome: AuthorResolution::Fulfilled,
+        evidence: source("question", "Who stole the silver key?", 3),
+    };
+    let reversed = analyze_promise_events(&input, &events).unwrap();
+    assert!(
+        reversed
+            .diagnostics
+            .contains(&"resolution_precedes_setup: thief-revealed".to_string()),
+        "{:?}",
+        reversed.diagnostics
+    );
 }
