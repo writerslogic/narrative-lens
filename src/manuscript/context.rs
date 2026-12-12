@@ -479,7 +479,7 @@ impl Prepared {
         &mut self,
         text: &str,
     ) -> Result<narrative_graph::DocumentAnalysis> {
-        narrative_graph::analyze_document(text, self.graph_options())
+        narrative_graph::analyze_document(graph_input(text), self.graph_options())
             .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))
     }
 
@@ -650,6 +650,31 @@ impl Prepared {
         Ok(intermediate)
     }
 }
+/// The part of a scene Narrative Graph analyses: the whole text, or when it
+/// exceeds `limit` bytes its longest prefix ending at a paragraph boundary
+/// (else a line, else a character boundary). Offsets in the result are valid in
+/// `text`.
+fn graph_prefix(text: &str, limit: usize) -> &str {
+    if text.len() <= limit {
+        return text;
+    }
+    let mut end = limit;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let head = &text[..end];
+    let cut = head
+        .rfind("\n\n")
+        .or_else(|| head.rfind('\n'))
+        .filter(|&i| i > 0)
+        .unwrap_or(end);
+    &text[..cut]
+}
+
+fn graph_input(text: &str) -> &str {
+    graph_prefix(text, narrative_graph::error::TEXT_LIMIT)
+}
+
 fn lexicon(config: &Configuration) -> WordMatcher {
     let terms = config
         .lexicon
@@ -714,6 +739,18 @@ fn collect_local(
         nonempty: !scene.text.trim().is_empty(),
         ..Local::default()
     };
+    if scene.text.len() > narrative_graph::error::TEXT_LIMIT
+        && (local.narrative_selected || d.graph.is_some())
+    {
+        local.diagnostics.push(Diagnostic {
+            code: "graph_text_limit".into(),
+            message: format!(
+                "Scene text exceeds {} bytes; Narrative Graph analysed the leading paragraphs only.",
+                narrative_graph::error::TEXT_LIMIT
+            ),
+            scene_ids: vec![scene.id.clone()],
+        });
+    }
     if grammar_selected(config) {
         if d.grammar.limited {
             local.diagnostics.push(Diagnostic {
@@ -1299,4 +1336,26 @@ fn analyze_nli<'a>(
     }
     coverage.push(cov);
     Ok(model_identities)
+}
+
+#[cfg(test)]
+mod graph_prefix_tests {
+    use super::graph_prefix;
+
+    #[test]
+    fn graph_prefix_around_the_limit() {
+        let limit = 64;
+        let para = |n: usize| format!("{}\n\n{}", "a".repeat(n), "b".repeat(200));
+        for len in [limit - 1, limit] {
+            let t = "x".repeat(len);
+            assert_eq!(graph_prefix(&t, limit), t);
+        }
+        let over = "x".repeat(limit + 1);
+        assert_eq!(graph_prefix(&over, limit).len(), limit);
+        let t = para(40);
+        assert_eq!(graph_prefix(&t, limit), "a".repeat(40));
+        let multibyte = "é".repeat(limit);
+        let cut = graph_prefix(&multibyte, limit);
+        assert!(cut.len() <= limit && cut.chars().all(|c| c == 'é'));
+    }
 }

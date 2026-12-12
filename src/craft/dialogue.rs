@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use bluepencil_core::stats::mattr::ttr;
+use bluepencil::stats::mattr::ttr;
 use serde::{Deserialize, Serialize};
 
 mod extraction;

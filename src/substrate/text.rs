@@ -162,7 +162,7 @@ pub fn count_syllables(word: &str) -> usize {
             .flat_map(char::to_lowercase)
             .any(|c| c.is_ascii_alphabetic())
     {
-        bluepencil_core::text::syllables::count(word)
+        bluepencil::text::syllables::count(word)
     } else {
         0
     }

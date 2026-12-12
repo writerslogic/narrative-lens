@@ -62,7 +62,7 @@ mod configured {
             kind: match error.kind {
                 NarrativeFailureKind::Unavailable => FailureKind::Unavailable,
                 NarrativeFailureKind::Incompatible => FailureKind::Incompatible,
-                NarrativeFailureKind::Execution => FailureKind::Execution,
+                NarrativeFailureKind::Execution | _ => FailureKind::Execution,
             },
             code: error.code,
         }

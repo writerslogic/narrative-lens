@@ -22,6 +22,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Changed
 
+- Depend on `bluepencil` 0.4 (replacing `bluepencil-core` 0.2) and `narrative-graph` 0.5.
+- A scene longer than Narrative Graph's 1 MiB text limit is analysed up to the last paragraph boundary within the limit and reports a `graph_text_limit` diagnostic instead of failing the analysis.
 - Breaking: `Error` is `#[non_exhaustive]`.
 - Breaking: `validate_structure` and `suggest_best_template` return an error for empty or
   non-finite tensions; beats match only inside their position window or by a whole-phrase
