@@ -103,16 +103,15 @@ fn gender_from_str(value: &str) -> Gender {
         _ => Gender::Unknown,
     }
 }
+/// Confidence of a pronoun resolved to a later name (bounded cataphora).
+const CATAPHORA_CONFIDENCE: f64 = 0.30;
+
 fn compute_confidence(
     kind: PronounKind,
     exact_gender: bool,
     same_paragraph: bool,
     distance: usize,
-    is_cataphoric: bool,
 ) -> f64 {
-    if is_cataphoric {
-        return 0.30;
-    }
     match kind {
         PronounKind::Possessive | PronounKind::Reflexive => 0.40,
         _ if exact_gender && same_paragraph && distance < NEAR_ANTECEDENT_BYTES => 0.85,
@@ -812,7 +811,6 @@ impl CoreferenceResolver {
                             group_gender(character) == gender,
                             same_paragraph(name.start, token.start),
                             token.start - name.start,
-                            false,
                         )
                     };
                 } else if !ambiguous
@@ -831,7 +829,7 @@ impl CoreferenceResolver {
                 {
                     mention.resolved_to = name.resolved_to.clone();
                     mention.antecedent_start = Some(name.start);
-                    mention.confidence = 0.30;
+                    mention.confidence = CATAPHORA_CONFIDENCE;
                     mention.resolution_basis = Some(CoreferenceBasis::BoundedCataphora);
                 }
                 let previous = if scope.is_none() {
