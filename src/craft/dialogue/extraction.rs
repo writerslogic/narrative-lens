@@ -609,6 +609,76 @@ fn words(text: &str) -> Vec<(usize, usize)> {
     }
     found
 }
+/// The first word of `text` when only whitespace precedes it.
+fn first_word(text: &str) -> Option<(usize, usize)> {
+    let start = text.char_indices().find_map(|(position, ch)| {
+        if word_char(ch) {
+            Some(Some(position))
+        } else if ch.is_whitespace() {
+            None
+        } else {
+            Some(None)
+        }
+    })??;
+    let end = text[start..]
+        .char_indices()
+        .find(|(_, ch)| !word_char(*ch))
+        .map_or(text.len(), |(position, _)| start + position);
+    Some((start, end))
+}
+
+/// Case-insensitive ` that ` / ` about ` markers of one sentence, found in a
+/// single pass so that each name hit answers the complement test in O(1).
+struct SentenceMarkers {
+    /// Start of the last marker preceded by a space and ended by a space or
+    /// the sentence end.
+    last_spaced: Option<usize>,
+    /// End of the sentence without trailing whitespace.
+    trimmed_end: usize,
+}
+
+impl SentenceMarkers {
+    const WORDS: [&'static [u8]; 2] = [b"that", b"about"];
+
+    fn new(text: &str, begin: usize, end: usize) -> Self {
+        let trimmed_end = begin + text[begin..end].trim_end().len();
+        let bytes = text.as_bytes();
+        let mut found = Self {
+            last_spaced: None,
+            trimmed_end,
+        };
+        for position in begin + 1..trimmed_end {
+            if bytes[position - 1] == b' ' && found.marker_at(bytes, position) {
+                found.last_spaced = Some(position);
+            }
+        }
+        found
+    }
+
+    fn marker_at(&self, bytes: &[u8], position: usize) -> bool {
+        Self::WORDS.iter().any(|word| {
+            let stop = position + word.len();
+            stop <= self.trimmed_end
+                && bytes[position..stop].eq_ignore_ascii_case(word)
+                && (stop == self.trimmed_end || bytes[stop] == b' ')
+        })
+    }
+
+    /// Whether the text after `verb_end` contains a `that` or `about` word:
+    /// either right after its leading whitespace or after a single space.
+    fn follows(&self, text: &str, verb_end: usize) -> bool {
+        if self
+            .last_spaced
+            .is_some_and(|position| position >= verb_end)
+        {
+            return true;
+        }
+        let lead = text[verb_end..self.trimmed_end].trim_start();
+        let first = self.trimmed_end - lead.len();
+        first < self.trimmed_end && self.marker_at(text.as_bytes(), first)
+    }
+}
+
 fn adverb(word: &str) -> bool {
     word.chars().next().is_some_and(char::is_lowercase) && word.ends_with("ly")
 }
@@ -989,6 +1059,7 @@ pub fn extract_dialogue_checked(
         let mut quote_position = 0;
         for (begin, end) in crate::substrate::utils::sentence_spans(text) {
             let sentence = &text[begin..end];
+            let mut sentence_markers = None;
             for (a, ch) in sentence.char_indices() {
                 if !word_char(ch) || sentence[..a].chars().next_back().is_some_and(name_char) {
                     continue;
@@ -1013,13 +1084,9 @@ pub fn extract_dialogue_checked(
                     continue;
                 };
                 let rest = &text[start + actor.end..end];
-                let tokens = words(rest);
-                let Some(&(vstart, vend)) = tokens.first() else {
+                let Some((vstart, vend)) = first_word(rest) else {
                     continue;
                 };
-                if !rest[..vstart].trim().is_empty() {
-                    continue;
-                }
                 let verb = rest[vstart..vend].to_lowercase();
                 if ![
                     "told",
@@ -1037,12 +1104,9 @@ pub fn extract_dialogue_checked(
                 {
                     continue;
                 }
-                let complement = &rest[vend..];
-                let lowered = complement.to_lowercase();
-                if ![" that ", " about "]
-                    .iter()
-                    .any(|marker| format!(" {} ", lowered.trim()).contains(marker))
-                {
+                let markers =
+                    sentence_markers.get_or_insert_with(|| SentenceMarkers::new(text, begin, end));
+                if !markers.follows(text, start + actor.end + vend) {
                     continue;
                 }
                 let content_end = scopes
@@ -1187,6 +1251,152 @@ mod scope_tests {
                 super::super::quotation_scopes(&" ".repeat(bytes)).is_ok(),
                 bytes <= MAX_TEXT_BYTES
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod indirect_tests {
+    use super::*;
+
+    fn render(text: &str, indirect: bool) -> String {
+        let cast = ["Mira".to_string(), "Joss".to_string()];
+        let options = DialogueExtractionOptions {
+            include_indirect: indirect,
+            ..Default::default()
+        };
+        let result = extract_dialogue_checked(text, 0, &cast, &options).unwrap();
+        let mut out = format!("{:?}\n", result.diagnostics);
+        for line in &result.lines {
+            out += &format!(
+                "{}|{}|{:?}|{}|{}|{}\n",
+                line.line.quote,
+                line.line.speaker,
+                line.line.tag_verb,
+                line.line.method,
+                line.range.byte_start,
+                line.range.byte_end
+            );
+        }
+        out
+    }
+
+    const CORPUS: &[&str] = &[
+        "Mira told Joss that the bridge was out.",
+        "Mira told that Joss was late.",
+        "Mira said that rain was coming.",
+        "Mira said about the rain.",
+        "Mira whispered Joss about it.",
+        "Joss told Mira",
+        "Mira told Joss thatch roofs leak.",
+        "Mira told Joss that",
+        "Mira told Joss about",
+        "Mira told Joss THAT it was over.",
+        "Mira told Joss\nthat it was over.",
+        "Mira told\tthat it was over.",
+        "Mira told Joss, that is, nothing.",
+        "Mira told Joss the news and that was all.",
+        "Mira told Joss the news and thatch was all.",
+        "Mira warned Joss. That was all.",
+        "Mira reminded Joss aboutX nothing. Joss assured Mira about it.",
+        "Joss said that Mira told Joss that it rained. Mira told Joss that.",
+        "Mira told Mira told Mira that it rained.",
+        "Mira told Joss \u{201c}that\u{201d} it rained.",
+        "\u{201c}Mira told Joss that\u{201d} he said. Mira told Joss that again.",
+        "Mira explained  that\u{00a0}it rained.",
+        "Mira mentioned Joss\u{00a0}that it rained.",
+        "Mira said Joss that",
+        "Mira smiled at Joss that night. Joss informed Mira about Joss",
+    ];
+
+    const GOLDEN: &[&str] = &[
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told Joss that the bridge was out.|Mira|Some(\"told\")|indirect_speech|0|39\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told that Joss was late.|Mira|Some(\"told\")|indirect_speech|0|29\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira said that rain was coming.|Mira|Some(\"said\")|indirect_speech|0|31\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira said about the rain.|Mira|Some(\"said\")|indirect_speech|0|25\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira whispered Joss about it.|Mira|Some(\"whispered\")|indirect_speech|0|29\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told Joss that|Mira|Some(\"told\")|indirect_speech|0|19\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told Joss about|Mira|Some(\"told\")|indirect_speech|0|20\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told Joss THAT it was over.|Mira|Some(\"told\")|indirect_speech|0|32\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told\tthat it was over.|Mira|Some(\"told\")|indirect_speech|0|27\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told Joss, that is, nothing.|Mira|Some(\"told\")|indirect_speech|0|33\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told Joss the news and that was all.|Mira|Some(\"told\")|indirect_speech|0|41\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nJoss assured Mira about it.|Joss|Some(\"assured\")|indirect_speech|35|62\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nJoss said that Mira told Joss that it rained.|Joss|Some(\"said\")|indirect_speech|0|45\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira told Mira told Mira that it rained.|Mira|Some(\"told\")|indirect_speech|0|40\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\", \"speaker_attribution_incomplete\"]\nthat|Unknown|None|unknown|18|22\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\", \"speaker_attribution_incomplete\"]\nthat|Unknown|None|unknown|18|22\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\", \"speaker_attribution_incomplete\", \"unresolved_adjacent_speech_tag\"]\nMira told Joss that|Unknown|None|unknown|3|22\nMira told Joss that again.|Mira|Some(\"told\")|indirect_speech|35|61\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\", \"speaker_attribution_incomplete\", \"unresolved_adjacent_speech_tag\"]\nMira told Joss that|Unknown|None|unknown|3|22\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nMira said Joss that|Mira|Some(\"said\")|indirect_speech|0|19\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\nJoss informed Mira about Joss|Joss|Some(\"informed\")|indirect_speech|32|61\n",
+        "[\"confidence_values_are_uncalibrated_rule_weights\", \"quotation_candidates_are_not_verified_spoken_events\"]\n",
+    ];
+
+    #[test]
+    fn indirect_scan_output_is_unchanged_on_edge_sentences() {
+        let mut actual = Vec::new();
+        for text in CORPUS {
+            for indirect in [true, false] {
+                actual.push(render(text, indirect));
+            }
+        }
+        if GOLDEN.is_empty() {
+            for item in &actual {
+                println!("GOLDEN<<{}>>", item.escape_debug());
+            }
+            panic!("golden not recorded");
+        }
+        assert_eq!(actual.len(), GOLDEN.len());
+        for (index, (got, want)) in actual.iter().zip(GOLDEN).enumerate() {
+            assert_eq!(got, want, "case {}", index);
+        }
+    }
+
+    #[test]
+    #[ignore = "timing; bound is generous"]
+    fn indirect_scan_is_not_quadratic_in_sentence_length() {
+        for unit in ["Alice ", "Alice told "] {
+            let text = unit.repeat(1_000_000 / unit.len());
+            let started = std::time::Instant::now();
+            let options = DialogueExtractionOptions {
+                include_indirect: true,
+                ..Default::default()
+            };
+            let result = extract_dialogue_checked(&text, 0, &["Alice".into()], &options);
+            let elapsed = started.elapsed();
+            println!("unit={unit:?} bytes={} elapsed={elapsed:?}", text.len());
+            drop(result);
+            assert!(elapsed.as_secs() < 5, "{elapsed:?}");
         }
     }
 }
