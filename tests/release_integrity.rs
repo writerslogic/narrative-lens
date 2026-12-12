@@ -626,3 +626,31 @@ fn legacy_report_population_without_summary_stays_unknown() {
         assert!(!compare_reports(&invalid, &current).complete);
     }
 }
+
+fn major_minor() -> String {
+    let mut parts = env!("CARGO_PKG_VERSION").split('.');
+    format!("{}.{}", parts.next().unwrap(), parts.next().unwrap())
+}
+
+fn read_doc(path: &str) -> String {
+    std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+#[test]
+fn docs_name_the_current_release_line() {
+    let want = major_minor();
+    for path in ["README.md", "docs/INTEGRATION.md"] {
+        let doc = read_doc(path);
+        let line = doc
+            .lines()
+            .find(|l| l.starts_with("narrative-lens = "))
+            .unwrap_or_else(|| panic!("{path}: no install snippet"));
+        assert_eq!(line, format!("narrative-lens = \"{want}\""), "{path}");
+    }
+    let security = read_doc("SECURITY.md");
+    let row = security
+        .lines()
+        .find(|l| l.starts_with("| 0.") && l.ends_with("| Yes |"))
+        .expect("SECURITY.md: no supported row");
+    assert_eq!(row, format!("| {want}.x | Yes |"));
+}

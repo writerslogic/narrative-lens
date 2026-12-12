@@ -67,7 +67,7 @@ flowchart LR
 
 Cutting a release:
 
-1. Bump `version` in `Cargo.toml`, `Cargo.lock`, `package.json`, and `package-lock.json`.
+1. Bump `version` in `Cargo.toml`, `Cargo.lock`, `package.json`, and `package-lock.json`. Update the `narrative-lens = "X.Y"` snippets in `README.md` and `docs/INTEGRATION.md` and the supported-versions table in `SECURITY.md` (`tests/release_integrity.rs` checks them).
 2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version and date.
 3. Commit, tag `vX.Y.Z`, and push the tag.
 4. Publish a GitHub release for the tag: `publish-crate.yml` verifies the tag matches
