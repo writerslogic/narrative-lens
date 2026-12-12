@@ -287,6 +287,12 @@ pub fn analyze_foreshadowing(
     if total_scenes < 3 || scenes_tokens.len() != total_scenes {
         return Vec::new();
     }
+    // Emphasis, tension and resolution word sets are lowercase, so every
+    // comparison runs on lowercased tokens whatever the caller's casing.
+    let scenes_tokens: Vec<Vec<String>> = scenes_tokens
+        .into_iter()
+        .map(|tokens| tokens.into_iter().map(|t| t.to_lowercase()).collect())
+        .collect();
 
     let n = scenes_tokens.len();
     let first_third = n / 3;
@@ -494,21 +500,18 @@ pub fn analyze_foreshadowing(
             q.clamp(0.0, 1.0)
         };
 
-        // Status
-        let status = if s_count > 5 {
-            "overcrowded"
-        } else if quality >= 0.8 {
+        // Status reflects the payoff only; heavy setup is reported in the
+        // suggestion so it cannot hide an unresolved or strongly resolved term.
+        let status = if quality >= 0.8 {
             "resolved_strong"
-        } else if quality >= 0.2 {
+        } else if quality >= 0.2 || p_count > 0 {
             "resolved_weak"
-        } else if p_count == 0 {
-            "unresolved"
         } else {
-            "resolved_weak"
+            "unresolved"
         };
 
         // Suggestion
-        let suggestion = match status {
+        let mut suggestion = match status {
             "unresolved" => format!(
                 "'{}' is introduced in scene {} but never pays off. Either remove the setup or add a payoff in Act 3.",
                 term, first_scene
@@ -516,10 +519,6 @@ pub fn analyze_foreshadowing(
             "resolved_weak" => format!(
                 "'{}' reappears but only briefly. Strengthen the callback by connecting it to the climax.",
                 term
-            ),
-            "overcrowded" => format!(
-                "'{}' is mentioned {} times in the setup. This may telegraph too heavily. Consider reducing to 2-3 mentions.",
-                term, s_count
             ),
             "resolved_strong" => format!(
                 "'{}' has a strong setup-payoff arc from scene {} to scene {}.",
@@ -529,6 +528,12 @@ pub fn analyze_foreshadowing(
             ),
             _ => String::new(),
         };
+        if s_count > 5 {
+            suggestion.push_str(&format!(
+                " '{}' is mentioned {} times in the setup. This may telegraph too heavily. Consider reducing to 2-3 mentions.",
+                term, s_count
+            ));
+        }
 
         results.push(ForeshadowingItem {
             setup_term: term.clone(),
@@ -626,6 +631,51 @@ mod tests {
     }
 
     #[test]
+    fn crowded_unresolved_term_is_still_reported_unresolved() {
+        let scenes = vec![
+            make_scene("She clutched the strange dagger. The dagger gleamed."),
+            make_scene("The dagger felt cold. The dagger rang."),
+            make_scene("She tucked the dagger away. The dagger slept."),
+            make_scene("They marched through the forest"),
+            make_scene("Rain fell on the weary travelers"),
+            make_scene("Camp was set by the river"),
+            make_scene("Dawn broke over the mountains"),
+            make_scene("They reached the castle gates"),
+            make_scene("The battle began at noon"),
+        ];
+        let result = analyze_foreshadowing(scenes, 9);
+        let dagger = result.iter().find(|r| r.setup_term == "dagger").unwrap();
+        assert_eq!(dagger.status, "unresolved");
+        assert!(dagger.suggestion.contains("never pays off"));
+        assert!(dagger.suggestion.contains("telegraph too heavily"));
+    }
+
+    #[test]
+    fn token_casing_does_not_change_the_result() {
+        let lower = vec![
+            make_scene("She noticed the revolver on the shelf"),
+            make_scene("Walking in the garden"),
+            make_scene("Nothing happened"),
+            make_scene("Still nothing"),
+            make_scene("The revolver fired and he was shot"),
+            make_scene("Silence"),
+        ];
+        let cased: Vec<Vec<String>> = lower
+            .iter()
+            .map(|t| t.iter().map(|w| w.to_uppercase()).collect())
+            .collect();
+        let a = analyze_foreshadowing(lower, 6);
+        let b = analyze_foreshadowing(cased, 6);
+        assert!(!a.is_empty());
+        let key = |r: &Vec<ForeshadowingItem>| {
+            r.iter()
+                .map(|i| (i.setup_term.clone(), i.payoff_quality.to_bits(), i.status.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(key(&a), key(&b));
+    }
+
+    #[test]
     fn test_overcrowded() {
         // Term mentioned 6+ times in setup
         let scenes = vec![
@@ -645,7 +695,7 @@ mod tests {
         let dagger = result.iter().find(|r| r.setup_term == "dagger");
         assert!(dagger.is_some(), "Should detect 'dagger'");
         let d = dagger.unwrap();
-        assert_eq!(d.status, "overcrowded");
+        assert_ne!(d.status, "overcrowded");
         assert!(d.suggestion.contains("telegraph too heavily"));
     }
 
