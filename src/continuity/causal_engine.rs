@@ -321,6 +321,9 @@ fn longest_path_dag(graph: &DiGraph<usize, f64>) -> usize {
     dist.values().copied().max().unwrap_or(0)
 }
 
+/// Candidate events kept per analysis; later sentences are dropped with a diagnostic.
+pub const MAX_CAUSAL_EVENTS: usize = 10_000;
+
 pub fn analyze_causality_checked(
     scenes: &[&str],
     characters: &[&str],
@@ -380,6 +383,7 @@ fn analyze_causality_inner(
     let mut events: Vec<CausalEvent> = Vec::new();
     let mut scene_sentences: Vec<Vec<(usize, String)>> = Vec::new(); // (event_id, sentence_text) per scene
 
+    let mut truncated = false;
     for (scene_idx, &scene_text) in scenes.iter().enumerate() {
         let mut scene_evts: Vec<(usize, String)> = Vec::new();
 
@@ -391,10 +395,9 @@ fn analyze_causality_inner(
             let event_type = classify_sentence(sentence);
             let agent = find_agent(sentence, characters).map(|s| s.to_string());
 
-            if events.len() == 10_000 {
-                return Err(crate::Error::InvalidInput(
-                    "causal candidate count exceeds 10000".into(),
-                ));
+            if events.len() == MAX_CAUSAL_EVENTS {
+                truncated = true;
+                break;
             }
             let id = events.len();
             events.push(CausalEvent {
@@ -407,6 +410,9 @@ fn analyze_causality_inner(
             scene_evts.push((id, sentence.to_string()));
         }
         scene_sentences.push(scene_evts);
+        if truncated {
+            break;
+        }
     }
 
     if events.is_empty() {
@@ -572,12 +578,18 @@ fn analyze_causality_inner(
         links.len(),
         longest_chain
     )];
+    let mut diagnostics = vec![
+        "lexical_associations_not_causal_proof".into(),
+        "legacy_density_and_coherence_are_lexical_graph_descriptors_only".into(),
+    ];
+    if truncated {
+        diagnostics.push(format!(
+            "causal_events_truncated: only the first {MAX_CAUSAL_EVENTS} candidate events were analysed"
+        ));
+    }
     Ok(CausalAnalysisResult {
         availability: crate::substrate::utils::AnalysisAvailability::Partial,
-        diagnostics: vec![
-            "lexical_associations_not_causal_proof".into(),
-            "legacy_density_and_coherence_are_lexical_graph_descriptors_only".into(),
-        ],
+        diagnostics,
         events,
         links,
         causal_density,
@@ -979,5 +991,27 @@ mod tests {
             classify_sentence("He walked to the store"),
             CausalEventType::Action
         );
+    }
+
+    #[test]
+    fn event_cap_truncates_with_diagnostic() {
+        let scene = "Orla opened the door. ".repeat(MAX_CAUSAL_EVENTS + 1);
+        for (n, truncated) in [
+            (MAX_CAUSAL_EVENTS - 1, false),
+            (MAX_CAUSAL_EVENTS, false),
+            (MAX_CAUSAL_EVENTS + 1, true),
+        ] {
+            let text: String = scene.split_inclusive(". ").take(n).collect();
+            let result = analyze_causality_checked(&[&text], &["Orla"]).expect("truncates");
+            assert_eq!(result.events.len(), n.min(MAX_CAUSAL_EVENTS));
+            assert_eq!(
+                result
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.starts_with("causal_events_truncated")),
+                truncated,
+                "{n}"
+            );
+        }
     }
 }
