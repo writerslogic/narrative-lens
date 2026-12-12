@@ -326,7 +326,7 @@ pub fn analyze_dialogue_patterns(
             0.0
         };
         let avg_word_length = crate::substrate::utils::safe_div(
-            all_words.iter().map(String::len).sum::<usize>() as f64,
+            all_words.iter().map(|w| w.chars().count()).sum::<usize>() as f64,
             total_words as f64,
         );
         let contraction_count = all_words
@@ -427,38 +427,23 @@ fn find_same_sounding_pairs(profiles: &HashMap<String, VoiceProfile>) -> Vec<Sam
     pairs
 }
 
+/// Similarity on fixed, bounded scales: one minus the Euclidean distance between
+/// the six features (each scaled into [0, 1]) over the largest possible distance.
+/// This is the measure `voice.rs` uses; uncentred cosine over all-positive
+/// features reports nearly every pair as similar.
 fn voice_similarity(a: &VoiceProfile, b: &VoiceProfile) -> f64 {
-    // Normalize avg_line_length to a [0,1]-ish range before including in
-    // the cosine computation. Using /20.0 means a 40-word line becomes 2.0,
-    // which dominates the dot product and inflates similarity between
-    // profiles that differ on every other dimension. Cap at 1.0 instead.
-    let norm_line_len = 20.0_f64;
-    let dims_a = [
-        a.avg_word_length / 10.0,
-        a.vocabulary_richness,
-        a.question_frequency,
-        (a.avg_line_length / norm_line_len).min(1.0),
-        a.formality_score,
-        a.tag_variety_score,
-    ];
-    let dims_b = [
-        b.avg_word_length / 10.0,
-        b.vocabulary_richness,
-        b.question_frequency,
-        (b.avg_line_length / norm_line_len).min(1.0),
-        b.formality_score,
-        b.tag_variety_score,
-    ];
-
-    let dot: f64 = dims_a.iter().zip(dims_b.iter()).map(|(x, y)| x * y).sum();
-    let mag_a: f64 = dims_a.iter().map(|x| x * x).sum::<f64>().sqrt();
-    let mag_b: f64 = dims_b.iter().map(|x| x * x).sum::<f64>().sqrt();
-
-    if mag_a < 1e-9 || mag_b < 1e-9 {
-        return 0.0;
-    }
-
-    (dot / (mag_a * mag_b)).clamp(0.0, 1.0)
+    let dims = |p: &VoiceProfile| {
+        [
+            (p.avg_word_length / 10.0).clamp(0.0, 1.0),
+            p.vocabulary_richness.clamp(0.0, 1.0),
+            p.question_frequency.clamp(0.0, 1.0),
+            (p.avg_line_length / 20.0).clamp(0.0, 1.0),
+            p.formality_score.clamp(0.0, 1.0),
+            p.tag_variety_score.clamp(0.0, 1.0),
+        ]
+    };
+    let distance = crate::substrate::utils::euclidean_distance(&dims(a), &dims(b));
+    (1.0 - distance / 6f64.sqrt()).clamp(0.0, 1.0)
 }
 
 fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow {
@@ -970,5 +955,44 @@ mod tests {
         );
         // Suppress unused variable warning
         let _ = text;
+    }
+
+    #[test]
+    fn mid_range_profiles_that_differ_are_not_same_sounding() {
+        let alice = VoiceProfile {
+            avg_word_length: 4.0,
+            vocabulary_richness: 0.8,
+            question_frequency: 0.3,
+            avg_line_length: 8.0,
+            formality_score: 0.95,
+            tag_variety_score: 1.0,
+            speech_verbs_used: vec![],
+        };
+        let bob = VoiceProfile {
+            avg_word_length: 5.0,
+            vocabulary_richness: 0.9,
+            question_frequency: 0.0,
+            avg_line_length: 12.0,
+            formality_score: 1.0,
+            tag_variety_score: 0.5,
+            speech_verbs_used: vec![],
+        };
+        assert!(voice_similarity(&alice, &bob) < 0.85);
+        let profiles = HashMap::from([("Alice".to_string(), alice), ("Bob".to_string(), bob)]);
+        assert!(find_same_sounding_pairs(&profiles).is_empty());
+    }
+
+    #[test]
+    fn avg_word_length_counts_characters_not_bytes() {
+        let lines = vec![DialogueLine {
+            scene_id: 0,
+            quote: "\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \u{43c}\u{438}\u{440}".into(),
+            speaker: "Alice".into(),
+            confidence: 0.95,
+            method: "explicit_tag".into(),
+            tag_verb: None,
+        }];
+        let analysis = analyze_dialogue_patterns(&lines, &chars(&["Alice"]));
+        assert_eq!(analysis.voice_profiles["Alice"].avg_word_length, 4.5);
     }
 }
