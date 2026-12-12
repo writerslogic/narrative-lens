@@ -658,6 +658,15 @@ fn cluster_accepts(
     key: &[String],
     kind: EntityType,
 ) -> bool {
+    if kind == EntityType::Character
+        && let Some(gender) = surface_title_gender(&mention.surface)
+        && cluster
+            .surfaces
+            .iter()
+            .any(|(surface, _)| surface_title_gender(surface).is_some_and(|g| g != gender))
+    {
+        return false;
+    }
     if !cluster
         .forms
         .iter()
@@ -762,6 +771,26 @@ const HONORIFICS: &[&str] = &[
     "sergeant", "aunt", "uncle", "father", "mother",
 ];
 
+/// Gender implied by a leading gendered title ("Mr.", "Lady"), which the
+/// comparison key drops so "Mr. Smith" and "Smith" still unify, but which keeps
+/// "Mr. Smith" and "Mrs. Smith" apart.
+fn surface_title_gender(surface: &str) -> Option<bool> {
+    let mut words = surface
+        .split(|ch: char| !ch.is_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .map(str::to_lowercase);
+    let mut first = words.next()?;
+    if first == "the" {
+        first = words.next()?;
+    }
+    words.next()?;
+    match first.as_str() {
+        "mr" | "sir" | "lord" | "king" | "uncle" | "father" => Some(true),
+        "mrs" | "ms" | "lady" | "queen" | "aunt" | "mother" => Some(false),
+        _ => None,
+    }
+}
+
 /// Kind-aware comparison tokens preserve surnames, setting names and symbol
 /// punctuation; only leading character titles and given-name nicknames fold.
 fn normalized_tokens(kind: EntityType, surface: &str) -> Vec<String> {
@@ -824,6 +853,18 @@ mod tests {
 
     fn m(surface: &str, ctx: &[f64]) -> Mention {
         Mention::new(surface, ctx.to_vec())
+    }
+
+    #[test]
+    fn gendered_titles_with_one_surname_stay_separate_people() {
+        let counted = |surfaces: &[&str]| {
+            let surfaces: Vec<_> = surfaces.iter().map(|s| (s.to_string(), 1)).collect();
+            resolve_counted(&surfaces, EntityType::Character).unwrap()
+        };
+        let pair = counted(&["Mr. Harrow", "Mrs. Harrow"]);
+        assert_eq!(pair.len(), 2, "{pair:?}");
+        assert_eq!(counted(&["Mr. Harrow", "Harrow"]).len(), 1);
+        assert_eq!(counted(&["Dr. Harrow", "Harrow"]).len(), 1);
     }
 
     #[test]
