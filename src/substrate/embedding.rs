@@ -1029,6 +1029,37 @@ mod tests {
     }
 
     #[test]
+    fn train_checked_accepts_the_limit_and_rejects_one_past_it() {
+        let texts = ["alpha beta gamma alpha beta gamma"];
+        let with = |dim, window| EmbeddingOptions {
+            dim,
+            window,
+            ..EmbeddingOptions::default()
+        };
+        for (dim, window) in [(1023, 1), (1024, 1), (1, 1023), (1, 1024)] {
+            assert!(
+                CorpusEmbedding::train_checked(&texts, &with(dim, window)).is_ok(),
+                "dim {dim} window {window}"
+            );
+        }
+        for (dim, window) in [(0, 1), (1025, 1), (1, 0), (1, 1025)] {
+            assert!(
+                CorpusEmbedding::train_checked(&texts, &with(dim, window)).is_err(),
+                "dim {dim} window {window}"
+            );
+        }
+        let defaults = EmbeddingOptions::default();
+        for (count, ok) in [(9_999, true), (10_000, true), (10_001, false)] {
+            let many = vec!["a"; count];
+            assert_eq!(
+                CorpusEmbedding::train_checked(&many, &defaults).is_ok(),
+                ok,
+                "{count} texts"
+            );
+        }
+    }
+
+    #[test]
     fn is_deterministic() {
         let texts = corpus();
         let a = CorpusEmbedding::train(&texts, &EmbeddingOptions::default());

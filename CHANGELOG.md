@@ -23,6 +23,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ### Changed
 
 - Breaking: `Error` is `#[non_exhaustive]`.
+- Breaking: `validate_structure` and `suggest_best_template` return an error for empty or
+  non-finite tensions; beats match only inside their position window or by a whole-phrase
+  purpose label, so health and the suggested template change.
+- Breaking: `build_promise_payoff_ledger` and `theme::detect_themes_smart` return `Result`;
+  `ModelKind` and `FailureKind` are `#[non_exhaustive]`; `Error` implements
+  `From<ModelFailure>`.
+- The `heros_journey` template id seeds its structural beats in the promise ledger.
+- Sentence segmentation keeps a speech tag with its quote, treats initials as abbreviations
+  and splits on CJK, Arabic and Devanagari terminators; this changes sentence counts and
+  everything derived from them.
 
 ## [0.3.0] - 2026-12-07
 
