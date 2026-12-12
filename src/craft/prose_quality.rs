@@ -667,16 +667,16 @@ mod tests {
 
     #[test]
     fn floating_head_ignores_lines_with_action_beats() {
-        let beats = vec!["\"Stop,\" he said, slamming the desk."; 5].join("\n");
+        let beats = ["\"Stop,\" he said, slamming the desk."; 5].join("\n");
         let r = collect_prose_examples(&[beats]);
         assert!(!r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
-        let bare = vec!["\"Stop,\" he said."; 5].join("\n");
+        let bare = ["\"Stop,\" he said."; 5].join("\n");
         let r = collect_prose_examples(&[bare]);
         assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
-        let dash = vec!["\u{2014} Stop now."; 5].join("\n");
+        let dash = ["\u{2014} Stop now."; 5].join("\n");
         let r = collect_prose_examples(&[dash]);
         assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
-        let guillemets = vec!["\u{ab} Stop. \u{bb}"; 5].join("\n");
+        let guillemets = ["\u{ab} Stop. \u{bb}"; 5].join("\n");
         let r = collect_prose_examples(&[guillemets]);
         assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
     }

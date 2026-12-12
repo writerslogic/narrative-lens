@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use log::debug;
 use serde::Serialize;
 
-use crate::substrate::utils::{round2, round3, round4};
+use crate::substrate::utils::{round2, round4};
 
 // ---------------------------------------------------------------------------
 // Constants
