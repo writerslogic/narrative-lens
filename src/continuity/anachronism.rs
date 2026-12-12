@@ -382,6 +382,7 @@ pub fn analyze_scene(tokens: &[String], target_year: i32, scene_id: usize) -> Ve
         .unwrap_or_default()
 }
 
+/// `target_year == 0` means no target year: nothing is flagged.
 pub fn analyze_scene_checked(
     tokens: &[String],
     target_year: i32,
@@ -641,6 +642,8 @@ fn charge(total: &mut usize, bytes: usize) -> Result<()> {
 /// Matches a referenced caller catalogue. Dates are supplied integer constraints;
 /// first attestation does not establish first use. Quotes confirm annotation
 /// location and declared sense, not entailment, existence, or story chronology.
+/// `target_year == 0` means no target year (as in [`analyze_scene_checked`]):
+/// matches are located but `date_conflict` stays unassessed.
 pub fn analyze_historical_catalogue(
     manuscript: &Manuscript,
     catalogue: &[HistoricalEntry],
@@ -792,8 +795,9 @@ pub fn analyze_historical_catalogue(
                     let author_usage_id = confirmed
                         .remove(&(entry.id.as_str(), scene.id.clone(), *start, token_end))
                         .map(str::to_string);
-                    let date_conflict =
-                        (!entry.sense_ambiguous || author_usage_id.is_some()).then(|| {
+                    let date_conflict = (target_year != 0
+                        && (!entry.sense_ambiguous || author_usage_id.is_some()))
+                    .then(|| {
                             i64::from(entry.earliest_year)
                                 > i64::from(target_year) + i64::from(tolerance_years)
                         });
@@ -820,9 +824,15 @@ pub fn analyze_historical_catalogue(
             "historical usage does not align with a whole located term".into(),
         ));
     }
+    let scene_order: std::collections::HashMap<&str, usize> = manuscript
+        .scenes
+        .iter()
+        .enumerate()
+        .map(|(index, scene)| (scene.id.as_str(), index))
+        .collect();
     candidates.sort_unstable_by(|a, b| {
-        a.scene_id
-            .cmp(&b.scene_id)
+        scene_order[a.scene_id.as_str()]
+            .cmp(&scene_order[b.scene_id.as_str()])
             .then_with(|| a.range.byte_start.cmp(&b.range.byte_start))
             .then_with(|| a.range.byte_end.cmp(&b.range.byte_end))
             .then_with(|| a.entry_id.cmp(&b.entry_id))

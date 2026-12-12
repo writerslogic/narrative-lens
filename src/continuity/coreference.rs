@@ -1121,10 +1121,15 @@ pub fn resolve_author_coreference(
             antecedent: evidence.next().expect("antecedent source validated"),
         })
         .collect();
+    let scene_order: BTreeMap<&str, usize> = manuscript
+        .scenes
+        .iter()
+        .enumerate()
+        .map(|(index, scene)| (scene.id.as_str(), index))
+        .collect();
     resolved.sort_by(|a, b| {
-        a.mention
-            .scene_id
-            .cmp(&b.mention.scene_id)
+        scene_order[a.mention.scene_id.as_str()]
+            .cmp(&scene_order[b.mention.scene_id.as_str()])
             .then_with(|| a.mention.range.byte_start.cmp(&b.mention.range.byte_start))
             .then_with(|| a.mention.range.byte_end.cmp(&b.mention.range.byte_end))
             .then_with(|| a.id.cmp(&b.id))
