@@ -110,13 +110,19 @@ fn temporal_re() -> &'static regex::Regex {
         // the explicit `(?:\s+...)` groups still match real whitespace in input.
         regex::Regex::new(
             r"(?ix)
-            # Month name (not bare 'May'), with an optional day and/or year.
+            # Unambiguous month names, with an optional day and/or year.
             # Date tail tried longest-first: day+year, year-only, day-only.
-            \b(?:january|february|march|april|june|july|august
-                 |september|october|november|december)\b
+            \b(?:january|february|july|september|october|november|december)\b
               (?:\s+[0-9]{1,2}(?:st|nd|rd|th)?,?\s+[0-9]{4}
                 |\s+[0-9]{4}
                 |\s+[0-9]{1,2}(?:st|nd|rd|th)?)?
+            |
+            # Capitalised month words that are also verbs, names or adjectives
+            # (march, August, June) only with an explicit day or year.
+            \b(?-i:March|April|June|August)\b
+              (?:\s+[0-9]{1,2}(?:st|nd|rd|th)?,?\s+[0-9]{4}
+                |\s+[0-9]{4}
+                |\s+[0-9]{1,2}(?:st|nd|rd|th)?)
             |
             # 'May' only when an explicit day or year follows (avoids the verb).
             \bmay\b
@@ -144,8 +150,46 @@ fn temporal_re() -> &'static regex::Regex {
 fn first_time_hint(text: &str) -> Option<String> {
     temporal_re().find_iter(text).find_map(|m| {
         let normalized = m.as_str().split_whitespace().collect::<Vec<_>>().join(" ");
-        valid_calendar_hint(&normalized).then_some(normalized)
+        (valid_calendar_hint(&normalized) && plausible_in_context(text, m.start(), m.end(), &normalized))
+            .then_some(normalized)
     })
+}
+
+/// Rejects the bare-number shapes that are usually not times: counts ("5000
+/// men"), scripture or ratio references ("John 3:16") and out-of-range years.
+fn plausible_in_context(text: &str, start: usize, end: usize, hint: &str) -> bool {
+    let word_before = text[..start]
+        .split_whitespace()
+        .next_back()
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+        .unwrap_or_default();
+    let word_after = text[end..]
+        .split_whitespace()
+        .next()
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+        .unwrap_or_default();
+    if hint.contains(':') {
+        let hour = hint.split(':').next().unwrap_or_default();
+        let marked = word_after.starts_with("am")
+            || word_after.starts_with("pm")
+            || matches!(word_after.as_str(), "a" | "p" | "oclock")
+            || matches!(
+                word_before.as_str(),
+                "at" | "by" | "until" | "till" | "before" | "after" | "around" | "about" | "from"
+                    | "then" | "past" | "since" | "noon" | "midnight"
+            );
+        return hour.len() == 2 || marked;
+    }
+    if hint.len() == 4 && hint.bytes().all(|b| b.is_ascii_digit()) {
+        const COUNTED: &[&str] = &[
+            "men", "soldiers", "people", "years", "words", "miles", "feet", "pounds", "dollars",
+            "times", "days", "hours", "ships", "troops", "souls", "head", "strong", "yards",
+            "meters", "metres", "km", "kilometers", "kilometres", "acres", "votes", "copies",
+        ];
+        return (1000..=2199).contains(&hint.parse::<u32>().unwrap_or(0))
+            && !COUNTED.contains(&word_after.as_str());
+    }
+    true
 }
 
 fn valid_calendar_hint(hint: &str) -> bool {
@@ -328,6 +372,26 @@ mod tests {
             .iter()
             .map(|(id, t)| (id.to_string(), t.to_string()))
             .collect()
+    }
+
+    #[test]
+    fn ambiguous_words_counts_and_references_are_not_time_hints() {
+        for text in [
+            "The soldiers began to march at dawn.",
+            "An august presence filled the hall.",
+            "June waved. April laughed.",
+            "5000 men crossed the river.",
+            "Read John 3:16 aloud. The ratio was 3:15.",
+            "It cost 0999 coins.",
+        ] {
+            assert_eq!(first_time_hint(text), None, "{text}");
+        }
+        assert_eq!(
+            first_time_hint("The march began. John 3:16. By 1847 they left.").as_deref(),
+            Some("1847")
+        );
+        assert_eq!(first_time_hint("On August 3 they met.").as_deref(), Some("August 3"));
+        assert_eq!(first_time_hint("At 3:15 they met.").as_deref(), Some("3:15"));
     }
 
     #[test]
