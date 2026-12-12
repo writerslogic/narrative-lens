@@ -221,7 +221,10 @@ pub struct NerCache {
     retained: usize,
     revision: String,
     generation: u64,
-    entries: std::collections::BTreeMap<String, (NerSpans, usize)>,
+    entries: std::collections::BTreeMap<String, (NerSpans, usize, u64)>,
+    /// Use counter to text, oldest first; eviction removes the least recently used entry.
+    recency: std::collections::BTreeMap<u64, String>,
+    tick: u64,
 }
 
 impl NerCache {
@@ -237,14 +240,26 @@ impl NerCache {
             revision: String::new(),
             generation: model_generation(),
             entries: Default::default(),
+            recency: Default::default(),
+            tick: 0,
         })
     }
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.recency.clear();
         self.retained = 0;
     }
     pub fn retained_bytes(&self) -> usize {
         self.retained
+    }
+
+    fn touch(&mut self, text: &str) {
+        if let Some((_, _, tick)) = self.entries.get_mut(text) {
+            self.recency.remove(tick);
+            self.tick += 1;
+            *tick = self.tick;
+            self.recency.insert(self.tick, text.into());
+        }
     }
 
     /// Change `model_revision` when replacing an injected backend/model.
@@ -281,8 +296,9 @@ impl NerCache {
         let mut output = vec![None; texts.len()];
         let mut misses = Vec::new();
         for (index, text) in texts.iter().enumerate() {
-            if let Some((spans, _)) = self.entries.get(*text) {
+            if let Some((spans, _, _)) = self.entries.get(*text) {
                 output[index] = Some(spans.clone());
+                self.touch(text);
             } else {
                 misses.push(index);
             }
@@ -316,17 +332,22 @@ impl NerCache {
                             .fold(0usize, usize::saturating_add),
                     );
                 if charge <= self.budget {
-                    if let Some((_, old)) = self.entries.remove(texts[index]) {
+                    if let Some((_, old, tick)) = self.entries.remove(texts[index]) {
                         self.retained -= old;
+                        self.recency.remove(&tick);
                     }
                     while self.retained.saturating_add(charge) > self.budget {
-                        let Some((_, (_, removed))) = self.entries.pop_first() else {
+                        let Some((_, oldest)) = self.recency.pop_first() else {
                             break;
                         };
-                        self.retained -= removed;
+                        if let Some((_, removed, _)) = self.entries.remove(&oldest) {
+                            self.retained -= removed;
+                        }
                     }
+                    self.tick += 1;
+                    self.recency.insert(self.tick, texts[index].into());
                     self.entries
-                        .insert(texts[index].into(), (spans.clone(), charge));
+                        .insert(texts[index].into(), (spans.clone(), charge, self.tick));
                     self.retained += charge;
                 }
             }
@@ -501,6 +522,20 @@ mod tests {
         );
         assert_eq!(cache.retained_bytes(), 0);
     }
+    #[test]
+    fn ner_cache_evicts_the_least_recently_used_entry() {
+        // Each four-byte text is charged 1028 bytes, so a 2056-byte budget holds two.
+        let mut cache = NerCache::new(2056).unwrap();
+        cache.tag_batch(&Available, "m", &["aaaa"]).unwrap();
+        cache.tag_batch(&Available, "m", &["bbbb"]).unwrap();
+        cache.tag_batch(&Available, "m", &["aaaa"]).unwrap();
+        cache.tag_batch(&Available, "m", &["cccc"]).unwrap();
+        assert!(cache.entries.contains_key("aaaa"), "recently used entry kept");
+        assert!(cache.entries.contains_key("cccc"));
+        assert!(!cache.entries.contains_key("bbbb"), "least recently used evicted");
+        assert_eq!(cache.entries.len(), cache.recency.len());
+    }
+
     #[test]
     fn ner_retention_budget_boundaries_and_model_revision() {
         for budget in [1030, 1031, 1032] {
