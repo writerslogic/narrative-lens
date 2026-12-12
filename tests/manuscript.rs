@@ -1223,3 +1223,30 @@ fn editorial_review_prefers_specific_evidence_when_two_authorized_analyzers_flag
         2
     );
 }
+
+#[test]
+fn diagnostics_are_capped_at_the_report_limit() {
+    let setup = "Anna was in the hall. Ben was in the kitchen. ";
+    let lock = "Someone locked the door. ".repeat(8190);
+    let scenes = (0..13)
+        .map(|i| Scene::new(format!("s{i}"), format!("{setup}{lock}")))
+        .collect();
+    let m = Manuscript {
+        document_id: "keep".into(),
+        scenes,
+        known_characters: vec!["Anna".into(), "Ben".into()],
+        configuration: Configuration {
+            rules: Some(["NL-CONTINUITY-LOCKED".into()].into()),
+            ..Default::default()
+        },
+    };
+    let report = analyze_manuscript(&m).expect("a valid manuscript must analyze");
+    assert!(report.diagnostics.len() <= 100_000);
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "ambiguous_constraint")
+    );
+    report.validate_against(&m).unwrap();
+}

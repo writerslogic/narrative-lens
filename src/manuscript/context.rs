@@ -1080,6 +1080,16 @@ fn finish_report(mut report: Report, collector: super::collector::Collector<'_>)
             scene_ids: Vec::new(),
         });
     }
+    const MAX_DIAGNOSTICS: usize = 100_000;
+    if report.diagnostics.len() > MAX_DIAGNOSTICS {
+        let omitted = report.diagnostics.len() - (MAX_DIAGNOSTICS - 1);
+        report.diagnostics.truncate(MAX_DIAGNOSTICS - 1);
+        report.diagnostics.push(Diagnostic {
+            code: "finding_limit".into(),
+            message: format!("{omitted} diagnostics omitted at the report limit."),
+            scene_ids: Vec::new(),
+        });
+    }
     for coverage in &mut report.coverage {
         let partial = report.diagnostics.iter().any(|d| match d.code.as_str() {
             "finding_limit" => true,
