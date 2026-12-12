@@ -43,9 +43,13 @@ pub struct Suppression {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModelPolicy {
+    /// No model is run.
     #[default]
     Disabled,
+    /// A model runs when available; heuristics cover for an unavailable or failing model.
     Fallback,
+    /// The analysis fails unless the model scored every selected candidate pair. Zero
+    /// candidate pairs leave nothing to score and satisfy the policy.
     Required,
 }
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]

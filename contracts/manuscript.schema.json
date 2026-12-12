@@ -116,12 +116,23 @@
         "type": "string"
       },
       "ModelPolicy": {
-        "enum": [
-          "disabled",
-          "fallback",
-          "required"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "const": "disabled",
+            "description": "No model is run.",
+            "type": "string"
+          },
+          {
+            "const": "fallback",
+            "description": "A model runs when available; heuristics cover for an unavailable or failing model.",
+            "type": "string"
+          },
+          {
+            "const": "required",
+            "description": "The analysis fails unless the model scored every selected candidate pair. Zero\ncandidate pairs leave nothing to score and satisfy the policy.",
+            "type": "string"
+          }
+        ]
       },
       "Severity": {
         "enum": [
@@ -543,12 +554,23 @@
         "type": "string"
       },
       "ModelPolicy": {
-        "enum": [
-          "disabled",
-          "fallback",
-          "required"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "const": "disabled",
+            "description": "No model is run.",
+            "type": "string"
+          },
+          {
+            "const": "fallback",
+            "description": "A model runs when available; heuristics cover for an unavailable or failing model.",
+            "type": "string"
+          },
+          {
+            "const": "required",
+            "description": "The analysis fails unless the model scored every selected candidate pair. Zero\ncandidate pairs leave nothing to score and satisfy the policy.",
+            "type": "string"
+          }
+        ]
       },
       "Scene": {
         "additionalProperties": false,
@@ -1937,12 +1959,23 @@
         "type": "object"
       },
       "ModelPolicy": {
-        "enum": [
-          "disabled",
-          "fallback",
-          "required"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "const": "disabled",
+            "description": "No model is run.",
+            "type": "string"
+          },
+          {
+            "const": "fallback",
+            "description": "A model runs when available; heuristics cover for an unavailable or failing model.",
+            "type": "string"
+          },
+          {
+            "const": "required",
+            "description": "The analysis fails unless the model scored every selected candidate pair. Zero\ncandidate pairs leave nothing to score and satisfy the policy.",
+            "type": "string"
+          }
+        ]
       },
       "ModelProfile": {
         "oneOf": [

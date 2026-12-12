@@ -1277,7 +1277,9 @@ fn analyze_nli<'a>(
             }
         }
     }
-    if config.nli == ModelPolicy::Required && cov.status != Status::Complete {
+    // A model with nothing to score has not failed to deliver.
+    let nothing_to_score = total_pairs == 0 && cov.status == Status::InsufficientInput;
+    if config.nli == ModelPolicy::Required && cov.status != Status::Complete && !nothing_to_score {
         return Err(Error::AnalysisFailed(format!(
             "required NLI capability incomplete: {}",
             cov.diagnostics.join(", ")
