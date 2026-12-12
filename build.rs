@@ -1,7 +1,8 @@
 use std::env;
-use std::fs;
-use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
+
+#[path = "build_freq_table.rs"]
+mod build_freq_table;
 
 fn main() {
     #[cfg(feature = "node-api")]
@@ -22,63 +23,17 @@ fn main() {
     }
 
     println!("cargo:rerun-if-changed=src/substrate/freq_data.txt");
+    println!("cargo:rerun-if-changed=build_freq_table.rs");
 
     let out_dir = env::var("OUT_DIR").unwrap();
     let dest_path = Path::new(&out_dir).join("freq_table.rs");
-
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     let freq_path = Path::new(&manifest_dir).join("src/substrate/freq_data.txt");
-    let input = match fs::File::open(&freq_path) {
-        Ok(f) => f,
-        Err(_) => {
-            let mut out = fs::File::create(&dest_path).unwrap();
-            writeln!(out, "static FREQ_WORDS: &[&str] = &[];").unwrap();
-            writeln!(out, "static FREQ_VALUES: &[f32] = &[];").unwrap();
-            return;
-        }
-    };
-
-    let reader = BufReader::new(input);
-    let mut entries: Vec<(String, f32)> = Vec::new();
-
-    for line in reader.lines() {
-        let line = match line {
-            Ok(l) => l,
-            Err(_) => continue,
-        };
-        let parts: Vec<&str> = line.split('\t').collect();
-        if parts.len() == 2 {
-            let word = parts[0].to_string();
-            if let Ok(freq) = parts[1].parse::<f32>()
-                && freq > 0.0
-            {
-                entries.push((word, freq));
-            }
-        }
+    if let Err(message) = build_freq_table::generate(
+        &freq_path,
+        &dest_path,
+        build_freq_table::EXPECTED_MIN_ENTRIES,
+    ) {
+        panic!("frequency table generation failed: {message}");
     }
-
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
-
-    let mut out = fs::File::create(&dest_path).unwrap();
-    writeln!(out, "static FREQ_WORDS: &[&str] = &[").unwrap();
-    for (word, _) in &entries {
-        writeln!(
-            out,
-            "    \"{}\",",
-            word.replace('\\', "\\\\").replace('"', "\\\"")
-        )
-        .unwrap();
-    }
-    writeln!(out, "];").unwrap();
-    writeln!(out, "#[allow(clippy::approx_constant)]").unwrap();
-    writeln!(out, "static FREQ_VALUES: &[f32] = &[").unwrap();
-    for (_, freq) in &entries {
-        writeln!(out, "    {:.2},", freq).unwrap();
-    }
-    writeln!(out, "];").unwrap();
-
-    eprintln!(
-        "cargo:warning=Generated frequency table with {} entries",
-        entries.len()
-    );
 }

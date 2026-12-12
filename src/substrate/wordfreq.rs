@@ -347,6 +347,14 @@ mod tests {
     }
 
     #[test]
+    fn table_is_complete_and_strictly_sorted() {
+        assert!(FREQ_WORDS.len() >= 49_000, "{}", FREQ_WORDS.len());
+        assert_eq!(FREQ_WORDS.len(), FREQ_VALUES.len());
+        assert!(FREQ_WORDS.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(zipf_frequency("the") > 7.0);
+    }
+
+    #[test]
     fn test_common_word() {
         let z = zipf_frequency("the");
         assert!(z > 7.0, "Expected 'the' > 7.0, got {z}");

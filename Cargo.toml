@@ -19,6 +19,7 @@ include = [
     "Cargo.toml",
     "Cargo.lock",
     "build.rs",
+    "build_freq_table.rs",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES",
