@@ -32,6 +32,15 @@ pub struct ReadabilityConfidence {
     pub sample_adequacy: f64,
 }
 
+fn is_prose_punctuation(c: char) -> bool {
+    matches!(
+        c,
+        '\u{2018}'..='\u{201F}' | '\u{2026}' | '\u{2013}' | '\u{2014}' | '\u{00AB}' | '\u{00BB}'
+            | '\u{3001}' | '\u{3002}' | '\u{FF01}' | '\u{FF0C}' | '\u{FF1A}' | '\u{FF1B}' | '\u{FF1F}'
+            | '\u{300C}'..='\u{300F}'
+    )
+}
+
 /// Compute confidence for analysis of a scene based on its text content.
 pub fn compute_scene_confidence(scene_text: &str, scene_id: usize) -> SceneConfidence {
     let word_count = crate::substrate::text::word_slices(scene_text).count();
@@ -46,11 +55,17 @@ pub fn compute_scene_confidence(scene_text: &str, scene_id: usize) -> SceneConfi
         0.3
     };
 
-    let total_chars = scene_text.chars().count();
+    // Whitespace separates words and punctuation is ordinary prose, so only the
+    // remaining symbols and control characters count against the text.
+    let (analyzable, total_chars) = scene_text
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_ascii_punctuation() && !is_prose_punctuation(*c))
+        .fold((0usize, 0usize), |(analyzable, total), c| {
+            (analyzable + usize::from(c.is_alphanumeric()), total + 1)
+        });
     let data_quality = if total_chars == 0 {
         0.0
     } else {
-        let analyzable = scene_text.chars().filter(|c| c.is_alphanumeric()).count();
         analyzable as f64 / total_chars as f64
     };
 
@@ -152,6 +167,21 @@ pub fn compute_readability_confidence(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clean_long_prose_reaches_full_data_quality() {
+        let text = "\u{201C}Where is she?\u{201D} he asked, quietly. It was late; nobody knew. "
+            .repeat(80);
+        let conf = compute_scene_confidence(&text, 0);
+        assert_eq!(conf.data_quality, 1.0);
+        assert_eq!(conf.overall, 1.0);
+    }
+
+    #[test]
+    fn symbol_noise_lowers_data_quality() {
+        let noisy = compute_scene_confidence("word \u{2603}\u{2603}\u{2603}\u{2603}\u{2603}\u{2603}\u{2603}\u{2603} word", 0);
+        assert!(noisy.data_quality < 0.6, "{}", noisy.data_quality);
+    }
 
     #[test]
     fn test_scene_confidence_short() {

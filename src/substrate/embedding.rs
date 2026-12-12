@@ -185,7 +185,9 @@ impl CorpusEmbedding {
 
     /// The learned vector for a word, if it is in the vocabulary.
     pub fn word_vector(&self, word: &str) -> Option<&[f64]> {
-        self.vectors.get(&word.to_lowercase()).map(|v| v.as_slice())
+        self.vectors
+            .get(&crate::substrate::text::normalize_word(word))
+            .map(|v| v.as_slice())
     }
 
     /// Embed an arbitrary passage as the L2-normalized, smooth-inverse-frequency
@@ -222,7 +224,7 @@ impl CorpusEmbedding {
     /// The `k` vocabulary words most similar to `word` (a manuscript-tuned
     /// thesaurus), strongest first. Empty if the word has no learned context.
     pub fn nearest_words(&self, word: &str, k: usize) -> Vec<(String, f64)> {
-        let key = word.to_lowercase();
+        let key = crate::substrate::text::normalize_word(word);
         let Some(target) = self.vectors.get(&key) else {
             return Vec::new();
         };
@@ -1007,6 +1009,23 @@ mod tests {
             "the software code compiled after the programmer fixed the python bug",
             "the python programmer debugged the code and shipped the software",
         ]
+    }
+
+    #[test]
+    fn word_lookup_folds_typographic_apostrophes_like_the_vocabulary() {
+        let texts = [
+            "the king\u{2019}s crown rested beside the queen\u{2019}s throne in the castle",
+            "the king\u{2019}s castle held the queen\u{2019}s crown and the royal throne",
+            "the royal king\u{2019}s throne stood in the queen\u{2019}s castle hall",
+        ];
+        let emb = CorpusEmbedding::train(&texts, &EmbeddingOptions::default());
+        let typographic = emb.word_vector("King\u{2019}s");
+        assert!(typographic.is_some());
+        assert_eq!(typographic, emb.word_vector("king's"));
+        assert_eq!(
+            emb.nearest_words("King\u{2019}s", 3),
+            emb.nearest_words("king's", 3)
+        );
     }
 
     #[test]

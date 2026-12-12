@@ -62,8 +62,9 @@ pub fn word_frequencies(
 /// rule lives in exactly one place.
 ///
 /// Words are lowercased defensively (so a caller that passes mixed-case tokens
-/// still gets correct counts), then single-character and stopword tokens are
-/// dropped before counting.
+/// still gets correct counts), then single-character tokens of spaced scripts,
+/// purely numeric tokens and stopwords are dropped before counting. A single
+/// Han, kana or Hangul character is a word and is kept.
 pub fn word_frequencies_from_words(
     words: impl IntoIterator<Item = String>,
     limit: usize,
@@ -77,7 +78,12 @@ pub fn word_frequencies_from_words(
         // Single-character tokens (and stopwords) carry no repetition signal a
         // writer would act on, so they never enter the tally. Count chars, not
         // bytes, so a one-glyph multibyte token is still treated as single-char.
-        if word.chars().count() <= 1 || is_stopword(&word) {
+        let single_char = word.chars().count() <= 1;
+        let ideographic = word.chars().any(crate::substrate::utils::is_unspaced_script);
+        if (single_char && !ideographic)
+            || word.chars().all(|c| c.is_numeric() || matches!(c, '\'' | ',' | '.' | '-'))
+            || is_stopword(&word)
+        {
             continue;
         }
         *counts.entry(word).or_insert(0) += 1;
@@ -98,6 +104,15 @@ pub fn word_frequencies_from_words(
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    #[test]
+    fn ideographs_are_kept_and_numbers_are_dropped() {
+        let words = ["\u{96EA}", "\u{96EA}", "\u{98A8}", "a", "2024", "1,000", "3.5"]
+            .map(String::from);
+        let got = word_frequencies_from_words(words, 10, |_| false);
+        let ranked: Vec<(&str, usize)> = got.iter().map(|w| (w.word.as_str(), w.count)).collect();
+        assert_eq!(ranked, vec![("\u{96EA}", 2), ("\u{98A8}", 1)]);
+    }
 
     /// A closure-friendly stopword predicate over a fixed set, so the tests carry
     /// no dependency on `crate::substrate::text::stopwords`.
