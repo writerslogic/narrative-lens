@@ -8,6 +8,7 @@ export type Intention = "repetition" | "dialect" | "complex_prose" | "long_sente
 export type ModelPolicy = "disabled" | "fallback" | "required";
 export type ModelKind = "embedding" | "ner" | "emotion" | "nli" | "narrative_multitask" | "speaker_multihead";
 export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1" | "hugging_face_ekman7_v1" | "hugging_face_nli3_v1" | "narrative_multitask_v1" | "speaker_multihead_v1";
+export type SpeakerQuantization = "none" | "weight_only_int8";
 export type ModelManifest = { schemaVersion: number, kind: ModelKind, profile: ModelProfile, modelSha256: string, tokenizerSha256: string, maxTokens: number, paddingTokenId: number,
 /**
  * Exact supported label names in source-logit order; empty for embeddings.
