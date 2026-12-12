@@ -262,7 +262,12 @@ fn candidate_name(surface: &str) -> crate::Result<String> {
             "person candidate name exceeds 128 bytes".into(),
         ));
     }
-    let name = title_case(surface.trim());
+    let surface = surface.trim();
+    let surface = ["'s", "\u{2019}s", "'S", "\u{2019}S"]
+        .iter()
+        .find_map(|suffix| surface.strip_suffix(suffix))
+        .unwrap_or(surface);
+    let name = title_case(surface);
     crate::manuscript::config::validate_name(&name)?;
     Ok(name)
 }

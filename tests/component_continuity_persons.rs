@@ -243,3 +243,20 @@ fn caseless_script_and_punctuation_edged_names_are_located() {
         assert_eq!(&text[mention.range.byte_start..mention.range.byte_end], "李明");
     }
 }
+
+#[test]
+fn possessives_count_toward_the_name_and_never_form_separate_people() {
+    let text = "Alice Smith said, \"Hello.\" Alice Smith waited. Then Smith's coat fell. Later Alice Smith’s hat fell. Alice Smith left.";
+    let result = ner_extract_persons_with_backend_checked(&backend(), &[text.into()]).unwrap();
+    assert!(
+        result.persons.iter().all(|(name, _)| !name.contains('\'') && !name.contains('\u{2019}')),
+        "{:?}",
+        result.persons
+    );
+    assert!(
+        result.persons.iter().any(|(name, count)| name == "Smith" && *count >= 1)
+            || result.persons.iter().any(|(name, _)| name == "Alice Smith"),
+        "{:?}",
+        result.persons
+    );
+}
