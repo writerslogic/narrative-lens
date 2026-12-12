@@ -2934,11 +2934,7 @@
         "enum": [
           "MissingScene",
           "MissingBeat",
-          "MissingEmotionalTransition",
-          "MissingInformationReveal",
-          "UnderdevelopedRelationship",
-          "UnresolvedSubplot",
-          "UnmotivatedAction"
+          "MissingInformationReveal"
         ],
         "type": "string"
       },
@@ -13364,33 +13360,8 @@
       "ViolationType": {
         "oneOf": [
           {
-            "const": "ImpossibleKnowledge",
-            "description": "Character knows something they couldn't have learned.",
-            "type": "string"
-          },
-          {
             "const": "ImpossibleLocation",
             "description": "Character is in a location they couldn't have reached.",
-            "type": "string"
-          },
-          {
-            "const": "ObjectContinuity",
-            "description": "Object appears where it shouldn't be.",
-            "type": "string"
-          },
-          {
-            "const": "TemporalParadox",
-            "description": "Events reference something that hasn't happened yet (non-flashback).",
-            "type": "string"
-          },
-          {
-            "const": "UnestablishedRelationship",
-            "description": "Character references another character they haven't met.",
-            "type": "string"
-          },
-          {
-            "const": "PhysicalImpossibility",
-            "description": "Physical impossibility (locked room, distance).",
             "type": "string"
           }
         ]
@@ -13554,31 +13525,6 @@
           },
           {
             "additionalProperties": false,
-            "description": "Object is at a location.",
-            "properties": {
-              "objectAt": {
-                "properties": {
-                  "location": {
-                    "type": "string"
-                  },
-                  "object": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "object",
-                  "location"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "objectAt"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
             "description": "A constraint: character CANNOT leave / is restricted.",
             "properties": {
               "physicalConstraint": {
@@ -13599,31 +13545,6 @@
             },
             "required": [
               "physicalConstraint"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "description": "Temporal fact: event X happened before event Y.",
-            "properties": {
-              "temporalOrdering": {
-                "properties": {
-                  "after": {
-                    "type": "string"
-                  },
-                  "before": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "before",
-                  "after"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "temporalOrdering"
             ],
             "type": "object"
           }
@@ -13919,33 +13840,8 @@
       "ViolationType": {
         "oneOf": [
           {
-            "const": "ImpossibleKnowledge",
-            "description": "Character knows something they couldn't have learned.",
-            "type": "string"
-          },
-          {
             "const": "ImpossibleLocation",
             "description": "Character is in a location they couldn't have reached.",
-            "type": "string"
-          },
-          {
-            "const": "ObjectContinuity",
-            "description": "Object appears where it shouldn't be.",
-            "type": "string"
-          },
-          {
-            "const": "TemporalParadox",
-            "description": "Events reference something that hasn't happened yet (non-flashback).",
-            "type": "string"
-          },
-          {
-            "const": "UnestablishedRelationship",
-            "description": "Character references another character they haven't met.",
-            "type": "string"
-          },
-          {
-            "const": "PhysicalImpossibility",
-            "description": "Physical impossibility (locked room, distance).",
             "type": "string"
           }
         ]
@@ -14109,31 +14005,6 @@
           },
           {
             "additionalProperties": false,
-            "description": "Object is at a location.",
-            "properties": {
-              "objectAt": {
-                "properties": {
-                  "location": {
-                    "type": "string"
-                  },
-                  "object": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "object",
-                  "location"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "objectAt"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
             "description": "A constraint: character CANNOT leave / is restricted.",
             "properties": {
               "physicalConstraint": {
@@ -14154,31 +14025,6 @@
             },
             "required": [
               "physicalConstraint"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "description": "Temporal fact: event X happened before event Y.",
-            "properties": {
-              "temporalOrdering": {
-                "properties": {
-                  "after": {
-                    "type": "string"
-                  },
-                  "before": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "before",
-                  "after"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "temporalOrdering"
             ],
             "type": "object"
           }

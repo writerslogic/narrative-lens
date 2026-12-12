@@ -39,15 +39,11 @@ pub enum WorldFact {
         to: String,
         content: String,
     },
-    /// Object is at a location.
-    ObjectAt { object: String, location: String },
     /// A constraint: character CANNOT leave / is restricted.
     PhysicalConstraint {
         character: String,
         constraint: String,
     },
-    /// Temporal fact: event X happened before event Y.
-    TemporalOrdering { before: String, after: String },
 }
 
 /// A potential conflict between observed physical-state assertions.
@@ -68,18 +64,8 @@ pub struct ContinuityViolation {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ViolationType {
-    /// Character knows something they couldn't have learned.
-    ImpossibleKnowledge,
     /// Character is in a location they couldn't have reached.
     ImpossibleLocation,
-    /// Object appears where it shouldn't be.
-    ObjectContinuity,
-    /// Events reference something that hasn't happened yet (non-flashback).
-    TemporalParadox,
-    /// Character references another character they haven't met.
-    UnestablishedRelationship,
-    /// Physical impossibility (locked room, distance).
-    PhysicalImpossibility,
 }
 
 /// Snapshot of the world state at a scene boundary.

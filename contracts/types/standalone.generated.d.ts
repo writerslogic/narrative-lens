@@ -193,7 +193,7 @@ export type FindingConfidenceMeasurement = { value: number | null, availability:
 export type ForeshadowingItem = { setupTerm: string, setupScene: number, payoffScene: number | null, setupCount: number, payoffCount: number, payoffQuality: number, status: string, suggestion: string, };
 export type GapAnalysisResult = { availability: AnalysisAvailability, diagnostics: Array<string>, gaps: Array<NarrativeGap>, totalGapCount: number, };
 export type GapLocation = { afterScene: number, beforeScene: number | null, affectedCharacters: Array<string>, };
-export type GapType = "MissingScene" | "MissingBeat" | "MissingEmotionalTransition" | "MissingInformationReveal" | "UnderdevelopedRelationship" | "UnresolvedSubplot" | "UnmotivatedAction";
+export type GapType = "MissingScene" | "MissingBeat" | "MissingInformationReveal";
 export type Genre = "Literary" | "Thriller" | "Mystery" | "Romance" | "Fantasy" | "SciFi" | "Horror" | "HistoricalFiction" | "YoungAdult" | "ChildrensBook" | "General";
 export type GenreComplianceResult = { availability: AnalysisAvailability, diagnostics: Array<string>, qualityAssessed: boolean, judgmentProvenance: string, blendAssessed: boolean, structuralSignals: GenreStructuralSignals, assessedCount: number, unknownCount: number, 
 /**
@@ -405,7 +405,7 @@ normalizedEntropy: number, effectiveOutcomes: number, outcomeCount: number, posi
 entropyChangeBits: number | null, };
 export type UncertaintyResult = { documentId: string, availability: AnalysisAvailability, diagnostics: Array<string>, measurements: Array<UncertaintyMeasurement>, };
 export type UnearnedPayoff = { description: string, scene: number, magnitude: number, reason: string, };
-export type ViolationType = "ImpossibleKnowledge" | "ImpossibleLocation" | "ObjectContinuity" | "TemporalParadox" | "UnestablishedRelationship" | "PhysicalImpossibility";
+export type ViolationType = "ImpossibleLocation";
 export type VoiceAnalysisResult = { availability: AnalysisAvailability, diagnostics: Array<string>, samples: Array<VoiceSampleCounts>, profiles: Array<CharacterVoiceProfile>, similarities: Array<VoiceSimilarity>, distinctVoices: boolean, };
 export type VoiceDrift = { availability: AnalysisAvailability, diagnostics: Array<string>, overall: number, perFeature: Array<FeatureDrift>, notes: Array<string>, drifted: boolean, };
 export type VoicePair = { characterA: string, characterB: string, similarity: number, };
@@ -426,7 +426,7 @@ word: string,
  * How many times it occurs in the analyzed text.
  */
 count: number, };
-export type WorldFact = { "characterAt": { character: string, location: string, } } | { "characterPossesses": { character: string, object: string, } } | { "characterKnows": { character: string, information: string, } } | { "characterWitnessed": { character: string, event: string, } } | { "coLocated": { character_a: string, character_b: string, } } | { "communicationVector": { from: string, to: string, content: string, } } | { "objectAt": { object: string, location: string, } } | { "physicalConstraint": { character: string, constraint: string, } } | { "temporalOrdering": { before: string, after: string, } };
+export type WorldFact = { "characterAt": { character: string, location: string, } } | { "characterPossesses": { character: string, object: string, } } | { "characterKnows": { character: string, information: string, } } | { "characterWitnessed": { character: string, event: string, } } | { "coLocated": { character_a: string, character_b: string, } } | { "communicationVector": { from: string, to: string, content: string, } } | { "physicalConstraint": { character: string, constraint: string, } };
 export type WorldStateCurrentResult = { availability: AnalysisAvailability, diagnostics: Array<string>, 
 /**
  * Zero-based last reduced scene; None for empty scenes or an empty cast.

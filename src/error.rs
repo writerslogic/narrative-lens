@@ -3,6 +3,7 @@
 use std::fmt;
 
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
     /// The caller passed input the analyzer can't operate on (empty text,
     /// out-of-range parameter, unknown enum label, etc).

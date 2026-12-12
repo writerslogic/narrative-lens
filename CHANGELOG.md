@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+### Removed
+
+- Breaking: unused `substrate::nlp` exports (`compute_tfidf`,
+  `calculate_agency_ratio`, `calculate_micro_tension`,
+  `calculate_stylometric_vector`, `dialogue_attributed_names`,
+  `extract_character_names_regex`, `extract_character_mentions`, `NameMention`,
+  `deduplicate_characters`, `merge_character_aliases`,
+  `build_cooccurrence_edges`) and the unused `CharacterScenePoint`,
+  `WriterNote` and `NoteSeverity` types.
+- Breaking: enum variants no analyzer produces: `GapType::{MissingEmotionalTransition,
+  UnderdevelopedRelationship, UnresolvedSubplot, UnmotivatedAction}`,
+  `ViolationType::{ImpossibleKnowledge, ObjectContinuity, TemporalParadox,
+  UnestablishedRelationship, PhysicalImpossibility}` and
+  `WorldFact::{ObjectAt, TemporalOrdering}`.
+
+### Changed
+
+- Breaking: `Error` is `#[non_exhaustive]`.
+
 ## [0.3.0] - 2026-12-07
 
 ### Security
