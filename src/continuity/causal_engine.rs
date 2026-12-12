@@ -71,15 +71,38 @@ pub struct CausalAnalysisResult {
 
 // --- Internal helpers ---
 
+/// Byte offset of the first whole-word, case-insensitive occurrence of `name`
+/// in `text`. A capitalised name does not match a lowercase common word
+/// ("will", "rose"), and "Ed" does not match inside "needed".
+fn find_name(text: &str, name: &str) -> Option<usize> {
+    let is_word = |ch: char| ch.is_alphanumeric() || ch == '_';
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    text.char_indices().find_map(|(start, _)| {
+        let mut rest = text[start..].chars();
+        let mut matched = 0;
+        for want in name.chars() {
+            let got = rest.next()?;
+            if !got.to_lowercase().eq(want.to_lowercase()) {
+                return None;
+            }
+            matched += got.len_utf8();
+        }
+        let end = start + matched;
+        let bounded = text[..start].chars().next_back().is_none_or(|c| !is_word(c))
+            && text[end..].chars().next().is_none_or(|c| !is_word(c));
+        (bounded && !crate::substrate::utils::lowercase_common_word_hit(name, &text[start..end]))
+            .then_some(start)
+    })
+}
+
 fn find_agent<'a>(sentence: &str, characters: &'a [&str]) -> Option<&'a str> {
-    let lower = sentence.to_lowercase();
-    // Find the character mentioned earliest in the sentence (likely the subject).
+    // The character mentioned earliest in the sentence is likely the subject.
     characters
         .iter()
-        .filter_map(|&c| {
-            let pos = lower.find(&c.to_lowercase())?;
-            Some((pos, c))
-        })
+        .filter_map(|&c| Some((find_name(sentence, c)?, c)))
         .min_by_key(|(pos, _)| *pos)
         .map(|(_, c)| c)
 }
@@ -249,8 +272,7 @@ fn sentences_share_content(a: &str, b: &str, characters: &[&str]) -> bool {
 
     // Check if they share a character reference
     for c in characters {
-        let cl = c.to_lowercase();
-        if a_lower.contains(&cl) && b_lower.contains(&cl) {
+        if find_name(a, c).is_some() && find_name(b, c).is_some() {
             return true;
         }
     }
@@ -879,6 +901,19 @@ mod tests {
             classify_sentence("the stray puppy was adopted"),
             CausalEventType::Decision
         );
+    }
+
+    #[test]
+    fn character_names_match_whole_words_not_substrings() {
+        assert_eq!(find_name("She needed the key.", "Ed"), None);
+        assert_eq!(find_name("Then Ed left.", "Ed"), Some(5));
+        assert_eq!(find_name("The rose wilted.", "Rose"), None);
+        assert_eq!(find_name("ÉLODIE left.", "Élodie"), Some(0));
+        let graph = analyze_causality(
+            &["She needed the lamp because the cellar was dark. Therefore she needed the key."],
+            &["Ed"],
+        );
+        assert!(graph.events.iter().all(|e| e.agent.is_none()), "{graph:?}");
     }
 
     #[test]
