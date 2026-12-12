@@ -728,4 +728,24 @@ mod tests {
         assert_eq!(r.per_paragraph_fkgl.len(), 2);
         assert_eq!(r.readability_variance, 0.0);
     }
+
+    #[test]
+    fn classic_formulas_match_hand_computed_values() {
+        // 12 words, 2 sentences, 12 syllables, 35 letters.
+        let r = compute_readability("The cat sat on the mat. The dog ran to the park.");
+        assert_eq!(r.word_count, 12);
+        assert_eq!(r.sentence_count, 2);
+        for (name, got, want) in [
+            ("fkgl", r.fkgl, 0.39 * 6.0 + 11.8 * 1.0 - 15.59),
+            ("ari", r.ari, 4.71 * 35.0 / 12.0 + 0.5 * 6.0 - 21.43),
+            (
+                "coleman_liau",
+                r.coleman_liau,
+                0.0588 * 35.0 / 12.0 * 100.0 - 0.296 * 2.0 / 12.0 * 100.0 - 15.8,
+            ),
+            ("flesch_ease", r.flesch_ease, 206.835 - 1.015 * 6.0 - 84.6),
+        ] {
+            assert!((got - want).abs() <= 0.0051, "{name}: {got} vs {want}");
+        }
+    }
 }
