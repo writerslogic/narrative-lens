@@ -490,3 +490,27 @@ fn idioms_and_long_clauses_do_not_become_possessions_or_knowledge() {
     }
     assert!(facts.iter().all(|f| !f.contains("silent")), "{facts:?}");
 }
+
+#[test]
+fn many_events_over_a_large_fact_set_keep_colocation_possession_and_constraints_consistent() {
+    let mut scene = String::new();
+    for i in 0..2000 {
+        scene.push_str(&format!("Alice told Bob that secret {i} was kept. "));
+    }
+    scene.push_str("Alice was in the hall. Bob was in the hall. Carol was in the cellar. ");
+    scene.push_str("Alice took the lamp. Bob took the lamp. Someone locked the door. ");
+    scene.push_str("Carol entered the hall. Bob entered the cellar.");
+    let cast = ["Alice", "Bob", "Carol"];
+    let result = track_world_state(&[&scene], &cast);
+    let facts: Vec<String> = result.snapshots[0]
+        .facts
+        .iter()
+        .filter(|f| !format!("{f:?}").contains("CommunicationVector") && !format!("{f:?}").contains("CharacterKnows"))
+        .map(|f| format!("{f:?}"))
+        .collect();
+    let count = |needle: &str| facts.iter().filter(|f| f.contains(needle)).count();
+    assert_eq!(count("CharacterPossesses"), 1, "{facts:?}");
+    assert!(facts.iter().any(|f| f.contains("CharacterPossesses") && f.contains("bob")));
+    assert_eq!(count("CoLocated"), 1, "{facts:?}");
+    assert_eq!(count("CharacterAt"), 3, "{facts:?}");
+}

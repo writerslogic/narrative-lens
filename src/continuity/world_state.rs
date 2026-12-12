@@ -408,6 +408,10 @@ struct State {
     told_by: BTreeMap<String, Vec<(String, String)>>,
     location_history: BTreeMap<String, Vec<(usize, String)>>,
     constraints: BTreeMap<(String, String), Constraint>,
+    /// Current holder of each object; at most one holder per object.
+    owners: BTreeMap<String, String>,
+    /// The `PhysicalConstraint` facts currently in `facts`.
+    constraint_facts: BTreeSet<WorldFact>,
     facts: HashSet<WorldFact>,
 }
 
@@ -451,28 +455,6 @@ impl FactChanges {
     }
 }
 
-fn remove_facts(
-    state: &mut State,
-    predicate: impl Fn(&WorldFact) -> bool,
-    changes: &mut FactChanges,
-) {
-    if !changes.legacy && !changes.delta {
-        state.facts.retain(|fact| !predicate(fact));
-        return;
-    }
-    let mut removed: Vec<_> = state
-        .facts
-        .iter()
-        .filter(|f| predicate(f))
-        .cloned()
-        .collect();
-    removed.sort();
-    for fact in removed {
-        state.facts.remove(&fact);
-        changes.removed(fact);
-    }
-}
-
 fn add_fact(state: &mut State, fact: WorldFact, changes: &mut FactChanges) {
     if !changes.legacy && !changes.delta {
         state.facts.insert(fact);
@@ -481,26 +463,67 @@ fn add_fact(state: &mut State, fact: WorldFact, changes: &mut FactChanges) {
     }
 }
 
-fn sync_colocation(state: &mut State, changes: &mut FactChanges) {
-    let mut desired = BTreeSet::new();
-    let locations: Vec<_> = state.locations.iter().collect();
-    for (i, (a, location_a)) in locations.iter().enumerate() {
-        for (b, location_b) in locations.iter().skip(i + 1) {
-            if location_a == location_b {
-                desired.insert(WorldFact::CoLocated {
-                    character_a: (*a).clone(),
-                    character_b: (*b).clone(),
-                });
-            }
-        }
+/// Removes the named facts that are present, in sorted order, without scanning
+/// the whole fact set.
+fn remove_exact(
+    state: &mut State,
+    facts: impl IntoIterator<Item = WorldFact>,
+    changes: &mut FactChanges,
+) {
+    let mut present: Vec<_> = facts
+        .into_iter()
+        .filter(|fact| state.facts.contains(fact))
+        .collect();
+    present.sort();
+    present.dedup();
+    for fact in present {
+        state.facts.remove(&fact);
+        changes.removed(fact);
     }
-    remove_facts(
-        state,
-        |f| matches!(f, WorldFact::CoLocated { .. }) && !desired.contains(f),
-        changes,
-    );
-    for fact in desired {
-        add_fact(state, fact, changes);
+}
+
+fn colocation(a: &str, b: &str) -> WorldFact {
+    let (character_a, character_b) = if a <= b { (a, b) } else { (b, a) };
+    WorldFact::CoLocated {
+        character_a: character_a.into(),
+        character_b: character_b.into(),
+    }
+}
+
+/// Updates co-location facts for one character's move from `old` to the
+/// location already recorded in `state.locations`; cost is one pass over the
+/// cast, not over every fact.
+fn move_colocation(
+    state: &mut State,
+    character: &str,
+    old: Option<&str>,
+    changes: &mut FactChanges,
+) {
+    let new = state.locations.get(character).cloned();
+    let peers_at = |state: &State, place: &str| -> Vec<String> {
+        state
+            .locations
+            .iter()
+            .filter(|(who, at)| at.as_str() == place && who.as_str() != character)
+            .map(|(who, _)| who.clone())
+            .collect()
+    };
+    if let Some(old) = old {
+        let stale: Vec<_> = peers_at(state, old)
+            .iter()
+            .map(|peer| colocation(character, peer))
+            .collect();
+        remove_exact(state, stale, changes);
+    }
+    if let Some(new) = new {
+        let mut fresh: Vec<_> = peers_at(state, &new)
+            .iter()
+            .map(|peer| colocation(character, peer))
+            .collect();
+        fresh.sort();
+        for fact in fresh {
+            add_fact(state, fact, changes);
+        }
     }
 }
 
@@ -519,14 +542,12 @@ fn sync_constraints(state: &mut State, changes: &mut FactChanges) {
             },
         )
         .collect();
-    remove_facts(
-        state,
-        |f| matches!(f, WorldFact::PhysicalConstraint { .. }) && !desired.contains(f),
-        changes,
-    );
-    for fact in desired {
-        add_fact(state, fact, changes);
+    let stale: Vec<_> = state.constraint_facts.difference(&desired).cloned().collect();
+    remove_exact(state, stale, changes);
+    for fact in &desired {
+        add_fact(state, fact.clone(), changes);
     }
+    state.constraint_facts = desired;
 }
 
 fn observed_location(state: &State, participants: &BTreeSet<String>) -> Option<String> {
@@ -558,11 +579,18 @@ fn learn(state: &mut State, character: &str, information: &str, changes: &mut Fa
 }
 
 fn possess(state: &mut State, character: String, object: String, changes: &mut FactChanges) {
-    remove_facts(
-        state,
-        |f| matches!(f, WorldFact::CharacterPossesses { character: old, object: held } if held == &object && old != &character),
-        changes,
-    );
+    if let Some(previous) = state.owners.insert(object.clone(), character.clone())
+        && previous != character
+    {
+        remove_exact(
+            state,
+            [WorldFact::CharacterPossesses {
+                character: previous,
+                object: object.clone(),
+            }],
+            changes,
+        );
+    }
     add_fact(
         state,
         WorldFact::CharacterPossesses { character, object },
@@ -758,11 +786,17 @@ fn reduce_world_state(
                                 fix_suggestion: "Review the constraint, movement and any missing release event.".into(),
                             });
                     }
-                    remove_facts(
-                        &mut state,
-                        |f| matches!(f, WorldFact::CharacterAt { character: who, location: old } if who == &character && old != &location),
-                        &mut changes,
-                    );
+                    let previous = state.locations.get(&character).cloned();
+                    if let Some(previous) = previous.as_ref().filter(|old| **old != location) {
+                        remove_exact(
+                            &mut state,
+                            [WorldFact::CharacterAt {
+                                character: character.clone(),
+                                location: previous.clone(),
+                            }],
+                            &mut changes,
+                        );
+                    }
                     state.locations.insert(character.clone(), location.clone());
                     if include_event_history {
                         state
@@ -775,12 +809,14 @@ fn reduce_world_state(
                     add_fact(
                         &mut state,
                         WorldFact::CharacterAt {
-                            character,
-                            location,
+                            character: character.clone(),
+                            location: location.clone(),
                         },
                         &mut changes,
                     );
-                    sync_colocation(&mut state, &mut changes);
+                    if previous.as_deref() != Some(location.as_str()) {
+                        move_colocation(&mut state, &character, previous.as_deref(), &mut changes);
+                    }
                 }
                 EventKind::Learn(character, information) => {
                     participants.insert(character.clone());
