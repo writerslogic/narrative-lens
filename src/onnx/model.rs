@@ -98,7 +98,9 @@ impl ModelManifest {
         if let Some(window) = self.window_tokens
             && (expected != ModelKind::NarrativeMultitask
                 || window == 0
-                || window + 2 > self.max_tokens)
+                || window
+                    .checked_add(2)
+                    .is_none_or(|end| end > self.max_tokens))
         {
             return Err(ModelFailure::incompatible("model_profile_window"));
         }
@@ -341,4 +343,43 @@ fn sha256_hex(bytes: &[u8]) -> String {
             let _ = write!(hex, "{byte:02x}");
             hex
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn narrative_manifest(window_tokens: Option<usize>) -> ModelManifest {
+        ModelManifest {
+            schema_version: 1,
+            kind: ModelKind::NarrativeMultitask,
+            profile: ModelProfile::NarrativeMultitaskV1,
+            model_sha256: "a".repeat(64),
+            tokenizer_sha256: "b".repeat(64),
+            max_tokens: 512,
+            padding_token_id: 0,
+            labels: canonical_labels(ModelKind::NarrativeMultitask)
+                .iter()
+                .map(|label| (*label).to_owned())
+                .collect(),
+            nominal_labels: NOMINAL_LABEL_NAMES
+                .iter()
+                .map(|l| (*l).to_owned())
+                .collect(),
+            window_tokens,
+        }
+    }
+
+    #[test]
+    fn window_tokens_bounds_never_overflow() {
+        let kind = ModelKind::NarrativeMultitask;
+        for accepted in [1, 509, 510] {
+            narrative_manifest(Some(accepted)).validate(kind).unwrap();
+        }
+        for rejected in [0, 511, 512, usize::MAX - 1, usize::MAX] {
+            let result = narrative_manifest(Some(rejected)).validate(kind);
+            assert!(result.is_err(), "window {rejected} must be rejected");
+        }
+        narrative_manifest(None).validate(kind).unwrap();
+    }
 }
