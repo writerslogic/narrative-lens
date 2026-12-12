@@ -480,6 +480,15 @@ pub fn track_epistemics_checked(
         }
         candidate_scenes += usize::from(result.candidates.len() > before);
     }
+    let unspaced = scenes
+        .iter()
+        .filter(|text| text.chars().any(crate::substrate::utils::is_unspaced_script))
+        .count();
+    if unspaced > 0 {
+        result.diagnostics.push(format!(
+            "unspaced_script_text_not_segmented: {unspaced} scenes contain scripts written without word spaces; sentence splitting, the five-word gate and the marker lexicon are English-only, so candidates there are missing or incomplete"
+        ));
+    }
     result.candidate_scene_coverage =
         (!scenes.is_empty()).then(|| candidate_scenes as f64 / scenes.len() as f64);
     result.epistemic_insights.push(format!("{} lexical candidate occurrences across {} of {} scenes; review or annotate them before drawing epistemic conclusions.", result.candidates.len(), candidate_scenes, scenes.len()));

@@ -200,7 +200,7 @@ fn trimmed_span(text: &str, start: usize, end: usize) -> Option<(usize, usize)> 
 
 /// Whether `ch` belongs to a script written without spaces between words, where
 /// a regex `\b` never separates a name from the running text around it.
-fn is_unspaced_script(ch: char) -> bool {
+pub(crate) fn is_unspaced_script(ch: char) -> bool {
     matches!(u32::from(ch),
         0x0E00..=0x0EFF | 0x1000..=0x109F | 0x1780..=0x17FF | 0x3040..=0x30FF | 0x3400..=0x4DBF
         | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF66..=0xFF9F | 0x20000..=0x2FA1F)

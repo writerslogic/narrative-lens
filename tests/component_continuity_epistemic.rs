@@ -458,3 +458,18 @@ fn lowercase_common_words_do_not_name_a_character() {
             .any(|c| c.mentioned_characters.is_empty())
     );
 }
+
+#[test]
+fn unspaced_script_scenes_are_reported_as_outside_the_english_only_gate() {
+    let result = track_epistemics(&["李明说他会来。他把钥匙藏了起来。"], &["李明"], &[]);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.starts_with("unspaced_script_text_not_segmented: 1 scenes")),
+        "{:?}",
+        result.diagnostics
+    );
+    let latin = track_epistemics(&["Alice hid the key from every guest."], &["Alice"], &[]);
+    assert!(latin.diagnostics.iter().all(|d| !d.starts_with("unspaced_script")));
+}
