@@ -929,7 +929,8 @@ fn comparing_reports_with_out_of_range_indices_does_not_panic() {
         .iter()
         .position(|r| !r.support.is_empty())
         .expect("an inference with support");
-    let corruptions: [(&str, fn(&mut NarrativeInference)); 4] = [
+    type Corruption = (&'static str, fn(&mut NarrativeInference));
+    let corruptions: [Corruption; 4] = [
         ("support index", |r| r.support = vec![9999]),
         ("anchor index", |r| r.anchor = 9999),
         ("group end", |r| r.support_groups = vec![200]),
