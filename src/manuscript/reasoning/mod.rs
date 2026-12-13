@@ -641,6 +641,7 @@ pub(super) fn project(
             EventKind::Duel => (Event, "duel"),
             EventKind::Journey => (Event, "journey"),
             EventKind::Death => (Event, "death"),
+            _ => continue,
         };
         push(
             role,
@@ -695,6 +696,7 @@ pub(super) fn project(
                 RelationshipState::Friends => "friendship",
                 RelationshipState::Enemies => "enmity",
                 RelationshipState::Allies => "alliance",
+                _ => continue,
             };
             push(
                 Relationship,
