@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::{
     continuity::{gap_analysis as gaps, timeline},
     substrate::utils::AnalysisAvailability,

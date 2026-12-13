@@ -76,7 +76,7 @@ fn validate_surface(surface: &str) -> crate::Result<()> {
 fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<Mention>> {
     if mentions.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
-            "entity mentions exceed10000".into(),
+            "entity mentions exceed 10000".into(),
         ));
     }
     let mut values = 0usize;
@@ -90,7 +90,7 @@ fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<Mention>> {
             .ok_or_else(|| crate::Error::InvalidInput("entity context budget exceeded".into()))?;
         if mention.context.len() > 4096 || mention.context.iter().any(|value| !value.is_finite()) {
             return Err(crate::Error::InvalidInput(
-                "entity contexts require at most4096 finite values".into(),
+                "entity contexts require at most 4096 finite values".into(),
             ));
         }
         let scale = mention
@@ -139,7 +139,7 @@ pub fn resolve_with_corrections_checked(
     let normalized = validated_mentions(mentions)?;
     if corrections.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
-            "entity corrections exceed10000".into(),
+            "entity corrections exceed 10000".into(),
         ));
     }
     let mut bytes = mentions
@@ -158,7 +158,7 @@ pub fn resolve_with_corrections_checked(
             .checked_add(correction.surface.len() + canonical)
             .filter(|n| *n <= 4 * 1024 * 1024)
             .ok_or_else(|| {
-                crate::Error::InvalidInput("entity correction metadata exceeds4MiB".into())
+                crate::Error::InvalidInput("entity correction metadata exceeds 4 MiB".into())
             })?;
     }
     if corrections.is_empty() {
@@ -242,7 +242,7 @@ pub(crate) fn resolve_counted(
 ) -> crate::Result<Vec<Entity>> {
     if surfaces.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
-            "entity surfaces exceed10000".into(),
+            "entity surfaces exceed 10000".into(),
         ));
     }
     let mut weights = std::collections::BTreeMap::<String, usize>::new();
@@ -658,6 +658,15 @@ fn cluster_accepts(
     key: &[String],
     kind: EntityType,
 ) -> bool {
+    if kind == EntityType::Character
+        && let Some(gender) = surface_title_gender(&mention.surface)
+        && cluster
+            .surfaces
+            .iter()
+            .any(|(surface, _)| surface_title_gender(surface).is_some_and(|g| g != gender))
+    {
+        return false;
+    }
     if !cluster
         .forms
         .iter()
@@ -762,6 +771,26 @@ const HONORIFICS: &[&str] = &[
     "sergeant", "aunt", "uncle", "father", "mother",
 ];
 
+/// Gender implied by a leading gendered title ("Mr.", "Lady"), which the
+/// comparison key drops so "Mr. Smith" and "Smith" still unify, but which keeps
+/// "Mr. Smith" and "Mrs. Smith" apart.
+fn surface_title_gender(surface: &str) -> Option<bool> {
+    let mut words = surface
+        .split(|ch: char| !ch.is_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .map(str::to_lowercase);
+    let mut first = words.next()?;
+    if first == "the" {
+        first = words.next()?;
+    }
+    words.next()?;
+    match first.as_str() {
+        "mr" | "sir" | "lord" | "king" | "uncle" | "father" => Some(true),
+        "mrs" | "ms" | "lady" | "queen" | "aunt" | "mother" => Some(false),
+        _ => None,
+    }
+}
+
 /// Kind-aware comparison tokens preserve surnames, setting names and symbol
 /// punctuation; only leading character titles and given-name nicknames fold.
 fn normalized_tokens(kind: EntityType, surface: &str) -> Vec<String> {
@@ -824,6 +853,18 @@ mod tests {
 
     fn m(surface: &str, ctx: &[f64]) -> Mention {
         Mention::new(surface, ctx.to_vec())
+    }
+
+    #[test]
+    fn gendered_titles_with_one_surname_stay_separate_people() {
+        let counted = |surfaces: &[&str]| {
+            let surfaces: Vec<_> = surfaces.iter().map(|s| (s.to_string(), 1)).collect();
+            resolve_counted(&surfaces, EntityType::Character).unwrap()
+        };
+        let pair = counted(&["Mr. Harrow", "Mrs. Harrow"]);
+        assert_eq!(pair.len(), 2, "{pair:?}");
+        assert_eq!(counted(&["Mr. Harrow", "Harrow"]).len(), 1);
+        assert_eq!(counted(&["Dr. Harrow", "Harrow"]).len(), 1);
     }
 
     #[test]

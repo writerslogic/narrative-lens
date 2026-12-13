@@ -62,6 +62,49 @@ pub struct WordMatch<'a> {
     pub end: usize,
 }
 
+/// Case variants of a term for [`WordMatcher`], whose own folding is ASCII-only.
+/// Each non-ASCII cased letter is tried in both cases (up to 4 such letters;
+/// beyond that the lower, upper and title forms), so `Éclat`, `éclat` and
+/// `ÉCLAT` all match one lexicon entry. ASCII letters fold in the matcher.
+pub(crate) fn unicode_case_variants(term: &str) -> Vec<String> {
+    let lower: Vec<char> = term.to_lowercase().chars().collect();
+    let single_upper = |c: char| {
+        let mut up = c.to_uppercase();
+        match (up.next(), up.next()) {
+            (Some(u), None) if u != c => Some(u),
+            _ => None,
+        }
+    };
+    let cased: Vec<usize> = lower
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !c.is_ascii() && single_upper(**c).is_some())
+        .map(|(i, _)| i)
+        .collect();
+    let mut variants = vec![lower.iter().collect::<String>()];
+    if cased.len() <= 4 {
+        for mask in 1u32..(1 << cased.len()) {
+            let mut chars = lower.clone();
+            for (bit, &i) in cased.iter().enumerate() {
+                if mask >> bit & 1 == 1 {
+                    chars[i] = single_upper(chars[i]).unwrap_or(chars[i]);
+                }
+            }
+            variants.push(chars.into_iter().collect());
+        }
+    } else {
+        variants.push(term.to_uppercase());
+        let mut title = lower.clone();
+        if let Some(first) = title.first_mut() {
+            *first = single_upper(*first).unwrap_or(*first);
+        }
+        variants.push(title.into_iter().collect());
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    variants.retain(|v| seen.insert(v.to_ascii_lowercase()));
+    variants
+}
+
 /// A set of literal words/phrases matched whole-word and case-insensitively.
 pub struct WordMatcher {
     ac: AhoCorasick,
@@ -246,5 +289,25 @@ mod tests {
         assert!(!m.is_match("the"));
         assert!(m.is_match("the he"));
         assert_eq!(m.count("the theatre he"), 1);
+    }
+
+    #[test]
+    fn unicode_variants_match_any_case_once() {
+        let variants = unicode_case_variants("Éclat");
+        let refs: Vec<&str> = variants.iter().map(String::as_str).collect();
+        let matcher = WordMatcher::new(&refs);
+        for text in [
+            "He said éclat.",
+            "He said Éclat.",
+            "He said ÉCLAT.",
+            "He said eClat.",
+        ] {
+            assert_eq!(
+                matcher.count(text),
+                usize::from(!text.contains("eClat")),
+                "{text}"
+            );
+        }
+        assert_eq!(unicode_case_variants("plain"), vec!["plain".to_string()]);
     }
 }

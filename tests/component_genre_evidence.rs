@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::structure::genre_compliance::{ConventionStatus, check_genre_compliance};
 
 #[test]

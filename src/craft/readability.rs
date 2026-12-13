@@ -6,6 +6,9 @@ use log::debug;
 use crate::substrate::text::{count_sentences, count_syllables};
 use crate::substrate::utils::{round2, safe_div};
 
+/// Familiar-word list from Chall and Dale (1995), The New Dale-Chall Readability
+/// Formula. Matching is exact on the normalized word, so unlisted inflections and
+/// proper nouns count as difficult; see `THIRD_PARTY_NOTICES`.
 fn dale_chall_familiar() -> &'static HashSet<&'static str> {
     static INST: OnceLock<HashSet<&str>> = OnceLock::new();
     INST.get_or_init(|| include_str!("data/dale_chall_1995.txt").lines().collect())
@@ -198,6 +201,87 @@ fn word_slices(text: &str) -> impl Iterator<Item = &str> {
         .filter(|w| !w.is_empty() && w.chars().any(char::is_alphabetic))
 }
 
+/// True when `word` (lowercased) is on the Dale-Chall list or is a regular
+/// inflection of a listed word: plural or possessive, -ed, -ing, -er, -est,
+/// with the usual e-drop, y-to-i and doubled-consonant spelling changes.
+fn is_dale_chall_familiar(word: &str) -> bool {
+    let familiar = dale_chall_familiar();
+    if familiar.contains(word) {
+        return true;
+    }
+    let word = word
+        .strip_suffix("'s")
+        .or_else(|| word.strip_suffix("s'"))
+        .unwrap_or(word);
+    if familiar.contains(word) {
+        return true;
+    }
+    let mut stems: Vec<String> = Vec::new();
+    for suffix in [
+        "ies", "es", "s", "ied", "ed", "d", "ing", "ier", "er", "r", "iest", "est", "st",
+    ] {
+        let Some(stem) = word.strip_suffix(suffix) else {
+            continue;
+        };
+        match suffix {
+            "ies" | "ied" | "ier" | "iest" => stems.push(format!("{stem}y")),
+            "ing" | "ed" | "er" | "est" => {
+                stems.push(stem.to_string());
+                stems.push(format!("{stem}e"));
+                let mut chars = stem.chars();
+                if let (Some(last), Some(prev)) = (chars.next_back(), chars.next_back())
+                    && last == prev
+                {
+                    stems.push(stem[..stem.len() - last.len_utf8()].to_string());
+                }
+            }
+            _ => stems.push(stem.to_string()),
+        }
+    }
+    stems.iter().any(|stem| familiar.contains(stem.as_str()))
+}
+
+/// Count of words that are not Dale-Chall familiar. Capitalised words that do
+/// not start a sentence are proper nouns and are not counted as difficult.
+fn dale_chall_difficult_count(text: &str) -> usize {
+    let mut count = 0;
+    let mut sentence_start = true;
+    let mut start: Option<usize> = None;
+    let mut check = |word: &str, sentence_start: bool| {
+        let word = word.trim_matches(['\'', '\u{2018}', '\u{2019}']);
+        if !word.chars().any(char::is_alphabetic) {
+            return;
+        }
+        let proper = !sentence_start && word.chars().next().is_some_and(char::is_uppercase);
+        if !proper && !is_dale_chall_familiar(&crate::substrate::text::normalize_word(word)) {
+            count += 1;
+        }
+    };
+    let mut word_starts_sentence = true;
+    for (i, c) in text.char_indices() {
+        let in_word = c.is_alphabetic() || matches!(c, '\'' | '\u{2018}' | '\u{2019}');
+        match (start, in_word) {
+            (None, true) => {
+                start = Some(i);
+                word_starts_sentence = sentence_start;
+            }
+            (Some(begin), false) => {
+                check(&text[begin..i], word_starts_sentence);
+                start = None;
+                sentence_start = false;
+            }
+            _ => {}
+        }
+        if !in_word && matches!(c, '.' | '!' | '?' | '\u{2026}') {
+            sentence_start = true;
+        }
+    }
+    if let Some(begin) = start {
+        check(&text[begin..], word_starts_sentence);
+    }
+    count
+}
+
 pub fn compute_readability(text: &str) -> ReadabilityResult {
     debug!(
         "[readability] compute_readability — text_len={}",
@@ -272,11 +356,7 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
     let dale_chall = if word_count == 0 || sentence_count == 0 {
         0.0
     } else {
-        let familiar = dale_chall_familiar();
-        let difficult_count = words
-            .iter()
-            .filter(|w| !familiar.contains(crate::substrate::text::normalize_word(w).as_str()))
-            .count();
+        let difficult_count = dale_chall_difficult_count(text);
         let pct_difficult = difficult_count as f64 / wf * 100.0;
         let raw = 0.1579 * pct_difficult + 0.0496 * words_per_sentence;
         if pct_difficult > 5.0 {
@@ -288,8 +368,14 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
 
     // Paragraph-level FKGL variation
     let paragraphs = crate::substrate::text::split_paragraphs(text);
-    let per_paragraph_fkgl: Vec<f64> = if paragraphs.len() > 1 {
-        paragraphs
+    // Paragraphs without words (scene breaks such as "* * *") carry no grade level.
+    let wordy_paragraphs: Vec<&str> = paragraphs
+        .iter()
+        .copied()
+        .filter(|p| word_slices(p).next().is_some())
+        .collect();
+    let per_paragraph_fkgl: Vec<f64> = if wordy_paragraphs.len() > 1 {
+        wordy_paragraphs
             .iter()
             .map(|p| scene_grade(p, count_sentences(p)).1)
             .collect()
@@ -612,5 +698,54 @@ mod tests {
             "Uniform paragraphs should have low variance: {}",
             r.readability_variance
         );
+    }
+
+    #[test]
+    fn dale_chall_counts_inflections_of_listed_words_as_familiar() {
+        for word in [
+            "dogs", "walked", "asked", "houses", "walking", "stopped", "bigger", "dog's", "tries",
+            "making",
+        ] {
+            assert!(is_dale_chall_familiar(word), "{word}");
+        }
+        assert!(!is_dale_chall_familiar("quorvexes"));
+        let r = compute_readability("The dogs walked and asked.");
+        assert!(r.dale_chall < 2.0, "{}", r.dale_chall);
+    }
+
+    #[test]
+    fn dale_chall_skips_proper_nouns_but_not_sentence_initial_words() {
+        let names = compute_readability("The dog saw Quorvex and Zyxwv at home.");
+        let plain = compute_readability("The dog saw him and her at home.");
+        assert_eq!(names.dale_chall, plain.dale_chall);
+        let initial = compute_readability("Quorvex saw the dog.");
+        assert!(initial.dale_chall > plain.dale_chall);
+    }
+
+    #[test]
+    fn scene_breaks_do_not_enter_paragraph_grades() {
+        let r = compute_readability("The cat sat down.\n\n* * *\n\nThe dog ran home.");
+        assert_eq!(r.per_paragraph_fkgl.len(), 2);
+        assert_eq!(r.readability_variance, 0.0);
+    }
+
+    #[test]
+    fn classic_formulas_match_hand_computed_values() {
+        // 12 words, 2 sentences, 12 syllables, 35 letters.
+        let r = compute_readability("The cat sat on the mat. The dog ran to the park.");
+        assert_eq!(r.word_count, 12);
+        assert_eq!(r.sentence_count, 2);
+        for (name, got, want) in [
+            ("fkgl", r.fkgl, 0.39 * 6.0 + 11.8 * 1.0 - 15.59),
+            ("ari", r.ari, 4.71 * 35.0 / 12.0 + 0.5 * 6.0 - 21.43),
+            (
+                "coleman_liau",
+                r.coleman_liau,
+                0.0588 * 35.0 / 12.0 * 100.0 - 0.296 * 2.0 / 12.0 * 100.0 - 15.8,
+            ),
+            ("flesch_ease", r.flesch_ease, 206.835 - 1.015 * 6.0 - 84.6),
+        ] {
+            assert!((got - want).abs() <= 0.0051, "{name}: {got} vs {want}");
+        }
     }
 }

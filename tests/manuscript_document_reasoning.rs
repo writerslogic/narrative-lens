@@ -968,6 +968,12 @@ fn inferred_correspondence_is_a_required_part_of_the_conflict_proof() {
             .any(|&i| reading.relations[i as usize].kind == NarrativeRelationKind::Correspondence)
     );
     assert_eq!(out.findings.len(), 2);
+    let inferred = out
+        .findings
+        .iter()
+        .filter(|f| f.confidence.method.contains("inferred correspondence"))
+        .count();
+    assert_eq!(inferred, 1, "only the correspondence-based conflict names the inference");
 
     let mut alternate = d.statements[1].clone();
     alternate.id = "second reading".into();

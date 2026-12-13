@@ -98,6 +98,32 @@ fn new_only_requires_the_entire_population_even_when_retained_findings_persist()
 }
 
 #[test]
+fn terminal_and_sarif_first_line_columns_ignore_the_bom() {
+    let f = Fixture::new();
+    for bom in ["", "\u{feff}"] {
+        let file = f.file("bom-start.txt", &format!("{bom}Saw saw the bird.\n"));
+        let args = |format: &'static str| {
+            vec![
+                "--rules",
+                "NL-GRAMMAR-REPETITION",
+                "--format",
+                format,
+                file.as_str(),
+            ]
+        };
+        let sarif: Value = serde_json::from_slice(&run(&args("sarif")).stdout).unwrap();
+        let region = &sarif["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["region"];
+        assert_eq!(region["startLine"], 1);
+        assert_eq!(region["startColumn"], 5);
+        let terminal = String::from_utf8(run(&args("terminal")).stdout).unwrap();
+        assert!(
+            terminal.contains(&format!("{file}:1:5: ")),
+            "bom {bom:?}: {terminal}"
+        );
+    }
+}
+
+#[test]
 fn sarif_bom_offsets_and_historical_locations_preserve_text_semantics() {
     let f = Fixture::new();
     let mut regions = Vec::new();
@@ -315,8 +341,19 @@ fn cli_reports_filters_baselines_errors_and_official_sarif_schema() {
         "strict.json",
         r#"{"nli":"required","rules":["NL-CONTINUITY-NLI"]}"#,
     );
+    // One observation per subject leaves no candidate pair, so a required model has nothing to score.
     assert_eq!(
-        run(&["--config", &strict, &first, &second]).status.code(),
+        run(&["--characters", "Zoë", "--config", &strict, &first, &second])
+            .status
+            .code(),
+        Some(0)
+    );
+    let blue = f.file("blue.txt", "Zoë had blue eyes.");
+    let brown = f.file("brown.txt", "Zoë had brown eyes.");
+    assert_eq!(
+        run(&["--characters", "Zoë", "--config", &strict, &blue, &brown])
+            .status
+            .code(),
         Some(2)
     );
     validate_sarif(&[&sarif_file, &conflict_file]);
@@ -724,6 +761,9 @@ fn cli_loads_pinned_nli_and_reports_identity_then_rejects_tampering() {
             .into(),
         nominal_labels: Vec::new(),
         window_tokens: None,
+        roster_slots: None,
+        quantization: None,
+        inputs: Vec::new(),
     };
     let profile = f.file("pins.json", &serde_json::to_string(&manifest).unwrap());
     let root = root.to_str().unwrap();

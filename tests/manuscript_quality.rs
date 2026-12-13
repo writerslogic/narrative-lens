@@ -350,3 +350,48 @@ fn standalone_adapters_have_identity_and_batch_assignment_preserves_duplicates()
         assert_eq!(c.validate().is_ok(), (1..=65_536).contains(&value));
     }
 }
+#[test]
+fn lexicon_evidence_offsets_match_independent_utf16_counts() {
+    let text = "Zoë très peu 🌙 very calm. ".repeat(40) + "Ünïcode very end";
+    let mut m = book(&[&text], &["NL-PROSE-LEXICON"]);
+    m.configuration.lexicon = vec!["very".into()];
+    let r = analyze_manuscript(&m).unwrap();
+    assert_eq!(r.findings.len(), 41);
+    for f in &r.findings {
+        let range = &f.evidence[0].range;
+        assert_eq!(&text[range.byte_start..range.byte_end], "very");
+        assert_eq!(
+            range.utf16_start as usize,
+            text[..range.byte_start].encode_utf16().count()
+        );
+        assert_eq!(range.utf16_end - range.utf16_start, 4);
+    }
+}
+#[test]
+#[ignore = "timing: run with --ignored --nocapture"]
+fn lexicon_hits_in_a_multi_megabyte_scene_stay_linear() {
+    let text = "very ".repeat(900_000);
+    let mut m = book(&[&text], &["NL-PROSE-LEXICON"]);
+    m.configuration.lexicon = vec!["very".into()];
+    let start = std::time::Instant::now();
+    let r = analyze_manuscript(&m).unwrap();
+    let elapsed = start.elapsed();
+    eprintln!("lexicon worst case: {elapsed:?}");
+    assert_eq!(r.findings.len(), 4096);
+    assert!(elapsed < std::time::Duration::from_secs(20), "{elapsed:?}");
+}
+
+#[test]
+fn lexicon_terms_fold_case_for_non_ascii_letters() {
+    for (text, expected) in [
+        ("He said éclat twice.", 1),
+        ("He said ÉCLAT twice.", 1),
+        ("He said Éclat twice.", 1),
+        ("He said eclat twice.", 0),
+    ] {
+        let mut m = book(&[text], &["NL-PROSE-LEXICON"]);
+        m.configuration.lexicon = vec!["Éclat".into()];
+        let r = analyze_manuscript(&m).unwrap();
+        assert_eq!(r.findings.len(), expected, "{text}");
+    }
+}

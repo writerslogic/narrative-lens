@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use log::debug;
 use serde::Serialize;
 
-use crate::substrate::sbert;
+use crate::onnx::checked::{FailureKind, ModelFailure};
 use crate::substrate::utils::{cosine_similarity, mean, std_dev};
 
 /// Semantic descriptions for SBERT-based theme detection.
@@ -121,6 +121,8 @@ const THEME_RELEVANCE_ABSOLUTE: f64 = 0.0;
 /// at most its few strongest themes.
 const THEME_MAX_PER_SCENE: usize = 5;
 const NUM_QUARTILES: usize = 4;
+/// Upper bound on scenes embedded by one theme detection call.
+pub const MAX_THEME_SCENES: usize = 10_000;
 const UNRESOLVED_HIGH: f64 = 0.4;
 const UNRESOLVED_LOW: f64 = 0.1;
 const EMERGENT_LOW: f64 = 0.1;
@@ -153,30 +155,49 @@ pub struct ThematicResolution {
 
 /// Detect themes using SBERT embeddings. Encodes the first 500 words of each scene
 /// and compares against theme description embeddings via cosine similarity.
-/// Returns empty Vec if SBERT model is unavailable.
-pub fn detect_themes_sbert(scenes: &[String]) -> Vec<HashMap<String, f64>> {
-    // Encode theme descriptions; bail if model unavailable
+/// Fails with `AnalysisFailed` when the model is unavailable or rejects a scene, and
+/// with `InvalidInput` beyond [`MAX_THEME_SCENES`]. Each embedded scene text is capped by
+/// the model input limit (64 KiB).
+pub fn detect_themes_sbert(
+    scenes: &[String],
+) -> Result<Vec<HashMap<String, f64>>, crate::error::Error> {
+    check_scene_count(scenes.len())?;
+    Ok(sbert_theme_scores(scenes)?)
+}
+
+fn check_scene_count(count: usize) -> Result<(), crate::error::Error> {
+    if count > MAX_THEME_SCENES {
+        return Err(crate::error::Error::InvalidInput(format!(
+            "at most {MAX_THEME_SCENES} scenes are supported"
+        )));
+    }
+    Ok(())
+}
+
+fn sbert_theme_scores(
+    scenes: &[String],
+) -> Result<Vec<HashMap<String, f64>>, ModelFailure> {
+    let backend = crate::onnx::backend();
+    let descriptions: Vec<&str> = THEME_DESCRIPTIONS.iter().map(|(_, d)| *d).collect();
+    let description_embeddings = crate::onnx::checked::embeddings(backend, &descriptions)?;
     let theme_embeddings: Vec<(&str, Vec<f64>)> = THEME_DESCRIPTIONS
         .iter()
-        .map(|(name, desc)| (*name, sbert::encode_text(desc)))
+        .map(|(name, _)| *name)
+        .zip(description_embeddings)
         .collect();
-
-    if theme_embeddings.iter().all(|(_, emb)| emb.is_empty()) {
-        return Vec::new();
-    }
 
     let truncated: Vec<&str> = scenes
         .iter()
         .map(|scene| crate::substrate::text::first_words(scene, 500))
         .collect();
-    let scene_embeddings = sbert::encode_batch(&truncated);
+    let mut scene_embeddings = Vec::with_capacity(truncated.len());
+    for chunk in truncated.chunks(256) {
+        scene_embeddings.extend(crate::onnx::checked::embeddings(backend, chunk)?);
+    }
 
-    scene_embeddings
+    Ok(scene_embeddings
         .into_iter()
         .map(|scene_emb| {
-            if scene_emb.is_empty() {
-                return HashMap::new();
-            }
             // Cosine-similarity of every theme to this scene, then keep only the
             // relevant ones: within RELATIVE of the scene's strongest theme and
             // above the ABSOLUTE floor (see the constants). This trades the
@@ -200,20 +221,25 @@ pub fn detect_themes_sbert(scenes: &[String]) -> Vec<HashMap<String, f64>> {
                 .map(|(name, sim)| (name.to_string(), (sim * 10000.0).round() / 10000.0))
                 .collect()
         })
-        .collect()
+        .collect())
 }
 
-/// Detect themes using SBERT if available, falling back to keyword detection.
+/// Detect themes using SBERT when the model is installed, falling back to keyword
+/// detection only when it is unavailable; other model failures are returned.
 pub fn detect_themes_smart(
     scenes: &[String],
     scenes_tokens: &[Vec<String>],
-) -> Vec<HashMap<String, f64>> {
-    let sbert_results = detect_themes_sbert(scenes);
-    if !sbert_results.is_empty() {
-        return sbert_results;
+) -> Result<Vec<HashMap<String, f64>>, crate::error::Error> {
+    check_scene_count(scenes.len())?;
+    match sbert_theme_scores(scenes) {
+        Ok(results) => return Ok(results),
+        Err(ModelFailure {
+            kind: FailureKind::Unavailable,
+            ..
+        }) => {}
+        Err(e) => return Err(e.into()),
     }
-    // Fallback to keyword detection
-    crate::substrate::nlp::detect_themes_keywords(scenes_tokens).unwrap_or_default()
+    crate::substrate::nlp::detect_themes_keywords(scenes_tokens)
 }
 
 /// Analyze how themes evolve across the manuscript.
@@ -230,17 +256,12 @@ pub fn analyze_resolution(scene_themes: &[HashMap<String, f64>]) -> Vec<Thematic
     let act3_start = ((num_scenes * 3) / 4).max(1);
 
     // Quartile boundaries
-    let q_size = (num_scenes / NUM_QUARTILES).max(1);
-    let mut quartile_bounds: Vec<(usize, usize)> = (0..NUM_QUARTILES)
-        .map(|i| {
-            let qs = (i * q_size).min(num_scenes);
-            let qe = ((i + 1) * q_size).min(num_scenes);
-            (qs, qe)
-        })
+    // Proportional bounds keep every quartile non-empty; fewer than four scenes
+    // yield one quartile per scene.
+    let quartiles = NUM_QUARTILES.min(num_scenes);
+    let quartile_bounds: Vec<(usize, usize)> = (0..quartiles)
+        .map(|i| (i * num_scenes / quartiles, (i + 1) * num_scenes / quartiles))
         .collect();
-    if let Some(last) = quartile_bounds.last_mut() {
-        last.1 = num_scenes;
-    }
 
     // Collect all unique themes
     let all_themes: HashSet<&String> = scene_themes.iter().flat_map(|s| s.keys()).collect();
@@ -250,7 +271,7 @@ pub fn analyze_resolution(scene_themes: &[HashMap<String, f64>]) -> Vec<Thematic
     for theme in all_themes {
         let all_scores: Vec<f64> = scene_themes
             .iter()
-            .map(|s| *s.get(theme).unwrap_or(&0.0))
+            .map(|s| s.get(theme).copied().filter(|v| v.is_finite()).unwrap_or(0.0))
             .collect();
 
         let overall_avg = mean(&all_scores);

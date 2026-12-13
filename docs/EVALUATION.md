@@ -39,3 +39,21 @@ A separate seven-excerpt development comparison retrieved three of four positive
 ConStory-Checker reports 88.4% precision, 55.0% recall and 0.678 F1 on its separate planted-error task. A state-of-the-art claim requires both systems to use the same raw inputs, grounding rules, and work-cluster comparisons. [ConStory-Checker diagnostic evaluation](https://aclanthology.org/2026.findings-acl.410.pdf#page=14)
 
 An optional third directory holds two CC BY 4.0 files of sentence-level plot annotations. The evaluator supplies one annotator’s sentence dependencies and retracts each aligned observation in turn. It compares the resulting impacts with each annotator’s transitive dependencies and reports their agreement. Alignment requires unique matching sentences after Unicode and whitespace normalization. The first schema-inspection story is excluded. The comparison measures changes to explanations under supplied evidence and gives an agreement baseline for interpreting the scores. [Two-annotator short-plot dataset](https://doi.org/10.5281/zenodo.18791170).
+
+## Discourse modes
+
+`craft::discourse_mode` labels paragraphs (`classify_paragraph`, `analyze_scene`) and sentences (`classify_sentences`) as action, dialogue, description, interiority, exposition or free indirect discourse, and tags paragraph story time as scenic, summary, pause or ellipsis. It is rule-based: quoted speech comes from quotation spans, the narration modes from word lists and the grammar cues in `craft::narration`. Text that is not recognisably English is left unassessed.
+
+Two sets of evidence exist, and they disagree about how good the narration modes are.
+
+Published prose, sentence level. 300 sentences sampled uniformly from two novels held out from all tuning (Jane Eyre, A Tale of Two Cities), labeled by one agent annotator under `tests/fixtures/discourse/GUIDE.md`; no human has validated the labels. Accuracy 0.622, with a label on 78% of sentences and 0.793 precision on those. Dialogue F1 is 0.92. On the 135 sentences outside quotation marks the classifier labels 54% at 0.62 precision, and it finds no exposition (F1 0.0). The sentence modes other than dialogue are therefore a weak signal on real prose. `tests/fixtures/discourse/README.md` has the table, the commands, a local model's agreement with the gold labels (0.707, kappa 0.607) and the result of a linear head on sentence embeddings, which was fitted, scored and not shipped.
+
+Authored paragraphs. `tests/discourse_modes.rs` scores `classify_paragraph` against `tests/fixtures/discourse-modes.json` and against the classifier it replaced (Emathy's `analyze_discourse_modes`, predictions frozen in `discourse-modes-baseline.json`). Every passage was written by the agent that wrote the classifier, as a clear example of its mode, so these figures overstate accuracy on real manuscripts and serve as a regression check:
+
+- `dev` (38, tuned on): accuracy 0.816 against 0.474.
+- `seen_holdout` (38, read while the word lists were drafted): 0.947 against 0.474.
+- `blind` (36, written after the first version was frozen; the rules have changed since, so it is no longer blind): accuracy 0.778 against 0.639, macro-F1 0.804 against 0.607, mode abstained on 11% of paragraphs, temporal accuracy 0.722 against 0.722.
+
+The test asserts that macro-F1 clears the frozen baseline by 0.15 on every split and that blind accuracy and coverage stay above fixed floors.
+
+`craft::narration::tense_consistency` and `viewpoint_consistency`, and `craft::emotion::emotion_arc`, have unit tests only. Their precision on manuscripts is unmeasured: the tense and viewpoint checks read surface word forms and do not resolve pronouns, and the arc aggregates the emotion model's outputs without an independent reference.

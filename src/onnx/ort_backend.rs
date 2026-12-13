@@ -149,7 +149,7 @@ fn slot_and_subdir(
         ModelKind::Emotion => (&EMOTION_MODEL, "emotion-onnx"),
         ModelKind::Nli => (&NLI_MODEL, "nli-onnx"),
         // Narrative Graph runs this model; `continuity::narrative` holds it.
-        ModelKind::NarrativeMultitask => {
+        ModelKind::NarrativeMultitask | ModelKind::SpeakerMultihead => {
             return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
         }
     })
@@ -355,13 +355,33 @@ fn build_inputs(
 /// Graceful degrade is preserved: no model → one empty Vec per text; any
 /// tokenizer/session/shape/lock error → all entries empty (same as the old
 /// per-text path returned empty for the failing call). Empty input → empty Vec.
-fn embed_batch_inner(texts: &[&str]) -> Vec<Vec<f64>> {
-    texts
+/// Legacy (non-checked) batching: a failing 256-row chunk is retried row by row,
+/// so one over-limit text yields an empty row for itself instead of for every
+/// text in the chunk. Rows that still fail come back empty.
+fn legacy_rows<I: Copy, T: Default + Clone>(
+    items: &[I],
+    run: impl Fn(&[I]) -> Result<Vec<T>, ModelFailure>,
+) -> Vec<T> {
+    items
         .chunks(256)
-        .flat_map(|chunk| {
-            embed_batch_inner_checked(chunk).unwrap_or_else(|_| vec![Vec::new(); chunk.len()])
+        .flat_map(|chunk| match run(chunk) {
+            Ok(rows) => rows,
+            Err(_) if chunk.len() > 1 => chunk
+                .iter()
+                .map(|item| {
+                    run(std::slice::from_ref(item))
+                        .ok()
+                        .and_then(|rows| rows.into_iter().next())
+                        .unwrap_or_default()
+                })
+                .collect(),
+            Err(_) => vec![T::default()],
         })
         .collect()
+}
+
+fn embed_batch_inner(texts: &[&str]) -> Vec<Vec<f64>> {
+    legacy_rows(texts, embed_batch_inner_checked)
 }
 
 fn embed_batch_inner_checked(texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFailure> {
@@ -493,12 +513,7 @@ fn tag_text(text: &str) -> Vec<(String, String, usize, usize)> {
 /// missing model / tokenizer / shape error → one empty Vec per text; empty
 /// input → empty Vec.
 fn tag_batch_inner(texts: &[&str]) -> Vec<super::NerSpans> {
-    texts
-        .chunks(256)
-        .flat_map(|chunk| {
-            tag_batch_inner_checked(chunk).unwrap_or_else(|_| vec![Vec::new(); chunk.len()])
-        })
-        .collect()
+    legacy_rows(texts, tag_batch_inner_checked)
 }
 
 fn tag_batch_inner_checked(texts: &[&str]) -> Result<Vec<super::NerSpans>, ModelFailure> {
@@ -639,12 +654,7 @@ fn tag_batch_inner_checked(texts: &[&str]) -> Result<Vec<super::NerSpans>, Model
 /// distribution. Same graceful degrade: missing model / tokenizer / shape error
 /// → one empty Vec per text; empty input → empty Vec.
 fn classify_batch_inner(texts: &[&str]) -> Vec<Vec<f64>> {
-    texts
-        .chunks(256)
-        .flat_map(|chunk| {
-            classify_batch_inner_checked(chunk).unwrap_or_else(|_| vec![Vec::new(); chunk.len()])
-        })
-        .collect()
+    legacy_rows(texts, classify_batch_inner_checked)
 }
 
 fn classify_batch_inner_checked(texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFailure> {
@@ -762,12 +772,7 @@ fn classify_batch_inner_checked(texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFa
 /// graceful degrade: missing model / tokenizer / shape error → one empty Vec per
 /// pair; empty input → empty Vec.
 fn classify_pairs_inner(pairs: &[(&str, &str)]) -> Vec<Vec<f64>> {
-    pairs
-        .chunks(256)
-        .flat_map(|chunk| {
-            classify_pairs_inner_checked(chunk).unwrap_or_else(|_| vec![Vec::new(); chunk.len()])
-        })
-        .collect()
+    legacy_rows(pairs, classify_pairs_inner_checked)
 }
 
 fn classify_pairs_inner_checked(pairs: &[(&str, &str)]) -> Result<Vec<Vec<f64>>, ModelFailure> {
@@ -880,6 +885,9 @@ impl InferenceBackend for OrtBackend {
         if kind == ModelKind::NarrativeMultitask {
             return crate::continuity::narrative::identity();
         }
+        if kind == ModelKind::SpeakerMultihead {
+            return crate::continuity::speakers::identity();
+        }
         let (slot, subdir) = slot_and_subdir(kind)?;
         Ok(configured_model(slot, subdir)?.metadata.identity.clone())
     }
@@ -914,6 +922,9 @@ impl InferenceBackend for OrtBackend {
             ModelKind::Nli => nli_model(),
             ModelKind::NarrativeMultitask => {
                 return crate::continuity::narrative::identity().map(|_| ());
+            }
+            ModelKind::SpeakerMultihead => {
+                return crate::continuity::speakers::identity().map(|_| ());
             }
         }
         .map(|_| ())

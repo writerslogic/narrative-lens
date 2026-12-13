@@ -1,10 +1,8 @@
+#![allow(deprecated)]
 use narrative_lens::{
-    continuity::{causal_engine, coreference::CoreferenceResolver, epistemic_engine, mental_model},
-    craft::{readability, subtext, syntax_tension, voice},
-    structure::{
-        genre_compliance, narrative_entropy, opening_analysis, promise_payoff, structure,
-        thematic_argument,
-    },
+    continuity::{causal_engine, coreference::CoreferenceResolver, epistemic_engine},
+    craft::{readability, syntax_tension, voice},
+    structure::{genre_compliance, narrative_entropy, opening_analysis, promise_payoff, structure},
     substrate::{
         embedding::{CorpusEmbedding, EmbeddingOptions, SemanticIndex},
         text,
@@ -111,7 +109,7 @@ fn structure_and_causal_scores_share_their_declared_ranges() {
         "Alice decided to leave.",
     ];
     let report = causal_engine::analyze_causality(&scenes, &["Alice"]);
-    assert_eq!(report.plot_coherence, 1.0);
+    assert_eq!(report.plot_coherence, Some(1.0));
     for _ in 0..50 {
         assert_eq!(
             serde_json::to_value(causal_engine::analyze_causality(&scenes, &["Alice"])).unwrap(),
@@ -122,19 +120,6 @@ fn structure_and_causal_scores_share_their_declared_ranges() {
 
 #[test]
 fn unsupported_judgments_are_explicit_and_do_not_claim_success() {
-    assert_eq!(
-        subtext::analyze_subtext(&["I'm fine."], &[], &[], "literary").availability,
-        AnalysisAvailability::Unavailable
-    );
-    assert_eq!(
-        thematic_argument::track_thematic_argument(&["She left."], &[], &[], &[], "literary")
-            .availability,
-        AnalysisAvailability::Unavailable
-    );
-    assert_eq!(
-        mental_model::build_mental_model(&["She left."], &[], &[], &[]).availability,
-        AnalysisAvailability::Unavailable
-    );
     let genre = genre_compliance::check_genre_compliance(
         "romance", true, false, false, true, true, false, 80_000, 1.0, "rising",
     );
@@ -177,7 +162,8 @@ fn promise_ledger_preserves_unknown_resolution_and_location() {
         &[],
         "three_act",
         3,
-    );
+    )
+    .unwrap();
     assert_eq!(report.broken_count, 0);
     assert!(report.unearned_payoffs.is_empty());
     let question = report

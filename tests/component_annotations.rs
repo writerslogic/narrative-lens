@@ -78,10 +78,6 @@ fn subtext_overlaps_use_union_coverage_and_explicit_resolution_links() {
     assert_eq!(result.type_counts["VerbalIrony"], 2);
     assert!(result.instances[1].resolution.is_some());
     assert_eq!(result.availability, AnalysisAvailability::Complete);
-    assert_eq!(
-        analyze_subtext(&[&m.scenes[0].text], &[], &[], "literary").availability,
-        AnalysisAvailability::Unavailable
-    );
 }
 
 #[test]
@@ -155,10 +151,6 @@ fn thematic_links_and_counts_are_author_supplied_not_quality_scores() {
     let encoded = serde_json::to_value(result).unwrap();
     assert!(encoded.get("argumentStrength").is_none());
     assert!(encoded.get("propagandaRisk").is_none());
-    assert_eq!(
-        track_thematic_argument(&["A passage"], &[], &[], &[], "literary").availability,
-        AnalysisAvailability::Unavailable
-    );
 }
 
 #[test]

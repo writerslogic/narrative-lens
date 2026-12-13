@@ -25,7 +25,8 @@ pub fn encode_text(text: &str) -> Vec<f64> {
 }
 
 /// Encode multiple texts in one batched run. Returns one embedding per input
-/// text. Entries for which encoding fails are returned as empty Vec.
+/// text. Texts that cannot be encoded come back as empty vectors. If the
+/// backend fails a run, every text in that chunk (up to 256) comes back empty.
 pub fn encode_batch(texts: &[&str]) -> Vec<Vec<f64>> {
     onnx::backend().embed(texts)
 }

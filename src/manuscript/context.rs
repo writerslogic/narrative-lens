@@ -45,6 +45,8 @@ pub(super) struct Intermediate {
     local: Arc<Local>,
     graph: Option<Arc<narrative_graph::DocumentAnalysis>>,
     graph_bytes: usize,
+    /// Narrative Graph analysed only a prefix of the scene (the text exceeds its limit).
+    graph_limited: bool,
     pub(super) projected: Arc<reasoning::Projected>,
 }
 impl Intermediate {
@@ -236,6 +238,9 @@ impl AnalysisContext {
             ..Default::default()
         };
         let local_valid = self.configuration.as_ref() == Some(&m.configuration);
+        // Entries are rewritten for `m.configuration` below; an early error must
+        // not leave them marked valid for the previous configuration.
+        self.configuration = None;
         let mut data = Vec::with_capacity(m.scenes.len());
         for scene in &m.scenes {
             let empty = UpstreamScene::default();
@@ -476,7 +481,7 @@ impl Prepared {
         &mut self,
         text: &str,
     ) -> Result<narrative_graph::DocumentAnalysis> {
-        narrative_graph::analyze_document(text, self.graph_options())
+        narrative_graph::analyze_document(graph_input(text), self.graph_options())
             .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))
     }
 
@@ -591,13 +596,14 @@ impl Prepared {
             || (config.nli != ModelPolicy::Disabled && config.selected("NL-CONTINUITY-NLI"));
         let cached_projection = old.filter(|d| world_hit && d.local.narrative_selected);
         let project_graph = config.selected(reasoning::RULE) && cached_projection.is_none();
-        let (graph, graph_bytes) = if upstream.narrative.is_some()
+        let (graph, graph_bytes, graph_limited) = if upstream.narrative.is_some()
             || scene.text.trim().is_empty()
-            || (!retain_graph && !project_graph)
         {
-            (None, 0)
+            (None, 0, false)
+        } else if !retain_graph && !project_graph {
+            (None, 0, cached_projection.is_some_and(|d| d.graph_limited))
         } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
-            (old.graph.clone(), old.graph_bytes)
+            (old.graph.clone(), old.graph_bytes, old.graph_limited)
         } else {
             let graph = self.extract_graph(&scene.text)?;
             let charge = if retain_graph {
@@ -605,7 +611,8 @@ impl Prepared {
             } else {
                 0
             };
-            (Some(Arc::new(graph)), charge)
+            let limited = scene.text.len() > narrative_graph::error::TEXT_LIMIT;
+            (Some(Arc::new(graph)), charge, limited)
         };
         let projected = if !config.selected(reasoning::RULE) {
             Arc::default()
@@ -629,6 +636,7 @@ impl Prepared {
             local: Arc::default(),
             graph: if retain_graph { graph } else { None },
             graph_bytes,
+            graph_limited,
             projected,
         };
         intermediate.local = if let Some(old) =
@@ -647,13 +655,40 @@ impl Prepared {
         Ok(intermediate)
     }
 }
+/// The part of a scene Narrative Graph analyses: the whole text, or when it
+/// exceeds `limit` bytes its longest prefix ending at a paragraph boundary
+/// (else a line, else a character boundary) after some prose. Offsets in the result are valid in
+/// `text`.
+fn graph_prefix(text: &str, limit: usize) -> &str {
+    if text.len() <= limit {
+        return text;
+    }
+    let mut end = limit;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let head = &text[..end];
+    let after_prose = |i: &usize| !head[..*i].trim().is_empty();
+    let cut = head
+        .rfind("\n\n")
+        .filter(after_prose)
+        .or_else(|| head.rfind('\n').filter(after_prose))
+        .unwrap_or(end);
+    &text[..cut]
+}
+
+fn graph_input(text: &str) -> &str {
+    graph_prefix(text, narrative_graph::error::TEXT_LIMIT)
+}
+
 fn lexicon(config: &Configuration) -> WordMatcher {
     let terms = config
         .lexicon
         .iter()
-        .map(|s| s.to_ascii_lowercase())
-        .collect::<BTreeSet<_>>();
-    WordMatcher::new(&terms.iter().map(String::as_str).collect::<Vec<_>>())
+        .flat_map(|s| crate::craft::lexicon::unicode_case_variants(s))
+        .map(|variant| (variant.to_ascii_lowercase(), variant))
+        .collect::<BTreeMap<_, _>>();
+    WordMatcher::new(&terms.values().map(String::as_str).collect::<Vec<_>>())
 }
 
 fn grammar_selected(config: &Configuration) -> bool {
@@ -710,6 +745,16 @@ fn collect_local(
         nonempty: !scene.text.trim().is_empty(),
         ..Local::default()
     };
+    if d.graph_limited {
+        local.diagnostics.push(Diagnostic {
+            code: "graph_text_limit".into(),
+            message: format!(
+                "Scene text exceeds {} bytes; Narrative Graph analysed the leading paragraphs only.",
+                narrative_graph::error::TEXT_LIMIT
+            ),
+            scene_ids: vec![scene.id.clone()],
+        });
+    }
     if grammar_selected(config) {
         if d.grammar.limited {
             local.diagnostics.push(Diagnostic {
@@ -777,6 +822,7 @@ fn collect_local(
         }
     }
     if config.selected("NL-PROSE-LEXICON") && !config.lexicon.is_empty() {
+        let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
         for (index, word) in lexicon.find_iter(&scene.text).enumerate() {
             if index == config.limits.scene_candidates {
                 local.diagnostics.push(Diagnostic {
@@ -800,10 +846,10 @@ fn collect_local(
                 Scope::Passage {
                     scene_id: scene.id.clone(),
                 },
-                vec![Evidence::new(
+                vec![Evidence::indexed(
                     document,
                     &scene.id,
-                    &scene.text,
+                    &offsets,
                     word.start,
                     word.end,
                     EvidenceRole::Primary,
@@ -1080,6 +1126,16 @@ fn finish_report(mut report: Report, collector: super::collector::Collector<'_>)
             scene_ids: Vec::new(),
         });
     }
+    const MAX_DIAGNOSTICS: usize = 100_000;
+    if report.diagnostics.len() > MAX_DIAGNOSTICS {
+        let omitted = report.diagnostics.len() - (MAX_DIAGNOSTICS - 1);
+        report.diagnostics.truncate(MAX_DIAGNOSTICS - 1);
+        report.diagnostics.push(Diagnostic {
+            code: "finding_limit".into(),
+            message: format!("{omitted} diagnostics omitted at the report limit."),
+            scene_ids: Vec::new(),
+        });
+    }
     for coverage in &mut report.coverage {
         let partial = report.diagnostics.iter().any(|d| match d.code.as_str() {
             "finding_limit" => true,
@@ -1250,7 +1306,7 @@ fn analyze_nli<'a>(
                     cov.status = Status::HeuristicFallback;
                     cov.diagnostics.push(format!(
                         "candidate_limit; max_pairs={}, candidates_per_scene={}, model_input_bytes={}",
-                        limits.nli_pairs, limits.nli_sentences_per_scene, limits.nli_window_scenes
+                        limits.nli_pairs, limits.nli_sentences_per_scene, limits.model_input_bytes
                     ));
                 }
             }
@@ -1263,7 +1319,9 @@ fn analyze_nli<'a>(
             }
         }
     }
-    if config.nli == ModelPolicy::Required && cov.status != Status::Complete {
+    // A model with nothing to score has not failed to deliver.
+    let nothing_to_score = total_pairs == 0 && cov.status == Status::InsufficientInput;
+    if config.nli == ModelPolicy::Required && cov.status != Status::Complete && !nothing_to_score {
         return Err(Error::AnalysisFailed(format!(
             "required NLI capability incomplete: {}",
             cov.diagnostics.join(", ")
@@ -1282,4 +1340,32 @@ fn analyze_nli<'a>(
     }
     coverage.push(cov);
     Ok(model_identities)
+}
+
+#[cfg(test)]
+mod graph_prefix_tests {
+    use super::graph_prefix;
+
+    #[test]
+    fn graph_prefix_around_the_limit() {
+        let limit = 64;
+        let para = |n: usize| format!("{}\n\n{}", "a".repeat(n), "b".repeat(200));
+        for len in [limit - 1, limit] {
+            let t = "x".repeat(len);
+            assert_eq!(graph_prefix(&t, limit), t);
+        }
+        let over = "x".repeat(limit + 1);
+        assert_eq!(graph_prefix(&over, limit).len(), limit);
+        let t = para(40);
+        assert_eq!(graph_prefix(&t, limit), "a".repeat(40));
+        // A paragraph break at index 0 is not a cut; the last line break is.
+        let leading = format!("\n\n{}\n{}", "a".repeat(30), "b".repeat(200));
+        assert_eq!(graph_prefix(&leading, limit), format!("\n\n{}", "a".repeat(30)));
+        // Leading blank lines with no later break are no cut either.
+        let unbroken = format!("\n\n{}", "b".repeat(200));
+        assert_eq!(graph_prefix(&unbroken, limit).len(), limit);
+        let multibyte = "é".repeat(limit);
+        let cut = graph_prefix(&multibyte, limit);
+        assert!(cut.len() <= limit && cut.chars().all(|c| c == 'é'));
+    }
 }

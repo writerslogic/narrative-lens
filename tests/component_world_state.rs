@@ -4,11 +4,11 @@ use narrative_lens::continuity::world_state::*;
 fn named_lock_uses_the_actors_previously_observed_location() {
     let result = track_world_state(
         &[
-            "Alice was in the cellar.",
+            "Alice was in the cellar. Bob was in the cellar.",
             "Alice locked the door.",
-            "Alice entered the garden.",
+            "Bob entered the garden.",
         ],
-        &["Alice"],
+        &["Alice", "Bob"],
     );
     assert_eq!(result.violations.len(), 1, "{:#?}", result.violations);
     assert_eq!(
@@ -142,7 +142,7 @@ fn current_and_net_deltas_equal_full_reduction_for_empty_and_unknown_inputs() {
             .all(|delta| delta.new_facts.is_empty() && delta.invalidated_facts.is_empty())
     );
     assert!(current.character_knowledge[0].knows.is_empty());
-    assert_eq!(current.continuity_score, 1.0);
+    assert_eq!(current.continuity_score, Some(1.0));
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn net_deltas_cancel_within_scene_transfers_movements_and_lock_transitions() {
 #[test]
 fn optional_event_history_does_not_change_learning_constraints_or_violations() {
     let scenes = [
-        "Alice was in the cellar. Alice learned that the safe was empty. Alice locked the door.",
+        "Alice was in the cellar. Alice learned that the safe was empty. Someone locked the door.",
         "Alice told Bob that the safe was empty. Bob saw the bridge collapse.",
         "Alice entered the garden.",
         "Alice was freed. Alice entered the roof.",
@@ -266,7 +266,7 @@ fn unconfigured_named_unlock_does_not_borrow_the_sole_lock_location() {
     for subject in ["Charlie", "Charlie Brown", "He", "The stranger"] {
         let unlock = format!("{subject} unlocked the door.");
         let scenes = [
-            "Alice was in the cellar. Alice locked the door.",
+            "Alice was in the cellar. Someone locked the door.",
             unlock.as_str(),
             "Alice entered the garden.",
         ];
@@ -382,7 +382,7 @@ fn oversized_names_fail_without_abort_and_legacy_abstains_explicitly() {
     assert_eq!(legacy.availability, AnalysisAvailability::Unavailable);
     assert_eq!(legacy.diagnostics, ["world_state_invalid_input"]);
     assert!(legacy.snapshots.is_empty());
-    assert_eq!(legacy.continuity_score, 0.0);
+    assert_eq!(legacy.continuity_score, None);
     assert!(
         !serde_json::to_string(&legacy)
             .unwrap()
@@ -393,4 +393,124 @@ fn oversized_names_fail_without_abort_and_legacy_abstains_explicitly() {
     old.as_object_mut().unwrap().remove("diagnostics");
     let imported: WorldStateResult = serde_json::from_value(old).unwrap();
     assert_eq!(imported.availability, AnalysisAvailability::Unavailable);
+}
+
+#[test]
+fn lowercase_common_words_are_not_mentions_of_capitalised_characters() {
+    let result = track_world_state(
+        &[
+            "The wind will stood in the cellar. The room was dark.",
+            "The old rose stood in the garden. Rose entered the attic.",
+        ],
+        &["Rose", "Will"],
+    );
+    let rose = result
+        .character_knowledge
+        .iter()
+        .find(|c| c.character.eq_ignore_ascii_case("rose"))
+        .expect("Rose tracked");
+    let places: Vec<_> = rose.locations_visited.iter().map(|(_, l)| l.as_str()).collect();
+    assert_eq!(places, ["attic"], "{result:#?}");
+    assert!(
+        result
+            .character_knowledge
+            .iter()
+            .all(|c| !c.character.eq_ignore_ascii_case("will") || c.locations_visited.is_empty()),
+        "{result:#?}"
+    );
+}
+
+fn violation_count(scenes: &[&str], cast: &[&str]) -> usize {
+    track_world_state(scenes, cast).violations.len()
+}
+
+#[test]
+fn location_values_stop_at_the_place_and_exclude_states() {
+    let cast = ["Bob", "Alice"];
+    assert_eq!(
+        violation_count(
+            &[
+                "Bob was in the cellar. Someone locked the door.",
+                "Bob came to the cellar to find the lamp.",
+            ],
+            &cast
+        ),
+        0
+    );
+    let result = track_world_state(&["Alice was in love. Bob was in love. Bob went to bed."], &cast);
+    assert!(result.location_timeline.is_empty(), "{result:#?}");
+}
+
+#[test]
+fn the_character_who_locks_is_not_shut_in_but_others_are() {
+    let cast = ["Alice", "Bob"];
+    assert_eq!(
+        violation_count(
+            &["Alice was in the hall. Alice locked the door. Alice walked into the garden."],
+            &cast
+        ),
+        0
+    );
+    assert_eq!(
+        violation_count(
+            &[
+                "Alice was in the hall. Bob was in the hall. Alice locked the door.",
+                "Bob walked into the garden.",
+            ],
+            &cast
+        ),
+        1
+    );
+}
+
+#[test]
+fn curly_apostrophe_restrictions_match_ascii_ones() {
+    for apostrophe in ["'", "\u{2019}"] {
+        let text = format!("Alice was in the cellar. Alice couldn{apostrophe}t leave the cellar.");
+        assert_eq!(
+            violation_count(&[&text, "Alice entered the garden."], &["Alice"]),
+            1,
+            "{apostrophe}"
+        );
+    }
+}
+
+#[test]
+fn idioms_and_long_clauses_do_not_become_possessions_or_knowledge() {
+    let result = track_world_state(
+        &[
+            "Bob took a coin. Alice took a deep breath. Alice held her tongue. Alice kept going. Alice noticed the lamp had gone out and the whole house fell silent while the clock ticked on.",
+        ],
+        &["Alice", "Bob"],
+    );
+    let facts: Vec<_> = result.snapshots[0].facts.iter().map(|f| format!("{f:?}")).collect();
+    assert!(facts.iter().any(|f| f.contains("coin")), "{facts:?}");
+    for idiom in ["breath", "tongue", "going"] {
+        assert!(facts.iter().all(|f| !f.contains(idiom)), "{idiom}: {facts:?}");
+    }
+    assert!(facts.iter().all(|f| !f.contains("silent")), "{facts:?}");
+}
+
+#[test]
+fn many_events_over_a_large_fact_set_keep_colocation_possession_and_constraints_consistent() {
+    let mut scene = String::new();
+    for i in 0..2000 {
+        scene.push_str(&format!("Alice told Bob that secret {i} was kept. "));
+    }
+    scene.push_str("Alice was in the hall. Bob was in the hall. Carol was in the cellar. ");
+    scene.push_str("Alice took the lamp. Bob took the lamp. Someone locked the door. ");
+    scene.push_str("Carol entered the hall. Bob entered the cellar.");
+    let cast = ["Alice", "Bob", "Carol"];
+    let result = track_world_state(&[&scene], &cast);
+    let facts: Vec<String> = result.snapshots[0]
+        .facts
+        .iter()
+        .filter(|f| !format!("{f:?}").contains("CommunicationVector") && !format!("{f:?}").contains("CharacterKnows"))
+        .map(|f| format!("{f:?}"))
+        .collect();
+    let count = |needle: &str| facts.iter().filter(|f| f.contains(needle)).count();
+    assert_eq!(count("CharacterPossesses"), 1, "{facts:?}");
+    assert!(facts.iter().any(|f| f.contains("CharacterPossesses") && f.contains("bob")));
+    assert_eq!(count("CoLocated"), 1, "{facts:?}");
+    assert_eq!(count("CharacterAt"), 3, "{facts:?}");
 }

@@ -26,6 +26,9 @@ pub struct NerBatchResult {
     pub model_identity: Option<ModelIdentity>,
     pub model_generation: u64,
     pub windows: usize,
+    /// Set when a limit cut the result short; empty when the result is whole.
+    #[serde(default)]
+    pub diagnostics: Vec<String>,
 }
 
 /// Set the explicit model root containing `ner-onnx/`.
@@ -49,10 +52,11 @@ const NER_WINDOW_BYTES: usize = 1500;
 ///
 /// Delegates to the active [`crate::onnx::InferenceBackend`] (ONNX Runtime natively,
 /// `tract` on wasm); returns an empty Vec when no model is available.
+#[deprecated(since = "0.4.0", note = "returns no entities when the model fails; use ner_extract_entities_batch_checked")]
 pub fn ner_extract_entities(text: &str) -> Vec<(String, String, usize, usize)> {
-    ner_extract_entities_batch(&[text])
-        .into_iter()
-        .next()
+    ner_extract_entities_batch_checked(&[text])
+        .ok()
+        .and_then(|result| result.entities.into_iter().next())
         .unwrap_or_default()
 }
 
@@ -69,16 +73,11 @@ const NER_BATCH: usize = 16;
 /// This turns the old one-inference-per-window cost (minutes on a real
 /// manuscript) into a handful of batched runs. Returns one entity list per
 /// input text, in order.
+#[deprecated(since = "0.4.0", note = "returns empty lists when the model or a limit fails; use ner_extract_entities_batch_checked")]
 pub fn ner_extract_entities_batch(texts: &[&str]) -> Vec<Vec<(String, String, usize, usize)>> {
     ner_extract_entities_batch_checked(texts)
         .map(|result| result.entities)
-        .unwrap_or_else(|_| {
-            if texts.len() <= MAX_NER_TEXTS {
-                vec![Vec::new(); texts.len()]
-            } else {
-                Vec::new()
-            }
-        })
+        .unwrap_or_else(|_| vec![Vec::new(); texts.len()])
 }
 
 pub fn ner_extract_entities_batch_checked(texts: &[&str]) -> Result<NerBatchResult, ModelFailure> {
@@ -146,26 +145,57 @@ fn extract_checked(
             model_identity: None,
             model_generation: generation,
             windows: 0,
+            diagnostics: Vec::new(),
         });
     }
     let identity = backend.model_identity(ModelKind::Ner)?;
     identity.validate(ModelKind::Ner)?;
     let mut entity_count = 0usize;
-    for base in (0..win_strs.len()).step_by(NER_BATCH) {
+    let mut skipped_windows = 0usize;
+    let mut tagged_fragments = 0usize;
+    let mut diagnostics = Vec::new();
+    'windows: for base in (0..win_strs.len()).step_by(NER_BATCH) {
         let end = (base + NER_BATCH).min(win_strs.len());
-        for (k, ents) in onnx::checked::entities(backend, &win_strs[base..end])?
-            .into_iter()
-            .enumerate()
-        {
+        let batch = match onnx::checked::entities(backend, &win_strs[base..end]) {
+            Ok(batch) => batch,
+            // One dense window exceeded the model token limit and failed the
+            // padded batch; retry each window alone, splitting the offender.
+            Err(error) if error.code == TOKEN_LIMIT_CODE => {
+                let mut rows = Vec::with_capacity(end - base);
+                for window in &win_strs[base..end] {
+                    rows.push(tag_within_token_limit(
+                        backend,
+                        window,
+                        0,
+                        &mut skipped_windows,
+                        &mut tagged_fragments,
+                    )?);
+                }
+                rows
+            }
+            Err(error) => return Err(error),
+        };
+        for (k, ents) in batch.into_iter().enumerate() {
             let w = &wins[base + k];
             for (name, label, s, e) in ents {
-                entity_count += 1;
-                if entity_count > MAX_NER_ENTITIES {
-                    return Err(ModelFailure::execution("ner_entity_count_limit"));
+                if entity_count == MAX_NER_ENTITIES {
+                    diagnostics.push(format!(
+                        "ner_entities_truncated: only the first {MAX_NER_ENTITIES} model entities were kept"
+                    ));
+                    break 'windows;
                 }
+                entity_count += 1;
                 out[w.text_idx].push((name, label, w.start + s, w.start + e));
             }
         }
+    }
+    if skipped_windows > 0 && tagged_fragments == 0 {
+        return Err(ModelFailure::execution(TOKEN_LIMIT_CODE));
+    }
+    if skipped_windows > 0 {
+        diagnostics.push(format!(
+            "ner_text_skipped_token_limit: {skipped_windows} text fragments exceeded the model token limit even when split and were not tagged"
+        ));
     }
     if generation_source() != generation {
         return Err(ModelFailure::execution("model_replaced_during_ner"));
@@ -184,7 +214,60 @@ fn extract_checked(
         model_identity: Some(identity),
         model_generation: generation,
         windows: wins.len(),
+        diagnostics,
     })
+}
+
+const TOKEN_LIMIT_CODE: &str = "model_profile_token_limit";
+/// Smallest fragment worth splitting further when a window is over the token limit.
+const MIN_SPLIT_BYTES: usize = 32;
+
+/// Tags one window alone, bisecting it on a character boundary (preferring
+/// whitespace) whenever it exceeds the model token limit. Entities that straddle
+/// a split are not found; fragments too small to split are counted in `skipped`.
+fn tag_within_token_limit(
+    backend: &dyn onnx::InferenceBackend,
+    window: &str,
+    offset: usize,
+    skipped: &mut usize,
+    tagged: &mut usize,
+) -> Result<Vec<(String, String, usize, usize)>, ModelFailure> {
+    match onnx::checked::entities(backend, &[window]) {
+        Ok(mut rows) => Ok({
+            *tagged += 1;
+            rows
+            .pop()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, label, s, e)| (name, label, offset + s, offset + e))
+            .collect()
+        }),
+        Err(error) if error.code == TOKEN_LIMIT_CODE => {
+            if window.len() < MIN_SPLIT_BYTES {
+                *skipped += 1;
+                return Ok(Vec::new());
+            }
+            let mut mid = window.len() / 2;
+            while !window.is_char_boundary(mid) {
+                mid += 1;
+            }
+            if let Some(space) = window[..mid].rfind(char::is_whitespace)
+                && space > 0
+            {
+                mid = space;
+            }
+            let mut left = tag_within_token_limit(backend, &window[..mid], offset, skipped, tagged)?;
+            left.extend(tag_within_token_limit(
+                backend,
+                &window[mid..],
+                offset + mid,
+                skipped,
+                tagged,
+            )?);
+            Ok(left)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// Partition `text` into covering windows of at most `max` bytes, breaking on
@@ -243,43 +326,78 @@ struct Phase1 {
     /// Title-cased surfaces in an attribution frame; this heuristic exempts a
     /// candidate from lexical vetoes without proving personhood.
     protected: HashSet<String>,
+    dropped: Dropped,
 }
 
 /// Phase 1: Broad candidate collection from all signal sources.
 fn candidate_name(surface: &str) -> crate::Result<String> {
     if surface.len() > 128 {
         return Err(crate::Error::InvalidInput(
-            "person candidate name exceeds128bytes".into(),
+            "person candidate name exceeds 128 bytes".into(),
         ));
     }
-    let name = title_case(surface.trim());
+    let surface = surface.trim();
+    let surface = ["'s", "\u{2019}s", "'S", "\u{2019}S"]
+        .iter()
+        .find_map(|suffix| surface.strip_suffix(suffix))
+        .unwrap_or(surface);
+    let name = title_case(surface);
     crate::manuscript::config::validate_name(&name)?;
     Ok(name)
 }
+/// Surfaces and names left out of the candidate inventory by a limit.
+#[derive(Default)]
+struct Dropped {
+    /// Surfaces that are not valid names (over 128 bytes or with control characters).
+    surfaces: usize,
+    /// Distinct names beyond [`MAX_PERSON_CANDIDATES`].
+    names: usize,
+}
+impl Dropped {
+    fn diagnostics(&self, out: &mut Vec<String>) {
+        if self.surfaces > 0 {
+            out.push(format!(
+                "person_surfaces_skipped: {} surfaces were not valid names (over 128 bytes or control characters)",
+                self.surfaces
+            ));
+        }
+        if self.names > 0 {
+            out.push(format!(
+                "person_candidates_truncated: names beyond {MAX_PERSON_CANDIDATES} distinct candidates were ignored"
+            ));
+        }
+    }
+}
 fn add_signal(
     candidates: &mut HashMap<String, NameSignals>,
+    dropped: &mut Dropped,
     surface: &str,
     signal: usize,
     count: usize,
-) -> crate::Result<()> {
-    let name = candidate_name(surface)?;
-    candidates.entry(name).or_insert([0; 4])[signal] += count;
-    if candidates.len() > MAX_PERSON_CANDIDATES {
-        return Err(crate::Error::InvalidInput(
-            "person candidate count exceeds limit".into(),
-        ));
+) {
+    let Ok(name) = candidate_name(surface) else {
+        dropped.surfaces += 1;
+        return;
+    };
+    if candidates.len() >= MAX_PERSON_CANDIDATES && !candidates.contains_key(&name) {
+        dropped.names += 1;
+        return;
     }
-    Ok(())
+    candidates.entry(name).or_insert([0; 4])[signal] += count;
 }
 fn phase1_collect(scenes: &[String], model_entities: &[onnx::NerSpans]) -> crate::Result<Phase1> {
     let mut candidates = HashMap::new();
     let mut per_hits = HashSet::new();
     let mut non_person = HashSet::new();
+    let mut dropped = Dropped::default();
     for scene_entities in model_entities {
         for (name, label, _, _) in scene_entities {
-            let norm = candidate_name(name)?;
+            let Ok(norm) = candidate_name(name) else {
+                dropped.surfaces += 1;
+                continue;
+            };
             if label == "PER" {
-                add_signal(&mut candidates, name, 0, 1)?;
+                add_signal(&mut candidates, &mut dropped, name, 0, 1);
                 per_hits.insert(norm);
             } else {
                 non_person.insert(norm.clone());
@@ -300,24 +418,29 @@ fn phase1_collect(scenes: &[String], model_entities: &[onnx::NerSpans]) -> crate
         .collect();
     let evidence = crate::substrate::nlp::regex_name_evidence(scenes, &sentence_starts);
     for (name, count) in evidence.names {
-        add_signal(&mut candidates, &name, 1, count)?;
+        add_signal(&mut candidates, &mut dropped, &name, 1, count);
     }
     for (scene, starts) in scenes.iter().zip(&sentence_starts) {
         for matched in capitalized_name_re().find_iter(scene) {
             if !starts.contains(&matched.start()) {
-                add_signal(&mut candidates, matched.as_str(), 2, 1)?;
+                add_signal(&mut candidates, &mut dropped, matched.as_str(), 2, 1);
             }
         }
     }
     let protected = evidence
         .attributed
         .into_iter()
-        .map(|surface| candidate_name(&surface))
-        .collect::<crate::Result<HashSet<_>>>()?;
+        .filter_map(|surface| {
+            candidate_name(&surface)
+                .inspect_err(|_| dropped.surfaces += 1)
+                .ok()
+        })
+        .collect::<HashSet<_>>();
     Ok(Phase1 {
         candidates,
         non_person,
         protected,
+        dropped,
     })
 }
 
@@ -430,6 +553,14 @@ fn literal_pattern(surface: &str) -> String {
         .collect::<Vec<_>>()
         .join(r"\s+")
 }
+/// Escaped, whitespace-flexible alias with word boundaries only where the
+/// alias edge is a word character of a spaced script. Takes the raw alias.
+fn bounded_literal(alias: &str) -> String {
+    let probe = crate::substrate::utils::whole_name_pattern(alias);
+    let start = if probe.starts_with(r"\b") { r"\b" } else { "" };
+    let end = if probe.ends_with(r"\b") { r"\b" } else { "" };
+    format!("{start}{}{end}", literal_pattern(alias))
+}
 fn name_suffix(name: &str) -> Option<String> {
     (name.chars().count() >= 4).then(|| {
         name.chars()
@@ -446,6 +577,7 @@ fn name_suffix(name: &str) -> Option<String> {
 /// Phase 4: Extended extraction using learned patterns.
 fn phase4_extend(
     candidates: &mut HashMap<String, NameSignals>,
+    dropped: &mut Dropped,
     anchors: &HashSet<String>,
     patterns: &LearnedPatterns,
     scenes: &[String],
@@ -515,7 +647,7 @@ fn phase4_extend(
         .map_err(|_| crate::Error::InvalidInput("person title matcher exceeds limits".into()))?;
         for scene in scenes {
             for hit in pattern.find_iter(scene) {
-                add_signal(candidates, hit.as_str(), 3, 1)?;
+                add_signal(candidates, dropped, hit.as_str(), 3, 1);
             }
         }
         for (name, counts) in candidates.iter() {
@@ -610,6 +742,7 @@ pub struct PersonExtractionResult {
 
 /// Compatible candidate inventory. Counts are distinct located occurrences,
 /// never sums of correlated model/regex/capitalization votes.
+#[deprecated(since = "0.4.0", note = "returns no persons on failure; use ner_extract_persons_checked")]
 pub fn ner_extract_persons(scenes: Vec<String>) -> Vec<(String, usize)> {
     ner_extract_persons_checked(&scenes)
         .map(|r| r.persons)
@@ -627,19 +760,26 @@ pub fn ner_extract_persons_with_backend_checked(
     validate_person_texts(scenes)?;
     let generation = onnx::model_generation();
     let texts: Vec<_> = scenes.iter().map(String::as_str).collect();
-    let (entities, identity, failure, windows) =
+    let (entities, identity, failure, windows, batch_diagnostics) =
         match ner_extract_entities_batch_with_backend_checked(backend, &texts) {
-            Ok(result) => (result.entities, result.model_identity, None, result.windows),
-            Err(error) => (vec![Vec::new(); scenes.len()], None, Some(error), 0),
+            Ok(result) => (
+                result.entities,
+                result.model_identity,
+                None,
+                result.windows,
+                Some(result.diagnostics),
+            ),
+            Err(error) => (vec![Vec::new(); scenes.len()], None, Some(error), 0, None),
         };
     let Phase1 {
         mut candidates,
         non_person,
         protected,
+        mut dropped,
     } = phase1_collect(scenes, &entities)?;
     let anchors = phase2_anchors(&candidates);
     let patterns = phase3_learn(&anchors, scenes)?;
-    let mut extended = phase4_extend(&mut candidates, &anchors, &patterns, scenes)?;
+    let mut extended = phase4_extend(&mut candidates, &mut dropped, &anchors, &patterns, scenes)?;
     extended.extend(protected.iter().cloned());
     extended.extend(
         candidates
@@ -648,7 +788,8 @@ pub fn ner_extract_persons_with_backend_checked(
             .map(|(name, _)| name.clone()),
     );
     let selected = phase5_validate(&extended, &candidates, &non_person, &protected)?;
-    let (persons, mentions, unassessed) = observe_persons(scenes, &selected)?;
+    let (persons, mentions, unassessed, observations_truncated) =
+        observe_persons(scenes, &selected)?;
     if onnx::model_generation() != generation {
         return Err(crate::Error::AnalysisFailed(
             "model_replaced_during_person_extraction".into(),
@@ -658,6 +799,15 @@ pub fn ner_extract_persons_with_backend_checked(
         "counts_are_unique_longest_literal_occurrences; original_byte_and_utf16_spans_preserved".into()];
     if let Some(error) = &failure {
         diagnostics.push(format!("model_fallback:{}", error.code));
+    }
+    if let Some(batch) = &batch_diagnostics {
+        diagnostics.extend(batch.iter().cloned());
+    }
+    dropped.diagnostics(&mut diagnostics);
+    if observations_truncated {
+        diagnostics.push(format!(
+            "person_observations_truncated: only the first {MAX_NER_ENTITIES} literal mentions were recorded"
+        ));
     }
     if unassessed > 0 {
         diagnostics.push("ambiguous_literal_identity_occurrences_unassessed".into());
@@ -707,45 +857,50 @@ fn validate_person_texts(scenes: &[String]) -> crate::Result<()> {
     Ok(())
 }
 
-type ObservedPersons = (Vec<(String, usize)>, Vec<PersonMention>, usize);
+/// Persons, mentions, unassessed count, and whether the observation cap cut the scan short.
+type ObservedPersons = (Vec<(String, usize)>, Vec<PersonMention>, usize, bool);
 fn observe_persons(
     scenes: &[String],
     entities: &[crate::continuity::entity::Entity],
 ) -> crate::Result<ObservedPersons> {
     if entities.is_empty() {
-        return Ok((Vec::new(), Vec::new(), 0));
+        return Ok((Vec::new(), Vec::new(), 0, false));
     }
     let mut aliases = Vec::new();
     for (index, entity) in entities.iter().enumerate() {
         for alias in std::iter::once(&entity.canonical).chain(&entity.aliases) {
-            aliases.push((index, literal_pattern(alias)));
+            aliases.push((index, literal_pattern(alias), bounded_literal(alias)));
         }
     }
     let identities =
-        regex::RegexSetBuilder::new(aliases.iter().map(|(_, alias)| format!("(?i)^{alias}$")))
+        regex::RegexSetBuilder::new(aliases.iter().map(|(_, alias, _)| format!("(?i)^{alias}$")))
             .size_limit(8 * 1024 * 1024)
             .build()
             .map_err(|_| {
                 crate::Error::InvalidInput("person identity matcher exceeds limits".into())
             })?;
-    let mut literals: Vec<_> = aliases.iter().map(|(_, alias)| alias.as_str()).collect();
-    literals.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
-    literals.dedup();
-    let words = regex::RegexBuilder::new(&format!(r"(?i)\b(?:{})\b", literals.join("|")))
+    let mut literals: Vec<_> = aliases
+        .iter()
+        .map(|(_, alias, bounded)| (alias.as_str(), bounded.clone()))
+        .collect();
+    literals.sort_unstable_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.0.cmp(b.0)));
+    literals.dedup_by(|a, b| a.0 == b.0);
+    let literals: Vec<_> = literals.into_iter().map(|(_, bounded)| bounded).collect();
+    let words = regex::RegexBuilder::new(&format!("(?i)(?:{})", literals.join("|")))
         .size_limit(8 * 1024 * 1024)
         .build()
         .map_err(|_| crate::Error::InvalidInput("person literal matcher exceeds limits".into()))?;
     let mut observations = Vec::new();
     let mut unassessed = 0;
+    let mut truncated = false;
     let mut surfaces = vec![BTreeMap::<String, usize>::new(); entities.len()];
-    for (scene, text) in scenes.iter().enumerate() {
+    'scenes: for (scene, text) in scenes.iter().enumerate() {
         let mut cursor = 0;
         let mut utf16_cursor = 0u32;
         for hit in words.find_iter(text) {
             if observations.len() + unassessed >= MAX_NER_ENTITIES {
-                return Err(crate::Error::InvalidInput(
-                    "person observed mention budget exceeded".into(),
-                ));
+                truncated = true;
+                break 'scenes;
             }
             let candidates: BTreeSet<_> = identities
                 .matches(hit.as_str())
@@ -762,6 +917,12 @@ fn observe_persons(
                 continue;
             }
             let index = *candidates.first().expect("one literal identity");
+            if crate::substrate::utils::lowercase_common_word_hit(
+                &entities[index].canonical,
+                hit.as_str(),
+            ) {
+                continue;
+            }
             let surface = hit
                 .as_str()
                 .split_whitespace()
@@ -806,7 +967,7 @@ fn observe_persons(
         })
         .collect();
     persons.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    Ok((persons, mentions, unassessed))
+    Ok((persons, mentions, unassessed, truncated))
 }
 
 /// Whether the surface reads as a person by its words alone: a known
@@ -857,6 +1018,7 @@ fn title_case(s: &str) -> String {
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 
@@ -944,11 +1106,11 @@ mod tests {
         let patterns = phase3_learn(&anchors, &scenes).unwrap();
         assert!(patterns.title_prefixes.contains("Lord"));
         let mut candidates = HashMap::new();
-        let extended = phase4_extend(&mut candidates, &anchors, &patterns, &scenes).unwrap();
+        let extended = phase4_extend(&mut candidates, &mut Dropped::default(), &anchors, &patterns, &scenes).unwrap();
         assert_eq!(candidates["Lord Élodie"][3], 2);
         let entities =
             phase5_validate(&extended, &candidates, &HashSet::new(), &HashSet::new()).unwrap();
-        let (persons, mentions, _) = observe_persons(&scenes, &entities).unwrap();
+        let (persons, mentions, _, _) = observe_persons(&scenes, &entities).unwrap();
         assert_eq!(persons, [("Lord Élodie".into(), 2)]);
         assert_eq!(mentions.len(), 2);
     }
@@ -1103,7 +1265,8 @@ mod tests {
 
     #[test]
     fn test_graceful_no_model() {
+        // Without a model a single uncorroborated mention is not a person.
         let result = ner_extract_persons(vec!["John went to Paris.".to_string()]);
-        let _ = result;
+        assert!(result.is_empty(), "{result:?}");
     }
 }

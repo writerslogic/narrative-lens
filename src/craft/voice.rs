@@ -246,7 +246,7 @@ pub(crate) fn profile_measurement(
         let mut ranked: Vec<_> = content_word_freq.into_iter().collect();
         ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         profile.top_words = ranked.into_iter().take(5).map(|(word, _)| word).collect();
-        profile.unique_phrases = phrase_freq
+        let mut phrases: Vec<_> = phrase_freq
             .into_iter()
             .filter(|(phrase, count)| {
                 *count > 2
@@ -254,9 +254,10 @@ pub(crate) fn profile_measurement(
                         .split_whitespace()
                         .all(|word| stopwords().contains(word))
             })
-            .map(|(phrase, _)| phrase)
             .collect();
-        profile.unique_phrases.sort();
+        // Most frequent first, so the later truncation keeps the characteristic phrases.
+        phrases.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        profile.unique_phrases = phrases.into_iter().map(|(phrase, _)| phrase).collect();
     }
     VoiceProfileMeasurement {
         availability: if sample.word_count == 0 {
@@ -914,12 +915,12 @@ mod tests {
             ("AliceClone".to_string(), clone_lines()),
         ];
         let result = analyze_character_voices(data);
-        // They are very similar; distinct_voices should be false
-        // (depends on threshold; at least the similarity should be high)
         assert!(
-            result.similarities[0].similarity > 0.8,
-            "Clone pair should score high similarity"
+            result.similarities[0].similarity > SIMILARITY_THRESHOLD,
+            "Clone pair should exceed the similarity threshold, got {}",
+            result.similarities[0].similarity
         );
+        assert!(!result.similarities[0].suggestion.is_empty());
     }
 
     #[test]
@@ -978,12 +979,15 @@ mod tests {
         let alice = build_voice_profile("Alice", &alice_lines());
         let clone = build_voice_profile("AliceClone", &clone_lines());
         let sims = compare_voices(&[alice, clone]);
-        if sims[0].similarity > SIMILARITY_THRESHOLD {
-            assert!(
-                !sims[0].suggestion.is_empty(),
-                "Similar voices should have a suggestion"
-            );
-        }
+        assert!(
+            sims[0].similarity > SIMILARITY_THRESHOLD,
+            "the clone fixture must exceed the threshold, got {}",
+            sims[0].similarity
+        );
+        assert!(
+            !sims[0].suggestion.is_empty(),
+            "Similar voices should have a suggestion"
+        );
     }
 
     #[test]
@@ -1075,5 +1079,37 @@ mod tests {
         let current = build_voice_profile("N", &bob_lines());
         let from_profiles = measure_voice_drift(&baseline, &current);
         assert!((from_text.overall - from_profiles.overall).abs() < 1e-12);
+    }
+
+    #[test]
+    fn unique_phrases_keep_the_most_frequent_not_the_alphabetical_first() {
+        let mut lines: Vec<String> = Vec::new();
+        for word in [
+            "aardvark", "badger", "cobra", "dolphin", "egret", "ferret", "gecko", "heron",
+            "iguana", "jackal", "koala", "lemur",
+        ] {
+            for _ in 0..3 {
+                lines.push(format!("aaa {word} here"));
+            }
+        }
+        for _ in 0..20 {
+            lines.push("zeta omega".into());
+        }
+        let other = vec!["Something else entirely, nothing shared.".to_string()];
+        let result = analyze_character_voices_checked(&[
+            ("Ann".to_string(), lines),
+            ("Ben".to_string(), other),
+        ])
+        .unwrap();
+        let ann = result
+            .profiles
+            .iter()
+            .find(|p| p.character == "Ann")
+            .unwrap();
+        assert_eq!(
+            ann.unique_phrases.first().map(String::as_str),
+            Some("zeta omega")
+        );
+        assert!(ann.unique_phrases.len() <= 10);
     }
 }

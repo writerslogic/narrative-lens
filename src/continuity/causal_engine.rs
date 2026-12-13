@@ -48,40 +48,6 @@ pub struct CausalLink {
     pub cause: usize,
     pub effect: usize,
     pub strength: f64,
-    pub link_type: CausalLinkType,
-}
-
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub enum CausalLinkType {
-    Association,
-    Necessary,
-    Enabling,
-    Triggering,
-    Coincidental,
-}
-
-/// A counterfactual: "What if event X hadn't happened?"
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Counterfactual {
-    pub removed_event: usize,
-    pub question: String,
-    pub consequences: Vec<String>,
-    pub plot_necessity: f64,
-}
-
-/// A plot hole: weak or broken causal chain.
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlotHole {
-    pub scene: usize,
-    pub description: String,
-    pub problem: String,
-    pub causal_gap: String,
-    pub suggestion: String,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -94,25 +60,49 @@ pub struct CausalAnalysisResult {
     pub diagnostics: Vec<String>,
     pub events: Vec<CausalEvent>,
     pub links: Vec<CausalLink>,
-    pub counterfactuals: Vec<Counterfactual>,
-    pub plot_holes: Vec<PlotHole>,
-    pub causal_density: f64,
+    /// Links per event; `None` when no events were extracted.
+    pub causal_density: Option<f64>,
     pub longest_chain: usize,
-    pub plot_coherence: f64,
+    /// Share of non-opening events with a lexical predecessor; `None` when
+    /// there is nothing to assess.
+    pub plot_coherence: Option<f64>,
     pub structural_insights: Vec<String>,
 }
 
 // --- Internal helpers ---
 
+/// Byte offset of the first whole-word, case-insensitive occurrence of `name`
+/// in `text`. A capitalised name does not match a lowercase common word
+/// ("will", "rose"), and "Ed" does not match inside "needed".
+fn find_name(text: &str, name: &str) -> Option<usize> {
+    let is_word = |ch: char| ch.is_alphanumeric() || ch == '_';
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    text.char_indices().find_map(|(start, _)| {
+        let mut rest = text[start..].chars();
+        let mut matched = 0;
+        for want in name.chars() {
+            let got = rest.next()?;
+            if !got.to_lowercase().eq(want.to_lowercase()) {
+                return None;
+            }
+            matched += got.len_utf8();
+        }
+        let end = start + matched;
+        let bounded = text[..start].chars().next_back().is_none_or(|c| !is_word(c))
+            && text[end..].chars().next().is_none_or(|c| !is_word(c));
+        (bounded && !crate::substrate::utils::lowercase_common_word_hit(name, &text[start..end]))
+            .then_some(start)
+    })
+}
+
 fn find_agent<'a>(sentence: &str, characters: &'a [&str]) -> Option<&'a str> {
-    let lower = sentence.to_lowercase();
-    // Find the character mentioned earliest in the sentence (likely the subject).
+    // The character mentioned earliest in the sentence is likely the subject.
     characters
         .iter()
-        .filter_map(|&c| {
-            let pos = lower.find(&c.to_lowercase())?;
-            Some((pos, c))
-        })
+        .filter_map(|&c| Some((find_name(sentence, c)?, c)))
         .min_by_key(|(pos, _)| *pos)
         .map(|(_, c)| c)
 }
@@ -282,8 +272,7 @@ fn sentences_share_content(a: &str, b: &str, characters: &[&str]) -> bool {
 
     // Check if they share a character reference
     for c in characters {
-        let cl = c.to_lowercase();
-        if a_lower.contains(&cl) && b_lower.contains(&cl) {
+        if find_name(a, c).is_some() && find_name(b, c).is_some() {
             return true;
         }
     }
@@ -309,32 +298,32 @@ fn sentences_share_content(a: &str, b: &str, characters: &[&str]) -> bool {
 }
 
 /// Lexical marker tiers are association weights, not causal probabilities.
-fn classify_link(cause_sentence: &str, effect_sentence: &str) -> (CausalLinkType, f64) {
+fn classify_link(cause_sentence: &str, effect_sentence: &str) -> f64 {
     let lower_effect = effect_sentence.to_lowercase();
 
     // Necessary: strong causal language
     if necessary_markers().is_match(&lower_effect) {
-        return (CausalLinkType::Association, 0.9);
+        return 0.9;
     }
 
     // Triggering: final trigger language
     if trigger_markers().is_match(&lower_effect) {
-        return (CausalLinkType::Association, 0.7);
+        return 0.7;
     }
 
     // Coincidental: coincidence language
     if coincidental_markers().is_match(&lower_effect) {
-        return (CausalLinkType::Association, 0.3);
+        return 0.3;
     }
 
     // Check cause sentence for weak causal implication
     let lower_cause = cause_sentence.to_lowercase();
     if enabling_markers().is_match(&lower_cause) || enabling_markers().is_match(&lower_effect) {
-        return (CausalLinkType::Association, 0.5);
+        return 0.5;
     }
 
     // Default: enabling with moderate strength
-    (CausalLinkType::Association, 0.6)
+    0.6
 }
 
 /// Compute longest path in DAG using topological sort.
@@ -354,6 +343,9 @@ fn longest_path_dag(graph: &DiGraph<usize, f64>) -> usize {
     dist.values().copied().max().unwrap_or(0)
 }
 
+/// Candidate events kept per analysis; later sentences are dropped with a diagnostic.
+pub const MAX_CAUSAL_EVENTS: usize = 10_000;
+
 pub fn analyze_causality_checked(
     scenes: &[&str],
     characters: &[&str],
@@ -368,9 +360,9 @@ pub fn analyze_causality_checked(
         bytes = bytes
             .checked_add(scene.len())
             .filter(|n| *n <= 64 * 1024 * 1024)
-            .ok_or_else(|| Error::InvalidInput("causal source exceeds64MiB".into()))?;
+            .ok_or_else(|| Error::InvalidInput("causal source exceeds 64 MiB".into()))?;
         if scene.len() > 16 * 1024 * 1024 {
-            return Err(Error::InvalidInput("causal scene exceeds16MiB".into()));
+            return Err(Error::InvalidInput("causal scene exceeds 16 MiB".into()));
         }
     }
     for character in characters {
@@ -385,11 +377,9 @@ pub fn analyze_causality(scenes: &[&str], characters: &[&str]) -> CausalAnalysis
         diagnostics: vec![error.to_string()],
         events: Vec::new(),
         links: Vec::new(),
-        counterfactuals: Vec::new(),
-        plot_holes: Vec::new(),
-        causal_density: 0.0,
+        causal_density: None,
         longest_chain: 0,
-        plot_coherence: 0.0,
+        plot_coherence: None,
         structural_insights: Vec::new(),
     })
 }
@@ -402,11 +392,9 @@ fn analyze_causality_inner(
         return Ok(CausalAnalysisResult {
             events: Vec::new(),
             links: Vec::new(),
-            counterfactuals: Vec::new(),
-            plot_holes: Vec::new(),
-            causal_density: 0.0,
+            causal_density: None,
             longest_chain: 0,
-            plot_coherence: 0.0,
+            plot_coherence: None,
             structural_insights: Vec::new(),
             availability: crate::substrate::utils::AnalysisAvailability::Partial,
             diagnostics: vec!["lexical_associations_not_causal_proof".into()],
@@ -417,6 +405,7 @@ fn analyze_causality_inner(
     let mut events: Vec<CausalEvent> = Vec::new();
     let mut scene_sentences: Vec<Vec<(usize, String)>> = Vec::new(); // (event_id, sentence_text) per scene
 
+    let mut truncated = false;
     for (scene_idx, &scene_text) in scenes.iter().enumerate() {
         let mut scene_evts: Vec<(usize, String)> = Vec::new();
 
@@ -428,10 +417,9 @@ fn analyze_causality_inner(
             let event_type = classify_sentence(sentence);
             let agent = find_agent(sentence, characters).map(|s| s.to_string());
 
-            if events.len() == 10_000 {
-                return Err(crate::Error::InvalidInput(
-                    "causal candidate count exceeds10000".into(),
-                ));
+            if events.len() == MAX_CAUSAL_EVENTS {
+                truncated = true;
+                break;
             }
             let id = events.len();
             events.push(CausalEvent {
@@ -444,17 +432,18 @@ fn analyze_causality_inner(
             scene_evts.push((id, sentence.to_string()));
         }
         scene_sentences.push(scene_evts);
+        if truncated {
+            break;
+        }
     }
 
     if events.is_empty() {
         return Ok(CausalAnalysisResult {
             events: Vec::new(),
             links: Vec::new(),
-            counterfactuals: Vec::new(),
-            plot_holes: Vec::new(),
-            causal_density: 0.0,
+            causal_density: None,
             longest_chain: 0,
-            plot_coherence: 0.0,
+            plot_coherence: None,
             structural_insights: Vec::new(),
             availability: crate::substrate::utils::AnalysisAvailability::Partial,
             diagnostics: vec!["lexical_associations_not_causal_proof".into()],
@@ -476,12 +465,11 @@ fn analyze_causality_inner(
             {
                 // Link to the immediately preceding event
                 let (cause_id, ref cause_text) = scene_evts[i - 1];
-                let (link_type, strength) = classify_link(cause_text, effect_text);
+                let strength = classify_link(cause_text, effect_text);
                 links.push(CausalLink {
                     cause: cause_id,
                     effect: effect_id,
                     strength,
-                    link_type,
                 });
                 linked_effects.insert(effect_id);
             }
@@ -500,12 +488,11 @@ fn analyze_causality_inner(
             for j in lookback..i {
                 let (cause_id, ref cause_text) = scene_evts[j];
                 if sentences_share_content(cause_text, effect_text, characters) {
-                    let (link_type, strength) = classify_link(cause_text, effect_text);
+                    let strength = classify_link(cause_text, effect_text);
                     links.push(CausalLink {
                         cause: cause_id,
                         effect: effect_id,
                         strength,
-                        link_type,
                     });
                     linked_effects.insert(effect_id);
                     break;
@@ -527,12 +514,11 @@ fn analyze_causality_inner(
         if !linked_effects.contains(&effect_id)
             && sentences_share_content(cause_text, effect_text, characters)
         {
-            let (link_type, strength) = classify_link(cause_text, effect_text);
+            let strength = classify_link(cause_text, effect_text);
             links.push(CausalLink {
                 cause: cause_id,
                 effect: effect_id,
                 strength,
-                link_type,
             });
             linked_effects.insert(effect_id);
         }
@@ -570,7 +556,6 @@ fn analyze_causality_inner(
                     cause: cause_id,
                     effect: evt.id,
                     strength: 0.5,
-                    link_type: CausalLinkType::Association,
                 });
                 linked_effects.insert(evt.id);
             }
@@ -594,15 +579,9 @@ fn analyze_causality_inner(
     }
 
     let total_events = events.len();
-    let counterfactuals = Vec::new();
-    let plot_holes = Vec::new();
 
     // --- Phase 6: Scoring ---
-    let causal_density = if total_events > 0 {
-        links.len() as f64 / total_events as f64
-    } else {
-        0.0
-    };
+    let causal_density = (total_events > 0).then(|| links.len() as f64 / total_events as f64);
 
     let events_with_cause = linked_effects
         .iter()
@@ -611,11 +590,7 @@ fn analyze_causality_inner(
     // Scene 0 events don't need a cause
     let scene0_events = events.iter().filter(|e| e.scene == 0).count();
     let need_cause = total_events.saturating_sub(scene0_events);
-    let plot_coherence = if need_cause > 0 {
-        events_with_cause as f64 / need_cause as f64
-    } else {
-        1.0
-    };
+    let plot_coherence = (need_cause > 0).then(|| events_with_cause as f64 / need_cause as f64);
 
     let longest_chain = longest_path_dag(&graph);
 
@@ -625,17 +600,20 @@ fn analyze_causality_inner(
         links.len(),
         longest_chain
     )];
+    let mut diagnostics = vec![
+        "lexical_associations_not_causal_proof".into(),
+        "legacy_density_and_coherence_are_lexical_graph_descriptors_only".into(),
+    ];
+    if truncated {
+        diagnostics.push(format!(
+            "causal_events_truncated: only the first {MAX_CAUSAL_EVENTS} candidate events were analysed"
+        ));
+    }
     Ok(CausalAnalysisResult {
         availability: crate::substrate::utils::AnalysisAvailability::Partial,
-        diagnostics: vec![
-            "lexical_associations_not_causal_proof".into(),
-            "counterfactuals_and_plot_holes_require_explicit_model".into(),
-            "legacy_density_and_coherence_are_lexical_graph_descriptors_only".into(),
-        ],
+        diagnostics,
         events,
         links,
-        counterfactuals,
-        plot_holes,
         causal_density,
         longest_chain,
         plot_coherence,
@@ -760,7 +738,7 @@ pub fn analyze_author_causality(
     let invalid = |message: &str| Error::InvalidInput(message.into());
     if nodes.len() > MAX_AUTHOR_CAUSAL_NODES || interventions.len() > MAX_AUTHOR_CAUSAL_NODES {
         return Err(invalid(
-            "author causal model exceeds10000 nodes/interventions",
+            "author causal model exceeds 10000 nodes/interventions",
         ));
     }
     let mut by_id = BTreeMap::new();
@@ -776,11 +754,11 @@ pub fn analyze_author_causality(
         if !matches!(node.mechanism, AuthorCausalMechanism::Fixed { .. })
             && !(1..=32).contains(&parents.len())
         {
-            return Err(invalid("author causal mechanisms require1..32 parents"));
+            return Err(invalid("author causal mechanisms require 1..32 parents"));
         }
         parents_total += parents.len();
         if parents_total > MAX_AUTHOR_CAUSAL_EDGES {
-            return Err(invalid("author causal model exceeds30000 edges"));
+            return Err(invalid("author causal model exceeds 30000 edges"));
         }
         let mut unique = BTreeSet::new();
         for parent in parents {
@@ -797,7 +775,7 @@ pub fn analyze_author_causality(
                     + node.evidence.quote.len(),
             )
             .filter(|n| *n <= MAX_AUTHOR_CAUSAL_BYTES)
-            .ok_or_else(|| invalid("author causal metadata exceeds4MiB"))?;
+            .ok_or_else(|| invalid("author causal metadata exceeds 4 MiB"))?;
     }
     let mut overrides = BTreeMap::new();
     for intervention in interventions {
@@ -814,7 +792,7 @@ pub fn analyze_author_causality(
         metadata = metadata
             .checked_add(intervention.node_id.len())
             .filter(|n| *n <= MAX_AUTHOR_CAUSAL_BYTES)
-            .ok_or_else(|| invalid("author causal metadata exceeds4MiB"))?;
+            .ok_or_else(|| invalid("author causal metadata exceeds 4 MiB"))?;
     }
     let mut indegree = BTreeMap::new();
     let mut successors: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
@@ -926,10 +904,23 @@ mod tests {
     }
 
     #[test]
+    fn character_names_match_whole_words_not_substrings() {
+        assert_eq!(find_name("She needed the key.", "Ed"), None);
+        assert_eq!(find_name("Then Ed left.", "Ed"), Some(5));
+        assert_eq!(find_name("The rose wilted.", "Rose"), None);
+        assert_eq!(find_name("ÉLODIE left.", "Élodie"), Some(0));
+        let graph = analyze_causality(
+            &["She needed the lamp because the cellar was dark. Therefore she needed the key."],
+            &["Ed"],
+        );
+        assert!(graph.events.iter().all(|e| e.agent.is_none()), "{graph:?}");
+    }
+
+    #[test]
     fn test_empty_input() {
         let result = analyze_causality(&[], &[]);
         assert_eq!(result.events.len(), 0);
-        assert_eq!(result.causal_density, 0.0);
+        assert_eq!(result.causal_density, None);
     }
 
     #[test]
@@ -940,7 +931,7 @@ mod tests {
 
         assert!(result.events.len() >= 3);
         assert!(!result.links.is_empty());
-        assert!(result.causal_density > 0.0);
+        assert!(result.causal_density.unwrap() > 0.0);
     }
 
     #[test]
@@ -963,8 +954,11 @@ mod tests {
         let scene2 = "The bridge exploded as a result of what Thomas had done.";
         let result = analyze_causality(&[scene1, scene2], &["Thomas"]);
 
-        // Should detect cross-scene causality via shared content (Thomas, bridge)
-        assert!(result.events.len() >= 2);
+        // Shared content (Thomas, bridge) links the scenes.
+        assert_eq!(result.events.len(), 2);
+        assert_eq!(result.links.len(), 1);
+        assert_eq!((result.links[0].cause, result.links[0].effect), (0, 1));
+        assert_eq!(result.plot_coherence, Some(1.0));
     }
 
     #[test]
@@ -977,7 +971,7 @@ mod tests {
         let result = analyze_causality(&[scene1, empty, scene3], &["Thomas"]);
 
         assert!(result.events.len() >= 2);
-        assert!(result.plot_coherence <= 1.0);
+        assert!(result.plot_coherence.is_none_or(|c| c <= 1.0));
     }
 
     #[test]
@@ -986,9 +980,10 @@ mod tests {
         let scene2 = "Bob suddenly realized the secret code. As a result, the vault opened.";
         let result = analyze_causality(&[scene1, scene2], &["Alice", "Bob"]);
 
-        // Bob's discovery has no established cause from scene 1
-        // Check that we get insights or plot holes
-        assert!(result.plot_coherence <= 1.0);
+        // Bob's discovery (event 1) has no established cause from scene 1.
+        assert_eq!(result.events[1].event_type, CausalEventType::Discovery);
+        assert!(result.links.iter().all(|l| l.effect != 1), "{:?}", result.links);
+        assert_eq!(result.plot_coherence, Some(0.5));
     }
 
     #[test]
@@ -997,14 +992,7 @@ mod tests {
                      As a result, the economy collapsed. Therefore the rebellion began.";
         let result = analyze_causality(&[scene], &["king"]);
 
-        assert!(result.counterfactuals.is_empty());
-        assert!(result.plot_holes.is_empty());
-        assert!(
-            result
-                .links
-                .iter()
-                .all(|link| link.link_type == CausalLinkType::Association)
-        );
+        assert!(!result.links.is_empty());
     }
 
     #[test]
@@ -1042,5 +1030,27 @@ mod tests {
             classify_sentence("He walked to the store"),
             CausalEventType::Action
         );
+    }
+
+    #[test]
+    fn event_cap_truncates_with_diagnostic() {
+        let scene = "Orla opened the door. ".repeat(MAX_CAUSAL_EVENTS + 1);
+        for (n, truncated) in [
+            (MAX_CAUSAL_EVENTS - 1, false),
+            (MAX_CAUSAL_EVENTS, false),
+            (MAX_CAUSAL_EVENTS + 1, true),
+        ] {
+            let text: String = scene.split_inclusive(". ").take(n).collect();
+            let result = analyze_causality_checked(&[&text], &["Orla"]).expect("truncates");
+            assert_eq!(result.events.len(), n.min(MAX_CAUSAL_EVENTS));
+            assert_eq!(
+                result
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.starts_with("causal_events_truncated")),
+                truncated,
+                "{n}"
+            );
+        }
     }
 }

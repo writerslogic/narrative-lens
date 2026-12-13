@@ -382,7 +382,7 @@ fn output(
         support,
         support_groups: vec![],
         conflict,
-        explanation,
+        explanation: fit_explanation(explanation),
         connective: None,
         relation: None,
         proofs: vec![],

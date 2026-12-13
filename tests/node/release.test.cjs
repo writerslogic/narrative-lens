@@ -444,6 +444,8 @@ test('release workflow publishes only after tested assembly and every smoke run'
   assert.match(uploads[0].with.name, /^attestation-/);
 
   const crate = load(read('publish-crate.yml'));
+  assert.equal(crate.jobs.assurance.uses, './.github/workflows/platform-assurance.yml');
+  assert.deepEqual(crate.jobs.publish.needs, ['validate', 'assurance']);
   const crateSteps = crate.jobs.publish.steps;
   assert.equal(crateSteps.find(step => /actions\/checkout/.test(step.uses)).with['persist-credentials'], false);
   const tagCheck = crateSteps.findIndex(step => /GITHUB_REF_NAME|release\.tag_name/.test(JSON.stringify(step)) && /Cargo\.toml|cargo metadata/.test(step.run ?? ''));

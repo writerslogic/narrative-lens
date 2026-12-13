@@ -80,11 +80,10 @@ pub struct DialogueRealismResult {
     pub voice_pairs: Vec<VoicePair>,
     pub issues: Vec<DialogueIssue>,
     pub power_dynamics: Vec<PowerDynamic>,
-    /// Compatibility placeholder 0.5; automatic editorial realism is unassessed.
-    pub overall_realism: f64,
-    pub voice_distinctiveness: f64,
-    /// Compatibility placeholder 0; cues do not prove information dumping.
-    pub info_dump_count: usize,
+    /// One minus the mean pairwise lexical similarity; `None` when fewer than
+    /// two configured speakers have comparable profiles.
+    #[serde(default)]
+    pub voice_distinctiveness: Option<f64>,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -213,9 +212,7 @@ fn unavailable(diagnostic: &str) -> DialogueRealismResult {
         voice_pairs: Vec::new(),
         issues: Vec::new(),
         power_dynamics: Vec::new(),
-        overall_realism: 0.5,
-        voice_distinctiveness: 0.5,
-        info_dump_count: 0,
+        voice_distinctiveness: None,
     }
 }
 
@@ -347,10 +344,11 @@ pub fn analyze_dialogue_realism_checked(
     }
     if !result.voice_pairs.is_empty() {
         result.voice_comparison_availability = AnalysisAvailability::Complete;
-        result.voice_distinctiveness = (1.0
-            - result.voice_pairs.iter().map(|p| p.similarity).sum::<f64>()
+        result.voice_distinctiveness = Some(
+            (1.0 - result.voice_pairs.iter().map(|p| p.similarity).sum::<f64>()
                 / result.voice_pairs.len() as f64)
-            .clamp(0.0, 1.0);
+                .clamp(0.0, 1.0),
+        );
     }
     if result.sample.eligible_turn_count > 0 {
         result.availability = AnalysisAvailability::Partial;
@@ -429,7 +427,7 @@ mod tests {
         ];
         let result = analyze_dialogue_realism(&turns, &["Bob"]);
         assert!(result.exposition_cue_count > 0);
-        assert_eq!(result.info_dump_count, 0);
+        assert_eq!(result.voice_distinctiveness, None);
         assert!(!result.realism_assessed);
     }
 

@@ -3,7 +3,9 @@ use narrative_lens::{
     manuscript::*,
     onnx::{
         checked::ModelKind,
-        model::{ModelIdentity, ModelManifest, ModelProfile, ModelVerification},
+        model::{
+            ModelIdentity, ModelManifest, ModelProfile, ModelVerification, SpeakerQuantization,
+        },
     },
     structure::genre::Genre,
 };
@@ -29,6 +31,7 @@ fn main() {
         ModelPolicy,
         ModelKind,
         ModelProfile,
+        SpeakerQuantization,
         ModelManifest,
         ModelVerification,
         ModelIdentity,

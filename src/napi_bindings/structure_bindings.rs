@@ -7,6 +7,14 @@ use crate::structure::{
     promise_payoff, structure, thematic_argument, theme,
 };
 
+fn finite(value: f64) -> napi::Result<f64> {
+    super::finite_range(value, -f64::MAX, f64::MAX)
+}
+
+fn finite_all(values: &[f64]) -> napi::Result<()> {
+    values.iter().try_for_each(|v| finite(*v).map(|_| ()))
+}
+
 #[napi(
     js_name = "analyzeThematicAnnotations",
     ts_args_type = "manuscript: import('./contracts/types/manuscript').Manuscript, theses: import('./contracts/types/standalone.generated').AuthorThematicThesis[], annotations: import('./contracts/types/standalone.generated').AuthorThematicAnnotation[]",
@@ -76,7 +84,8 @@ pub fn suggest_best_template(
     scene_tensions: Vec<f64>,
     scene_purposes: Vec<String>,
 ) -> napi::Result<serde_json::Value> {
-    let result = structure::suggest_best_template(scene_tensions, scene_purposes);
+    let result = structure::suggest_best_template(scene_tensions, scene_purposes)
+        .map_err(super::reason)?;
     super::encode_result(result)
 }
 
@@ -134,39 +143,15 @@ pub fn build_promise_payoff_ledger(
         &characters,
         &structure_template,
         scene_count,
-    );
-    super::encode_result(result)
-}
-
-/// Track the thematic argument across the manuscript.
-#[napi(
-    js_name = "trackThematicArgument",
-    ts_return_type = "import('./contracts/types/standalone.generated').TrackThematicArgumentResult"
-)]
-pub fn track_thematic_argument(
-    scenes: Vec<String>,
-    themes: Vec<(String, f64)>,
-    characters: Vec<String>,
-    character_decisions: Vec<(String, f64, String)>,
-    genre: String,
-) -> napi::Result<serde_json::Value> {
-    let scene_refs: Vec<&str> = scenes.iter().map(|s| s.as_str()).collect();
-    let character_refs: Vec<&str> = characters.iter().map(|s| s.as_str()).collect();
-    let decisions: Vec<(String, usize, String)> = character_decisions
-        .into_iter()
-        .map(|(name, scene, decision)| Ok((name, super::unsigned_index(scene)?, decision)))
-        .collect::<napi::Result<_>>()?;
-    let result = thematic_argument::track_thematic_argument(
-        &scene_refs,
-        &themes,
-        &character_refs,
-        &decisions,
-        &genre,
-    );
+    )
+    .map_err(super::reason)?;
     super::encode_result(result)
 }
 
 /// Analyze the opening pages of a manuscript for hook strength and agent appeal.
+///
+/// `fullManuscriptVoiceFingerprint` is not used for scoring: a non-empty value only adds
+/// a diagnostic. Use `analyzeOpeningChecked` with a typed baseline for voice comparison.
 #[napi(
     js_name = "analyzeOpening",
     ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeOpeningResult"
@@ -217,6 +202,7 @@ pub fn check_genre_compliance(
     structure_health: f64,
     tension_arc_shape: String,
 ) -> napi::Result<serde_json::Value> {
+    finite(structure_health)?;
     let result = genre_compliance::check_genre_compliance_checked(
         &genre,
         &genre_compliance::GenreEvidence {
@@ -266,6 +252,7 @@ pub fn compute_narrative_entropy(
     character_arcs: Vec<(String, String)>,
 ) -> napi::Result<serde_json::Value> {
     let scene_refs: Vec<&str> = scenes.iter().map(|s| s.as_str()).collect();
+    themes.iter().try_for_each(|(_, v)| finite(*v).map(|_| ()))?;
     let result = narrative_entropy::compute_narrative_entropy_checked(
         &scene_refs,
         &themes,
@@ -334,6 +321,9 @@ pub fn detect_genre(
     dialogue_ratio: f64,
     fkgl: f64,
 ) -> napi::Result<serde_json::Value> {
+    finite_all(&tension_pattern)?;
+    super::finite_range(dialogue_ratio, 0.0, 1.0)?;
+    finite(fkgl)?;
     let result = genre::detect_genre(themes, tension_pattern, dialogue_ratio, fkgl);
     super::encode_result(result)
 }
@@ -351,6 +341,9 @@ pub fn detect_genre_smart(
     dialogue_ratio: f64,
     fkgl: f64,
 ) -> napi::Result<serde_json::Value> {
+    finite_all(&tension_pattern)?;
+    super::finite_range(dialogue_ratio, 0.0, 1.0)?;
+    finite(fkgl)?;
     let result =
         genre::detect_genre_smart(&sample_text, themes, tension_pattern, dialogue_ratio, fkgl);
     super::encode_result(result)
@@ -373,6 +366,10 @@ pub fn evaluate_against_genre(
     let genre = genre::genre_from_label(&genre_label).ok_or_else(|| {
         napi::Error::from_reason(format!("Unknown genre label: '{}'", genre_label))
     })?;
+    finite(fkgl)?;
+    super::finite_range(velocity, 0.0, u32::MAX as f64)?;
+    super::finite_range(dialogue_ratio, 0.0, 1.0)?;
+    finite(tension_variance)?;
     let result = genre::evaluate_against_genre(
         genre,
         fkgl,
@@ -407,7 +404,8 @@ pub fn detect_themes_smart(
     scenes: Vec<String>,
     scenes_tokens: Vec<Vec<String>>,
 ) -> napi::Result<serde_json::Value> {
-    let result = theme::detect_themes_smart(&scenes, &scenes_tokens);
+    let result =
+        theme::detect_themes_smart(&scenes, &scenes_tokens).map_err(super::reason)?;
     super::encode_result(result)
 }
 
@@ -419,6 +417,10 @@ pub fn detect_themes_smart(
 pub fn analyze_resolution(
     scene_themes: Vec<std::collections::HashMap<String, f64>>,
 ) -> napi::Result<serde_json::Value> {
+    scene_themes
+        .iter()
+        .flat_map(|scene| scene.values())
+        .try_for_each(|v| finite(*v).map(|_| ()))?;
     let result = theme::analyze_resolution(&scene_themes);
     super::encode_result(result)
 }

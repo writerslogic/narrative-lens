@@ -1,8 +1,24 @@
-<p align="left"><img src="assets/narrative-lens-logo.svg" alt="Narrative Lens" width="84"></p>
+<img src="./assets/narrative-lens-logo.svg" alt="Narrative Lens logo" width="100" align="left" />
 
-# Narrative Lens
+### Narrative Lens
+Evidence grounded interpretation of literary structure, continuity, and manuscript craft.
 
-**Evidence grounded interpretation of literary structure, continuity, and manuscript craft.**
+<br clear="left"/>
+
+<div align="center">
+
+[![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/narrative-lens/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/narrative-lens/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/writerslogic/narrative-lens/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/writerslogic/narrative-lens/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/narrative-lens)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/narrative-lens)
+[![crates.io](https://img.shields.io/crates/v/narrative-lens.svg)](https://crates.io/crates/narrative-lens)
+[![npm](https://img.shields.io/npm/v/narrative-lens.svg)](https://www.npmjs.com/package/narrative-lens)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/writerslogic/narrative-lens/blob/main/LICENSE)
+
+[Install](#install) • [Use](#use) • [Scope and limits](#scope-and-limits) • [Documentation](#documentation)
+
+</div>
+
+---
 
 Narrative Lens helps writers and editorial tools reason across scenes: how a manuscript's structure develops, what characters know, whether continuity holds, and where prose patterns merit review. Findings point back to source text and preserve uncertainty; they are prompts for editorial judgment, not claims of objective literary quality.
 
@@ -12,7 +28,7 @@ The WritersLogic tools have distinct roles: **Narrative Graph extracts** entitie
 
 ```toml
 [dependencies]
-narrative-lens = "0.2"
+narrative-lens = "0.4"
 ```
 
 ```sh

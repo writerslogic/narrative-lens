@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::{manuscript::*, onnx, structure::author_events::AuthorSource};
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -898,4 +899,127 @@ fn a_shared_action_name_does_not_join_independent_actors_requirements() {
     let report = finish(&mut s);
     assert_eq!(report, snapshot(&m, &observations));
     assert_eq!(report.findings.len(), 1);
+}
+
+#[test]
+fn comparing_reports_with_out_of_range_indices_does_not_panic() {
+    use NarrativeRole::*;
+    let m = book(&[
+        "The lamplighter counted the brass keys.",
+        "He hid the spare key under the pump.",
+        "The gate stayed shut until dawn.",
+    ]);
+    let know = fact(Knowledge, "the spare key", Some("alice"), true);
+    let choice = fact(Decision, "hide the key", Some("alice"), true);
+    let cues = vec![
+        cue(&m, 0, "count", know.clone(), vec![]),
+        cue(&m, 1, "hide", choice.clone(), vec![know]),
+        cue(
+            &m,
+            2,
+            "gate",
+            fact(Event, "the gate", None, true),
+            vec![choice],
+        ),
+    ];
+    let base = snapshot(&m, &cues);
+    let reading = base.narrative.as_ref().unwrap();
+    let row = reading
+        .inferences
+        .iter()
+        .position(|r| !r.support.is_empty())
+        .expect("an inference with support");
+    type Corruption = (&'static str, fn(&mut NarrativeInference));
+    let corruptions: [Corruption; 4] = [
+        ("support index", |r| r.support = vec![9999]),
+        ("anchor index", |r| r.anchor = 9999),
+        ("group end", |r| r.support_groups = vec![200]),
+        ("relation index", |r| r.relation = Some(9999)),
+    ];
+    for (name, corrupt) in corruptions {
+        for corrupt_before in [false, true] {
+            let mut broken = base.clone();
+            corrupt(&mut broken.narrative.as_mut().unwrap().inferences[row]);
+            let (before, after) = if corrupt_before {
+                (&broken, &base)
+            } else {
+                (&base, &broken)
+            };
+            let result = std::panic::catch_unwind(|| compare_reports(before, after));
+            assert!(
+                result.is_ok(),
+                "{name} (corrupt before: {corrupt_before}) panicked"
+            );
+        }
+    }
+}
+
+#[test]
+fn control_characters_in_a_recognized_sentence_do_not_fail_the_analysis() {
+    let manuscript = |text: &str| Manuscript {
+        document_id: "pier".into(),
+        scenes: vec![Scene::new("s0", text)],
+        known_characters: vec!["Mara".into()],
+        configuration: Configuration {
+            rules: Some(["NL-NARRATIVE-DEPENDENCY".into()].into()),
+            ..Default::default()
+        },
+    };
+    let clean = analyze_manuscript(&manuscript("Mara learned that the gate was locked.")).unwrap();
+    let observed = |r: &Report| r.narrative.as_ref().map_or(0, |n| n.observations.len());
+    assert!(observed(&clean) > 0, "sentence must project an observation");
+    for control in ['\u{1b}', '\u{0}', '\u{7}', '\u{7f}'] {
+        let text = format!("Mara learned that the gate was locked{control}.");
+        let report = analyze_manuscript(&manuscript(&text))
+            .unwrap_or_else(|e| panic!("{control:?} failed the manuscript: {e}"));
+        report.validate_against(&manuscript(&text)).unwrap();
+        assert_eq!(
+            report
+                .narrative
+                .as_ref()
+                .map_or(0, |n| n.omitted_observations),
+            1
+        );
+    }
+}
+
+#[test]
+fn long_propositions_keep_the_explanation_within_the_report_limit() {
+    use NarrativeRole::*;
+    let m = book(&[
+        "The ferrywoman read the tide table aloud.",
+        "She untied the bow line.",
+    ]);
+    let explanation = |need_len: usize, act_len: usize| {
+        let need = fact(Knowledge, &"n".repeat(need_len), Some("alice"), true);
+        let act = fact(Decision, &"a".repeat(act_len), Some("alice"), true);
+        let cues = vec![
+            cue(&m, 0, "need", need.clone(), vec![]),
+            cue(&m, 1, "act", act, vec![need]),
+        ];
+        let report = AnalysisContext::default()
+            .analyze_with_evidence(&m, onnx::backend(), &Default::default(), &cues)
+            .unwrap_or_else(|e| panic!("{need_len}+{act_len} failed: {e}"));
+        report.validate_against(&m).unwrap();
+        report
+            .narrative
+            .unwrap()
+            .inferences
+            .into_iter()
+            .find(|row| row.premise.is_some())
+            .expect("declared requirement row")
+            .explanation
+    };
+    let overhead = explanation(1, 1).len() - 2;
+    for total in [4095, 4096, 4097] {
+        let rest = total - overhead;
+        let text = explanation(rest / 2, rest - rest / 2);
+        if total <= 4096 {
+            assert_eq!(text.len(), total, "explanations that fit stay verbatim");
+        } else {
+            assert!(text.len() <= 4096);
+        }
+    }
+    let text = explanation(2048, 2048);
+    assert!(text.len() <= 4096 && text.is_char_boundary(text.len()));
 }

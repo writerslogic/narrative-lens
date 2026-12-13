@@ -1,0 +1,912 @@
+{
+ "version": "discourse-modes-v1",
+ "annotationOrigin": "agent-authored paragraphs and labels; one annotator, no independent human validation. Passages are original text written to exercise each mode, including adversarial cases; none are excerpts.",
+ "guide": {
+  "action": "Narration of a sequence of physical events: dynamic verbs, things happening in order.",
+  "dialogue": "At least half the words are quoted speech, or the narration is only speech tags and beats around it.",
+  "description": "Static depiction of a place, person or object: stative verbs, sensory or spatial detail, nothing happens.",
+  "interiority": "The narrator reports a character's thought, memory, feeling or perception with explicit attribution (she thought, he remembered, I felt).",
+  "exposition": "Narrator explains background, history, world rules or generalities; informational and not tied to one character's consciousness.",
+  "free_indirect": "A character's thought in the narrator's voice with no attributing verb: shifted tense, but the evaluation, question or exclamation is the character's.",
+  "temporal": "scenic = story time unfolds at the pace of telling; summary = a span compressed; pause = story time stops (description, reflection); ellipsis = a stated skip over time.",
+  "splits": "dev = tuned on. seen_holdout = written before the classifier but read while its word lists were drafted, so it is NOT an independent test. blind = written after the classifier was frozen and scored once."
+ },
+ "cases": [
+  {
+   "id": "act-01",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "Marta vaulted the fence, landed hard on the gravel, and sprinted toward the barn. The dog behind her barked once, then lunged. She slammed the door shut and threw the bolt just as its weight hit the wood."
+  },
+  {
+   "id": "act-02",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "He ducked under the swinging chain, caught the man's wrist, and twisted until the knife clattered across the floor. Then he kicked it into the drain and backed toward the stairs."
+  },
+  {
+   "id": "act-03",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "The rope snapped. Ilse grabbed the rail with both hands, swung her legs over the side, and dropped onto the dock. A wave broke across the planks behind her and dragged the crate into the harbor."
+  },
+  {
+   "id": "act-04",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "Tomas shoved the cart through the gate, wheeled it around the well, and tipped it on its side across the lane. The riders reined in short. One of them leapt down and drew his sword."
+  },
+  {
+   "id": "act-05",
+   "split": "dev",
+   "tier": "ambiguous",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "She poured the tea, set the cup on the sill, and opened the window. A pigeon flapped away. She leaned out, caught the cord, and hauled the lantern up hand over hand."
+  },
+  {
+   "id": "act-06",
+   "split": "seen_holdout",
+   "tier": "ambiguous",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "The engine coughed twice and died. Priya popped the hood, wrenched the cap off the radiator, and jumped back as steam boiled out. She wiped her hands on her jeans and went around to the trunk."
+  },
+  {
+   "id": "act-07",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "“Down!” Anselm hit the floor. The bullet split the lamp above him. He rolled, came up behind the desk, and fired twice through the gap."
+  },
+  {
+   "id": "act-08",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "I run. My boots slap the tiles, the siren swells, and I vault the turnstile without breaking stride. Behind me glass bursts. I do not look back."
+  },
+  {
+   "id": "act-09",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "“Hold this,” Wen said, and tossed him the line. Jonah caught it, braced a foot against the mast, and leaned back as the sail filled and cracked overhead."
+  },
+  {
+   "id": "act-10",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "They climbed. Rock scraped her palms raw; he found a crack, jammed his fist into it, and hauled himself up another body length before the ledge crumbled and sent a spray of grit into the dark below."
+  },
+  {
+   "id": "act-11",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "Odile knocked the glass aside, stepped past the sentry, and slid the key into the lock. It turned. She pushed the door open with her shoulder and slipped inside."
+  },
+  {
+   "id": "act-12",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "The goalkeeper dived left, tipped the ball onto the post, and scrambled up in time to smother the rebound. The crowd roared. He rolled it out to the winger and sprinted upfield."
+  },
+  {
+   "id": "dia-01",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Where were you last night?” Helen asked. “I called twice.” “I was at my sister’s,” Ruben said. “The phone was off. You know how she is about that.”"
+  },
+  {
+   "id": "dia-02",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“You can’t seriously mean to sell it.” “I can, and I will.” “Dad built that house.” “Dad also left us the mortgage, didn’t he? Don’t talk to me about the house.”"
+  },
+  {
+   "id": "dia-03",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Two coffees, one of them black,” said the man at the counter. “And whatever she’s having.” The girl laughed. “She’s having the pie, and she’s paying for it herself.”"
+  },
+  {
+   "id": "dia-04",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Name?” “Okafor. Chidi Okafor.” “Reason for the visit?” “My daughter. She’s at the university.” “How long do you intend to stay?” “Two weeks, maybe three.”"
+  },
+  {
+   "id": "dia-05",
+   "split": "dev",
+   "tier": "ambiguous",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“I don’t know,” he said, shrugging. “Maybe we should wait until the morning, see what the weather does.” She nodded slowly. “Fine. But if it snows, we’re not going.”"
+  },
+  {
+   "id": "dia-06",
+   "split": "seen_holdout",
+   "tier": "ambiguous",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“It isn’t that simple,” Corinne said, turning the ring on her finger. “Nothing about him is.” Dev leaned back. “Then explain it to me. Slowly. I’ve had a long day.”"
+  },
+  {
+   "id": "dia-07",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "'Don't you dare,' she said. 'I've told you before, I won't have it.' He looked at her. 'You'll have what you're given, Mary.'"
+  },
+  {
+   "id": "dia-08",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Look,” Sam said, “I’m not asking you to like it. I’m asking you to sign it. That’s all.” “And if I don’t?” “Then Friday’s going to be a very different day for both of us.”"
+  },
+  {
+   "id": "dia-09",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Ain’t no use, sir,” the boy said. “They’d have you hanged ‘fore noon.” “Then let them,” the captain said. “I’ve no mind to run.”"
+  },
+  {
+   "id": "dia-10",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Well?” “Well what?” “Did she say yes?” “She said she’d think about it.” “That’s a no.” “That’s a ‘think about it,’ Paul.”"
+  },
+  {
+   "id": "dia-11",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Is the doctor in?” “Not till three.” “It’s the baby. She hasn’t stopped crying since the afternoon.” “Then bring her round the back, and I’ll fetch Mrs. Alder.”"
+  },
+  {
+   "id": "dia-12",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“What do you want from me?” he said. “The truth.” “You wouldn’t know it if it bit you.” “Try me,” she said. “Go on. Try me.”"
+  },
+  {
+   "id": "des-01",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The kitchen was narrow and yellow. A scarred oak table filled its center, and above it hung a bundle of dried lavender tied with twine. Copper pans lined one wall; on the other, a window looked out over a small, overgrown garden."
+  },
+  {
+   "id": "des-02",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The old man was tall and stooped, with a face like creased leather and white hair that stood from his scalp in tufts. His coat, long out of fashion, hung open over a waistcoat the color of weak tea."
+  },
+  {
+   "id": "des-03",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "Beyond the ridge the valley opened, green and wet, with a river winding silver through the middle. Stone walls crossed the pastures in uneven lines, and a single church spire rose from a cluster of slate roofs."
+  },
+  {
+   "id": "des-04",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The room smelled of damp wool and tobacco. Dust lay thick on the mantel, and the portraits above it were so darkened with smoke that only the pale ovals of the faces showed."
+  },
+  {
+   "id": "des-05",
+   "split": "dev",
+   "tier": "ambiguous",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The bridge was iron, rust-red where the paint had flaked, and its rails were cold enough to sting. Below, brown water slid between concrete pilings, carrying a slow scum of leaves and foam."
+  },
+  {
+   "id": "des-06",
+   "split": "seen_holdout",
+   "tier": "ambiguous",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "She had a narrow, watchful face, pale eyes set a little too far apart, and a mouth that seemed always on the edge of a remark. A thin scar ran from her left ear to the corner of her jaw."
+  },
+  {
+   "id": "des-07",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The city rises from the plain in terraces, white against the brown hills. Narrow stairs climb between the houses. Every roof carries a cistern, and every cistern a painted blue eye against the sun."
+  },
+  {
+   "id": "des-08",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The wardrobe stood against the far wall, taller than any man, its doors carved with vines and small, unsmiling birds. One door hung ajar. Inside, a row of dark coats waited on their hooks."
+  },
+  {
+   "id": "des-09",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "Light fell through the high windows in long slanted bars. Motes turned in it, slow and gold. At the far end of the hall a table stretched, laid for forty, every plate untouched, every candle burned to a stub."
+  },
+  {
+   "id": "des-10",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "It was a small house, low and wide, with a roof of sod and a chimney that leaned a little to the east. Smoke came from it in a thin gray thread. A goat stood on the roof, chewing."
+  },
+  {
+   "id": "des-11",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The market square was cobbled and uneven, ringed by tall narrow buildings whose upper stories leaned toward one another. Awnings of faded red and green shaded the stalls, and the air held the sweetness of ripe figs."
+  },
+  {
+   "id": "des-12",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "His hands were enormous, broad across the knuckles and cracked along the palms, with nails worn short and black at the rims. A silver ring, thin as wire, sat loose on one finger."
+  },
+  {
+   "id": "int-01",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "Nora wondered whether he had ever loved her, or only the idea of her. She remembered the first winter, how he had looked at her across the table, and she thought that perhaps she had always known."
+  },
+  {
+   "id": "int-02",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "He felt the old shame rise in him again and knew that he would say nothing. He had always known how to be silent; it was the one skill his father had taught him."
+  },
+  {
+   "id": "int-03",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "She realized, with a slow cold clarity, that she did not want the job. She had wanted to be wanted for it, and those were not the same thing, and she could not say which one she mourned."
+  },
+  {
+   "id": "int-04",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "Gabriel remembered the smell of the river that summer and the weight of his brother’s hand on his shoulder. He wished, with an ache he could not name, that he had turned around."
+  },
+  {
+   "id": "int-05",
+   "split": "dev",
+   "tier": "ambiguous",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "I knew then that I was afraid, though I could not have said of what. Some part of me understood the letter before I opened it, and I stood a long time with it in my hand, doing nothing."
+  },
+  {
+   "id": "int-06",
+   "split": "seen_holdout",
+   "tier": "ambiguous",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "He supposed it did not matter now. He imagined the house empty, the lamps out, and found that he could picture it without grief, which frightened him more than grief would have."
+  },
+  {
+   "id": "int-07",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "I think I’ve always been waiting for something to be taken from me. I feel it now, standing here, the way you feel a tooth about to go. I believe I would rather it were done."
+  },
+  {
+   "id": "int-08",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "Aoife noticed that her hands had stopped shaking. She understood this to mean something, though she could not decide whether it was calm or merely exhaustion, and she did not trust either."
+  },
+  {
+   "id": "int-09",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "He thought of his mother’s kitchen and the radio always murmuring there, and he wondered how long it had been since anyone had played it. He doubted he would hear it again."
+  },
+  {
+   "id": "int-10",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "She sensed that something in the room had shifted and could not say what. She believed, absurdly, that the portrait had been watching her, and she felt her face grow warm."
+  },
+  {
+   "id": "int-11",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "Marcus knew he was being unfair, and he hated that he knew it. He recalled her face at the station and understood that some apologies could only be made by leaving."
+  },
+  {
+   "id": "int-12",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "She had long hoped her daughter would forgive her. Now she suspected there was nothing to forgive, only a distance, and she did not know how to cross it without pretending."
+  },
+  {
+   "id": "exp-01",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "The Salt Treaty had been signed in the spring of 1311, ending forty years of border raids. Under its terms, the northern provinces paid a yearly tribute in grain, and in return the crown withdrew its garrisons beyond the river."
+  },
+  {
+   "id": "exp-02",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "In the colony, every household was required to keep a lamp burning through the winter solstice. The custom dated to the first settlers, who had lost half their number to cold during the long dark of that year."
+  },
+  {
+   "id": "exp-03",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Glassmakers on the island guarded their methods closely. Apprentices swore an oath of silence and were forbidden to leave the territory, since the republic considered the craft a matter of state security."
+  },
+  {
+   "id": "exp-04",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "The ship’s drive worked by folding local space around the hull, which meant that travel time depended less on distance than on the mass being carried. Heavier cargoes therefore cost far more to move."
+  },
+  {
+   "id": "exp-05",
+   "split": "dev",
+   "tier": "ambiguous",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Her father had been a surveyor for the railway company, and the family moved eleven times before she was twelve. Each posting lasted only as long as the line did, and each ended with the same unpainted crates."
+  },
+  {
+   "id": "exp-06",
+   "split": "seen_holdout",
+   "tier": "ambiguous",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Most of the villagers worked the salt pans, which required little skill but ruined the hands within a decade. The few who left usually did so before thirty, and almost none came back."
+  },
+  {
+   "id": "exp-07",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Magic, in the Reach, is not a gift but a debt. Every working draws against the caster’s remaining years, and the guilds keep ledgers to track the balance. Few mages live past fifty."
+  },
+  {
+   "id": "exp-08",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Over the following decade the firm absorbed its three largest rivals. By 1962 it controlled most of the coastal shipping, and its founder, once a dock clerk, sat on the boards of two banks."
+  },
+  {
+   "id": "exp-09",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Every morning the bakers would rise before dawn and light the ovens, and by six the street smelled of bread. The routine had held for as long as anyone could remember, and no one thought to question it."
+  },
+  {
+   "id": "exp-10",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Postal service in the interior was unreliable at the best of times. Letters might take a season to cross the mountains, and there were towns where the mail was delivered only when someone happened to be passing through."
+  },
+  {
+   "id": "exp-11",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "The university had been founded as a seminary, and it kept the habits of one: students dined in silence, wore black gowns in chapel, and could be expelled for owning a novel."
+  },
+  {
+   "id": "exp-12",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Seeds of the blue lotus remain viable for centuries if kept dry, which is why the temple archives stored them in sealed jars beneath the altar, one jar for each reigning dynasty."
+  },
+  {
+   "id": "fid-01",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Was he never going to call? She had waited all afternoon, and now it was nearly dark. Honestly, it was too much. Tomorrow she would simply not be home."
+  },
+  {
+   "id": "fid-02",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "He looked at the bill again. Fourteen pounds for a bowl of soup! It was robbery, plain and simple, and he would certainly not be leaving a tip."
+  },
+  {
+   "id": "fid-03",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Surely they could not expect her to attend. After everything that had been said, after the way Edward had looked through her at dinner, the very idea was absurd."
+  },
+  {
+   "id": "fid-04",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "The train was late again. Of course it was. Whatever else could go wrong today, the railway would see to it, and she would arrive looking like a drowned cat."
+  },
+  {
+   "id": "fid-05",
+   "split": "dev",
+   "tier": "ambiguous",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Now he would have to explain himself to the whole committee. Idiots, every one of them. As if any of them had ever run a ledger, or stayed up past ten to balance one."
+  },
+  {
+   "id": "fid-06",
+   "split": "seen_holdout",
+   "tier": "ambiguous",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "It could not be true. Ellen had been in the garden only a moment ago, hadn’t she? There must be some mistake, some simple, stupid mistake, and tomorrow they would all laugh about it."
+  },
+  {
+   "id": "fid-07",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "She stood at the window. The car was still there, then. Well, he could wait. Let him sit in the cold and think about what he had done, since he clearly had not thought before."
+  },
+  {
+   "id": "fid-08",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Perhaps it was only the wine. Perhaps the whole evening had been a little too bright, a little too loud, and tomorrow she would be herself again, sensible and unmoved."
+  },
+  {
+   "id": "fid-09",
+   "split": "dev",
+   "tier": "adversarial",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "The vicar was speaking again. Something about charity. Rich, coming from a man who had never missed a dinner, and whose cassock alone would have fed a family for a week."
+  },
+  {
+   "id": "fid-10",
+   "split": "seen_holdout",
+   "tier": "adversarial",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Another letter from the bank. Really, they had no manners at all. He put it with the others in the drawer, where it could wait with the rest of the world’s opinions of him."
+  },
+  {
+   "id": "fid-11",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "What a ridiculous hat! Louisa could scarcely look at it. And on a woman of her years, too. She would have to say something kind, today of all days, and the thought was exhausting."
+  },
+  {
+   "id": "fid-12",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Damn the man, and damn his sermons. He had been right, though, hadn’t he? That was the worst of it. Tomorrow, then, he would go, and be humble, and hate every minute."
+  },
+  {
+   "id": "sum-01",
+   "split": "dev",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "summary",
+   "text": "They walked for three days, crossing the pass on the second morning and following the river down through pine forest until the land flattened. They rested little, ate cold food, and spoke less."
+  },
+  {
+   "id": "sum-02",
+   "split": "seen_holdout",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "ellipsis",
+   "text": "Three weeks later the letter came. By then the harvest was in, the first frost had already touched the orchard, and nobody at the farm remembered quite what the argument had been about."
+  },
+  {
+   "id": "sum-03",
+   "split": "dev",
+   "tier": "ambiguous",
+   "mode": "exposition",
+   "temporal": "ellipsis",
+   "text": "The next spring, Ana left. Nobody saw her go, and nobody asked where. By summer the room above the shop had been let to a clockmaker, and her name was seldom spoken."
+  },
+  {
+   "id": "sum-04",
+   "split": "seen_holdout",
+   "tier": "ambiguous",
+   "mode": "action",
+   "temporal": "summary",
+   "text": "Over the next month he repaired the roof, mended the fence, and dug out the cellar, working each day from first light until the cold drove him inside. By the end of it his hands were ruined."
+  },
+  {
+   "id": "b-act-1",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "Keiko hauled the net over the gunwale, cut the tangled line with her teeth, and kicked the writhing catch into the hold. The boat lurched. She grabbed the tiller and swung it hard to port."
+  },
+  {
+   "id": "b-act-2",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "The guard turned his head and Delmar was already moving: two strides, a shoulder into the ribs, the baton torn free and flung across the yard. Somebody screamed. He vaulted the low wall and ran."
+  },
+  {
+   "id": "b-act-3",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "I drop to my knees, slide the panel aside, and thrust my arm into the vent. The metal bites. I twist, wrench the cable loose, and the whole corridor goes black around me."
+  },
+  {
+   "id": "b-act-4",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "Brannock leapt from the saddle, rolled across the flagstones, and came up with his blade drawn. The first raider swung at him. He parried, stepped inside the arc, and drove his elbow into the man's jaw."
+  },
+  {
+   "id": "b-act-5",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "“Move!” Rosa shoved the cart into the doorway and braced her back against it. Fists pounded the other side. She dug her heels in, snatched a chair, and wedged it under the handle."
+  },
+  {
+   "id": "b-act-6",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "action",
+   "temporal": "scenic",
+   "text": "The kettle shrieked. Lena swept it off the flame, upended the last of the water over the coals, and stamped the sparks out one by one before she grabbed the pack and slipped into the trees."
+  },
+  {
+   "id": "b-dia-1",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“You're late.” “The bridge was out.” “The bridge has been out for a week, Carlo.” “Then you know why I'm late.”"
+  },
+  {
+   "id": "b-dia-2",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“I'd rather not say,” Imogen told him, folding the napkin. “Not here. Not with Mother listening.” “Mother's deaf as a post.” “Mother hears exactly what she wants to.”"
+  },
+  {
+   "id": "b-dia-3",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Can't you see I'm busy?” the clerk snapped. “Come back Tuesday.” “It's Tuesday,” said the woman. “It's been Tuesday three times now.”"
+  },
+  {
+   "id": "b-dia-4",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“How much for the lot?” “Forty.” “Thirty.” “Thirty-five, and you carry it yourself.” “Done,” said the stranger, and spat in his palm."
+  },
+  {
+   "id": "b-dia-5",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "'We'll not be told what to do by the likes of you,' said Aldous. 'Nor by the likes of you,' she answered. 'Which is why we're all standing in the rain.'"
+  },
+  {
+   "id": "b-dia-6",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "dialogue",
+   "temporal": "scenic",
+   "text": "“Do you think she knows?” Pia whispered. “Everyone knows,” he said, not lowering his voice. “The only question is who tells her first, and I won't.”"
+  },
+  {
+   "id": "b-des-1",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The lighthouse rose white and cracked from a spit of black rock, its lantern room dull with salt. A spiral stair wound up inside, and every step was worn into a shallow bowl by a century of boots."
+  },
+  {
+   "id": "b-des-2",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "Her office was a small square room with one narrow window, a steel desk, and a filing cabinet whose bottom drawer would not close. A cactus sat on the sill, brown at the tips."
+  },
+  {
+   "id": "b-des-3",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The desert is flat here, and pale, and it goes on without a mark to the edge of the sky. Heat shimmers above it in sheets. Far off, a single dead tree leans over its own shadow."
+  },
+  {
+   "id": "b-des-4",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The girl was perhaps nine, thin as a rail, with a gap between her front teeth and a braid that had come half undone. She wore a boy's jacket two sizes too big, sleeves rolled to the elbow."
+  },
+  {
+   "id": "b-des-5",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "Mist lay in the orchard. The trees stood in rows, black and bare, their branches hung with drops that did not fall. Somewhere a gate creaked on its hinge, and the grass beneath was white with frost."
+  },
+  {
+   "id": "b-des-6",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "description",
+   "temporal": "pause",
+   "text": "The cathedral's nave was vast and cold, lined with columns that rose into shadow, and the windows high above threw down pools of red and violet light that lay across the stone like spilled paint."
+  },
+  {
+   "id": "b-int-1",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "Odette wondered whether she had been foolish to come. She remembered how certain she had felt on the train, and she suspected now that certainty had only been fear in better clothes."
+  },
+  {
+   "id": "b-int-2",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "He knew he should forgive his brother and could not make himself want to. He recalled the funeral, the empty chair, and felt something hard settle in his chest like a stone in a pond."
+  },
+  {
+   "id": "b-int-3",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "I've begun to think that I never really wanted the house, only the idea of being someone who would. I notice it most in the evenings, when I stand in the hall and feel nothing at all."
+  },
+  {
+   "id": "b-int-4",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "Yusuf realized, slowly, that he missed the noise. He had longed for quiet for years, and now that he had it he feared the silence more than he had ever feared the shouting."
+  },
+  {
+   "id": "b-int-5",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "She sensed him watching and decided not to turn around. She wished, briefly and without conviction, that she were the sort of woman who could, and then she dismissed the thought."
+  },
+  {
+   "id": "b-int-6",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "interiority",
+   "temporal": "pause",
+   "text": "Anders doubted that she would write back. He imagined her reading the letter at the kitchen table and could not tell, in the picture, whether she was smiling, and the not knowing weighed on him."
+  },
+  {
+   "id": "b-exp-1",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "The canal company was chartered in 1824 and, within a decade, owned every lock between the coast and the mills. Its shareholders were mostly merchants, who valued the tolls more than the water."
+  },
+  {
+   "id": "b-exp-2",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Among the herders, a child received its name only after surviving its first winter. Until then it was called simply the guest, and nobody grieved openly if the guest did not stay."
+  },
+  {
+   "id": "b-exp-3",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "The station's reactors ran on a closed cycle, which meant that nothing aboard was ever wasted and nothing could be replaced. Water was recycled, air was scrubbed, and the dead were composted into the gardens."
+  },
+  {
+   "id": "b-exp-4",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "After the war the town was rebuilt in brick, since timber had become scarce, and the rows of identical houses that resulted are still called the Reparations by those who live there."
+  },
+  {
+   "id": "b-exp-5",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Each autumn the council would tally the harvest and set the tax, and each autumn the farmers would claim that the count was wrong. Nobody could recall a year when the argument had ended differently."
+  },
+  {
+   "id": "b-exp-6",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "exposition",
+   "temporal": "summary",
+   "text": "Printing arrived late in the province. Until the 1790s every book was copied by hand in the monastery, and even afterward the presses served the church before anyone else."
+  },
+  {
+   "id": "b-fid-1",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "The meeting was running over again. Wonderful. Now she would miss the last bus, and Tom would give her that look, and all because Gerald could not bear to hear anyone else speak."
+  },
+  {
+   "id": "b-fid-2",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "He glanced at the clock. Ten past nine and not a word. Typical, absolutely typical, and tomorrow he would be the one apologizing for it, as if he had caused the delay."
+  },
+  {
+   "id": "b-fid-3",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Mrs. Hale set down her cup. A dinner party, in this weather! Well, the Fairbanks had always been unaccountable, and no doubt there would be fish."
+  },
+  {
+   "id": "b-fid-4",
+   "split": "blind",
+   "tier": "clean",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "What did they want from her now? She had given them the whole of her youth, hadn't she, and the best of her years, and still they came with their hands out."
+  },
+  {
+   "id": "b-fid-5",
+   "split": "blind",
+   "tier": "adversarial",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "The door was locked. Of course it was. Some fool had been careless again, and now he would have to knock, and wait, and be looked at."
+  },
+  {
+   "id": "b-fid-6",
+   "split": "blind",
+   "tier": "ambiguous",
+   "mode": "free_indirect",
+   "temporal": "scenic",
+   "text": "Surely the old man could not mean it. He had been so gentle at the funeral, so grave; and yet here was the will, cold as a bill, and her name nowhere in it."
+  }
+ ]
+}

@@ -139,7 +139,7 @@ fn model_failure_is_explicit_while_bounded_heuristic_candidates_remain_useful() 
 }
 
 #[test]
-fn person_resource_and_name_boundaries_reject_without_panics_or_truncation() {
+fn person_name_and_candidate_limits_truncate_with_diagnostics_while_input_budgets_reject() {
     for count in [9999, 10_000, 10_001] {
         let scenes = vec![String::new(); count];
         assert_eq!(
@@ -172,9 +172,15 @@ fn person_resource_and_name_boundaries_reject_without_panics_or_truncation() {
     for bytes in [127, 128, 129, 200_000] {
         let name = format!("A{}", "a".repeat(bytes - 1));
         let text = format!("She saw {name}. She met {name}.");
+        let result = ner_extract_persons_with_backend_checked(&backend(), &[text]).unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
         assert_eq!(
-            ner_extract_persons_with_backend_checked(&backend(), &[text]).is_ok(),
-            bytes <= 128
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("person_surfaces_skipped")),
+            bytes > 128,
+            "{bytes}"
         );
     }
     for count in [
@@ -190,9 +196,67 @@ fn person_resource_and_name_boundaries_reject_without_panics_or_truncation() {
             }
             text.push_str(&format!("She met {name}. "));
         }
+        let result = ner_extract_persons_with_backend_checked(&backend(), &[text]).unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
         assert_eq!(
-            ner_extract_persons_with_backend_checked(&backend(), &[text]).is_ok(),
-            count <= MAX_PERSON_CANDIDATES
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("person_candidates_truncated")),
+            count > MAX_PERSON_CANDIDATES,
+            "{count}"
         );
     }
+}
+
+#[test]
+fn lowercase_common_words_are_not_person_mentions() {
+    let text = "Alice said, \"Hello.\" Alice waited. Alice said, \"Goodbye.\" She alice-ish smiled. Later alice sat down.";
+    let result = ner_extract_persons_with_backend_checked(&backend(), &[text.into()]).unwrap();
+    assert_eq!(result.persons, [("Alice".into(), 3)], "{:?}", result.persons);
+    assert!(result.mentions.iter().all(|m| m.surface == "Alice"));
+}
+
+#[test]
+fn caseless_script_and_punctuation_edged_names_are_located() {
+    struct Cjk;
+    impl InferenceBackend for Cjk {
+        fn embed(&self, texts: &[&str]) -> Vec<Vec<f64>> {
+            vec![Vec::new(); texts.len()]
+        }
+        fn check_model(&self, _: ModelKind) -> Result<(), ModelFailure> {
+            Ok(())
+        }
+        fn tag(&self, text: &str) -> NerSpans {
+            text.match_indices("李明")
+                .map(|(s, n)| (n.to_string(), "PER".into(), s, s + n.len()))
+                .collect()
+        }
+        fn tag_batch_checked(&self, texts: &[&str]) -> Result<Vec<NerSpans>, ModelFailure> {
+            Ok(self.tag_batch(texts))
+        }
+    }
+    let text = "李明说他会来。李明走了。";
+    let result = ner_extract_persons_with_backend_checked(&Cjk, &[text.into()]).unwrap();
+    assert_eq!(result.persons, [("李明".into(), 2)], "{result:?}");
+    for mention in &result.mentions {
+        assert_eq!(&text[mention.range.byte_start..mention.range.byte_end], "李明");
+    }
+}
+
+#[test]
+fn possessives_count_toward_the_name_and_never_form_separate_people() {
+    let text = "Alice Smith said, \"Hello.\" Alice Smith waited. Then Smith's coat fell. Later Alice Smith’s hat fell. Alice Smith left.";
+    let result = ner_extract_persons_with_backend_checked(&backend(), &[text.into()]).unwrap();
+    assert!(
+        result.persons.iter().all(|(name, _)| !name.contains('\'') && !name.contains('\u{2019}')),
+        "{:?}",
+        result.persons
+    );
+    assert!(
+        result.persons.iter().any(|(name, count)| name == "Smith" && *count >= 1)
+            || result.persons.iter().any(|(name, _)| name == "Alice Smith"),
+        "{:?}",
+        result.persons
+    );
 }

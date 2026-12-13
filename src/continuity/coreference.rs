@@ -103,16 +103,15 @@ fn gender_from_str(value: &str) -> Gender {
         _ => Gender::Unknown,
     }
 }
+/// Confidence of a pronoun resolved to a later name (bounded cataphora).
+const CATAPHORA_CONFIDENCE: f64 = 0.30;
+
 fn compute_confidence(
     kind: PronounKind,
     exact_gender: bool,
     same_paragraph: bool,
     distance: usize,
-    is_cataphoric: bool,
 ) -> f64 {
-    if is_cataphoric {
-        return 0.30;
-    }
     match kind {
         PronounKind::Possessive | PronounKind::Reflexive => 0.40,
         _ if exact_gender && same_paragraph && distance < NEAR_ANTECEDENT_BYTES => 0.85,
@@ -170,8 +169,6 @@ pub struct CorefResult {
     pub mentions: Vec<Mention>,
     #[serde(serialize_with = "sorted_counts")]
     pub character_mentions: HashMap<String, usize>,
-    /// Compatibility coverage convention; use resolution_coverage for empty input.
-    pub pronoun_resolution_rate: f64,
     #[serde(default)]
     pub availability: AnalysisAvailability,
     #[serde(default)]
@@ -202,9 +199,11 @@ fn validate_inputs(
         bytes = bytes
             .checked_add(scene.len())
             .filter(|n| *n <= 64 * 1024 * 1024)
-            .ok_or_else(|| Error::InvalidInput("coreference source exceeds64MiB".into()))?;
+            .ok_or_else(|| Error::InvalidInput("coreference source exceeds 64 MiB".into()))?;
         if scene.len() > 16 * 1024 * 1024 {
-            return Err(Error::InvalidInput("coreference scene exceeds16MiB".into()));
+            return Err(Error::InvalidInput(
+                "coreference scene exceeds 16 MiB".into(),
+            ));
         }
     }
     let mut names = BTreeSet::new();
@@ -233,7 +232,10 @@ fn patterns<'a>(characters: &[&'a str]) -> Result<Vec<(&'a str, Regex)>> {
     characters
         .iter()
         .map(|&name| {
-            Regex::new(&format!(r"(?i)\b{}\b", regex::escape(name)))
+            Regex::new(&format!(
+                "(?i){}",
+                crate::substrate::utils::whole_name_pattern(name)
+            ))
                 .map(|pattern| (name, pattern))
                 .map_err(|_| {
                     Error::InvalidInput("coreference name regex exceeds runtime limits".into())
@@ -241,14 +243,15 @@ fn patterns<'a>(characters: &[&'a str]) -> Result<Vec<(&'a str, Regex)>> {
         })
         .collect()
 }
-fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<Vec<Mention>> {
+/// Literal-name mentions in text order, and whether the candidate cap cut the scan short.
+fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<(Vec<Mention>, bool)> {
     let mut found = Vec::new();
-    for (name, pattern) in patterns {
+    let mut truncated = false;
+    'scan: for (name, pattern) in patterns {
         for matched in pattern.find_iter(text) {
             if found.len() == MAX_COREFERENCE_MENTIONS {
-                return Err(Error::InvalidInput(
-                    "coreference mention candidates exceed10000".into(),
-                ));
+                truncated = true;
+                break 'scan;
             }
             found.push(Mention {
                 text: matched.as_str().into(),
@@ -285,7 +288,7 @@ fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<Vec<Mention>> {
         }
         names.push(candidate);
     }
-    Ok(names)
+    Ok((names, truncated))
 }
 
 fn inside(ranges: &[(usize, usize)], position: usize) -> bool {
@@ -615,7 +618,7 @@ impl CoreferenceResolver {
             let scopes = quotation_scopes(text)?;
             gender_counts(
                 text,
-                &names_in(text, &patterns)?,
+                &names_in(text, &patterns)?.0,
                 &mut counts,
                 &scopes.spans,
                 &groups,
@@ -624,6 +627,7 @@ impl CoreferenceResolver {
         Ok(finish_genders(counts, &groups))
     }
     /// Co-occurrence hints are heuristic pronoun categories, not verified gender.
+#[deprecated(since = "0.4.0", note = "returns an empty map on invalid input; use build_character_gender_map_checked")]
     pub fn build_character_gender_map(
         &self,
         scenes: &[&str],
@@ -642,7 +646,6 @@ impl CoreferenceResolver {
             .unwrap_or_else(|error| CorefResult {
                 mentions: Vec::new(),
                 character_mentions: HashMap::new(),
-                pronoun_resolution_rate: 0.0,
                 availability: AnalysisAvailability::Unavailable,
                 diagnostics: vec![error.to_string()],
                 pronoun_count: 0,
@@ -669,11 +672,16 @@ impl CoreferenceResolver {
             }
             Err(_) => {}
         }
-        let name_mentions = names_in(text, &patterns(characters)?)?;
+        let (name_mentions, names_truncated) = names_in(text, &patterns(characters)?)?;
         let scopes = quotation_scopes(text)?;
         let quote_ranges = scopes.spans;
         let quote_boundaries = scopes.boundaries;
         let mut diagnostics = scopes.diagnostics;
+        if names_truncated {
+            diagnostics.push(format!(
+                "coreference_truncated: name mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later names and all pronouns are not resolved"
+            ));
+        }
         diagnostics.append(&mut model_diagnostics);
         let groups = alias_groups(characters);
         let group = |name: &Mention| name.resolved_to.as_deref().map(|name| groups[name]);
@@ -725,10 +733,13 @@ impl CoreferenceResolver {
             {
                 continue;
             }
-            if name_mentions.len() + pronouns.len() == MAX_COREFERENCE_MENTIONS {
-                return Err(Error::InvalidInput(
-                    "coreference mention candidates exceed10000".into(),
-                ));
+            if name_mentions.len() + pronouns.len() >= MAX_COREFERENCE_MENTIONS {
+                if !names_truncated {
+                    diagnostics.push(format!(
+                        "coreference_truncated: mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later pronouns are not resolved"
+                    ));
+                }
+                break;
             }
             let mut mention = Mention {
                 text: token.text.into(),
@@ -812,7 +823,6 @@ impl CoreferenceResolver {
                             group_gender(character) == gender,
                             same_paragraph(name.start, token.start),
                             token.start - name.start,
-                            false,
                         )
                     };
                 } else if !ambiguous
@@ -831,7 +841,7 @@ impl CoreferenceResolver {
                 {
                     mention.resolved_to = name.resolved_to.clone();
                     mention.antecedent_start = Some(name.start);
-                    mention.confidence = 0.30;
+                    mention.confidence = CATAPHORA_CONFIDENCE;
                     mention.resolution_basis = Some(CoreferenceBasis::BoundedCataphora);
                 }
                 let previous = if scope.is_none() {
@@ -905,7 +915,6 @@ impl CoreferenceResolver {
         Ok(CorefResult {
             mentions,
             character_mentions,
-            pronoun_resolution_rate: resolution_coverage.unwrap_or(1.0),
             availability: AnalysisAvailability::Partial,
             diagnostics,
             pronoun_count,
@@ -991,7 +1000,6 @@ fn model_coreference(
     Ok(CorefResult {
         mentions,
         character_mentions,
-        pronoun_resolution_rate: resolution_coverage.unwrap_or(1.0),
         availability: AnalysisAvailability::Partial,
         diagnostics: vec![
             "Narrative-model antecedents are decoded greedily inside 400-token windows and clusters sharing an identical proper-name surface are merged across windows; confidences are softmax probabilities of the chosen link, not calibrated accuracies. Nominal mentions join clusters but are not reported.".into(),
@@ -1038,7 +1046,7 @@ pub fn resolve_author_coreference(
     manuscript.validate()?;
     if links.len() > MAX_COREFERENCE_MENTIONS {
         return Err(Error::InvalidInput(
-            "author coreference exceeds10000 links".into(),
+            "author coreference exceeds 10000 links".into(),
         ));
     }
     let characters: BTreeSet<_> = manuscript
@@ -1099,7 +1107,9 @@ pub fn resolve_author_coreference(
                     + link.antecedent.quote.len(),
             )
             .filter(|n| *n <= MAX_AUTHOR_COREFERENCE_BYTES)
-            .ok_or_else(|| Error::InvalidInput("author coreference metadata exceeds4MiB".into()))?;
+            .ok_or_else(|| {
+                Error::InvalidInput("author coreference metadata exceeds 4 MiB".into())
+            })?;
         sources.extend([&link.mention, &link.antecedent]);
     }
     let mut evidence = validate_sources(manuscript, &sources)?.into_iter();
@@ -1112,10 +1122,15 @@ pub fn resolve_author_coreference(
             antecedent: evidence.next().expect("antecedent source validated"),
         })
         .collect();
+    let scene_order: BTreeMap<&str, usize> = manuscript
+        .scenes
+        .iter()
+        .enumerate()
+        .map(|(index, scene)| (scene.id.as_str(), index))
+        .collect();
     resolved.sort_by(|a, b| {
-        a.mention
-            .scene_id
-            .cmp(&b.mention.scene_id)
+        scene_order[a.mention.scene_id.as_str()]
+            .cmp(&scene_order[b.mention.scene_id.as_str()])
             .then_with(|| a.mention.range.byte_start.cmp(&b.mention.range.byte_start))
             .then_with(|| a.mention.range.byte_end.cmp(&b.mention.range.byte_end))
             .then_with(|| a.id.cmp(&b.id))
@@ -1124,15 +1139,29 @@ pub fn resolve_author_coreference(
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_with_punctuation_or_caseless_script_edges_are_located() {
+        let resolver = CoreferenceResolver::new();
+        for (text, name) in [
+            ("Smith Jr. left. Smith Jr. returned.", "Smith Jr."),
+            ("李雷说话。李雷走了。", "李雷"),
+        ] {
+            let result = resolver.resolve(text, &[name], None);
+            let hits = result.mentions.iter().filter(|m| !m.is_pronoun).count();
+            assert_eq!(hits, 2, "{name}: {result:?}");
+        }
+    }
 
     #[test]
     fn test_empty_input() {
         let resolver = CoreferenceResolver::new();
         let result = resolver.resolve("", &[], None);
         assert!(result.mentions.is_empty());
-        assert_eq!(result.pronoun_resolution_rate, 1.0);
+        assert_eq!(result.resolution_coverage, None);
     }
 
     #[test]
@@ -1150,7 +1179,7 @@ mod tests {
             .expect("should find 'He' pronoun");
         assert_eq!(he_mention.resolved_to.as_deref(), Some("John"));
         assert!(he_mention.confidence > 0.0);
-        assert!(result.pronoun_resolution_rate > 0.0);
+        assert!(result.resolution_coverage.unwrap() > 0.0);
     }
 
     #[test]

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ModelKind {
     Embedding,
     Ner,
@@ -12,10 +13,13 @@ pub enum ModelKind {
     Nli,
     /// Caller-supplied narrative model with entity, nominal-mention, antecedent, and speaker heads.
     NarrativeMultitask,
+    /// Caller-supplied multi-head model that names the speaker of each quotation from raw text.
+    SpeakerMultihead,
 }
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FailureKind {
     Unavailable,
     Incompatible,

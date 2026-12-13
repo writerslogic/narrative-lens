@@ -11,7 +11,7 @@ use narrative_lens::{
         narrative::{self, MentionKind},
     },
     craft::dialogue,
-    onnx::{self, checked::ModelKind, model::ModelManifest},
+    onnx::{self, checked::{ModelFailure, ModelKind}, model::ModelManifest},
 };
 
 const TEXT: &str = "Alice Bennet walked into the parlour and sat by the fire. \"Come in, Jane,\" said Alice to her sister. Jane Bennet looked up from her book. \"I will,\" she replied, closing it.";
@@ -45,6 +45,18 @@ fn local_narrative_model_drives_mentions_coreference_and_speakers() {
     let analysis = narrative::analyze(TEXT, &quotes).unwrap();
     assert_eq!(analysis.identity, identity);
     assert_eq!(analysis.windows, 1);
+
+    let calls = std::cell::Cell::new(0);
+    let stopped = narrative::analyze_with_check(TEXT, &quotes, &|| {
+        calls.set(calls.get() + 1);
+        if calls.get() == 3 {
+            Err(ModelFailure::execution("host_cancelled"))
+        } else {
+            Ok(())
+        }
+    });
+    assert_eq!(stopped.unwrap_err().code, "host_cancelled");
+    assert_eq!(calls.get(), 3, "stopped before the second pass");
     for entity in &analysis.entities {
         assert_eq!(&TEXT[entity.2..entity.3], entity.0);
     }

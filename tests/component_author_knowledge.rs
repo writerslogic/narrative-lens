@@ -186,10 +186,9 @@ fn unknown_truth_uncertainty_forgetting_and_unassessed_are_distinct() {
         AuthorKnowledgeClassification::Knowledge
     );
     let only_character = analyze_author_knowledge(&input, &propositions, &events[..1]).unwrap();
-    assert_eq!(
-        only_character.asymmetries[0].reader_classification,
-        AuthorKnowledgeClassification::Unassessed
-    );
+    assert!(only_character.asymmetries.is_empty());
+    let only_reader = analyze_author_knowledge(&input, &propositions, &events[1..2]).unwrap();
+    assert!(only_reader.asymmetries.is_empty());
 }
 
 #[test]

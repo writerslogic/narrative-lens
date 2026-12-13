@@ -185,7 +185,9 @@ impl CorpusEmbedding {
 
     /// The learned vector for a word, if it is in the vocabulary.
     pub fn word_vector(&self, word: &str) -> Option<&[f64]> {
-        self.vectors.get(&word.to_lowercase()).map(|v| v.as_slice())
+        self.vectors
+            .get(&crate::substrate::text::normalize_word(word))
+            .map(|v| v.as_slice())
     }
 
     /// Embed an arbitrary passage as the L2-normalized, smooth-inverse-frequency
@@ -222,7 +224,7 @@ impl CorpusEmbedding {
     /// The `k` vocabulary words most similar to `word` (a manuscript-tuned
     /// thesaurus), strongest first. Empty if the word has no learned context.
     pub fn nearest_words(&self, word: &str, k: usize) -> Vec<(String, f64)> {
-        let key = word.to_lowercase();
+        let key = crate::substrate::text::normalize_word(word);
         let Some(target) = self.vectors.get(&key) else {
             return Vec::new();
         };
@@ -352,29 +354,57 @@ impl SceneIndex {
     /// Surfaces recurring descriptions and repeated beats. Ranked rather than
     /// thresholded, so it needs no embedder-specific similarity floor.
     pub fn redundant_pairs(&self, min_gap: usize, limit: usize) -> Vec<(SceneRef, SceneRef, f64)> {
-        let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
-        for i in 0..self.scenes.len() {
-            for j in (i + 1)..self.scenes.len() {
-                let distant = self.scenes[i].document_id != self.scenes[j].document_id
-                    || self.scenes[j]
-                        .scene_index
-                        .abs_diff(self.scenes[i].scene_index)
-                        >= min_gap;
-                if !distant {
-                    continue;
-                }
-                let sim =
-                    crate::substrate::utils::cosine_similarity(&self.vectors[i], &self.vectors[j]);
-                if sim > 0.0 {
-                    pairs.push((i, j, sim));
+        // Keep only the best `limit` pairs: strongest similarity first, ties in
+        // (i, j) scan order. `Ranked` orders worst-first so the heap evicts it.
+        #[derive(PartialEq)]
+        struct Ranked(usize, usize, f64);
+        impl Eq for Ranked {}
+        impl PartialOrd for Ranked {
+            fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+                Some(self.cmp(other))
+            }
+        }
+        impl Ord for Ranked {
+            fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+                other
+                    .2
+                    .partial_cmp(&self.2)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| (self.0, self.1).cmp(&(other.0, other.1)))
+            }
+        }
+        let mut heap = std::collections::BinaryHeap::with_capacity(limit.min(1024) + 1);
+        if limit > 0 {
+            for i in 0..self.scenes.len() {
+                for j in (i + 1)..self.scenes.len() {
+                    let distant = self.scenes[i].document_id != self.scenes[j].document_id
+                        || self.scenes[j]
+                            .scene_index
+                            .abs_diff(self.scenes[i].scene_index)
+                            >= min_gap;
+                    if !distant {
+                        continue;
+                    }
+                    let sim = crate::substrate::utils::cosine_similarity(
+                        &self.vectors[i],
+                        &self.vectors[j],
+                    );
+                    if sim > 0.0 {
+                        let candidate = Ranked(i, j, sim);
+                        if heap.len() < limit {
+                            heap.push(candidate);
+                        } else if heap.peek().is_some_and(|worst| candidate < *worst) {
+                            heap.pop();
+                            heap.push(candidate);
+                        }
+                    }
                 }
             }
         }
-        pairs.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
-        pairs.truncate(limit);
+        let pairs = heap.into_sorted_vec();
         pairs
             .into_iter()
-            .map(|(i, j, sim)| (self.scenes[i].clone(), self.scenes[j].clone(), sim))
+            .map(|Ranked(i, j, sim)| (self.scenes[i].clone(), self.scenes[j].clone(), sim))
             .collect()
     }
 
@@ -982,6 +1012,54 @@ mod tests {
     }
 
     #[test]
+    fn word_lookup_folds_typographic_apostrophes_like_the_vocabulary() {
+        let texts = [
+            "the king\u{2019}s crown rested beside the queen\u{2019}s throne in the castle",
+            "the king\u{2019}s castle held the queen\u{2019}s crown and the royal throne",
+            "the royal king\u{2019}s throne stood in the queen\u{2019}s castle hall",
+        ];
+        let emb = CorpusEmbedding::train(&texts, &EmbeddingOptions::default());
+        let typographic = emb.word_vector("King\u{2019}s");
+        assert!(typographic.is_some());
+        assert_eq!(typographic, emb.word_vector("king's"));
+        assert_eq!(
+            emb.nearest_words("King\u{2019}s", 3),
+            emb.nearest_words("king's", 3)
+        );
+    }
+
+    #[test]
+    fn train_checked_accepts_the_limit_and_rejects_one_past_it() {
+        let texts = ["alpha beta gamma alpha beta gamma"];
+        let with = |dim, window| EmbeddingOptions {
+            dim,
+            window,
+            ..EmbeddingOptions::default()
+        };
+        for (dim, window) in [(1023, 1), (1024, 1), (1, 1023), (1, 1024)] {
+            assert!(
+                CorpusEmbedding::train_checked(&texts, &with(dim, window)).is_ok(),
+                "dim {dim} window {window}"
+            );
+        }
+        for (dim, window) in [(0, 1), (1025, 1), (1, 0), (1, 1025)] {
+            assert!(
+                CorpusEmbedding::train_checked(&texts, &with(dim, window)).is_err(),
+                "dim {dim} window {window}"
+            );
+        }
+        let defaults = EmbeddingOptions::default();
+        for (count, ok) in [(9_999, true), (10_000, true), (10_001, false)] {
+            let many = vec!["a"; count];
+            assert_eq!(
+                CorpusEmbedding::train_checked(&many, &defaults).is_ok(),
+                ok,
+                "{count} texts"
+            );
+        }
+    }
+
+    #[test]
     fn is_deterministic() {
         let texts = corpus();
         let a = CorpusEmbedding::train(&texts, &EmbeddingOptions::default());
@@ -1307,6 +1385,95 @@ mod tests {
             hits[0].0, "d3",
             "hybrid should surface the exact-term doc: {hits:?}"
         );
+    }
+
+    fn synthetic_scene_index(count: usize, docs: usize, dim: usize, levels: u64) -> SceneIndex {
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let mut index = SceneIndex::default();
+        for n in 0..count {
+            index.scenes.push(SceneRef {
+                document_id: format!("doc-{}", next() % docs as u64),
+                scene_index: n,
+                utf16_start: 0,
+                utf16_end: 0,
+                snippet: format!("scene {n}"),
+            });
+            index
+                .vectors
+                .push((0..dim).map(|_| (next() % levels) as f64).collect());
+        }
+        index
+    }
+
+    /// Materialize-sort-truncate ranking: stable sort keeps (i, j) order among ties.
+    fn reference_redundant_pairs(
+        index: &SceneIndex,
+        min_gap: usize,
+        limit: usize,
+    ) -> Vec<(SceneRef, SceneRef, f64)> {
+        let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
+        for i in 0..index.scenes.len() {
+            for j in (i + 1)..index.scenes.len() {
+                let distant = index.scenes[i].document_id != index.scenes[j].document_id
+                    || index.scenes[j]
+                        .scene_index
+                        .abs_diff(index.scenes[i].scene_index)
+                        >= min_gap;
+                if !distant {
+                    continue;
+                }
+                let sim = crate::substrate::utils::cosine_similarity(
+                    &index.vectors[i],
+                    &index.vectors[j],
+                );
+                if sim > 0.0 {
+                    pairs.push((i, j, sim));
+                }
+            }
+        }
+        pairs.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
+        pairs.truncate(limit);
+        pairs
+            .into_iter()
+            .map(|(i, j, sim)| (index.scenes[i].clone(), index.scenes[j].clone(), sim))
+            .collect()
+    }
+
+    #[test]
+    fn redundant_pairs_match_brute_force_top_limit_including_ties() {
+        // Few coordinate levels in few dimensions force many exactly tied scores.
+        for (count, docs, dim, levels) in
+            [(60, 3, 2, 3), (90, 1, 3, 2), (120, 4, 4, 4), (40, 2, 1, 2)]
+        {
+            let index = synthetic_scene_index(count, docs, dim, levels);
+            for min_gap in [0, 1, 2, 7, 1000] {
+                for limit in [0, 1, 2, 5, 37, 500, 100_000] {
+                    assert_eq!(
+                        index.redundant_pairs(min_gap, limit),
+                        reference_redundant_pairs(&index, min_gap, limit),
+                        "count {count} gap {min_gap} limit {limit}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "timing: run with --ignored --nocapture"]
+    fn redundant_pairs_many_scenes_stay_bounded() {
+        let index = synthetic_scene_index(6000, 4, 2, 5);
+        let start = std::time::Instant::now();
+        let pairs = index.redundant_pairs(2, 20);
+        let elapsed = start.elapsed();
+        eprintln!("redundant_pairs worst case: {elapsed:?}");
+        assert_eq!(pairs.len(), 20);
+        assert!(elapsed < std::time::Duration::from_secs(120), "{elapsed:?}");
     }
 
     #[test]

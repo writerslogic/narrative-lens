@@ -151,53 +151,53 @@ fn heros_journey() -> StructureTemplate {
         description: "Campbell's monomyth with twelve stages of transformation".into(),
         flexibility: 0.6,
         beats: vec![
-            beat("Ordinary World", 0.0, 0.05, true, "Ordinary World"),
-            beat("Call to Adventure", 0.10, 0.05, true, "Call to Adventure"),
+            beat("Ordinary World", 0.0, 0.05, true, "Hero's everyday life before the story disrupts it"),
+            beat("Call to Adventure", 0.10, 0.05, true, "A problem or invitation that demands the hero act"),
             beat(
                 "Refusal of the Call",
                 0.15,
                 0.05,
                 false,
-                "Refusal of the Call",
+                "Hero hesitates or resists out of fear or duty",
             ),
             beat(
                 "Meeting the Mentor",
                 0.18,
                 0.05,
                 false,
-                "Meeting the Mentor",
+                "A guide gives the hero tools, advice or confidence",
             ),
             beat(
                 "Crossing the Threshold",
                 0.25,
                 0.05,
                 true,
-                "Crossing the Threshold",
+                "Hero commits and enters the unfamiliar world",
             ),
             beat(
                 "Tests, Allies, Enemies",
                 0.40,
                 0.10,
                 true,
-                "Tests, Allies, Enemies",
+                "Hero learns the new world's rules and sorts friend from foe",
             ),
             beat(
                 "Approach to Inmost Cave",
                 0.50,
                 0.08,
                 true,
-                "Approach to Inmost Cave",
+                "Preparation for the central ordeal in the most dangerous place",
             ),
-            beat("Ordeal", 0.60, 0.08, true, "Ordeal"),
-            beat("Reward", 0.70, 0.08, true, "Reward"),
-            beat("The Road Back", 0.80, 0.08, true, "The Road Back"),
-            beat("Resurrection", 0.90, 0.08, true, "Resurrection"),
+            beat("Ordeal", 0.60, 0.08, true, "Hero faces the greatest crisis and a symbolic death"),
+            beat("Reward", 0.70, 0.08, true, "Hero seizes what was sought and takes stock"),
+            beat("The Road Back", 0.80, 0.08, true, "Hero heads home with consequences in pursuit"),
+            beat("Resurrection", 0.90, 0.08, true, "Final test that proves the hero has changed"),
             beat(
                 "Return with Elixir",
                 0.95,
                 0.05,
                 false,
-                "Return with Elixir",
+                "Hero returns with something that benefits the ordinary world",
             ),
         ],
     }
@@ -209,27 +209,33 @@ fn save_the_cat() -> StructureTemplate {
         description: "Blake Snyder's fifteen-beat screenplay structure".into(),
         flexibility: 0.7,
         beats: vec![
-            beat("Opening Image", 0.0, 0.03, true, "Opening Image"),
-            beat("Theme Stated", 0.05, 0.03, false, "Theme Stated"),
-            beat("Setup", 0.10, 0.05, true, "Setup"),
-            beat("Catalyst", 0.12, 0.03, true, "Catalyst"),
-            beat("Debate", 0.18, 0.05, false, "Debate"),
-            beat("Break into Two", 0.25, 0.05, true, "Break into Two"),
-            beat("B Story", 0.30, 0.05, false, "B Story"),
-            beat("Fun and Games", 0.38, 0.08, true, "Fun and Games"),
-            beat("Midpoint", 0.50, 0.05, true, "Midpoint"),
-            beat("Bad Guys Close In", 0.58, 0.08, true, "Bad Guys Close In"),
-            beat("All Is Lost", 0.75, 0.05, true, "All Is Lost"),
+            beat("Opening Image", 0.0, 0.03, true, "A snapshot of the protagonist's world before change"),
+            beat("Theme Stated", 0.05, 0.03, false, "Someone hints at the lesson the protagonist must learn"),
+            beat("Setup", 0.10, 0.05, true, "Establishes the protagonist's world, flaws and stakes"),
+            beat("Catalyst", 0.12, 0.03, true, "Life-changing event that starts the story"),
+            beat("Debate", 0.18, 0.05, false, "Protagonist doubts whether to take on the challenge"),
+            beat("Break into Two", 0.25, 0.05, true, "Protagonist chooses to enter the upside-down world"),
+            beat("B Story", 0.30, 0.05, false, "A secondary relationship that carries the theme"),
+            beat("Fun and Games", 0.38, 0.08, true, "The promise of the premise; the protagonist explores the new world"),
+            beat(
+                "Midpoint",
+                0.50,
+                0.05,
+                true,
+                "False victory or defeat that raises the stakes",
+            ),
+            beat("Bad Guys Close In", 0.58, 0.08, true, "Opposition tightens and the team or plan starts to fail"),
+            beat("All Is Lost", 0.75, 0.05, true, "Apparent defeat; something the protagonist relied on is gone"),
             beat(
                 "Dark Night of the Soul",
                 0.80,
                 0.05,
                 false,
-                "Dark Night of the Soul",
+                "Protagonist faces the loss before finding resolve",
             ),
-            beat("Break into Three", 0.83, 0.05, true, "Break into Three"),
-            beat("Finale", 0.90, 0.08, true, "Finale"),
-            beat("Final Image", 0.98, 0.03, false, "Final Image"),
+            beat("Break into Three", 0.83, 0.05, true, "Protagonist finds the solution and commits to the final act"),
+            beat("Finale", 0.90, 0.08, true, "Protagonist applies the lesson and confronts the antagonist"),
+            beat("Final Image", 0.98, 0.03, false, "Mirror of the opening image showing how things changed"),
         ],
     }
 }
@@ -240,16 +246,16 @@ fn kishotenketsu() -> StructureTemplate {
         description: "Japanese four-act structure emphasizing twist over conflict".into(),
         flexibility: 0.8,
         beats: vec![
-            beat("Ki (Introduction)", 0.0, 0.10, true, "Ki (Introduction)"),
-            beat("Sho (Development)", 0.25, 0.10, true, "Sho (Development)"),
+            beat("Ki (Introduction)", 0.0, 0.10, true, "Introduces characters, setting and situation without conflict"),
+            beat("Sho (Development)", 0.25, 0.10, true, "Develops the situation and relationships further"),
             beat(
                 "Ten (Twist/Complication)",
                 0.55,
                 0.10,
                 true,
-                "Ten (Twist/Complication)",
+                "An unexpected development recontextualises the story",
             ),
-            beat("Ketsu (Conclusion)", 0.85, 0.10, true, "Ketsu (Conclusion)"),
+            beat("Ketsu (Conclusion)", 0.85, 0.10, true, "Resolves the twist and reconciles the elements"),
         ],
     }
 }
@@ -290,6 +296,24 @@ pub fn list_templates() -> Vec<String> {
     all_templates().iter().map(|t| t.name.clone()).collect()
 }
 
+fn word_tokens(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// True when the purpose contains the beat name as a whole-word phrase.
+fn purpose_names_beat(purpose: &str, beat_name: &str) -> bool {
+    let beat_words = word_tokens(beat_name);
+    if beat_words.is_empty() {
+        return false;
+    }
+    word_tokens(purpose)
+        .windows(beat_words.len())
+        .any(|w| w == beat_words.as_slice())
+}
+
 /// Score how well a set of scene tensions matches a single beat.
 /// Returns (best_scene_index, confidence) where confidence is 0.0-1.0.
 fn match_beat(
@@ -305,28 +329,35 @@ fn match_beat(
     let mut best_idx = 0;
     let mut best_conf = 0.0_f64;
 
+    let mut sorted: Vec<f64> = scene_tensions.iter().map(|t| t.clamp(0.0, 1.0)).collect();
+    sorted.sort_by(f64::total_cmp);
+    let median = sorted[n / 2];
+    // Distance from the median that counts as fully prominent.
+    let spread = (sorted[n - 1] - median).max(median - sorted[0]).max(1e-9);
+
     for i in 0..n {
         let scene_pct = i as f64 / (n.max(2) - 1) as f64;
         let pct_diff = (scene_pct - beat_def.target_pct).abs();
         let pct_score = (1.0 - pct_diff / (beat_def.tolerance * 2.0)).clamp(0.0, 1.0);
-
-        // Purpose match: check if scene purpose contains beat name (case-insensitive)
-        let purpose_score = if scene_purposes.get(i).is_some_and(|p| {
-            let p_lower = p.to_lowercase();
-            let beat_lower = beat_def.name.to_lowercase();
-            p_lower.contains(&beat_lower)
-                || beat_lower.split_whitespace().any(|w| p_lower.contains(w))
-        }) {
+        let purpose_score: f64 = if scene_purposes
+            .get(i)
+            .is_some_and(|p| purpose_names_beat(p, &beat_def.name))
+        {
             1.0
         } else {
             0.0
         };
 
-        // Tension contribution: higher tension scenes match "climax"-like beats better
-        let tension_score = scene_tensions[i].clamp(0.0, 1.0);
+        // A scene is evidence for a beat only when it stands inside the beat's position
+        // window or carries its label, and then only if it stands out from the typical
+        // tension or is labelled; a flat manuscript has no beats to find.
+        let prominence = (scene_tensions[i].clamp(0.0, 1.0) - median).abs() / spread;
+        let evidence = purpose_score.max(prominence);
+        if (pct_score == 0.0 && purpose_score == 0.0) || evidence <= 0.0 {
+            continue;
+        }
 
-        // Weight: position matters most, then purpose, then tension
-        let conf = pct_score * 0.5 + purpose_score * 0.3 + tension_score * 0.2;
+        let conf = pct_score * (0.2 + 0.3 * prominence) + purpose_score * 0.3 + prominence * 0.2;
         if conf > best_conf {
             best_conf = conf;
             best_idx = i;
@@ -430,11 +461,26 @@ fn score_template(
     (health, beat_details, matched_beats, missing_beats)
 }
 
+fn check_scene_tensions(scene_tensions: &[f64]) -> Result<(), crate::error::Error> {
+    if scene_tensions.is_empty() {
+        return Err(crate::error::Error::InvalidInput(
+            "scene_tensions must not be empty".into(),
+        ));
+    }
+    if scene_tensions.iter().any(|t| !t.is_finite()) {
+        return Err(crate::error::Error::InvalidInput(
+            "scene_tensions must be finite".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_structure(
     template_name: &str,
     scene_tensions: Vec<f64>,
     scene_purposes: Vec<String>,
 ) -> Result<StructureReport, crate::error::Error> {
+    check_scene_tensions(&scene_tensions)?;
     let template = all_templates()
         .into_iter()
         .find(|t| t.name == template_name)
@@ -475,8 +521,12 @@ fn suggest_best_impl(scene_tensions: &[f64], scene_purposes: &[String]) -> Strin
     best_name
 }
 
-pub fn suggest_best_template(scene_tensions: Vec<f64>, scene_purposes: Vec<String>) -> String {
-    suggest_best_impl(&scene_tensions, &scene_purposes)
+pub fn suggest_best_template(
+    scene_tensions: Vec<f64>,
+    scene_purposes: Vec<String>,
+) -> Result<String, crate::error::Error> {
+    check_scene_tensions(&scene_tensions)?;
+    Ok(suggest_best_impl(&scene_tensions, &scene_purposes))
 }
 
 #[cfg(test)]
@@ -531,7 +581,11 @@ mod tests {
 
         let report = validate_structure("three_act", tensions, purposes).unwrap();
         assert_eq!(report.template, "three_act");
-        assert!(report.health_pct > 0.0, "health should be positive");
+        assert!(
+            (report.health_pct - 45.019).abs() < 0.01,
+            "health {}",
+            report.health_pct
+        );
     }
 
     #[test]
@@ -541,10 +595,73 @@ mod tests {
 
         let report = validate_structure("nonlinear", tensions, purposes).unwrap();
         assert_eq!(report.template, "nonlinear");
-        assert!(
-            report.health_pct > 0.0,
-            "nonlinear with arc should score > 0"
-        );
+        assert_eq!(report.health_pct, 100.0);
+    }
+
+    fn aligned_three_act_tensions() -> Vec<f64> {
+        let mut t = vec![0.3; 20];
+        for (i, v) in [(0, 0.2), (2, 0.6), (5, 0.7), (10, 0.8), (15, 0.7), (17, 0.95), (19, 0.3)] {
+            t[i] = v;
+        }
+        t
+    }
+
+    #[test]
+    fn test_misaligned_structure_scores_below_aligned() {
+        let purposes = vec!["scene".to_string(); 20];
+        let aligned =
+            validate_structure("three_act", aligned_three_act_tensions(), purposes.clone())
+                .unwrap();
+        // All the tension crowds into the first quarter, so later beats find no evidence.
+        let mut front_loaded = vec![0.3; 20];
+        for t in &mut front_loaded[..4] {
+            *t = 0.9;
+        }
+        let misaligned = validate_structure("three_act", front_loaded, purposes.clone()).unwrap();
+        let flat = validate_structure("three_act", vec![0.3; 20], purposes).unwrap();
+        assert!(aligned.health_pct > misaligned.health_pct + 10.0);
+        assert!(aligned.matched_beats.len() > misaligned.matched_beats.len());
+        assert_eq!(flat.matched_beats.len(), 0, "a flat manuscript has no evidence of beats");
+    }
+
+    #[test]
+    fn test_tension_outside_window_does_not_match_beat() {
+        // Only the final scene is tense; the Midpoint window holds nothing that stands out.
+        let b = beat("Midpoint", 0.50, 0.08, true, "x");
+        let mut t = vec![0.0; 11];
+        t[10] = 1.0;
+        let (_, conf) = match_beat(&b, &t, &[]);
+        assert_eq!(conf, 0.0, "a tense scene far from the beat is not a candidate");
+        t[5] = 0.8;
+        let (idx, conf) = match_beat(&b, &t, &[]);
+        assert_eq!(idx, 5);
+        assert!(conf > 0.4, "{conf}");
+    }
+
+    #[test]
+    fn test_purpose_matches_whole_beat_phrase_only() {
+        assert!(purpose_names_beat("The Midpoint reversal", "Midpoint"));
+        assert!(purpose_names_beat("inciting_incident", "Inciting Incident"));
+        assert!(!purpose_names_beat("background detail", "B Story"));
+        assert!(!purpose_names_beat("a sub-plot about a story", "B Story"));
+        assert!(!purpose_names_beat("inciting", "Inciting Incident"));
+    }
+
+    #[test]
+    fn test_empty_or_non_finite_tensions_are_rejected() {
+        assert!(suggest_best_template(vec![], vec![]).is_err());
+        assert!(validate_structure("three_act", vec![], vec![]).is_err());
+        assert!(validate_structure("three_act", vec![0.2, f64::NAN], vec![]).is_err());
+        assert!(suggest_best_template(vec![f64::INFINITY], vec![]).is_err());
+    }
+
+    #[test]
+    fn test_beat_descriptions_are_not_the_beat_name() {
+        for name in list_templates() {
+            for b in get_structure_template(&name).unwrap().beats {
+                assert_ne!(b.description, b.name, "{name}: {}", b.name);
+            }
+        }
     }
 
     #[test]
@@ -553,7 +670,7 @@ mod tests {
         let purposes: Vec<String> = (0..10).map(|_| "scene".into()).collect();
 
         let report = validate_structure("nonlinear", tensions, purposes).unwrap();
-        assert!(report.health_pct < 20.0, "flat tension should score low");
+        assert_eq!(report.health_pct, 10.0, "flat tension scores the floor");
     }
 
     #[test]
@@ -561,7 +678,7 @@ mod tests {
         let tensions = vec![0.2, 0.5, 0.3, 0.7, 0.9, 0.4];
         let purposes: Vec<String> = (0..6).map(|_| "scene".into()).collect();
 
-        let suggested = suggest_best_template(tensions, purposes);
+        let suggested = suggest_best_template(tensions, purposes).unwrap();
         let valid = list_templates();
         assert!(
             valid.contains(&suggested),

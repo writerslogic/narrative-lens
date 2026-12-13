@@ -225,7 +225,7 @@ fn slot_for_kind(kind: ModelKind) -> Result<&'static OnceLock<Mutex<ModelSlot>>,
         ModelKind::Emotion => &EMOTION_MODEL,
         ModelKind::Nli => &NLI_MODEL,
         // Narrative Graph runs this model; `continuity::narrative` holds it.
-        ModelKind::NarrativeMultitask => {
+        ModelKind::NarrativeMultitask | ModelKind::SpeakerMultihead => {
             return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
         }
     })
@@ -601,6 +601,9 @@ impl InferenceBackend for TractBackend {
         if kind == ModelKind::NarrativeMultitask {
             return crate::continuity::narrative::identity();
         }
+        if kind == ModelKind::SpeakerMultihead {
+            return crate::continuity::speakers::identity();
+        }
         Ok(configured_model(slot_for_kind(kind)?, kind)?
             .metadata
             .identity
@@ -643,6 +646,9 @@ impl InferenceBackend for TractBackend {
             ModelKind::Nli => nli_model(),
             ModelKind::NarrativeMultitask => {
                 return crate::continuity::narrative::identity().map(|_| ());
+            }
+            ModelKind::SpeakerMultihead => {
+                return crate::continuity::speakers::identity().map(|_| ());
             }
         }
         .map(|_| ())

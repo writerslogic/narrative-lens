@@ -12,11 +12,7 @@ pub const MAX_GAP_DESCRIPTION_BYTES: usize = 4096;
 pub enum GapType {
     MissingScene,
     MissingBeat,
-    MissingEmotionalTransition,
     MissingInformationReveal,
-    UnderdevelopedRelationship,
-    UnresolvedSubplot,
-    UnmotivatedAction,
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]

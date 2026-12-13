@@ -47,6 +47,34 @@ impl TextRange {
             utf16_end,
         })
     }
+    /// Same result as `new`, with UTF-16 offsets taken from a shared index.
+    pub(crate) fn indexed(
+        offsets: &crate::substrate::offsets::OffsetIndex<'_>,
+        start: usize,
+        end: usize,
+    ) -> Result<Self> {
+        let text = offsets.text();
+        if start > end
+            || end > text.len()
+            || !text.is_char_boundary(start)
+            || !text.is_char_boundary(end)
+        {
+            return Err(Error::InvalidInput(
+                "range must follow UTF-8 boundaries within the original text".into(),
+            ));
+        }
+        let unit = |byte| {
+            offsets
+                .utf16(byte)
+                .ok_or_else(|| Error::InvalidInput("range exceeds UTF-16 offset limit".into()))
+        };
+        Ok(Self {
+            byte_start: start,
+            byte_end: end,
+            utf16_start: unit(start)?,
+            utf16_end: unit(end)?,
+        })
+    }
     pub fn from_utf16(text: &str, start: u32, end: u32) -> Result<Self> {
         if start > end {
             return Err(Error::InvalidInput("UTF-16 start exceeds end".into()));
@@ -113,6 +141,25 @@ pub struct Evidence {
     pub context: Option<EvidenceContext>,
 }
 impl Evidence {
+    pub(crate) fn indexed(
+        document: &str,
+        scene: &str,
+        offsets: &crate::substrate::offsets::OffsetIndex<'_>,
+        start: usize,
+        end: usize,
+        role: EvidenceRole,
+    ) -> Result<Self> {
+        let text = offsets.text();
+        let range = TextRange::indexed(offsets, start, end)?;
+        Ok(Self {
+            document_id: document.into(),
+            scene_id: scene.into(),
+            range,
+            quote: text[start..end].into(),
+            role,
+            context: Some(context(text, start, end)),
+        })
+    }
     pub fn new(
         document: &str,
         scene: &str,
@@ -284,7 +331,14 @@ pub fn adapt_explanation(
         },
         message: legacy.explanation.clone(),
         suggestion: legacy.suggestion.clone(),
-        confidence: Confidence::heuristic(legacy.confidence, "legacy-explanation-v1; uncalibrated"),
+        confidence: Confidence::heuristic(
+            if legacy.confidence.is_nan() {
+                0.0
+            } else {
+                legacy.confidence.clamp(0.0, 1.0)
+            },
+            "legacy-explanation-v1; uncalibrated",
+        ),
         scope: Scope::Manuscript { scene_ids },
         evidence: Vec::new(),
         fingerprint: String::new(),
@@ -346,4 +400,49 @@ pub(super) fn finding_heap_bytes(f: &Finding) -> usize {
         }
         + f.evidence.capacity() * size_of::<Evidence>()
         + f.evidence.iter().map(evidence_heap_bytes).sum::<usize>()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::substrate::{confidence::ConfidenceBasis, explain::ExplainedFinding};
+
+    #[test]
+    fn indexed_evidence_equals_direct_evidence() {
+        let text = "Zoë très 🌙 peu. Ünï very 🌙🌙 end very";
+        let offsets = crate::substrate::offsets::OffsetIndex::new(text).unwrap();
+        for start in 0..=text.len() {
+            for end in start..=text.len() + 1 {
+                let direct = Evidence::new("d", "s", text, start, end, EvidenceRole::Primary);
+                let indexed =
+                    Evidence::indexed("d", "s", &offsets, start, end, EvidenceRole::Primary);
+                assert_eq!(direct.ok(), indexed.ok(), "{start}..{end}");
+            }
+        }
+    }
+
+    #[test]
+    #[allow(deprecated)]
+    fn adapt_explanation_accepts_non_finite_legacy_confidence() {
+        let legacy = |confidence| ExplainedFinding {
+            finding_type: "pacing".into(),
+            severity: "info".into(),
+            title: "Slow stretch".into(),
+            explanation: "The middle scenes repeat one beat.".into(),
+            evidence: "scenes 2-4".into(),
+            suggestion: "Trim one repeat.".into(),
+            confidence,
+            confidence_basis: ConfidenceBasis::HeuristicRule,
+            calibrated: false,
+        };
+        for (input, expected) in [
+            (f64::NAN, 0.0),
+            (f64::INFINITY, 1.0),
+            (f64::NEG_INFINITY, 0.0),
+            (0.25, 0.25),
+        ] {
+            let finding = adapt_explanation("doc", "NL-RULE", vec![], &legacy(input));
+            assert_eq!(finding.confidence.score, expected, "input {input}");
+        }
+    }
 }

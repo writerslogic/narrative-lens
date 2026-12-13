@@ -1,5 +1,9 @@
 //! Word frequency lookups using a build-time generated sorted table of 50,000 English words.
-//! Data sourced from the `wordfreq` Python package (COCA + subtitles + Wikipedia corpus).
+//! Data derived from the `wordfreq` Python package (Luminoso's Exquisite Corpus), which for
+//! English combines Wikipedia, subtitles (OpenSubtitles 2018, SUBTLEX), news (NewsCrawl 2014,
+//! GlobalVoices), books (Google Books Ngrams 2012, via the Google Books Ngram Viewer), web text
+//! (OSCAR), Twitter and Reddit, as a snapshot through about 2021. The table is CC BY-SA 4.0
+//! while the code stays Apache-2.0; credits are in `THIRD_PARTY_NOTICES`.
 //! Frequency lookups use binary search with zero runtime initialization cost.
 //! Spelling suggestions lazily share a compact trie of the eligible lexicon.
 
@@ -128,11 +132,14 @@ impl SpellingIndex {
 }
 
 /// Conservative Levenshtein-distance suggestions, ordered by distance, descending
-/// frequency, then lexical order. Candidates retain the input's first character.
+/// frequency, then lexical order. The query is lowercased, like `zipf_frequency`, and
+/// candidates retain its first character.
 pub fn spelling_suggestions(word: &str, limit: usize) -> Vec<String> {
     if limit == 0 || word.is_empty() {
         return Vec::new();
     }
+    let word = word.to_lowercase();
+    let word = word.as_str();
     static INDEX: std::sync::OnceLock<SpellingIndex> = std::sync::OnceLock::new();
     let index = INDEX.get_or_init(SpellingIndex::build);
     let length = word.chars().count();
@@ -203,33 +210,13 @@ fn edit_distance_bounded(a: &str, b: &str, maximum: usize) -> Option<usize> {
     (previous[b.len()] <= maximum).then_some(previous[b.len()])
 }
 
-/// Compute vocabulary sophistication score (0-100).
-/// Analyzes content words (4+ letters, alphabetic) and computes mean Zipf frequency.
-/// Lower mean Zipf = rarer words = higher sophistication score.
-/// Score = 100 - (mean_zipf - 2.0) * 25.0, clamped to [0, 100].
-pub fn vocabulary_sophistication(tokens: Vec<String>) -> f64 {
-    let content: Vec<&str> = tokens
-        .iter()
-        .filter(|t| t.len() >= 4 && t.chars().all(|c| c.is_alphabetic()))
-        .map(|s| s.as_str())
-        .collect();
-
-    if content.is_empty() {
-        return 50.0; // neutral default
-    }
-
-    let total_zipf: f64 = content.iter().map(|w| zipf_frequency(w) as f64).sum();
-    let mean_zipf = total_zipf / content.len() as f64;
-
-    // Transform: lower Zipf = more sophisticated
-    (100.0 - (mean_zipf - 2.0) * 25.0).clamp(0.0, 100.0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn reference_suggestions(word: &str) -> Vec<String> {
+        let word = word.to_lowercase();
+        let word = word.as_str();
         let first = word.chars().next();
         let length = word.chars().count();
         let mut matches: Vec<_> = FREQ_WORDS
@@ -285,9 +272,10 @@ mod tests {
                     "{query:?}, limit {limit}"
                 );
             }
+            let query = query.to_lowercase();
             for pair in expected.windows(2) {
-                let a = edit_distance_bounded(query, &pair[0], MAX_DISTANCE).unwrap();
-                let b = edit_distance_bounded(query, &pair[1], MAX_DISTANCE).unwrap();
+                let a = edit_distance_bounded(&query, &pair[0], MAX_DISTANCE).unwrap();
+                let b = edit_distance_bounded(&query, &pair[1], MAX_DISTANCE).unwrap();
                 if a == b && zipf_frequency(&pair[0]) == zipf_frequency(&pair[1]) {
                     saw_frequency_tie = true;
                     assert!(pair[0] < pair[1]);
@@ -347,6 +335,22 @@ mod tests {
     }
 
     #[test]
+    fn spelling_suggestions_ignore_query_case() {
+        let lower = spelling_suggestions("teh", 3);
+        assert!(!lower.is_empty());
+        assert_eq!(spelling_suggestions("Teh", 3), lower);
+        assert_eq!(spelling_suggestions("TEH", 3), lower);
+    }
+
+    #[test]
+    fn table_is_complete_and_strictly_sorted() {
+        assert!(FREQ_WORDS.len() >= 49_000, "{}", FREQ_WORDS.len());
+        assert_eq!(FREQ_WORDS.len(), FREQ_VALUES.len());
+        assert!(FREQ_WORDS.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(zipf_frequency("the") > 7.0);
+    }
+
+    #[test]
     fn test_common_word() {
         let z = zipf_frequency("the");
         assert!(z > 7.0, "Expected 'the' > 7.0, got {z}");
@@ -366,21 +370,5 @@ mod tests {
     #[test]
     fn test_case_insensitive() {
         assert_eq!(zipf_frequency("The"), zipf_frequency("the"));
-    }
-
-    #[test]
-    fn test_sophistication_simple() {
-        let score = vocabulary_sophistication(
-            vec!["the", "quick", "brown", "good", "make"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
-        );
-        assert!(score < 80.0, "Simple words should score < 80, got {score}");
-    }
-
-    #[test]
-    fn test_sophistication_empty() {
-        assert_eq!(vocabulary_sophistication(vec![]), 50.0);
     }
 }

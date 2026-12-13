@@ -122,39 +122,123 @@ pub struct ForeshadowingItem {
     pub suggestion: String,
 }
 
-/// Check if a word appears near any emphasis word within a window of tokens.
-fn has_nearby_emphasis(tokens: &[String], word: &str, window: usize) -> bool {
-    let emphasis: HashSet<&str> = EMPHASIS_WORDS.iter().copied().collect();
-    for (i, tok) in tokens.iter().enumerate() {
-        if tok == word {
-            let start = i.saturating_sub(window);
-            let end = (i + window + 1).min(tokens.len());
-            for neighbor in &tokens[start..end] {
-                if emphasis.contains(neighbor.as_str()) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+/// Per-scene token index: window queries cost O(occurrences of the word)
+/// instead of a rescan of every token.
+struct SceneIndex<'a> {
+    len: usize,
+    /// Positions of tokens exactly equal to a key.
+    exact: HashMap<&'a str, Vec<usize>>,
+    /// Positions of tokens whose lowercase form equals a key.
+    lower: HashMap<String, Vec<usize>>,
+    /// Prefix counts of emphasis tokens (exact match).
+    emphasis: Vec<usize>,
+    /// Prefix counts of tension tokens (exact match).
+    tension: Vec<usize>,
+    /// Prefix counts of resolution verbs (lowercased match).
+    verbs: Vec<usize>,
 }
 
-/// Count how many tension words appear within a window around occurrences of `word`.
-fn tension_density_near(tokens: &[String], word: &str, window: usize) -> usize {
-    let tension: HashSet<&str> = TENSION_WORDS.iter().copied().collect();
-    let mut count = 0;
-    for (i, tok) in tokens.iter().enumerate() {
-        if tok == word {
-            let start = i.saturating_sub(window);
-            let end = (i + window + 1).min(tokens.len());
-            for neighbor in &tokens[start..end] {
-                if tension.contains(neighbor.as_str()) {
-                    count += 1;
-                }
+fn prefix_counts(tokens: &[String], hit: impl Fn(&String) -> bool) -> Vec<usize> {
+    let mut out = Vec::with_capacity(tokens.len() + 1);
+    out.push(0);
+    for tok in tokens {
+        out.push(out[out.len() - 1] + usize::from(hit(tok)));
+    }
+    out
+}
+
+impl<'a> SceneIndex<'a> {
+    /// Build only the parts a scene's role needs.
+    fn new(
+        tokens: &'a [String],
+        sets: &Sets<'_>,
+        with_exact: bool,
+        with_tension: bool,
+        with_lower: bool,
+    ) -> Self {
+        let mut exact: HashMap<&str, Vec<usize>> = HashMap::new();
+        let mut lower: HashMap<String, Vec<usize>> = HashMap::new();
+        if with_exact {
+            for (i, tok) in tokens.iter().enumerate() {
+                exact.entry(tok.as_str()).or_default().push(i);
             }
         }
+        let verbs = if with_lower {
+            let lowered: Vec<String> = tokens.iter().map(|t| t.to_lowercase()).collect();
+            let counts = {
+                let mut out = Vec::with_capacity(tokens.len() + 1);
+                out.push(0);
+                for l in &lowered {
+                    out.push(out[out.len() - 1] + usize::from(sets.verbs.contains(l.as_str())));
+                }
+                out
+            };
+            for (i, l) in lowered.into_iter().enumerate() {
+                lower.entry(l).or_default().push(i);
+            }
+            counts
+        } else {
+            Vec::new()
+        };
+        SceneIndex {
+            len: tokens.len(),
+            exact,
+            lower,
+            emphasis: if with_exact {
+                prefix_counts(tokens, |t| sets.emphasis.contains(t.as_str()))
+            } else {
+                Vec::new()
+            },
+            tension: if with_tension {
+                prefix_counts(tokens, |t| sets.tension.contains(t.as_str()))
+            } else {
+                Vec::new()
+            },
+            verbs,
+        }
     }
-    count
+
+    fn window(&self, i: usize, window: usize) -> (usize, usize) {
+        (i.saturating_sub(window), (i + window + 1).min(self.len))
+    }
+
+    /// True if an exact occurrence of `word` has an emphasis word within `window` tokens.
+    fn has_nearby_emphasis(&self, word: &str, window: usize) -> bool {
+        self.exact.get(word).is_some_and(|ps| {
+            ps.iter().any(|&i| {
+                let (s, e) = self.window(i, window);
+                self.emphasis[e] > self.emphasis[s]
+            })
+        })
+    }
+
+    /// Tension words within `window` tokens of each exact occurrence of `word`.
+    fn tension_density_near(&self, word: &str, window: usize) -> usize {
+        self.exact.get(word).map_or(0, |ps| {
+            ps.iter()
+                .map(|&i| {
+                    let (s, e) = self.window(i, window);
+                    self.tension[e] - self.tension[s]
+                })
+                .sum()
+        })
+    }
+
+    /// True if a case-insensitive occurrence of `word` has a resolution verb within `window` tokens.
+    fn has_nearby_resolution_verb(&self, word: &str, window: usize) -> bool {
+        self.lower.get(word).is_some_and(|ps| {
+            ps.iter().any(|&i| {
+                let (s, e) = self.window(i, window);
+                self.verbs[e] > self.verbs[s]
+            })
+        })
+    }
+}
+
+struct Sets<'a> {
+    emphasis: HashSet<&'a str>,
+    tension: HashSet<&'a str>,
+    verbs: HashSet<&'a str>,
 }
 
 /// Detect symbolic objects: nouns preceded by symbolic adjectives in "the [adj] [noun]" patterns.
@@ -185,23 +269,6 @@ fn contains_promise_phrase(scene_lower: &str) -> bool {
         .any(|phrase| scene_lower.contains(phrase))
 }
 
-/// Check if a word appears near resolution action verbs within a token window.
-fn has_nearby_resolution_verb(tokens: &[String], word: &str, window: usize) -> bool {
-    let verbs: HashSet<&str> = RESOLUTION_VERBS.iter().copied().collect();
-    for (i, tok) in tokens.iter().enumerate() {
-        if tok.to_lowercase() == word {
-            let start = i.saturating_sub(window);
-            let end = (i + window + 1).min(tokens.len());
-            for neighbor in &tokens[start..end] {
-                if verbs.contains(neighbor.to_lowercase().as_str()) {
-                    return true;
-                }
-            }
-        }
-    }
-    false
-}
-
 /// Analyze foreshadowing setup-payoff arcs across scenes.
 ///
 /// `scenes_tokens`: pre-tokenized words for each scene.
@@ -220,11 +287,35 @@ pub fn analyze_foreshadowing(
     if total_scenes < 3 || scenes_tokens.len() != total_scenes {
         return Vec::new();
     }
+    // Emphasis, tension and resolution word sets are lowercase, so every
+    // comparison runs on lowercased tokens whatever the caller's casing.
+    let scenes_tokens: Vec<Vec<String>> = scenes_tokens
+        .into_iter()
+        .map(|tokens| tokens.into_iter().map(|t| t.to_lowercase()).collect())
+        .collect();
 
     let n = scenes_tokens.len();
     let first_third = n / 3;
     let last_third_start = n - n / 3;
     let climax_start = n - n.max(7) / 7; // last ~15%
+
+    let final_quarter_start = n - n / 4;
+    let sets = Sets {
+        emphasis: EMPHASIS_WORDS.iter().copied().collect(),
+        tension: TENSION_WORDS.iter().copied().collect(),
+        verbs: RESOLUTION_VERBS.iter().copied().collect(),
+    };
+    let indexes: Vec<Option<SceneIndex>> = scenes_tokens
+        .iter()
+        .enumerate()
+        .map(|(idx, tokens)| {
+            let setup = idx < first_third;
+            let payoff = idx >= last_third_start;
+            let resolution = idx >= final_quarter_start;
+            (setup || payoff || resolution)
+                .then(|| SceneIndex::new(tokens, &sets, setup || payoff, payoff, resolution))
+        })
+        .collect();
 
     // Build per-third word occurrence sets and counts
     let mut setup_counts: HashMap<String, usize> = HashMap::new();
@@ -239,8 +330,6 @@ pub fn analyze_foreshadowing(
     let mut symbolic_objects: HashSet<String> = HashSet::new();
     // Track words near promise/payoff language
     let mut promise_words: HashSet<String> = HashSet::new();
-    // Track structurally prominent words (first/last scene of each third)
-    let mut structurally_prominent: HashSet<String> = HashSet::new();
 
     for (scene_idx, tokens) in scenes_tokens.iter().enumerate().take(n) {
         if scene_idx < first_third {
@@ -259,7 +348,10 @@ pub fn analyze_foreshadowing(
             }
             // Check emphasis
             for word in &seen_in_scene {
-                if has_nearby_emphasis(tokens, word, 5) {
+                let near = indexes[scene_idx]
+                    .as_ref()
+                    .is_some_and(|ix| ix.has_nearby_emphasis(word, 5));
+                if near {
                     emphasized_words.insert(word.clone());
                 }
             }
@@ -272,12 +364,6 @@ pub fn analyze_foreshadowing(
             if contains_promise_phrase(&scene_text) {
                 for word in &seen_in_scene {
                     promise_words.insert(word.clone());
-                }
-            }
-            // Structurally prominent: first and last scene of setup
-            if scene_idx == 0 || scene_idx == first_third.saturating_sub(1) {
-                for word in &seen_in_scene {
-                    structurally_prominent.insert(word.clone());
                 }
             }
         } else if scene_idx < last_third_start {
@@ -380,10 +466,8 @@ pub fn analyze_foreshadowing(
 
             // Bonus for tension context in payoff scenes
             let mut total_tension = 0;
-            for (scene_idx, tokens) in scenes_tokens.iter().enumerate().take(n) {
-                if scene_idx >= last_third_start {
-                    total_tension += tension_density_near(tokens, term, 8);
-                }
+            for ix in indexes[last_third_start..].iter().flatten() {
+                total_tension += ix.tension_density_near(term, 8);
             }
             if total_tension >= 2 {
                 q += 0.15;
@@ -392,14 +476,10 @@ pub fn analyze_foreshadowing(
             }
 
             // Improved resolution: bonus if term appears with action verbs in final 25%
-            let final_quarter_start = n - n / 4;
-            let has_resolution = scenes_tokens
+            let has_resolution = indexes[final_quarter_start..]
                 .iter()
-                .enumerate()
-                .take(n)
-                .any(|(idx, tokens)| {
-                    idx >= final_quarter_start && has_nearby_resolution_verb(tokens, term, 6)
-                });
+                .flatten()
+                .any(|ix| ix.has_nearby_resolution_verb(term, 6));
             if has_resolution {
                 q += 0.15;
             }
@@ -420,21 +500,18 @@ pub fn analyze_foreshadowing(
             q.clamp(0.0, 1.0)
         };
 
-        // Status
-        let status = if s_count > 5 {
-            "overcrowded"
-        } else if quality >= 0.8 {
+        // Status reflects the payoff only; heavy setup is reported in the
+        // suggestion so it cannot hide an unresolved or strongly resolved term.
+        let status = if quality >= 0.8 {
             "resolved_strong"
-        } else if quality >= 0.2 {
+        } else if quality >= 0.2 || p_count > 0 {
             "resolved_weak"
-        } else if p_count == 0 {
-            "unresolved"
         } else {
-            "resolved_weak"
+            "unresolved"
         };
 
         // Suggestion
-        let suggestion = match status {
+        let mut suggestion = match status {
             "unresolved" => format!(
                 "'{}' is introduced in scene {} but never pays off. Either remove the setup or add a payoff in Act 3.",
                 term, first_scene
@@ -442,10 +519,6 @@ pub fn analyze_foreshadowing(
             "resolved_weak" => format!(
                 "'{}' reappears but only briefly. Strengthen the callback by connecting it to the climax.",
                 term
-            ),
-            "overcrowded" => format!(
-                "'{}' is mentioned {} times in the setup. This may telegraph too heavily. Consider reducing to 2-3 mentions.",
-                term, s_count
             ),
             "resolved_strong" => format!(
                 "'{}' has a strong setup-payoff arc from scene {} to scene {}.",
@@ -455,6 +528,12 @@ pub fn analyze_foreshadowing(
             ),
             _ => String::new(),
         };
+        if s_count > 5 {
+            suggestion.push_str(&format!(
+                " '{}' is mentioned {} times in the setup. This may telegraph too heavily. Consider reducing to 2-3 mentions.",
+                term, s_count
+            ));
+        }
 
         results.push(ForeshadowingItem {
             setup_term: term.clone(),
@@ -552,6 +631,51 @@ mod tests {
     }
 
     #[test]
+    fn crowded_unresolved_term_is_still_reported_unresolved() {
+        let scenes = vec![
+            make_scene("She clutched the strange dagger. The dagger gleamed."),
+            make_scene("The dagger felt cold. The dagger rang."),
+            make_scene("She tucked the dagger away. The dagger slept."),
+            make_scene("They marched through the forest"),
+            make_scene("Rain fell on the weary travelers"),
+            make_scene("Camp was set by the river"),
+            make_scene("Dawn broke over the mountains"),
+            make_scene("They reached the castle gates"),
+            make_scene("The battle began at noon"),
+        ];
+        let result = analyze_foreshadowing(scenes, 9);
+        let dagger = result.iter().find(|r| r.setup_term == "dagger").unwrap();
+        assert_eq!(dagger.status, "unresolved");
+        assert!(dagger.suggestion.contains("never pays off"));
+        assert!(dagger.suggestion.contains("telegraph too heavily"));
+    }
+
+    #[test]
+    fn token_casing_does_not_change_the_result() {
+        let lower = vec![
+            make_scene("She noticed the revolver on the shelf"),
+            make_scene("Walking in the garden"),
+            make_scene("Nothing happened"),
+            make_scene("Still nothing"),
+            make_scene("The revolver fired and he was shot"),
+            make_scene("Silence"),
+        ];
+        let cased: Vec<Vec<String>> = lower
+            .iter()
+            .map(|t| t.iter().map(|w| w.to_uppercase()).collect())
+            .collect();
+        let a = analyze_foreshadowing(lower, 6);
+        let b = analyze_foreshadowing(cased, 6);
+        assert!(!a.is_empty());
+        let key = |r: &Vec<ForeshadowingItem>| {
+            r.iter()
+                .map(|i| (i.setup_term.clone(), i.payoff_quality.to_bits(), i.status.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(key(&a), key(&b));
+    }
+
+    #[test]
     fn test_overcrowded() {
         // Term mentioned 6+ times in setup
         let scenes = vec![
@@ -571,7 +695,7 @@ mod tests {
         let dagger = result.iter().find(|r| r.setup_term == "dagger");
         assert!(dagger.is_some(), "Should detect 'dagger'");
         let d = dagger.unwrap();
-        assert_eq!(d.status, "overcrowded");
+        assert_ne!(d.status, "overcrowded");
         assert!(d.suggestion.contains("telegraph too heavily"));
     }
 

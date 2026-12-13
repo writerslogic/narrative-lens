@@ -46,6 +46,9 @@ use std::collections::BTreeSet;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Chronology {
+    /// Position within the lane. Keys are compared as strings, byte by byte, so
+    /// `"10"` sorts before `"2"`: use zero-padded keys of equal width (`"02"`, `"10"`)
+    /// for numeric order.
     pub key: String,
     pub lane: String,
 }
