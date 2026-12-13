@@ -657,7 +657,7 @@ impl Prepared {
 }
 /// The part of a scene Narrative Graph analyses: the whole text, or when it
 /// exceeds `limit` bytes its longest prefix ending at a paragraph boundary
-/// (else a line, else a character boundary). Offsets in the result are valid in
+/// (else a line, else a character boundary) after some prose. Offsets in the result are valid in
 /// `text`.
 fn graph_prefix(text: &str, limit: usize) -> &str {
     if text.len() <= limit {
@@ -668,10 +668,11 @@ fn graph_prefix(text: &str, limit: usize) -> &str {
         end -= 1;
     }
     let head = &text[..end];
+    let after_prose = |i: &usize| !head[..*i].trim().is_empty();
     let cut = head
         .rfind("\n\n")
-        .filter(|&i| i > 0)
-        .or_else(|| head.rfind('\n').filter(|&i| i > 0))
+        .filter(after_prose)
+        .or_else(|| head.rfind('\n').filter(after_prose))
         .unwrap_or(end);
     &text[..cut]
 }
@@ -1360,6 +1361,9 @@ mod graph_prefix_tests {
         // A paragraph break at index 0 is not a cut; the last line break is.
         let leading = format!("\n\n{}\n{}", "a".repeat(30), "b".repeat(200));
         assert_eq!(graph_prefix(&leading, limit), format!("\n\n{}", "a".repeat(30)));
+        // Leading blank lines with no later break are no cut either.
+        let unbroken = format!("\n\n{}", "b".repeat(200));
+        assert_eq!(graph_prefix(&unbroken, limit).len(), limit);
         let multibyte = "é".repeat(limit);
         let cut = graph_prefix(&multibyte, limit);
         assert!(cut.len() <= limit && cut.chars().all(|c| c == 'é'));

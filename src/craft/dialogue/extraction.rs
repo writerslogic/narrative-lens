@@ -963,14 +963,12 @@ impl Sources {
         } else {
             match crate::continuity::narrative::analyze(text, spans) {
                 Ok(analysis) => Some(Attribution {
-                    per_quote: (0..spans.len())
-                        .map(|position| {
-                            analysis.speaker_name(position).map(|name| Scored {
-                                name: name.to_string(),
-                                aliases: Vec::new(),
-                                character: None,
-                                probability: analysis.quotes[position].confidence,
-                            })
+                    per_quote: analysis
+                        .quotes
+                        .iter()
+                        .enumerate()
+                        .map(|(position, quote)| {
+                            narrative_answer(quote, analysis.speaker_name(position))
                         })
                         .collect(),
                     identity: analysis.identity,
@@ -983,6 +981,23 @@ impl Sources {
         };
         Self { speaker, narrative }
     }
+}
+
+/// The narrative model's answer for one quotation. Its fallback rules name a speaker the model
+/// never scored, so they are no model answer.
+fn narrative_answer(
+    quote: &crate::continuity::narrative::NarrativeQuote,
+    name: Option<&str>,
+) -> Option<Scored> {
+    if quote.speaker_source != crate::continuity::narrative::SpeakerSource::Model {
+        return None;
+    }
+    Some(Scored {
+        name: name?.to_string(),
+        aliases: Vec::new(),
+        character: None,
+        probability: quote.confidence,
+    })
 }
 
 /// The speaker model's answer for each of `spans`, matched by byte span: the
@@ -1010,6 +1025,10 @@ fn speaker_attribution(
                 })?;
             quote.window?;
             let character = analysis.characters.get(quote.speaker?)?;
+            // A character the reader kept no profile for has only its id, which is not a name.
+            if character.name == character.id && character.aliases.is_empty() {
+                return None;
+            }
             Some(Scored {
                 name: character.name.clone(),
                 aliases: character.aliases.clone(),
@@ -1036,21 +1055,27 @@ fn related_names(a: &str, b: &str) -> bool {
         && (long.starts_with(short) || long.ends_with(short))
 }
 
-/// The one cast entry a model character is: an exact name match, else a
-/// related name. `None` when nothing or several cast entries qualify.
+/// The one cast entry a model character is: an exact name match, else an entry
+/// related to its name or to an alias of several words (a bare surname alias
+/// fits a whole family). `None` when nothing or several cast entries qualify.
 fn cast_entry<'a>(cast: &'a [String], scored: &Scored) -> Option<&'a str> {
     let labels = || std::iter::once(&scored.name).chain(&scored.aliases);
     let exact: Vec<_> = cast
         .iter()
         .filter(|entry| labels().any(|l| normalize_name(l) == normalize_name(entry)))
         .collect();
-    let found = if exact.is_empty() {
+    let mut found: Vec<_> = if exact.is_empty() {
+        let full = scored.aliases.iter().filter(|alias| alias.split_whitespace().nth(1).is_some());
+        let full: Vec<_> = std::iter::once(&scored.name).chain(full).collect();
         cast.iter()
-            .filter(|entry| labels().any(|l| related_names(l, entry)))
+            .filter(|entry| full.iter().any(|l| related_names(l, entry)))
             .collect()
     } else {
         exact
     };
+    // `Names` keeps the first spelling in byte order of a name the cast repeats.
+    found.sort_by_key(|entry| (normalize_name(entry), entry.as_str()));
+    found.dedup_by_key(|entry| normalize_name(entry));
     match found.as_slice() {
         [one] => Some(one.as_str()),
         _ => None,
@@ -1186,17 +1211,16 @@ fn extract_with(
             tag_verb = Some(tag.verb.clone());
             attribution = Some(range(index, tag.start, tag.end));
             if let Some((scored, from)) = model_hit {
-                let same = cast_entry(cast, scored).map_or_else(
-                    || {
-                        std::iter::once(&scored.name)
-                            .chain(&scored.aliases)
-                            .any(|label| related_names(label, &speaker))
-                    },
-                    |entry| related_names(entry, &speaker),
-                );
-                if same {
+                let entry = cast_entry(cast, scored);
+                if entry.is_some_and(|entry| normalize_name(entry) == normalize_name(&speaker)) {
                     model_score = Some((scored.character.clone(), scored.probability, from));
-                } else {
+                } else if entry.is_some()
+                    || !std::iter::once(&scored.name)
+                        .chain(&scored.aliases)
+                        .any(|label| related_names(label, &speaker))
+                {
+                    // A name that fits several of the cast, the tagged one among them, neither
+                    // confirms nor contradicts the tag.
                     diagnostics.push("speaker_tag_model_disagreement".into());
                 }
             }
@@ -1828,6 +1852,77 @@ mod source_tests {
         })
         .unwrap();
         assert_eq!(result.lines[0].line.speaker, "Odile");
+    }
+
+    #[test]
+    fn the_cast_entry_of_a_model_character() {
+        let answer = |name: &str, aliases: &[&str]| Scored {
+            name: name.into(),
+            aliases: aliases.iter().map(|alias| alias.to_string()).collect(),
+            character: None,
+            probability: 0.9,
+        };
+        for (cast, name, aliases, expected) in [
+            (&["Mrs Marrow"][..], "Mr Marrow", &["Marrow"][..], None),
+            (&["Odile Marrow"], "The captain", &["Captain Odile", "Odile Marrow"], Some("Odile Marrow")),
+            (&["Odile Marrow"], "Marrow", &[], Some("Odile Marrow")),
+            (&["odile", "Odile"], "Odile", &[], Some("Odile")),
+            (&["Odile", "Odile Marrow"], "Odile Marrow", &[], Some("Odile Marrow")),
+        ] {
+            let cast: Vec<_> = cast.iter().map(|entry| entry.to_string()).collect();
+            assert_eq!(cast_entry(&cast, &answer(name, aliases)), expected, "{name} in {cast:?}");
+        }
+    }
+
+    #[test]
+    fn a_tag_takes_the_model_score_only_from_the_same_cast_entry() {
+        let disagreement = "speaker_tag_model_disagreement".to_string();
+        for (cast, model, scored_line, reported) in [
+            (["Odile Marrow", "Brannoc Marrow"], "Odile Marrow", true, false),
+            (["Odile Marrow", "Brannoc Marrow"], "Marrow", false, false),
+            (["Odile Marrow", "Brannoc Marrow"], "Brannoc Marrow", false, true),
+            (["Odile Marrow", "Odile"], "Odile", false, true),
+        ] {
+            let cast = cast.map(String::from).to_vec();
+            let result = extract_with(
+                "\"Not yet,\" said Odile Marrow.",
+                0,
+                &cast,
+                &DialogueExtractionOptions::default(),
+                |_, _, _| Sources {
+                    speaker: Some(Attribution {
+                        per_quote: vec![scored(model, Some("c1"), 0.9)],
+                        identity: identity(ModelKind::SpeakerMultihead),
+                    }),
+                    narrative: None,
+                },
+            )
+            .unwrap();
+            let line = &result.lines[0];
+            assert_eq!(line.line.speaker, "Odile Marrow");
+            assert_eq!(line.probability.is_some(), scored_line, "{model} in {cast:?}");
+            assert_eq!(result.diagnostics.contains(&disagreement), reported, "{model} in {cast:?}");
+        }
+    }
+
+    #[test]
+    fn a_fallback_rule_of_the_narrative_model_is_no_model_answer() {
+        use crate::continuity::narrative::{NarrativeQuote, SpeakerSource};
+        let quote = |speaker_source| NarrativeQuote {
+            start: 0,
+            end: 5,
+            speaker: Some(0),
+            confidence: 0.4,
+            speaker_source,
+        };
+        for (source, probability) in [
+            (SpeakerSource::Model, Some(0.4)),
+            (SpeakerSource::Nearest, None),
+        ] {
+            let answer = narrative_answer(&quote(source), Some("Odile"));
+            assert_eq!(answer.map(|a| a.probability), probability, "{source:?}");
+        }
+        assert!(narrative_answer(&quote(SpeakerSource::Model), None).is_none());
     }
 
     #[test]

@@ -12,6 +12,7 @@ use crate::onnx::{NerSpans, checked::ModelFailure, model::ModelIdentity};
 
 pub use narrative_graph::narrative_model::{
     ALIAS_MIN_CONFIDENCE, NarrativeMention, NarrativeMentionKind as MentionKind, NarrativeQuote,
+    SpeakerSource,
 };
 
 #[derive(Debug, Clone)]
@@ -49,7 +50,7 @@ mod configured {
         model::{ModelManifest, ModelVerification},
     };
     use narrative_graph::narrative_model::{
-        NarrativeFailureKind, NarrativeManifest, NarrativeModel, NarrativeModelError,
+        NarrativeFailureKind, NarrativeManifest, NarrativeModel, NarrativeModelError, analyze_with,
     };
     use std::sync::{Arc, RwLock};
 
@@ -140,13 +141,23 @@ mod configured {
     pub(super) fn analyze(
         text: &str,
         quotes: &[(usize, usize)],
+        check: &dyn Fn() -> Result<(), ModelFailure>,
     ) -> Result<NarrativeAnalysis, ModelFailure> {
+        check()?;
         // The analysis holds its own reference, so a concurrent replacement
         // cannot mix two models' outputs in one result.
         let generation = crate::onnx::model_generation();
         let loaded = current()?;
         let (model, identity) = &*loaded;
-        let analysis = model.analyze(text, quotes).map_err(failure)?;
+        let mut refused = None;
+        let analysis = analyze_with(text, quotes, |text, mentions, quotes| {
+            if let Err(reason) = check() {
+                refused = Some(reason);
+                return Err(NarrativeModelError::execution("analysis_stopped"));
+            }
+            model.windows(text, mentions, quotes)
+        })
+        .map_err(|error| refused.take().unwrap_or_else(|| failure(error)))?;
         // Results from one model are consistent, but a caller comparing them with
         // state read after a replacement would mix configurations.
         if crate::onnx::model_generation() != generation {
@@ -190,13 +201,23 @@ pub fn identity() -> Result<ModelIdentity, ModelFailure> {
 /// Mentions, clusters and a speaker for each quotation byte span (any order;
 /// results keep it), from the configured model.
 pub fn analyze(text: &str, quotes: &[(usize, usize)]) -> Result<NarrativeAnalysis, ModelFailure> {
+    analyze_with_check(text, quotes, &|| Ok(()))
+}
+
+/// [`analyze`], calling `check` first and again before each pass over the text, so a host can
+/// cancel a long scene. A failed check ends the analysis with that failure.
+pub fn analyze_with_check(
+    text: &str,
+    quotes: &[(usize, usize)],
+    check: &dyn Fn() -> Result<(), ModelFailure>,
+) -> Result<NarrativeAnalysis, ModelFailure> {
     #[cfg(feature = "onnx")]
     {
-        configured::analyze(text, quotes)
+        configured::analyze(text, quotes, check)
     }
     #[cfg(not(feature = "onnx"))]
     {
-        let _ = (text, quotes);
+        let _ = (text, quotes, check);
         Err(ModelFailure::unavailable("onnx_feature_disabled"))
     }
 }
