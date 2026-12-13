@@ -78,6 +78,9 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
+    env:
+      # Five feature sets of test binaries with debug info fill the runner's disk, which crashes the linker.
+      CARGO_PROFILE_DEV_DEBUG: 0
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -112,6 +115,9 @@ jobs:
 
       - name: cargo test (CLI and combined features)
         run: NARRATIVE_LENS_REQUIRE_SARIF_VALIDATION=1 cargo test --locked --workspace --all-features
+
+      - name: Disk space left after the test builds
+        run: df -h .
 
       - name: cargo clippy
         run: cargo clippy --locked --all-targets -- -D warnings
