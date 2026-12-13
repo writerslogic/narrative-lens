@@ -60,7 +60,7 @@ fn corpus(scenes: usize, tokens: usize, seed: u64) -> Vec<Vec<String>> {
                     if rng.next() % 11 == 0 {
                         w = w.to_uppercase();
                     } else if rng.next() % 13 == 0 {
-                        w = format!("{}{}", &w[..1].to_uppercase(), &w[1..]);
+                        w = format!("{}{}", w[..1].to_uppercase(), &w[1..]);
                     }
                     w
                 })
