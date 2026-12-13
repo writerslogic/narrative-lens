@@ -3,9 +3,10 @@
 //! A fixed, compact list rather than a census: it backs heuristic person
 //! extraction and coreference gender inference when neither a model nor the
 //! text supplies evidence, so it favours precision over coverage. Names that
-//! double as ordinary capitalised words (months, virtues), well-known places
-//! (Washington, Paris) or that are commonly used for either gender are left
-//! out or listed as unisex.
+//! are commonly used for either gender are listed as unisex. The lists also
+//! hold names that double as ordinary words or places (Florence, Virginia,
+//! Prudence); the lookup ignores case, so a hit on a word that is also a
+//! common word or place is a heuristic hint, not proof of a person.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GivenNameGender {

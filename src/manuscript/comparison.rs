@@ -212,13 +212,10 @@ pub(crate) fn anchor(document: &str, f: &Finding) -> String {
             field(&mut key, "scene");
             field(&mut key, scene_id);
         }
-        Scope::Manuscript { scene_ids } => {
+        Scope::Manuscript { .. } => {
+            // The scene list is for display only: adding, removing or renaming a
+            // scene must not change the identity of a manuscript-level finding.
             field(&mut key, "manuscript");
-            let mut ids = scene_ids.clone();
-            ids.sort();
-            for id in ids {
-                field(&mut key, &id);
-            }
             field(&mut key, &f.message);
         }
     }
@@ -453,4 +450,37 @@ pub fn assign_fingerprints(document: &str, findings: &mut [Finding]) -> crate::R
         *n += 1;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::manuscript::{Confidence, Severity};
+
+    fn missing_beat(scene_ids: &[&str]) -> Finding {
+        Finding {
+            document_id: "book".into(),
+            rule_id: "NL-STRUCTURE-MISSING-BEAT".into(),
+            analyzer: "structure".into(),
+            severity: Severity::Suggestion,
+            message: "No midpoint beat found.".into(),
+            suggestion: String::new(),
+            confidence: Confidence::heuristic(0.5, "test"),
+            scope: Scope::Manuscript {
+                scene_ids: scene_ids.iter().map(|s| s.to_string()).collect(),
+            },
+            evidence: Vec::new(),
+            fingerprint: String::new(),
+        }
+    }
+
+    #[test]
+    fn manuscript_anchor_survives_adding_a_scene() {
+        let before = missing_beat(&["s1", "s2", "s3", "s4", "s5"]);
+        let after = missing_beat(&["s1", "s2", "s3", "s4", "s5", "s6"]);
+        assert_eq!(anchor("book", &before), anchor("book", &after));
+        let mut other = missing_beat(&["s1"]);
+        other.message = "No climax beat found.".into();
+        assert_ne!(anchor("book", &before), anchor("book", &other));
+    }
 }

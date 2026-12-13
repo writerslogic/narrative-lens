@@ -362,14 +362,6 @@ fn lexical_candidates_preserve_unicode_sources_and_never_invent_knowledge_or_sus
             && result.revelations.is_empty()
             && result.suspense_curve.is_empty()
     );
-    assert_eq!(result.manipulation_score, 0.0);
-    for state in result.character_states.values() {
-        assert!(
-            state.knows.is_empty()
-                && state.believes_false.is_empty()
-                && state.uncertain_about.is_empty()
-        );
-    }
     for candidate in &result.candidates {
         let quote = &text[candidate.range.byte_start..candidate.range.byte_end];
         assert_eq!(
@@ -444,4 +436,40 @@ fn lexical_sentence_marker_scene_and_cast_budgets_are_enforced() {
             count <= MAX_EPISTEMIC_CHARACTERS
         );
     }
+}
+
+#[test]
+fn lowercase_common_words_do_not_name_a_character() {
+    let result = track_epistemics(
+        &["The rose in the vase was hidden from every guest. Rose hid the key from every guest."],
+        &["Rose"],
+        &[],
+    );
+    let named: Vec<_> = result
+        .candidates
+        .iter()
+        .filter(|c| c.signals.contains(&EpistemicSignal::NamedCharacter))
+        .collect();
+    assert_eq!(named.len(), 1, "{:#?}", result.candidates);
+    assert!(
+        result
+            .candidates
+            .iter()
+            .any(|c| c.mentioned_characters.is_empty())
+    );
+}
+
+#[test]
+fn unspaced_script_scenes_are_reported_as_outside_the_english_only_gate() {
+    let result = track_epistemics(&["李明说他会来。他把钥匙藏了起来。"], &["李明"], &[]);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.starts_with("unspaced_script_text_not_segmented: 1 scenes")),
+        "{:?}",
+        result.diagnostics
+    );
+    let latin = track_epistemics(&["Alice hid the key from every guest."], &["Alice"], &[]);
+    assert!(latin.diagnostics.iter().all(|d| !d.starts_with("unspaced_script")));
 }

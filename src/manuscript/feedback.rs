@@ -564,7 +564,7 @@ fn editorial_guidance(rule: RuleId) -> (&'static str, Option<&'static str>) {
 pub(super) fn digest(finding: &Finding, mut source: impl FnMut(&str) -> [u8; 32]) -> String {
     let mut hash = Sha256::new();
     for part in [
-        "narrative-lens-editorial-v1",
+        "narrative-lens-editorial-v2",
         finding.document_id.as_str(),
         finding.rule_id.as_str(),
         finding.message.as_str(),
@@ -627,9 +627,24 @@ pub(super) fn scene_digest(scene: &super::Scene) -> [u8; 32] {
         );
     }
     field(&mut hash, &scene.purpose);
-    hash.update((scene.intentions.len() as u64).to_le_bytes());
-    for intention in &scene.intentions {
-        hash.update([*intention as u8]);
+    // Hash stable names in sorted, deduplicated order: declaration order and the
+    // order the caller lists intentions in must not change a persisted digest.
+    let names: std::collections::BTreeSet<&str> = scene
+        .intentions
+        .iter()
+        .map(|intention| match intention {
+            super::Intention::Repetition => "repetition",
+            super::Intention::Dialect => "dialect",
+            super::Intention::ComplexProse => "complex_prose",
+            super::Intention::LongSentences => "long_sentences",
+            super::Intention::Nonlinear => "nonlinear",
+            super::Intention::OpenEnding => "open_ending",
+            super::Intention::Supernatural => "supernatural",
+        })
+        .collect();
+    hash.update((names.len() as u64).to_le_bytes());
+    for name in names {
+        field(&mut hash, name);
     }
     hash.finalize().into()
 }
@@ -637,4 +652,33 @@ pub(super) fn scene_digest(scene: &super::Scene) -> [u8; 32] {
 fn field(hash: &mut Sha256, value: &str) {
     hash.update((value.len() as u64).to_le_bytes());
     hash.update(value.as_bytes());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::manuscript::{Intention, Scene};
+
+    fn hex(bytes: [u8; 32]) -> String {
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn scene_digest_ignores_intention_order_and_duplicates_and_is_pinned() {
+        let mut scene = Scene::new("s1", "Zoe waited.");
+        scene.intentions = vec![Intention::Repetition, Intention::OpenEnding];
+        let forward = scene_digest(&scene);
+        scene.intentions = vec![
+            Intention::OpenEnding,
+            Intention::Repetition,
+            Intention::OpenEnding,
+        ];
+        assert_eq!(forward, scene_digest(&scene));
+        scene.intentions = vec![Intention::Repetition];
+        assert_ne!(forward, scene_digest(&scene));
+        assert_eq!(
+            hex(forward),
+            "e50ab224c125d27ef763fe69c2804537ccdb0b562646841eadcb365cd9dc96d1"
+        );
+    }
 }

@@ -56,7 +56,12 @@ export declare function analyzeManuscript(manuscript: import('./contracts/types/
 
 export declare function analyzeManuscriptAsync(manuscript: import('./contracts/types/manuscript').Manuscript): Promise<import('./contracts/types/manuscript').Report>
 
-/** Analyze the opening pages of a manuscript for hook strength and agent appeal. */
+/**
+ * Analyze the opening pages of a manuscript for hook strength and agent appeal.
+ *
+ * `fullManuscriptVoiceFingerprint` is not used for scoring: a non-empty value only adds
+ * a diagnostic. Use `analyzeOpeningChecked` with a typed baseline for voice comparison.
+ */
 export declare function analyzeOpening(text: string, genre: string, fullManuscriptVoiceFingerprint?: Array<number> | undefined | null): import('./contracts/types/standalone.generated').AnalyzeOpeningResult
 
 export declare function analyzeOpeningChecked(text: string, genre: string, baseline?: import('./contracts/types/standalone.generated').CharacterVoiceProfile): import('./contracts/types/standalone.generated').AnalyzeOpeningResult
@@ -87,12 +92,6 @@ export declare function analyzeSceneInfoDensity(sceneText: string, seenNouns: Ar
 
 export declare function analyzeSmog(text: string): import('./contracts/types/standalone.generated').AnalyzeSmogResult
 
-/**
- * Analyze subtext across scenes (currently a reserved-for-reasoner stub:
- * always returns empty instances with zero density).
- */
-export declare function analyzeSubtext(scenes: Array<string>, dialogueSegmentScenes: Array<number>, dialogueSegmentSpeakers: Array<string>, dialogueSegmentQuotes: Array<string>, dialogueSegmentContexts: Array<string>, emotionalStateCharacters: Array<string>, emotionalStateScenes: Array<number>, emotionalStateEmotions: Array<string>, genre: string): import('./contracts/types/standalone.generated').AnalyzeSubtextResult
-
 export declare function analyzeSubtextAnnotations(manuscript: import('./contracts/types/manuscript').Manuscript, annotations: import('./contracts/types/standalone.generated').AuthorSubtextAnnotation[]): import('./contracts/types/standalone.generated').AnalyzeSubtextAnnotationsResult
 
 /** Analyze syntax tension in scene text using the fallback (regex-only) path. */
@@ -109,12 +108,6 @@ export declare function buildAuthorMentalModel(manuscript: import('./contracts/t
  * characters with too few nearby pronouns stay "unknown". Never emits "neutral".
  */
 export declare function buildCharacterGenderMap(scenes: Array<string>, characters: Array<string>): Record<string, string>
-
-/**
- * Build the reader's evolving mental model (belief trajectory, dramatic
- * ironies, revelations/twists) across scenes.
- */
-export declare function buildMentalModel(scenes: Array<string>, characters: Array<string>, povCharacters: Array<string>, themeKeywords: Array<string>): import('./contracts/types/standalone.generated').BuildMentalModelResult
 
 /** Build the promise-payoff ledger from analysis data. */
 export declare function buildPromisePayoffLedger(scenes: Array<string>, sceneWordCounts: Array<number>, genre: string, foreshadowingItems: Array<[string, number, boolean]>, characterFirstAppearances: Array<[string, number]>, structureTemplate: string, totalScenes: number): import('./contracts/types/standalone.generated').BuildPromisePayoffLedgerResult
@@ -321,10 +314,6 @@ export interface PacingMetricsInput {
   isTalkingHead: boolean
   velocity: number
   wordCount: number
-  entityDensity: number
-  nounDensity: number
-  informationNovelty: number
-  actionDensity: number
 }
 
 export declare function parseManuscriptReport(value: unknown): import('./contracts/types/manuscript').Report
@@ -388,9 +377,6 @@ export declare function suggestBestTemplate(sceneTensions: Array<number>, sceneP
  * asymmetries, revelations, and the suspense curve.
  */
 export declare function trackEpistemics(scenes: Array<string>, characters: Array<string>, povCharacters: Array<string>): import('./contracts/types/standalone.generated').TrackEpistemicsResult
-
-/** Track the thematic argument across the manuscript. */
-export declare function trackThematicArgument(scenes: Array<string>, themes: Array<[string, number]>, characters: Array<string>, characterDecisions: Array<[string, number, string]>, genre: string): import('./contracts/types/standalone.generated').TrackThematicArgumentResult
 
 /**
  * Analyze scenes and characters to produce a full world state analysis

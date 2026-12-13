@@ -2,7 +2,7 @@ use super::{Error, Intention, Result, Scene, SceneMetrics, TextRange};
 use narrative_graph::DocumentAnalysis;
 use std::sync::Arc;
 
-pub use bluepencil_core::stats::readability::Readability as BluePencilReadability;
+pub use bluepencil::stats::readability::Readability as BluePencilReadability;
 pub use narrative_graph::DocumentAnalysis as NarrativeGraphAnalysis;
 
 #[derive(Debug, Default)]

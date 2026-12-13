@@ -494,7 +494,9 @@ pub fn analyze_author_knowledge(
         if let AuthorAudience::Character { character_id } = actor {
             let reader = current.get(&(AuthorAudience::Reader, proposition_id.clone()));
             let reader_assertion = reader.map_or(AuthorAssertion::Unassessed, |s| s.0);
-            if reader_assertion != *assertion {
+            // An omitted pair is unassessed, not ignorant, so an asymmetry needs
+            // a supplied assertion on both sides.
+            if reader.is_some() && reader_assertion != *assertion {
                 asymmetries.push(AuthorKnowledgeAsymmetry {
                     proposition_id: proposition_id.clone(),
                     character_id: character_id.clone(),
@@ -511,7 +513,7 @@ pub fn analyze_author_knowledge(
     let total_pairs = propositions.len() * (characters.len() + 1);
     Ok(AuthorKnowledgeLedger {
         document_id: manuscript.document_id.clone(), availability: AnalysisAvailability::Complete,
-        diagnostics: vec!["Author annotations only; quotes locate annotations without proving entailment. One declared replay order does not reconstruct story/presentation chronology. Omitted actor/proposition pairs are unassessed, not ignorant or false. Asymmetries compare supplied current assertions, not suspense or information bits.".into()],
+        diagnostics: vec!["Author annotations only; quotes locate annotations without proving entailment. One declared replay order does not reconstruct story/presentation chronology. Omitted actor/proposition pairs are unassessed, not ignorant or false. Asymmetries compare supplied current assertions of both the reader and a character, not suspense or information bits.".into()],
         propositions: facts.into_values().collect(), unassessed_pairs: total_pairs - states.len(), states, transitions, asymmetries,
     })
 }

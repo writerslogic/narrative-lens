@@ -221,8 +221,18 @@ fn automatic_context_and_mention_budgets_are_observable_at_boundaries() {
         MAX_COREFERENCE_MENTIONS,
         MAX_COREFERENCE_MENTIONS + 1,
     ] {
-        let result = resolver.resolve_checked(&"John ".repeat(count), &["John"], Some(&gender));
-        assert_eq!(result.is_ok(), count <= MAX_COREFERENCE_MENTIONS);
+        let result = resolver
+            .resolve_checked(&"John ".repeat(count), &["John"], Some(&gender))
+            .unwrap();
+        assert_eq!(result.availability, AnalysisAvailability::Partial);
+        assert_eq!(result.mentions.len(), count.min(MAX_COREFERENCE_MENTIONS));
+        assert_eq!(
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("coreference_truncated")),
+            count > MAX_COREFERENCE_MENTIONS
+        );
     }
     let empty = resolver.resolve_checked("", &[], None).unwrap();
     assert_eq!((empty.pronoun_count, empty.resolved_pronoun_count), (0, 0));

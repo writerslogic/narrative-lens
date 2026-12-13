@@ -20,6 +20,9 @@ pub enum ModelProfile {
     /// (`entity_logits`, `nominal_logits`, `coref_scores`, `attribution_scores`)
     /// over one 400-token window wrapped in `[CLS]`/`[SEP]`.
     NarrativeMultitaskV1,
+    /// One fixed 2,000-token window with a 24-slot character roster; Narrative Graph
+    /// loads and runs it (`narrative_graph::SpeakerModel`).
+    SpeakerMultiheadV1,
 }
 
 impl ModelProfile {
@@ -30,9 +33,23 @@ impl ModelProfile {
             Self::HuggingFaceEkman7V1 => ModelKind::Emotion,
             Self::HuggingFaceNli3V1 => ModelKind::Nli,
             Self::NarrativeMultitaskV1 => ModelKind::NarrativeMultitask,
+            Self::SpeakerMultiheadV1 => ModelKind::SpeakerMultihead,
         }
     }
 }
+
+/// How a speaker model's weights are stored.
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeakerQuantization {
+    None,
+    WeightOnlyInt8,
+}
+
+pub(super) const SPEAKER_MAX_TOKENS: usize = 2000;
+pub(super) const SPEAKER_ROSTER_SLOTS: usize = 24;
+pub(super) const SPEAKER_PADDING_TOKEN_ID: u32 = 50283;
 
 /// V1 profiles encode with tokenizer special tokens, reject tokenizer-side
 /// truncation/padding, and right-pad IDs with `padding_token_id` and masks/types
@@ -50,7 +67,9 @@ pub struct ModelManifest {
     pub max_tokens: usize,
     pub padding_token_id: u32,
     /// Exact supported label names in source-logit order; empty for embeddings.
-    /// The narrative model lists its entity head here.
+    /// The narrative model lists its entity head here. The speaker export
+    /// ships none, so the field may be absent.
+    #[serde(default)]
     pub labels: Vec<String>,
     /// The narrative model's nominal-mention labels in source-logit order
     /// (`O`, `B-NOM`, `I-NOM`); empty for every other kind.
@@ -59,6 +78,15 @@ pub struct ModelManifest {
     /// Content tokens per narrative window (the training window); defaults to 400.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window_tokens: Option<usize>,
+    /// The speaker model's roster slots per window; absent for every other kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roster_slots: Option<usize>,
+    /// The speaker model's weight storage; absent for every other kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantization: Option<SpeakerQuantization>,
+    /// The speaker model's graph input names in profile order; empty for every other kind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<String>,
 }
 
 fn permutation_of(labels: &[String], canonical: &[&str]) -> bool {
@@ -81,6 +109,24 @@ impl ModelManifest {
         if self.max_tokens == 0 || self.max_tokens > 4096 {
             return Err(ModelFailure::incompatible("model_profile_token_limit"));
         }
+        let speaker = expected == ModelKind::SpeakerMultihead;
+        if speaker {
+            if self.max_tokens != SPEAKER_MAX_TOKENS
+                || self.padding_token_id != SPEAKER_PADDING_TOKEN_ID
+                || self.roster_slots != Some(SPEAKER_ROSTER_SLOTS)
+                || self.quantization.is_none()
+                || self.inputs.is_empty()
+                || self.inputs.len() > 16
+                || self.inputs.iter().any(|name| name.is_empty() || name.len() > 64)
+            {
+                return Err(ModelFailure::incompatible("model_profile_speaker"));
+            }
+        } else if self.roster_slots.is_some()
+            || self.quantization.is_some()
+            || !self.inputs.is_empty()
+        {
+            return Err(ModelFailure::incompatible("model_profile_speaker"));
+        }
         for digest in [&self.model_sha256, &self.tokenizer_sha256] {
             if digest.len() != 64
                 || !digest
@@ -98,7 +144,9 @@ impl ModelManifest {
         if let Some(window) = self.window_tokens
             && (expected != ModelKind::NarrativeMultitask
                 || window == 0
-                || window + 2 > self.max_tokens)
+                || window
+                    .checked_add(2)
+                    .is_none_or(|end| end > self.max_tokens))
         {
             return Err(ModelFailure::incompatible("model_profile_window"));
         }
@@ -119,7 +167,7 @@ impl ModelManifest {
 
 fn canonical_labels(kind: ModelKind) -> &'static [&'static str] {
     match kind {
-        ModelKind::Embedding => &[],
+        ModelKind::Embedding | ModelKind::SpeakerMultihead => &[],
         ModelKind::Ner | ModelKind::NarrativeMultitask => &NER_LABEL_NAMES,
         ModelKind::Emotion => crate::craft::emotion::EKMAN_LABELS,
         ModelKind::Nli => crate::substrate::nli::NLI_LABELS,
@@ -151,6 +199,12 @@ pub struct ModelIdentity {
 }
 
 impl ModelIdentity {
+    /// The verified model digest (lowercase hex SHA-256 of the model file), the
+    /// id a speaker window cache binds results to.
+    pub fn model_id(&self) -> Option<&str> {
+        self.manifest.as_ref().map(|m| m.model_sha256.as_str())
+    }
+
     pub fn validate(&self, expected: ModelKind) -> Result<(), ModelFailure> {
         if self.kind != expected {
             return Err(ModelFailure::incompatible("model_identity_kind"));
@@ -314,7 +368,7 @@ impl ModelMetadata {
             ModelKind::Emotion => vec![vec![None, Some(7)]],
             ModelKind::Nli => vec![vec![None, Some(3)]],
             // Narrative Graph loads and checks this model; no backend runs it.
-            ModelKind::NarrativeMultitask => Vec::new(),
+            ModelKind::NarrativeMultitask | ModelKind::SpeakerMultihead => Vec::new(),
         }
     }
 }
@@ -341,4 +395,97 @@ fn sha256_hex(bytes: &[u8]) -> String {
             let _ = write!(hex, "{byte:02x}");
             hex
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn narrative_manifest(window_tokens: Option<usize>) -> ModelManifest {
+        ModelManifest {
+            schema_version: 1,
+            kind: ModelKind::NarrativeMultitask,
+            profile: ModelProfile::NarrativeMultitaskV1,
+            model_sha256: "a".repeat(64),
+            tokenizer_sha256: "b".repeat(64),
+            max_tokens: 512,
+            padding_token_id: 0,
+            labels: canonical_labels(ModelKind::NarrativeMultitask)
+                .iter()
+                .map(|label| (*label).to_owned())
+                .collect(),
+            nominal_labels: NOMINAL_LABEL_NAMES
+                .iter()
+                .map(|l| (*l).to_owned())
+                .collect(),
+            window_tokens,
+            roster_slots: None,
+            quantization: None,
+            inputs: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn window_tokens_bounds_never_overflow() {
+        let kind = ModelKind::NarrativeMultitask;
+        for accepted in [1, 509, 510] {
+            narrative_manifest(Some(accepted)).validate(kind).unwrap();
+        }
+        for rejected in [0, 511, 512, usize::MAX - 1, usize::MAX] {
+            let result = narrative_manifest(Some(rejected)).validate(kind);
+            assert!(result.is_err(), "window {rejected} must be rejected");
+        }
+        narrative_manifest(None).validate(kind).unwrap();
+    }
+
+    fn speaker_manifest() -> ModelManifest {
+        ModelManifest {
+            kind: ModelKind::SpeakerMultihead,
+            profile: ModelProfile::SpeakerMultiheadV1,
+            max_tokens: SPEAKER_MAX_TOKENS,
+            padding_token_id: SPEAKER_PADDING_TOKEN_ID,
+            labels: Vec::new(),
+            nominal_labels: Vec::new(),
+            window_tokens: None,
+            roster_slots: Some(SPEAKER_ROSTER_SLOTS),
+            quantization: Some(SpeakerQuantization::WeightOnlyInt8),
+            inputs: vec!["input_ids".into()],
+            ..narrative_manifest(None)
+        }
+    }
+
+    #[test]
+    fn speaker_manifest_validates_only_as_speaker_multihead() {
+        let speaker = speaker_manifest();
+        speaker.validate(ModelKind::SpeakerMultihead).unwrap();
+        for other in [
+            ModelKind::NarrativeMultitask,
+            ModelKind::Ner,
+            ModelKind::Embedding,
+            ModelKind::Emotion,
+            ModelKind::Nli,
+        ] {
+            assert!(speaker.validate(other).is_err(), "{other:?}");
+        }
+        assert!(
+            narrative_manifest(None)
+                .validate(ModelKind::SpeakerMultihead)
+                .is_err()
+        );
+        let mut wrong_profile = speaker.clone();
+        wrong_profile.profile = ModelProfile::NarrativeMultitaskV1;
+        assert!(wrong_profile.validate(ModelKind::SpeakerMultihead).is_err());
+        for broken in [
+            ModelManifest { max_tokens: 1999, ..speaker.clone() },
+            ModelManifest { roster_slots: Some(25), ..speaker.clone() },
+            ModelManifest { quantization: None, ..speaker.clone() },
+            ModelManifest { inputs: Vec::new(), ..speaker.clone() },
+        ] {
+            assert!(broken.validate(ModelKind::SpeakerMultihead).is_err());
+        }
+        // Speaker-only fields never ride on another kind.
+        let mut narrative = narrative_manifest(None);
+        narrative.roster_slots = Some(SPEAKER_ROSTER_SLOTS);
+        assert!(narrative.validate(ModelKind::NarrativeMultitask).is_err());
+    }
 }

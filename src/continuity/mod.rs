@@ -8,5 +8,7 @@ pub mod gap_analysis;
 pub mod mental_model;
 pub mod narrative;
 pub mod ner;
+#[cfg(feature = "onnx")]
+pub mod speakers;
 pub mod timeline;
 pub mod world_state;

@@ -37,6 +37,16 @@ fn suspense_words() -> &'static HashSet<&'static str> {
             "creaked",
             "shiver",
             "eerie",
+            "loom",
+            "creep",
+            "lurk",
+            "tremble",
+            "shudder",
+            "whisper",
+            "echo",
+            "vanish",
+            "stalk",
+            "creak",
         ]
         .into_iter()
         .collect()
@@ -110,13 +120,13 @@ pub fn analyze_scene_text(scene_text: &str) -> SceneTensionResult {
         0.0
     };
 
-    // Short sentence bursts (3+ sentences under 8 words in a row)
+    // Short sentence bursts: runs of 3+ sentences of at most 8 words, counted once per run
     let mut burst_count: usize = 0;
     let mut streak: usize = 0;
     for &l in &lengths {
         if l <= 8 {
             streak += 1;
-            if streak >= 3 {
+            if streak == 3 {
                 burst_count += 1;
             }
         } else {
@@ -171,31 +181,45 @@ pub fn analyze_scene_text(scene_text: &str) -> SceneTensionResult {
     }
 }
 
-/// Detect rapid alternation between dialogue and narration lines.
+/// Detect rapid alternation between quoted speech and narration.
 /// Returns a 0.0-1.0 score where higher means more rapid shifts.
+///
+/// The text is split into paired-quote spans and the narration between them, so
+/// hard-wrapped lines, single-paragraph scenes and inch marks (5'6") do not
+/// distort the result. An unclosed quote runs to the end of the text.
 fn compute_dialogue_shift_score(text: &str) -> f64 {
-    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
-    if lines.len() < 3 {
+    // Alternating dialogue (true) and narration (false) segments that contain words.
+    let mut segments: Vec<bool> = Vec::new();
+    let mut current_has_words = false;
+    let mut in_quote = false;
+    let mut prev = ' ';
+    let mut flush = |dialogue: bool, has_words: &mut bool| {
+        if *has_words && segments.last() != Some(&dialogue) {
+            segments.push(dialogue);
+        }
+        *has_words = false;
+    };
+    for c in text.chars() {
+        let opens = !in_quote && (c == '"' && !prev.is_ascii_digit() || c == '\u{201c}');
+        let closes = in_quote && (c == '"' || c == '\u{201d}');
+        if opens {
+            flush(false, &mut current_has_words);
+            in_quote = true;
+        } else if closes {
+            flush(true, &mut current_has_words);
+            in_quote = false;
+        } else if c.is_alphanumeric() {
+            current_has_words = true;
+        }
+        prev = c;
+    }
+    flush(in_quote, &mut current_has_words);
+
+    if segments.len() < 3 {
         return 0.0;
     }
-    let is_dialogue: Vec<bool> = lines
-        .iter()
-        .map(|l| {
-            let t = l.trim();
-            t.contains('"')
-                || t.contains('\u{201c}')
-                || t.contains('\u{201d}')
-                || t.starts_with('\u{2018}')
-        })
-        .collect();
-
-    let mut shifts = 0usize;
-    for w in is_dialogue.windows(2) {
-        if w[0] != w[1] {
-            shifts += 1;
-        }
-    }
-    let shift_rate = shifts as f64 / (lines.len() - 1) as f64;
+    let shifts = segments.windows(2).filter(|w| w[0] != w[1]).count();
+    let shift_rate = shifts as f64 / (segments.len() - 1) as f64;
     // Rapid alternation (shift_rate > 0.5) scores high
     (shift_rate * 1.5).min(1.0)
 }
@@ -232,21 +256,34 @@ fn compute_paragraph_burst_score(text: &str) -> f64 {
     ((short_frac * 0.5 + burst_frac * 0.5) * 1.5).min(1.0)
 }
 
+/// True when the word, or the word with a common inflection removed, is a suspense keyword.
+fn is_suspense_word(word: &str) -> bool {
+    let sw = suspense_words();
+    let lower = word.to_lowercase();
+    if sw.contains(lower.as_str()) {
+        return true;
+    }
+    let stems = [
+        lower.strip_suffix("ies").map(|s| format!("{s}y")),
+        lower.strip_suffix("es").map(str::to_string),
+        lower.strip_suffix('s').map(str::to_string),
+        lower.strip_suffix("ed").map(str::to_string),
+        lower.strip_suffix("ing").map(str::to_string),
+        lower.strip_suffix("ing").map(|s| format!("{s}e")),
+        lower.strip_suffix('d').map(str::to_string),
+    ];
+    stems.into_iter().flatten().any(|s| sw.contains(s.as_str()))
+}
+
 /// Count suspense keywords per 100 words, normalized to 0.0-1.0.
 fn compute_suspense_keyword_score(text: &str) -> f64 {
-    let words: Vec<&str> = text.split_whitespace().collect();
+    let words: Vec<&str> = crate::substrate::text::unicode_words(text)
+        .map(|(_, w)| w)
+        .collect();
     if words.is_empty() {
         return 0.0;
     }
-    let sw = suspense_words();
-    let count = words
-        .iter()
-        .filter(|w| {
-            let lower = w.to_lowercase();
-            let cleaned = lower.trim_matches(|c: char| !c.is_alphabetic());
-            sw.contains(cleaned)
-        })
-        .count();
+    let count = words.iter().filter(|w| is_suspense_word(w)).count();
     let per_100 = count as f64 / words.len() as f64 * 100.0;
     // 3+ suspense words per 100 words = max score
     (per_100 / 3.0).min(1.0)
@@ -480,5 +517,41 @@ mod tests {
             r_tense.score,
             r_calm.score
         );
+    }
+
+    #[test]
+    fn burst_counts_once_per_run() {
+        let twelve = "Go now. Run far. Hide low. Be calm. Stay put. Look up. Wait here. Move on. Do it. Not yet. See him. Go on.";
+        assert_eq!(analyze_scene_text(twelve).burst_count, 1);
+        let two = "Go now. Run far. Hide low. This sentence is long enough to end the earlier streak for sure. Be calm. Stay put. Look up.";
+        assert_eq!(analyze_scene_text(two).burst_count, 2);
+    }
+
+    #[test]
+    fn suspense_keywords_split_dashes_and_match_inflections() {
+        assert!(compute_suspense_keyword_score("silence\u{2014}and darkness\u{2014}waiting") > 0.9);
+        assert_eq!(
+            compute_suspense_keyword_score("shadows screamed trembling"),
+            1.0
+        );
+        assert_eq!(
+            compute_suspense_keyword_score("a calm bright morning walk"),
+            0.0
+        );
+    }
+
+    #[test]
+    fn dialogue_shift_uses_paired_quotes_not_lines() {
+        assert_eq!(
+            compute_dialogue_shift_score("He was 5'6\" tall.\nShe sat.\nThe room was dark."),
+            0.0
+        );
+        assert_eq!(
+            compute_dialogue_shift_score("\"I am\nstill talking\nhere,\" he said."),
+            0.0
+        );
+        let one_paragraph =
+            "\"Hi,\" she said. \"Go,\" he said. \"Why?\" she asked. \"Now,\" he said.";
+        assert!(compute_dialogue_shift_score(one_paragraph) > 0.9);
     }
 }

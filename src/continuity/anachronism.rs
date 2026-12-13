@@ -376,22 +376,26 @@ pub struct AnachronismAnalysisResult {
     pub abstained_terms: Vec<String>,
 }
 
+#[deprecated(since = "0.4.0", note = "returns no items on invalid or oversized input; use analyze_scene_checked")]
 pub fn analyze_scene(tokens: &[String], target_year: i32, scene_id: usize) -> Vec<AnachronismItem> {
     analyze_scene_checked(tokens, target_year, scene_id)
         .map(|r| r.items)
         .unwrap_or_default()
 }
 
+/// `target_year == 0` means no target year: nothing is flagged.
 pub fn analyze_scene_checked(
     tokens: &[String],
     target_year: i32,
     scene_id: usize,
 ) -> Result<AnachronismAnalysisResult> {
-    if tokens.len() > MAX_HISTORICAL_TOKENS || scene_id >= 10_000 {
+    if scene_id >= 10_000 {
         return Err(Error::InvalidInput(
-            "historical token count or scene index exceeds limit".into(),
+            "historical scene index exceeds limit".into(),
         ));
     }
+    let truncated = tokens.len() > MAX_HISTORICAL_TOKENS;
+    let tokens = &tokens[..tokens.len().min(MAX_HISTORICAL_TOKENS)];
     let mut bytes = 0usize;
     for token in tokens {
         bytes += token.len();
@@ -407,11 +411,25 @@ pub fn analyze_scene_checked(
             "polysemous_slang_and_unsourced_period_concepts_abstain; use_referenced_catalogue_and_explicit_sense_annotations".into()],
         abstained_terms: Vec::new(),
     };
+    if truncated {
+        result.diagnostics.push(format!(
+            "historical_tokens_truncated: only the first {MAX_HISTORICAL_TOKENS} tokens were scanned"
+        ));
+    }
     if target_year == 0 {
         return Ok(result);
     }
     let lower: Vec<_> = tokens.iter().map(|t| t.to_lowercase()).collect();
     let mut ambiguous: BTreeSet<&str> = [
+        "cricket",
+        "mortar",
+        "tennis",
+        "telegraph",
+        "ketchup",
+        "ok",
+        "groovy",
+        "dude",
+        "rocket",
         "computer",
         "viral",
         "streaming",
@@ -625,6 +643,8 @@ fn charge(total: &mut usize, bytes: usize) -> Result<()> {
 /// Matches a referenced caller catalogue. Dates are supplied integer constraints;
 /// first attestation does not establish first use. Quotes confirm annotation
 /// location and declared sense, not entailment, existence, or story chronology.
+/// `target_year == 0` means no target year (as in [`analyze_scene_checked`]):
+/// matches are located but `date_conflict` stays unassessed.
 pub fn analyze_historical_catalogue(
     manuscript: &Manuscript,
     catalogue: &[HistoricalEntry],
@@ -727,18 +747,18 @@ pub fn analyze_historical_catalogue(
     }
     let mut candidates = Vec::new();
     let mut total_tokens = 0;
-    for scene in &manuscript.scenes {
+    let mut truncated = false;
+    'scenes: for scene in &manuscript.scenes {
         let text = &scene.text;
         let mut active: Vec<(usize, usize, u32)> = Vec::new();
         let mut previous_end = 0;
         let mut previous_utf16 = 0u32;
         for (token_start, token) in historical_tokens(text) {
-            total_tokens += 1;
-            if total_tokens > MAX_HISTORICAL_TOKENS {
-                return Err(Error::InvalidInput(
-                    "historical source token budget exceeded".into(),
-                ));
+            if total_tokens == MAX_HISTORICAL_TOKENS {
+                truncated = true;
+                break 'scenes;
             }
+            total_tokens += 1;
             let utf16_start =
                 previous_utf16 + text[previous_end..token_start].encode_utf16().count() as u32;
             let utf16_end = utf16_start + token.encode_utf16().count() as u32;
@@ -776,8 +796,9 @@ pub fn analyze_historical_catalogue(
                     let author_usage_id = confirmed
                         .remove(&(entry.id.as_str(), scene.id.clone(), *start, token_end))
                         .map(str::to_string);
-                    let date_conflict =
-                        (!entry.sense_ambiguous || author_usage_id.is_some()).then(|| {
+                    let date_conflict = (target_year != 0
+                        && (!entry.sense_ambiguous || author_usage_id.is_some()))
+                    .then(|| {
                             i64::from(entry.earliest_year)
                                 > i64::from(target_year) + i64::from(tolerance_years)
                         });
@@ -799,28 +820,40 @@ pub fn analyze_historical_catalogue(
             active = next;
         }
     }
-    if !confirmed.is_empty() {
+    if !truncated && !confirmed.is_empty() {
         return Err(Error::InvalidInput(
             "historical usage does not align with a whole located term".into(),
         ));
     }
+    let scene_order: std::collections::HashMap<&str, usize> = manuscript
+        .scenes
+        .iter()
+        .enumerate()
+        .map(|(index, scene)| (scene.id.as_str(), index))
+        .collect();
     candidates.sort_unstable_by(|a, b| {
-        a.scene_id
-            .cmp(&b.scene_id)
+        scene_order[a.scene_id.as_str()]
+            .cmp(&scene_order[b.scene_id.as_str()])
             .then_with(|| a.range.byte_start.cmp(&b.range.byte_start))
             .then_with(|| a.range.byte_end.cmp(&b.range.byte_end))
             .then_with(|| a.entry_id.cmp(&b.entry_id))
     });
     let mut catalogue = catalogue.to_vec();
     catalogue.sort_unstable_by(|a, b| a.id.cmp(&b.id));
-    Ok(HistoricalAnalysisResult { document_id: manuscript.document_id.clone(), target_year, tolerance_years,
-        catalogue, candidates, availability: AnalysisAvailability::Partial,
-        diagnostics: vec!["caller_catalogue_dates_and_context_not_independently_verified; matches_are_review_candidates".into(),
+    let mut diagnostics = vec!["caller_catalogue_dates_and_context_not_independently_verified; matches_are_review_candidates".into(),
             "first_attestation_is_not_first_use; source_annotations_confirm_location_and_declared_sense_only".into(),
-            "integer_year_constraints_not_calendar_conversion_or_inferred_scene_chronology".into()] })
+            "integer_year_constraints_not_calendar_conversion_or_inferred_scene_chronology".into()];
+    if truncated {
+        diagnostics.push(format!(
+            "historical_tokens_truncated: only the first {MAX_HISTORICAL_TOKENS} tokens were scanned; later text and usage annotations beyond it were not checked"
+        ));
+    }
+    Ok(HistoricalAnalysisResult { document_id: manuscript.document_id.clone(), target_year, tolerance_years,
+        catalogue, candidates, availability: AnalysisAvailability::Partial, diagnostics })
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 
@@ -1015,8 +1048,21 @@ mod tests {
             .map(String::from)
             .collect();
         let results = analyze_scene(&tokens, 1900, 0);
-        // These words are not in the regular milestones, so should not appear
-        assert!(!results.iter().any(|a| a.word.contains("democracy")));
+        // These words are not in the regular milestones, so nothing is flagged.
+        assert!(results.is_empty(), "{results:?}");
+    }
+
+    #[test]
+    fn polysemous_or_misdated_words_abstain_instead_of_flagging() {
+        let words = [
+            "cricket", "mortar", "tennis", "telegraph", "ketchup", "ok", "groovy", "dude", "rocket",
+        ];
+        let tokens: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+        let result = analyze_scene_checked(&tokens, 1300, 0).unwrap();
+        assert!(result.items.is_empty(), "{:?}", result.items);
+        for word in words {
+            assert!(result.abstained_terms.iter().any(|t| t == word), "{word}");
+        }
     }
 
     #[test]

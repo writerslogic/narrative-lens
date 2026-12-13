@@ -250,27 +250,6 @@ pub fn resolve_entities_with_corrections(
     super::encode_result(result)
 }
 
-/// Build the reader's evolving mental model (belief trajectory, dramatic
-/// ironies, revelations/twists) across scenes.
-#[napi(
-    js_name = "buildMentalModel",
-    ts_return_type = "import('./contracts/types/standalone.generated').BuildMentalModelResult"
-)]
-pub fn build_mental_model(
-    scenes: Vec<String>,
-    characters: Vec<String>,
-    pov_characters: Vec<String>,
-    theme_keywords: Vec<String>,
-) -> napi::Result<serde_json::Value> {
-    let scenes: Vec<&str> = scenes.iter().map(String::as_str).collect();
-    let characters: Vec<&str> = characters.iter().map(String::as_str).collect();
-    let pov_characters: Vec<&str> = pov_characters.iter().map(String::as_str).collect();
-    let theme_keywords: Vec<&str> = theme_keywords.iter().map(String::as_str).collect();
-    let result =
-        mental_model::build_mental_model(&scenes, &characters, &pov_characters, &theme_keywords);
-    super::encode_result(result)
-}
-
 /// Analyze narrative gaps based on signals from other analysis modules: broken
 /// promises `(description, promiseScene)`, consequenceless decisions
 /// `(character, scene)`, pacing stall zones `(startScene, endScene)`, and

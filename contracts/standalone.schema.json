@@ -11,14 +11,6 @@
             "format": "double",
             "type": "number"
           },
-          "avgActionDensity": {
-            "format": "double",
-            "type": "number"
-          },
-          "avgEntityDensity": {
-            "format": "double",
-            "type": "number"
-          },
           "fastScenes": {
             "items": {
               "format": "uint",
@@ -29,13 +21,6 @@
           },
           "pacingTrend": {
             "type": "string"
-          },
-          "perSceneActionDensity": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
           },
           "perSceneAssessment": {
             "items": {
@@ -50,23 +35,9 @@
             },
             "type": "array"
           },
-          "perSceneEntityDensity": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
           "perSceneLabel": {
             "items": {
               "type": "string"
-            },
-            "type": "array"
-          },
-          "perSceneNovelty": {
-            "items": {
-              "format": "double",
-              "type": "number"
             },
             "type": "array"
           },
@@ -115,12 +86,7 @@
           "pacingTrend",
           "velocityVariance",
           "slowScenes",
-          "fastScenes",
-          "perSceneEntityDensity",
-          "perSceneActionDensity",
-          "perSceneNovelty",
-          "avgEntityDensity",
-          "avgActionDensity"
+          "fastScenes"
         ],
         "type": "object"
       }
@@ -1832,9 +1798,6 @@
             "minimum": 0,
             "type": "integer"
           },
-          "linkType": {
-            "$ref": "#/$defs/CausalLinkType"
-          },
           "strength": {
             "format": "double",
             "type": "number"
@@ -1843,78 +1806,7 @@
         "required": [
           "cause",
           "effect",
-          "strength",
-          "linkType"
-        ],
-        "type": "object"
-      },
-      "CausalLinkType": {
-        "enum": [
-          "Association",
-          "Necessary",
-          "Enabling",
-          "Triggering",
-          "Coincidental"
-        ],
-        "type": "string"
-      },
-      "Counterfactual": {
-        "description": "A counterfactual: \"What if event X hadn't happened?\"",
-        "properties": {
-          "consequences": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "plotNecessity": {
-            "format": "double",
-            "type": "number"
-          },
-          "question": {
-            "type": "string"
-          },
-          "removedEvent": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "removedEvent",
-          "question",
-          "consequences",
-          "plotNecessity"
-        ],
-        "type": "object"
-      },
-      "PlotHole": {
-        "description": "A plot hole: weak or broken causal chain.",
-        "properties": {
-          "causalGap": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "problem": {
-            "type": "string"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "suggestion": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "scene",
-          "description",
-          "problem",
-          "causalGap",
-          "suggestion"
+          "strength"
         ],
         "type": "object"
       }
@@ -1926,14 +1818,12 @@
         "default": "unavailable"
       },
       "causalDensity": {
+        "description": "Links per event; `None` when no events were extracted.",
         "format": "double",
-        "type": "number"
-      },
-      "counterfactuals": {
-        "items": {
-          "$ref": "#/$defs/Counterfactual"
-        },
-        "type": "array"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "diagnostics": {
         "default": [],
@@ -1960,14 +1850,12 @@
         "type": "integer"
       },
       "plotCoherence": {
+        "description": "Share of non-opening events with a lexical predecessor; `None` when\nthere is nothing to assess.",
         "format": "double",
-        "type": "number"
-      },
-      "plotHoles": {
-        "items": {
-          "$ref": "#/$defs/PlotHole"
-        },
-        "type": "array"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "structuralInsights": {
         "items": {
@@ -1979,11 +1867,7 @@
     "required": [
       "events",
       "links",
-      "counterfactuals",
-      "plotHoles",
-      "causalDensity",
       "longestChain",
-      "plotCoherence",
       "structuralInsights"
     ],
     "title": "CausalAnalysisResult",
@@ -2760,22 +2644,11 @@
         "minimum": 0,
         "type": "integer"
       },
-      "infoDumpCount": {
-        "description": "Compatibility placeholder 0; cues do not prove information dumping.",
-        "format": "uint",
-        "minimum": 0,
-        "type": "integer"
-      },
       "issues": {
         "items": {
           "$ref": "#/$defs/DialogueIssue"
         },
         "type": "array"
-      },
-      "overallRealism": {
-        "description": "Compatibility placeholder 0.5; automatic editorial realism is unassessed.",
-        "format": "double",
-        "type": "number"
       },
       "powerDynamics": {
         "items": {
@@ -2803,8 +2676,13 @@
         "default": "unavailable"
       },
       "voiceDistinctiveness": {
+        "default": null,
+        "description": "One minus the mean pairwise lexical similarity; `None` when fewer than\ntwo configured speakers have comparable profiles.",
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "voicePairs": {
         "items": {
@@ -2824,10 +2702,7 @@
       "characterVoices",
       "voicePairs",
       "issues",
-      "powerDynamics",
-      "overallRealism",
-      "voiceDistinctiveness",
-      "infoDumpCount"
+      "powerDynamics"
     ],
     "title": "DialogueRealismResult",
     "type": "object"
@@ -2934,11 +2809,7 @@
         "enum": [
           "MissingScene",
           "MissingBeat",
-          "MissingEmotionalTransition",
-          "MissingInformationReveal",
-          "UnderdevelopedRelationship",
-          "UnresolvedSubplot",
-          "UnmotivatedAction"
+          "MissingInformationReveal"
         ],
         "type": "string"
       },
@@ -3519,12 +3390,6 @@
         },
         "type": "array"
       },
-      "promisesMade": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
       "qualityAssessed": {
         "default": false,
         "type": "boolean"
@@ -3578,7 +3443,6 @@
       "backstoryRatio",
       "voiceEstablishment",
       "engagementTrajectory",
-      "promisesMade",
       "charactersIntroduced",
       "worldEstablished",
       "genreAlignment",
@@ -3597,28 +3461,12 @@
   "AnalyzePacingResult": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
-      "actionDensity": {
-        "format": "double",
-        "type": "number"
-      },
       "dialogueRatio": {
-        "format": "double",
-        "type": "number"
-      },
-      "entityDensity": {
-        "format": "double",
-        "type": "number"
-      },
-      "informationNovelty": {
         "format": "double",
         "type": "number"
       },
       "isTalkingHead": {
         "type": "boolean"
-      },
-      "nounDensity": {
-        "format": "double",
-        "type": "number"
       },
       "sceneId": {
         "format": "uint",
@@ -3640,11 +3488,7 @@
       "dialogueRatio",
       "isTalkingHead",
       "velocity",
-      "wordCount",
-      "entityDensity",
-      "nounDensity",
-      "informationNovelty",
-      "actionDensity"
+      "wordCount"
     ],
     "title": "PacingMetrics",
     "type": "object"
@@ -4397,273 +4241,6 @@
       "resolvedCount"
     ],
     "title": "SubtextAnnotationResult",
-    "type": "object"
-  },
-  "AnalyzeSubtextResult": {
-    "$defs": {
-      "AnalysisAvailability": {
-        "enum": [
-          "complete",
-          "partial",
-          "unavailable"
-        ],
-        "type": "string"
-      },
-      "SceneSubtext": {
-        "properties": {
-          "appropriateness": {
-            "format": "double",
-            "type": "number"
-          },
-          "averageDensity": {
-            "format": "double",
-            "type": "number"
-          },
-          "dominantType": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/SubtextType"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "instanceCount": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "scene",
-          "averageDensity",
-          "instanceCount",
-          "appropriateness"
-        ],
-        "type": "object"
-      },
-      "SubtextAdvice": {
-        "properties": {
-          "explanation": {
-            "type": "string"
-          },
-          "issueType": {
-            "type": "string"
-          },
-          "quotedText": {
-            "type": "string"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "suggestion": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "scene",
-          "issueType",
-          "quotedText",
-          "explanation"
-        ],
-        "type": "object"
-      },
-      "SubtextInstance": {
-        "properties": {
-          "characters": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "density": {
-            "description": "0.0 = transparent, 1.0 = fully oblique",
-            "format": "double",
-            "type": "number"
-          },
-          "evidence": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "implied": {
-            "type": "string"
-          },
-          "paragraph": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "resolutionScene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "resolved": {
-            "type": "boolean"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "subtextType": {
-            "$ref": "#/$defs/SubtextType"
-          },
-          "surface": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "scene",
-          "paragraph",
-          "surface",
-          "implied",
-          "subtextType",
-          "density",
-          "evidence",
-          "characters",
-          "resolved"
-        ],
-        "type": "object"
-      },
-      "SubtextType": {
-        "enum": [
-          "EmotionalDenial",
-          "PowerPlay",
-          "SelfDeception",
-          "CodedCommunication",
-          "DramaticIronySubtext",
-          "Deflection",
-          "VerbalIrony",
-          "ActionContradiction"
-        ],
-        "type": "string"
-      }
-    },
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-      "advice": {
-        "items": {
-          "$ref": "#/$defs/SubtextAdvice"
-        },
-        "type": "array"
-      },
-      "availability": {
-        "$ref": "#/$defs/AnalysisAvailability",
-        "default": "unavailable"
-      },
-      "characterPatterns": {
-        "additionalProperties": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "format": "double",
-              "type": "number"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "type": "array"
-        },
-        "type": "object"
-      },
-      "craftNotes": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "diagnostics": {
-        "default": [],
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "genreCalibratedScore": {
-        "format": "double",
-        "type": "number"
-      },
-      "globalDensity": {
-        "format": "double",
-        "type": "number"
-      },
-      "instances": {
-        "items": {
-          "$ref": "#/$defs/SubtextInstance"
-        },
-        "type": "array"
-      },
-      "onTheNose": {
-        "items": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "type": "array"
-        },
-        "type": "array"
-      },
-      "sceneSummaries": {
-        "items": {
-          "$ref": "#/$defs/SceneSubtext"
-        },
-        "type": "array"
-      },
-      "typeDistribution": {
-        "additionalProperties": {
-          "format": "uint",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "type": "object"
-      },
-      "unresolvedSubtext": {
-        "items": {
-          "$ref": "#/$defs/SubtextInstance"
-        },
-        "type": "array"
-      }
-    },
-    "required": [
-      "instances",
-      "sceneSummaries",
-      "globalDensity",
-      "genreCalibratedScore",
-      "onTheNose",
-      "unresolvedSubtext",
-      "typeDistribution",
-      "characterPatterns",
-      "advice",
-      "craftNotes"
-    ],
-    "title": "SubtextResult",
     "type": "object"
   },
   "AnalyzeSyntaxTensionResult": {
@@ -6988,449 +6565,6 @@
     "title": "AuthorMentalModelResult",
     "type": "object"
   },
-  "BuildMentalModelResult": {
-    "$defs": {
-      "AnalysisAvailability": {
-        "enum": [
-          "complete",
-          "partial",
-          "unavailable"
-        ],
-        "type": "string"
-      },
-      "BeliefCategory": {
-        "enum": [
-          "Identity",
-          "Motivation",
-          "Allegiance",
-          "EventCause",
-          "Prediction",
-          "WorldRule",
-          "EmotionalState",
-          "Capability"
-        ],
-        "type": "string"
-      },
-      "BeliefState": {
-        "properties": {
-          "activeIronies": {
-            "items": {
-              "$ref": "#/$defs/DramaticIrony"
-            },
-            "type": "array"
-          },
-          "afterScene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "archetypeDivergence": {
-            "format": "double",
-            "type": "number"
-          },
-          "beliefGap": {
-            "format": "double",
-            "type": "number"
-          },
-          "beliefs": {
-            "items": {
-              "$ref": "#/$defs/ReaderBelief"
-            },
-            "type": "array"
-          },
-          "gapDelta": {
-            "format": "double",
-            "type": "number"
-          },
-          "introduced": {
-            "items": {
-              "$ref": "#/$defs/ReaderBelief"
-            },
-            "type": "array"
-          },
-          "invalidated": {
-            "items": {
-              "$ref": "#/$defs/ReaderBelief"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "afterScene",
-          "beliefs",
-          "invalidated",
-          "introduced",
-          "beliefGap",
-          "gapDelta",
-          "activeIronies",
-          "archetypeDivergence"
-        ],
-        "type": "object"
-      },
-      "DramaticIrony": {
-        "properties": {
-          "establishedAt": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "ignorantCharacter": {
-            "type": "string"
-          },
-          "knowledge": {
-            "type": "string"
-          },
-          "resolvedAt": {
-            "format": "uint",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "tension": {
-            "format": "double",
-            "type": "number"
-          }
-        },
-        "required": [
-          "knowledge",
-          "ignorantCharacter",
-          "establishedAt",
-          "tension"
-        ],
-        "type": "object"
-      },
-      "EventType": {
-        "enum": [
-          "Revelation",
-          "Twist",
-          "Confirmation",
-          "Complication",
-          "DramaticIronyEstablished",
-          "DramaticIronyResolved"
-        ],
-        "type": "string"
-      },
-      "InferenceChain": {
-        "properties": {
-          "conclusionId": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "description": {
-            "type": "string"
-          },
-          "premiseIds": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "strength": {
-            "format": "double",
-            "type": "number"
-          }
-        },
-        "required": [
-          "conclusionId",
-          "premiseIds",
-          "strength",
-          "description"
-        ],
-        "type": "object"
-      },
-      "NarrativeEvent": {
-        "properties": {
-          "affectedBeliefs": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "eventType": {
-            "$ref": "#/$defs/EventType"
-          },
-          "magnitude": {
-            "format": "double",
-            "type": "number"
-          },
-          "preparationScore": {
-            "format": "double",
-            "type": "number"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "scene",
-          "magnitude",
-          "affectedBeliefs",
-          "eventType",
-          "preparationScore"
-        ],
-        "type": "object"
-      },
-      "NarratorReliability": {
-        "properties": {
-          "intentional": {
-            "type": "boolean"
-          },
-          "overallScore": {
-            "format": "double",
-            "type": "number"
-          },
-          "unreliabilityEvidence": {
-            "items": {
-              "maxItems": 2,
-              "minItems": 2,
-              "prefixItems": [
-                {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "string"
-                }
-              ],
-              "type": "array"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "overallScore",
-          "unreliabilityEvidence",
-          "intentional"
-        ],
-        "type": "object"
-      },
-      "ReaderBelief": {
-        "properties": {
-          "category": {
-            "$ref": "#/$defs/BeliefCategory"
-          },
-          "confidence": {
-            "format": "double",
-            "type": "number"
-          },
-          "establishedAt": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "id": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "inferenceChain": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "lastReinforced": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "matchesTruth": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "proposition": {
-            "type": "string"
-          },
-          "salience": {
-            "format": "double",
-            "type": "number"
-          },
-          "sourceReliability": {
-            "format": "double",
-            "type": "number"
-          },
-          "subject": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "subject",
-          "proposition",
-          "confidence",
-          "establishedAt",
-          "lastReinforced",
-          "category",
-          "salience",
-          "sourceReliability",
-          "inferenceChain"
-        ],
-        "type": "object"
-      },
-      "ReaderExperienceNote": {
-        "properties": {
-          "craftImplication": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "noteType": {
-            "type": "string"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "scene",
-          "noteType",
-          "description",
-          "craftImplication"
-        ],
-        "type": "object"
-      }
-    },
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-      "archetypeDivergencePeaks": {
-        "items": {
-          "maxItems": 3,
-          "minItems": 3,
-          "prefixItems": [
-            {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "format": "double",
-              "type": "number"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "type": "array"
-        },
-        "type": "array"
-      },
-      "availability": {
-        "$ref": "#/$defs/AnalysisAvailability",
-        "default": "unavailable"
-      },
-      "diagnostics": {
-        "default": [],
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "dramaticIronies": {
-        "items": {
-          "$ref": "#/$defs/DramaticIrony"
-        },
-        "type": "array"
-      },
-      "engagementDiagnosis": {
-        "type": "string"
-      },
-      "gapCurve": {
-        "items": {
-          "format": "double",
-          "type": "number"
-        },
-        "type": "array"
-      },
-      "inferenceChains": {
-        "items": {
-          "$ref": "#/$defs/InferenceChain"
-        },
-        "type": "array"
-      },
-      "managementScore": {
-        "format": "double",
-        "type": "number"
-      },
-      "narratorReliability": {
-        "$ref": "#/$defs/NarratorReliability"
-      },
-      "readerExperience": {
-        "items": {
-          "$ref": "#/$defs/ReaderExperienceNote"
-        },
-        "type": "array"
-      },
-      "revelations": {
-        "items": {
-          "$ref": "#/$defs/NarrativeEvent"
-        },
-        "type": "array"
-      },
-      "stasisZones": {
-        "items": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            }
-          ],
-          "type": "array"
-        },
-        "type": "array"
-      },
-      "trajectory": {
-        "items": {
-          "$ref": "#/$defs/BeliefState"
-        },
-        "type": "array"
-      },
-      "twists": {
-        "items": {
-          "$ref": "#/$defs/NarrativeEvent"
-        },
-        "type": "array"
-      }
-    },
-    "required": [
-      "trajectory",
-      "revelations",
-      "twists",
-      "stasisZones",
-      "gapCurve",
-      "managementScore",
-      "dramaticIronies",
-      "archetypeDivergencePeaks",
-      "narratorReliability",
-      "inferenceChains",
-      "readerExperience",
-      "engagementDiagnosis"
-    ],
-    "title": "MentalModelResult",
-    "type": "object"
-  },
   "BuildPromisePayoffLedgerResult": {
     "$defs": {
       "ActLedger": {
@@ -8006,13 +7140,6 @@
         },
         "type": "array"
       },
-      "investmentCurve": {
-        "items": {
-          "format": "double",
-          "type": "number"
-        },
-        "type": "array"
-      },
       "maxNestingDepth": {
         "format": "uint",
         "minimum": 0,
@@ -8046,11 +7173,6 @@
       "readerTrustAssessment": {
         "type": "string"
       },
-      "unearnedCount": {
-        "format": "uint",
-        "minimum": 0,
-        "type": "integer"
-      },
       "unearnedPayoffs": {
         "items": {
           "$ref": "#/$defs/UnearnedPayoff"
@@ -8068,10 +7190,8 @@
       "cascadePayoffs",
       "fulfillmentRatio",
       "brokenCount",
-      "unearnedCount",
       "weightedHealth",
       "actBreakdown",
-      "investmentCurve",
       "maxNestingDepth",
       "gratificationDelays",
       "overpaidMoments",
@@ -8728,84 +7848,6 @@
           }
         ]
       },
-      "EntropyPoint": {
-        "properties": {
-          "compositeEntropy": {
-            "format": "double",
-            "type": "number"
-          },
-          "conditionalEntropies": {
-            "items": {
-              "maxItems": 3,
-              "minItems": 3,
-              "prefixItems": [
-                {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "format": "double",
-                  "type": "number"
-                }
-              ],
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "entropyAcceleration": {
-            "format": "double",
-            "type": "number"
-          },
-          "entropyRate": {
-            "format": "double",
-            "type": "number"
-          },
-          "informationGain": {
-            "format": "double",
-            "type": "number"
-          },
-          "perQuestionEntropy": {
-            "items": {
-              "maxItems": 2,
-              "minItems": 2,
-              "prefixItems": [
-                {
-                  "format": "uint",
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "format": "double",
-                  "type": "number"
-                }
-              ],
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "scene",
-          "perQuestionEntropy",
-          "compositeEntropy",
-          "entropyRate",
-          "entropyAcceleration",
-          "informationGain",
-          "conditionalEntropies"
-        ],
-        "type": "object"
-      },
       "NarrativeQuestion": {
         "properties": {
           "id": {
@@ -9105,20 +8147,6 @@
         },
         "type": "array"
       },
-      "entropyCurve": {
-        "description": "Neutral placeholders retained per scene for legacy shape compatibility.\nNo Shannon uncertainty is inferred from prose.",
-        "items": {
-          "$ref": "#/$defs/EntropyPoint"
-        },
-        "type": "array"
-      },
-      "entropyRateCurve": {
-        "items": {
-          "format": "double",
-          "type": "number"
-        },
-        "type": "array"
-      },
       "overallPacingAssessment": {
         "type": "string"
       },
@@ -9130,10 +8158,6 @@
           "$ref": "#/$defs/PacingNote"
         },
         "type": "array"
-      },
-      "pacingScore": {
-        "format": "double",
-        "type": "number"
       },
       "questions": {
         "items": {
@@ -9170,10 +8194,6 @@
         ],
         "default": null
       },
-      "subplotIntegration": {
-        "format": "double",
-        "type": "number"
-      },
       "uncertaintyAssessed": {
         "default": false,
         "type": "boolean"
@@ -9181,12 +8201,8 @@
     },
     "required": [
       "questions",
-      "entropyCurve",
       "cdqEntropyCurve",
-      "entropyRateCurve",
       "redundantScenes",
-      "subplotIntegration",
-      "pacingScore",
       "pacingDiagnosis",
       "complexityCurve",
       "pacingFeedback",
@@ -9861,11 +8877,30 @@
               }
             ]
           },
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SpeakerBasis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent when no speaker was found."
+          },
           "kind": {
             "$ref": "#/$defs/DialogueKind"
           },
           "line": {
             "$ref": "#/$defs/DialogueLine"
+          },
+          "probability": {
+            "description": "The model's probability of the speaker; absent for heuristic attribution\nand when an explicit tag names a different character than the model.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "quotationRange": {
             "anyOf": [
@@ -9880,6 +8915,13 @@
           "range": {
             "$ref": "#/$defs/TextRange",
             "description": "Selects the exact original line.quote; delimiters and outside whitespace are excluded."
+          },
+          "speakerCharacter": {
+            "description": "The speaker model's character id for `line.speaker`; absent for other\nbases. The id is only unique within one extraction: the same character\ncan have another id in another scene, so do not key a book on it.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9929,6 +8971,11 @@
             "const": "narrative_multitask",
             "description": "Caller-supplied narrative model with entity, nominal-mention, antecedent, and speaker heads.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead",
+            "description": "Caller-supplied multi-head model that names the speaker of each quotation from raw text.",
+            "type": "string"
           }
         ]
       },
@@ -9936,11 +8983,19 @@
         "additionalProperties": false,
         "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.",
         "properties": {
+          "inputs": {
+            "description": "The speaker model's graph input names in profile order; empty for every other kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kind": {
             "$ref": "#/$defs/ModelKind"
           },
           "labels": {
-            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here.",
+            "default": [],
+            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here. The speaker export\nships none, so the field may be absent.",
             "items": {
               "type": "string"
             },
@@ -9969,6 +9024,26 @@
           "profile": {
             "$ref": "#/$defs/ModelProfile"
           },
+          "quantization": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SpeakerQuantization"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The speaker model's weight storage; absent for every other kind."
+          },
+          "rosterSlots": {
+            "description": "The speaker model's roster slots per window; absent for every other kind.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "format": "uint32",
             "minimum": 0,
@@ -9994,8 +9069,7 @@
           "modelSha256",
           "tokenizerSha256",
           "maxTokens",
-          "paddingTokenId",
-          "labels"
+          "paddingTokenId"
         ],
         "type": "object"
       },
@@ -10014,6 +9088,11 @@
             "const": "narrative_multitask_v1",
             "description": "Six int64 inputs (`input_ids`, `attention_mask`, `mention_starts`,\n`mention_ends`, `quote_starts`, `quote_ends`) and four float outputs\n(`entity_logits`, `nominal_logits`, `coref_scores`, `attribution_scores`)\nover one 400-token window wrapped in `[CLS]`/`[SEP]`.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead_v1",
+            "description": "One fixed 2,000-token window with a 24-slot character roster; Narrative Graph\nloads and runs it (`narrative_graph::SpeakerModel`).",
+            "type": "string"
           }
         ]
       },
@@ -10021,6 +9100,34 @@
         "enum": [
           "unverified_legacy",
           "verified_manifest_v1"
+        ],
+        "type": "string"
+      },
+      "SpeakerBasis": {
+        "description": "What attributed a quotation's speaker.",
+        "oneOf": [
+          {
+            "const": "speaker_model",
+            "description": "The multi-head speaker model (`continuity::speakers`).",
+            "type": "string"
+          },
+          {
+            "const": "narrative_model",
+            "description": "The narrative model's quotation speaker (`continuity::narrative`).",
+            "type": "string"
+          },
+          {
+            "const": "heuristic",
+            "description": "Explicit speech tags, proximity and alternation rules.",
+            "type": "string"
+          }
+        ]
+      },
+      "SpeakerQuantization": {
+        "description": "How a speaker model's weights are stored.",
+        "enum": [
+          "none",
+          "weight_only_int8"
         ],
         "type": "string"
       },
@@ -10082,7 +9189,18 @@
             "type": "null"
           }
         ],
-        "description": "The verified narrative model that attributed speakers, when one did."
+        "description": "The model behind the lines with a model basis: the speaker model when\nany line has basis `speaker_model`, else the narrative model when any\nline has basis `narrative_model`. Absent when no line has a model basis."
+      },
+      "narrativeModelIdentity": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ModelIdentity"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The narrative model, when lines with basis `narrative_model` occur\nbeside lines with basis `speaker_model` (then `model_identity` is the\nspeaker model). Absent otherwise."
       }
     },
     "required": [
@@ -10182,6 +9300,11 @@
             "const": "narrative_multitask",
             "description": "Caller-supplied narrative model with entity, nominal-mention, antecedent, and speaker heads.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead",
+            "description": "Caller-supplied multi-head model that names the speaker of each quotation from raw text.",
+            "type": "string"
           }
         ]
       },
@@ -10189,11 +9312,19 @@
         "additionalProperties": false,
         "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.",
         "properties": {
+          "inputs": {
+            "description": "The speaker model's graph input names in profile order; empty for every other kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kind": {
             "$ref": "#/$defs/ModelKind"
           },
           "labels": {
-            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here.",
+            "default": [],
+            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here. The speaker export\nships none, so the field may be absent.",
             "items": {
               "type": "string"
             },
@@ -10222,6 +9353,26 @@
           "profile": {
             "$ref": "#/$defs/ModelProfile"
           },
+          "quantization": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SpeakerQuantization"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The speaker model's weight storage; absent for every other kind."
+          },
+          "rosterSlots": {
+            "description": "The speaker model's roster slots per window; absent for every other kind.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "format": "uint32",
             "minimum": 0,
@@ -10247,8 +9398,7 @@
           "modelSha256",
           "tokenizerSha256",
           "maxTokens",
-          "paddingTokenId",
-          "labels"
+          "paddingTokenId"
         ],
         "type": "object"
       },
@@ -10267,6 +9417,11 @@
             "const": "narrative_multitask_v1",
             "description": "Six int64 inputs (`input_ids`, `attention_mask`, `mention_starts`,\n`mention_ends`, `quote_starts`, `quote_ends`) and four float outputs\n(`entity_logits`, `nominal_logits`, `coref_scores`, `attribution_scores`)\nover one 400-token window wrapped in `[CLS]`/`[SEP]`.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead_v1",
+            "description": "One fixed 2,000-token window with a 24-slot character roster; Narrative Graph\nloads and runs it (`narrative_graph::SpeakerModel`).",
+            "type": "string"
           }
         ]
       },
@@ -10276,10 +9431,26 @@
           "verified_manifest_v1"
         ],
         "type": "string"
+      },
+      "SpeakerQuantization": {
+        "description": "How a speaker model's weights are stored.",
+        "enum": [
+          "none",
+          "weight_only_int8"
+        ],
+        "type": "string"
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
+      "diagnostics": {
+        "default": [],
+        "description": "Set when a limit cut the result short; empty when the result is whole.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "entities": {
         "items": {
           "items": {
@@ -10411,6 +9582,11 @@
             "const": "narrative_multitask",
             "description": "Caller-supplied narrative model with entity, nominal-mention, antecedent, and speaker heads.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead",
+            "description": "Caller-supplied multi-head model that names the speaker of each quotation from raw text.",
+            "type": "string"
           }
         ]
       },
@@ -10418,11 +9594,19 @@
         "additionalProperties": false,
         "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.",
         "properties": {
+          "inputs": {
+            "description": "The speaker model's graph input names in profile order; empty for every other kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kind": {
             "$ref": "#/$defs/ModelKind"
           },
           "labels": {
-            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here.",
+            "default": [],
+            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here. The speaker export\nships none, so the field may be absent.",
             "items": {
               "type": "string"
             },
@@ -10451,6 +9635,26 @@
           "profile": {
             "$ref": "#/$defs/ModelProfile"
           },
+          "quantization": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SpeakerQuantization"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The speaker model's weight storage; absent for every other kind."
+          },
+          "rosterSlots": {
+            "description": "The speaker model's roster slots per window; absent for every other kind.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "format": "uint32",
             "minimum": 0,
@@ -10476,8 +9680,7 @@
           "modelSha256",
           "tokenizerSha256",
           "maxTokens",
-          "paddingTokenId",
-          "labels"
+          "paddingTokenId"
         ],
         "type": "object"
       },
@@ -10495,6 +9698,11 @@
           {
             "const": "narrative_multitask_v1",
             "description": "Six int64 inputs (`input_ids`, `attention_mask`, `mention_starts`,\n`mention_ends`, `quote_starts`, `quote_ends`) and four float outputs\n(`entity_logits`, `nominal_logits`, `coref_scores`, `attribution_scores`)\nover one 400-token window wrapped in `[CLS]`/`[SEP]`.",
+            "type": "string"
+          },
+          {
+            "const": "speaker_multihead_v1",
+            "description": "One fixed 2,000-token window with a 24-slot character roster; Narrative Graph\nloads and runs it (`narrative_graph::SpeakerModel`).",
             "type": "string"
           }
         ]
@@ -10530,6 +9738,14 @@
           "range"
         ],
         "type": "object"
+      },
+      "SpeakerQuantization": {
+        "description": "How a speaker model's weights are stored.",
+        "enum": [
+          "none",
+          "weight_only_int8"
+        ],
+        "type": "string"
       },
       "TextRange": {
         "properties": {
@@ -11966,6 +11182,11 @@
             "const": "narrative_multitask",
             "description": "Caller-supplied narrative model with entity, nominal-mention, antecedent, and speaker heads.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead",
+            "description": "Caller-supplied multi-head model that names the speaker of each quotation from raw text.",
+            "type": "string"
           }
         ]
       },
@@ -11973,11 +11194,19 @@
         "additionalProperties": false,
         "description": "V1 profiles encode with tokenizer special tokens, reject tokenizer-side\ntruncation/padding, and right-pad IDs with `padding_token_id` and masks/types\nwith zero. Embeddings use masked mean pooling without normalization; class\nlogits are softmaxed and remapped to the crate's canonical label order.",
         "properties": {
+          "inputs": {
+            "description": "The speaker model's graph input names in profile order; empty for every other kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "kind": {
             "$ref": "#/$defs/ModelKind"
           },
           "labels": {
-            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here.",
+            "default": [],
+            "description": "Exact supported label names in source-logit order; empty for embeddings.\nThe narrative model lists its entity head here. The speaker export\nships none, so the field may be absent.",
             "items": {
               "type": "string"
             },
@@ -12006,6 +11235,26 @@
           "profile": {
             "$ref": "#/$defs/ModelProfile"
           },
+          "quantization": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SpeakerQuantization"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The speaker model's weight storage; absent for every other kind."
+          },
+          "rosterSlots": {
+            "description": "The speaker model's roster slots per window; absent for every other kind.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "format": "uint32",
             "minimum": 0,
@@ -12031,8 +11280,7 @@
           "modelSha256",
           "tokenizerSha256",
           "maxTokens",
-          "paddingTokenId",
-          "labels"
+          "paddingTokenId"
         ],
         "type": "object"
       },
@@ -12051,6 +11299,11 @@
             "const": "narrative_multitask_v1",
             "description": "Six int64 inputs (`input_ids`, `attention_mask`, `mention_starts`,\n`mention_ends`, `quote_starts`, `quote_ends`) and four float outputs\n(`entity_logits`, `nominal_logits`, `coref_scores`, `attribution_scores`)\nover one 400-token window wrapped in `[CLS]`/`[SEP]`.",
             "type": "string"
+          },
+          {
+            "const": "speaker_multihead_v1",
+            "description": "One fixed 2,000-token window with a 24-slot character roster; Narrative Graph\nloads and runs it (`narrative_graph::SpeakerModel`).",
+            "type": "string"
           }
         ]
       },
@@ -12058,6 +11311,14 @@
         "enum": [
           "unverified_legacy",
           "verified_manifest_v1"
+        ],
+        "type": "string"
+      },
+      "SpeakerQuantization": {
+        "description": "How a speaker model's weights are stored.",
+        "enum": [
+          "none",
+          "weight_only_int8"
         ],
         "type": "string"
       },
@@ -12137,11 +11398,6 @@
         "minimum": 0,
         "type": "integer"
       },
-      "pronounResolutionRate": {
-        "description": "Compatibility coverage convention; use resolution_coverage for empty input.",
-        "format": "double",
-        "type": "number"
-      },
       "resolutionCoverage": {
         "default": null,
         "format": "double",
@@ -12159,8 +11415,7 @@
     },
     "required": [
       "mentions",
-      "characterMentions",
-      "pronounResolutionRate"
+      "characterMentions"
     ],
     "title": "CorefResult",
     "type": "object"
@@ -12524,48 +11779,6 @@
         ],
         "type": "string"
       },
-      "EpistemicState": {
-        "description": "Per-character knowledge state.",
-        "properties": {
-          "believesFalse": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "character": {
-            "type": "string"
-          },
-          "knows": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
-          "uncertainAbout": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array",
-            "uniqueItems": true
-          }
-        },
-        "required": [
-          "character",
-          "knows",
-          "believesFalse",
-          "uncertainAbout"
-        ],
-        "type": "object"
-      },
       "RevelationEvent": {
         "description": "Information revelation event.",
         "properties": {
@@ -12716,12 +11929,6 @@
         },
         "type": "array"
       },
-      "characterStates": {
-        "additionalProperties": {
-          "$ref": "#/$defs/EpistemicState"
-        },
-        "type": "object"
-      },
       "diagnostics": {
         "default": [],
         "items": {
@@ -12740,19 +11947,6 @@
           "$ref": "#/$defs/StoryFact"
         },
         "type": "array"
-      },
-      "informationDensity": {
-        "format": "double",
-        "type": "number"
-      },
-      "manipulationScore": {
-        "format": "double",
-        "type": "number"
-      },
-      "peakSuspenseScene": {
-        "format": "uint",
-        "minimum": 0,
-        "type": "integer"
       },
       "revelations": {
         "items": {
@@ -12773,473 +11967,12 @@
     },
     "required": [
       "facts",
-      "characterStates",
       "asymmetries",
       "revelations",
       "suspenseCurve",
-      "peakSuspenseScene",
-      "informationDensity",
-      "manipulationScore",
       "epistemicInsights"
     ],
     "title": "EpistemicResult",
-    "type": "object"
-  },
-  "TrackThematicArgumentResult": {
-    "$defs": {
-      "AnalysisAvailability": {
-        "enum": [
-          "complete",
-          "partial",
-          "unavailable"
-        ],
-        "type": "string"
-      },
-      "CharacterThematicRole": {
-        "properties": {
-          "articulacy": {
-            "format": "double",
-            "type": "number"
-          },
-          "character": {
-            "type": "string"
-          },
-          "fairHearing": {
-            "format": "double",
-            "type": "number"
-          },
-          "position": {
-            "$ref": "#/$defs/EvidenceValence"
-          },
-          "thematicArc": {
-            "description": "(start_position, end_position)",
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "thesisId": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "character",
-          "thesisId",
-          "position",
-          "articulacy",
-          "fairHearing"
-        ],
-        "type": "object"
-      },
-      "EvidenceDelivery": {
-        "oneOf": [
-          {
-            "enum": [
-              "Narration"
-            ],
-            "type": "string"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "CharacterAction": {
-                "properties": {
-                  "character": {
-                    "type": "string"
-                  },
-                  "decision": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "character",
-                  "decision"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "CharacterAction"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "PlotConsequence": {
-                "properties": {
-                  "cause": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "cause"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "PlotConsequence"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "Dialogue": {
-                "properties": {
-                  "speaker": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "speaker"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "Dialogue"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "Symbolism": {
-                "properties": {
-                  "symbol": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "symbol"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "Symbolism"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "StructuralParallel": {
-                "properties": {
-                  "parallel_scene": {
-                    "format": "uint",
-                    "minimum": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "parallel_scene"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "StructuralParallel"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "StructuralParallelById": {
-                "properties": {
-                  "scene_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "scene_id"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "StructuralParallelById"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "EvidenceValence": {
-        "enum": [
-          "Supporting",
-          "Contradicting",
-          "Complicating",
-          "Transcending"
-        ],
-        "type": "string"
-      },
-      "ThematicEvidence": {
-        "properties": {
-          "character": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "content": {
-            "type": "string"
-          },
-          "delivery": {
-            "$ref": "#/$defs/EvidenceDelivery"
-          },
-          "scene": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "thesisId": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "valence": {
-            "$ref": "#/$defs/EvidenceValence"
-          },
-          "weight": {
-            "format": "double",
-            "type": "number"
-          }
-        },
-        "required": [
-          "scene",
-          "thesisId",
-          "valence",
-          "delivery",
-          "content",
-          "weight"
-        ],
-        "type": "object"
-      },
-      "ThematicNote": {
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "noteType": {
-            "type": "string"
-          },
-          "suggestion": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "noteType",
-          "description"
-        ],
-        "type": "object"
-      },
-      "ThematicThesis": {
-        "properties": {
-          "antithesis": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "confidence": {
-            "format": "double",
-            "type": "number"
-          },
-          "id": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "isPrimary": {
-            "type": "boolean"
-          },
-          "statement": {
-            "type": "string"
-          },
-          "synthesis": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "statement",
-          "confidence",
-          "isPrimary"
-        ],
-        "type": "object"
-      },
-      "ThemeInteraction": {
-        "properties": {
-          "interactionType": {
-            "$ref": "#/$defs/ThemeInteractionType"
-          },
-          "keyScenes": {
-            "items": {
-              "format": "uint",
-              "minimum": 0,
-              "type": "integer"
-            },
-            "type": "array"
-          },
-          "themeA": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "themeB": {
-            "format": "uint",
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "themeA",
-          "themeB",
-          "interactionType",
-          "keyScenes"
-        ],
-        "type": "object"
-      },
-      "ThemeInteractionType": {
-        "enum": [
-          "Reinforcing",
-          "Tensioning",
-          "Independent",
-          "Subsumes"
-        ],
-        "type": "string"
-      }
-    },
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "properties": {
-      "actEvolution": {
-        "items": {
-          "maxItems": 2,
-          "minItems": 2,
-          "prefixItems": [
-            {
-              "format": "uint32",
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            }
-          ],
-          "type": "array"
-        },
-        "type": "array"
-      },
-      "argumentStrength": {
-        "format": "double",
-        "type": "number"
-      },
-      "availability": {
-        "$ref": "#/$defs/AnalysisAvailability",
-        "default": "unavailable"
-      },
-      "characterRoles": {
-        "items": {
-          "$ref": "#/$defs/CharacterThematicRole"
-        },
-        "type": "array"
-      },
-      "conclusionEarned": {
-        "format": "double",
-        "type": "number"
-      },
-      "deliveryDistribution": {
-        "additionalProperties": {
-          "format": "double",
-          "type": "number"
-        },
-        "type": "object"
-      },
-      "diagnostics": {
-        "default": [],
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "dialecticalScore": {
-        "format": "double",
-        "type": "number"
-      },
-      "embodiedRatio": {
-        "format": "double",
-        "type": "number"
-      },
-      "evidence": {
-        "items": {
-          "$ref": "#/$defs/ThematicEvidence"
-        },
-        "type": "array"
-      },
-      "evidenceBalance": {
-        "format": "double",
-        "type": "number"
-      },
-      "propagandaRisk": {
-        "format": "double",
-        "type": "number"
-      },
-      "thematicNotes": {
-        "items": {
-          "$ref": "#/$defs/ThematicNote"
-        },
-        "type": "array"
-      },
-      "themeInteractions": {
-        "items": {
-          "$ref": "#/$defs/ThemeInteraction"
-        },
-        "type": "array"
-      },
-      "theses": {
-        "items": {
-          "$ref": "#/$defs/ThematicThesis"
-        },
-        "type": "array"
-      }
-    },
-    "required": [
-      "theses",
-      "evidence",
-      "characterRoles",
-      "themeInteractions",
-      "dialecticalScore",
-      "deliveryDistribution",
-      "embodiedRatio",
-      "conclusionEarned",
-      "evidenceBalance",
-      "argumentStrength",
-      "actEvolution",
-      "propagandaRisk",
-      "thematicNotes"
-    ],
-    "title": "ThematicArgumentResult",
     "type": "object"
   },
   "TrackWorldStateCurrentResult": {
@@ -13343,7 +12076,7 @@
             "type": "integer"
           },
           "severity": {
-            "description": "0.0 = minor (object in wrong place), 1.0 = major (impossible knowledge).",
+            "description": "Review priority in 0.0..=1.0; an impossible location is reported at 0.8.",
             "format": "double",
             "type": "number"
           },
@@ -13364,33 +12097,8 @@
       "ViolationType": {
         "oneOf": [
           {
-            "const": "ImpossibleKnowledge",
-            "description": "Character knows something they couldn't have learned.",
-            "type": "string"
-          },
-          {
             "const": "ImpossibleLocation",
             "description": "Character is in a location they couldn't have reached.",
-            "type": "string"
-          },
-          {
-            "const": "ObjectContinuity",
-            "description": "Object appears where it shouldn't be.",
-            "type": "string"
-          },
-          {
-            "const": "TemporalParadox",
-            "description": "Events reference something that hasn't happened yet (non-flashback).",
-            "type": "string"
-          },
-          {
-            "const": "UnestablishedRelationship",
-            "description": "Character references another character they haven't met.",
-            "type": "string"
-          },
-          {
-            "const": "PhysicalImpossibility",
-            "description": "Physical impossibility (locked room, distance).",
             "type": "string"
           }
         ]
@@ -13554,31 +12262,6 @@
           },
           {
             "additionalProperties": false,
-            "description": "Object is at a location.",
-            "properties": {
-              "objectAt": {
-                "properties": {
-                  "location": {
-                    "type": "string"
-                  },
-                  "object": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "object",
-                  "location"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "objectAt"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
             "description": "A constraint: character CANNOT leave / is restricted.",
             "properties": {
               "physicalConstraint": {
@@ -13599,31 +12282,6 @@
             },
             "required": [
               "physicalConstraint"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "description": "Temporal fact: event X happened before event Y.",
-            "properties": {
-              "temporalOrdering": {
-                "properties": {
-                  "after": {
-                    "type": "string"
-                  },
-                  "before": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "before",
-                  "after"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "temporalOrdering"
             ],
             "type": "object"
           }
@@ -13698,8 +12356,12 @@
         "type": "array"
       },
       "continuityScore": {
+        "default": null,
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "deltas": {
         "items": {
@@ -13779,8 +12441,12 @@
         "type": "array"
       },
       "worldComplexity": {
+        "default": null,
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       }
     },
     "required": [
@@ -13790,9 +12456,7 @@
       "violations",
       "characterKnowledge",
       "locationTimeline",
-      "informationFlow",
-      "continuityScore",
-      "worldComplexity"
+      "informationFlow"
     ],
     "title": "WorldStateCurrentResult",
     "type": "object"
@@ -13898,7 +12562,7 @@
             "type": "integer"
           },
           "severity": {
-            "description": "0.0 = minor (object in wrong place), 1.0 = major (impossible knowledge).",
+            "description": "Review priority in 0.0..=1.0; an impossible location is reported at 0.8.",
             "format": "double",
             "type": "number"
           },
@@ -13919,33 +12583,8 @@
       "ViolationType": {
         "oneOf": [
           {
-            "const": "ImpossibleKnowledge",
-            "description": "Character knows something they couldn't have learned.",
-            "type": "string"
-          },
-          {
             "const": "ImpossibleLocation",
             "description": "Character is in a location they couldn't have reached.",
-            "type": "string"
-          },
-          {
-            "const": "ObjectContinuity",
-            "description": "Object appears where it shouldn't be.",
-            "type": "string"
-          },
-          {
-            "const": "TemporalParadox",
-            "description": "Events reference something that hasn't happened yet (non-flashback).",
-            "type": "string"
-          },
-          {
-            "const": "UnestablishedRelationship",
-            "description": "Character references another character they haven't met.",
-            "type": "string"
-          },
-          {
-            "const": "PhysicalImpossibility",
-            "description": "Physical impossibility (locked room, distance).",
             "type": "string"
           }
         ]
@@ -14109,31 +12748,6 @@
           },
           {
             "additionalProperties": false,
-            "description": "Object is at a location.",
-            "properties": {
-              "objectAt": {
-                "properties": {
-                  "location": {
-                    "type": "string"
-                  },
-                  "object": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "object",
-                  "location"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "objectAt"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
             "description": "A constraint: character CANNOT leave / is restricted.",
             "properties": {
               "physicalConstraint": {
@@ -14154,31 +12768,6 @@
             },
             "required": [
               "physicalConstraint"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "description": "Temporal fact: event X happened before event Y.",
-            "properties": {
-              "temporalOrdering": {
-                "properties": {
-                  "after": {
-                    "type": "string"
-                  },
-                  "before": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "before",
-                  "after"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "temporalOrdering"
             ],
             "type": "object"
           }
@@ -14235,9 +12824,13 @@
         "type": "array"
       },
       "continuityScore": {
-        "description": "1.0 = no violations, 0.0 = full of holes.",
+        "default": null,
+        "description": "1.0 = no violations, 0.0 = full of holes; `None` when nothing was assessed.",
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "diagnostics": {
         "default": [],
@@ -14309,9 +12902,13 @@
         "type": "array"
       },
       "worldComplexity": {
-        "description": "Number of tracked facts / scenes.",
+        "default": null,
+        "description": "Number of tracked facts / scenes; `None` when nothing was assessed.",
         "format": "double",
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       }
     },
     "required": [
@@ -14319,9 +12916,7 @@
       "violations",
       "characterKnowledge",
       "locationTimeline",
-      "informationFlow",
-      "continuityScore",
-      "worldComplexity"
+      "informationFlow"
     ],
     "title": "WorldStateResult",
     "type": "object"

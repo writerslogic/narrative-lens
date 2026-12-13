@@ -39,15 +39,11 @@ pub enum WorldFact {
         to: String,
         content: String,
     },
-    /// Object is at a location.
-    ObjectAt { object: String, location: String },
     /// A constraint: character CANNOT leave / is restricted.
     PhysicalConstraint {
         character: String,
         constraint: String,
     },
-    /// Temporal fact: event X happened before event Y.
-    TemporalOrdering { before: String, after: String },
 }
 
 /// A potential conflict between observed physical-state assertions.
@@ -60,7 +56,7 @@ pub struct ContinuityViolation {
     pub description: String,
     /// The logical chain proving the violation.
     pub proof: String,
-    /// 0.0 = minor (object in wrong place), 1.0 = major (impossible knowledge).
+    /// Review priority in 0.0..=1.0; an impossible location is reported at 0.8.
     pub severity: f64,
     pub fix_suggestion: String,
 }
@@ -68,18 +64,8 @@ pub struct ContinuityViolation {
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ViolationType {
-    /// Character knows something they couldn't have learned.
-    ImpossibleKnowledge,
     /// Character is in a location they couldn't have reached.
     ImpossibleLocation,
-    /// Object appears where it shouldn't be.
-    ObjectContinuity,
-    /// Events reference something that hasn't happened yet (non-flashback).
-    TemporalParadox,
-    /// Character references another character they haven't met.
-    UnestablishedRelationship,
-    /// Physical impossibility (locked room, distance).
-    PhysicalImpossibility,
 }
 
 /// Snapshot of the world state at a scene boundary.
@@ -127,10 +113,12 @@ pub struct WorldStateResult {
     pub location_timeline: Vec<(usize, String, Vec<String>)>,
     /// (scene, from, to, info).
     pub information_flow: Vec<(usize, String, String, String)>,
-    /// 1.0 = no violations, 0.0 = full of holes.
-    pub continuity_score: f64,
-    /// Number of tracked facts / scenes.
-    pub world_complexity: f64,
+    /// 1.0 = no violations, 0.0 = full of holes; `None` when nothing was assessed.
+    #[serde(default)]
+    pub continuity_score: Option<f64>,
+    /// Number of tracked facts / scenes; `None` when nothing was assessed.
+    #[serde(default)]
+    pub world_complexity: Option<f64>,
 }
 
 /// Retention for the additive current-state API. Current facts, knowledge,
@@ -179,8 +167,10 @@ pub struct WorldStateCurrentResult {
     pub character_knowledge: Vec<CharacterKnowledgeState>,
     pub location_timeline: Vec<(usize, String, Vec<String>)>,
     pub information_flow: Vec<(usize, String, String, String)>,
-    pub continuity_score: f64,
-    pub world_complexity: f64,
+    #[serde(default)]
+    pub continuity_score: Option<f64>,
+    #[serde(default)]
+    pub world_complexity: Option<f64>,
 }
 
 fn serialize_facts<S: serde::Serializer>(
@@ -214,7 +204,7 @@ impl Patterns {
         };
         Ok(Self {
             location: compile(&format!(
-                r"(?i)\b(?P<actor>{cp})\s+(?:(?:was|were|stood|sat|waited|remained)\s+(?:alone\s+)?(?:in|at|inside)|entered|walked into|stepped into|arrived at|went to|came to|moved to|returned to)\s+(?:the\s+)?(?P<value>\w[\w\s]{{0,30}}?)(?:[.,;!?]|$|\s+(?:when|while|and|but|as)\b)"
+                r"(?i)\b(?P<actor>{cp})\s+(?:(?:was|were|stood|sat|waited|remained)\s+(?:alone\s+)?(?:in|at|inside)|entered|walked into|stepped into|arrived at|went to|came to|moved to|returned to)\s+(?:(?:the|a|an|her|his|their|my|our|its)\s+)?(?P<value>\w[\w \t]{{0,30}}?)(?:[.,;!?]|$|\s+(?:when|while|and|but|as|to|for|with|because|so|then|after|before|until|where|which|that|from)\b)"
             ))?,
             told: compile(&format!(
                 r"(?i)\b(?P<actor>{cp})\s+(?:told|informed|explained to|said to|whispered to|mentioned to)\s+(?P<recipient>{cp})\s+(?:about|that)\s+(?P<value>[^.;!?]+)(?:[.;!?]|$)"
@@ -238,7 +228,7 @@ impl Patterns {
                 r"(?i)\b(?:(?P<actor>{cp})\s+)?(?:unlocked|unbolted|unbarred|unsealed|opened)\s+(?:the\s+)?(?P<value>door|gate|room|exit)\b"
             ))?,
             trapped: compile(&format!(
-                r"(?i)\b(?P<actor>{cp})\s+(?:couldn't leave|could not leave|was trapped|was stuck|was imprisoned)\b"
+                r"(?i)\b(?P<actor>{cp})\s+(?:couldn['’]t leave|could not leave|was trapped|was stuck\s+(?:in|inside|behind|under|there|here)|was imprisoned)\b"
             ))?,
             released: compile(&format!(
                 r"(?i)\b(?P<actor>{cp})\s+(?:was freed|was released|escaped|broke free|was no longer trapped|could leave)\b"
@@ -321,7 +311,15 @@ fn unqualified_constraint_prefix(text: &str, start: usize) -> bool {
     })
 }
 
-fn events(text: &str, patterns: &Patterns) -> Vec<Event> {
+fn events(text: &str, patterns: &Patterns, cast: &[&str]) -> Vec<Event> {
+    let common_word_hit = |surface: Option<regex::Match<'_>>| {
+        surface.is_some_and(|m| {
+            cast.iter().any(|name| {
+                name.to_lowercase() == m.as_str().to_lowercase()
+                    && crate::substrate::utils::lowercase_common_word_hit(name, m.as_str())
+            })
+        })
+    };
     let mut events = Vec::new();
     for (pattern, kind) in [
         (&patterns.location, 0),
@@ -337,6 +335,10 @@ fn events(text: &str, patterns: &Patterns) -> Vec<Event> {
     ] {
         for capture in pattern.captures_iter(text) {
             let matched = capture.get(0).expect("matched event");
+            if common_word_hit(capture.name("actor")) || common_word_hit(capture.name("recipient"))
+            {
+                continue;
+            }
             let actor = capture
                 .name("actor")
                 .map(|m| m.as_str().to_lowercase())
@@ -355,6 +357,16 @@ fn events(text: &str, patterns: &Patterns) -> Vec<Event> {
                 .name("value")
                 .map(|m| m.as_str().trim())
                 .unwrap_or_default();
+            let value = if matches!(kind, 1..=3) {
+                clause_head(value)
+            } else {
+                value
+            };
+            if matches!(kind, 0) && is_abstract_location(value)
+                || matches!(kind, 4) && is_idiomatic_possession(value)
+            {
+                continue;
+            }
             let event = match kind {
                 0 if is_valid_location(value) => EventKind::Location(actor, value.to_lowercase()),
                 1 if !value.is_empty() => EventKind::Tell(actor, recipient, value.into()),
@@ -396,6 +408,10 @@ struct State {
     told_by: BTreeMap<String, Vec<(String, String)>>,
     location_history: BTreeMap<String, Vec<(usize, String)>>,
     constraints: BTreeMap<(String, String), Constraint>,
+    /// Current holder of each object; at most one holder per object.
+    owners: BTreeMap<String, String>,
+    /// The `PhysicalConstraint` facts currently in `facts`.
+    constraint_facts: BTreeSet<WorldFact>,
     facts: HashSet<WorldFact>,
 }
 
@@ -439,28 +455,6 @@ impl FactChanges {
     }
 }
 
-fn remove_facts(
-    state: &mut State,
-    predicate: impl Fn(&WorldFact) -> bool,
-    changes: &mut FactChanges,
-) {
-    if !changes.legacy && !changes.delta {
-        state.facts.retain(|fact| !predicate(fact));
-        return;
-    }
-    let mut removed: Vec<_> = state
-        .facts
-        .iter()
-        .filter(|f| predicate(f))
-        .cloned()
-        .collect();
-    removed.sort();
-    for fact in removed {
-        state.facts.remove(&fact);
-        changes.removed(fact);
-    }
-}
-
 fn add_fact(state: &mut State, fact: WorldFact, changes: &mut FactChanges) {
     if !changes.legacy && !changes.delta {
         state.facts.insert(fact);
@@ -469,26 +463,67 @@ fn add_fact(state: &mut State, fact: WorldFact, changes: &mut FactChanges) {
     }
 }
 
-fn sync_colocation(state: &mut State, changes: &mut FactChanges) {
-    let mut desired = BTreeSet::new();
-    let locations: Vec<_> = state.locations.iter().collect();
-    for (i, (a, location_a)) in locations.iter().enumerate() {
-        for (b, location_b) in locations.iter().skip(i + 1) {
-            if location_a == location_b {
-                desired.insert(WorldFact::CoLocated {
-                    character_a: (*a).clone(),
-                    character_b: (*b).clone(),
-                });
-            }
-        }
+/// Removes the named facts that are present, in sorted order, without scanning
+/// the whole fact set.
+fn remove_exact(
+    state: &mut State,
+    facts: impl IntoIterator<Item = WorldFact>,
+    changes: &mut FactChanges,
+) {
+    let mut present: Vec<_> = facts
+        .into_iter()
+        .filter(|fact| state.facts.contains(fact))
+        .collect();
+    present.sort();
+    present.dedup();
+    for fact in present {
+        state.facts.remove(&fact);
+        changes.removed(fact);
     }
-    remove_facts(
-        state,
-        |f| matches!(f, WorldFact::CoLocated { .. }) && !desired.contains(f),
-        changes,
-    );
-    for fact in desired {
-        add_fact(state, fact, changes);
+}
+
+fn colocation(a: &str, b: &str) -> WorldFact {
+    let (character_a, character_b) = if a <= b { (a, b) } else { (b, a) };
+    WorldFact::CoLocated {
+        character_a: character_a.into(),
+        character_b: character_b.into(),
+    }
+}
+
+/// Updates co-location facts for one character's move from `old` to the
+/// location already recorded in `state.locations`; cost is one pass over the
+/// cast, not over every fact.
+fn move_colocation(
+    state: &mut State,
+    character: &str,
+    old: Option<&str>,
+    changes: &mut FactChanges,
+) {
+    let new = state.locations.get(character).cloned();
+    let peers_at = |state: &State, place: &str| -> Vec<String> {
+        state
+            .locations
+            .iter()
+            .filter(|(who, at)| at.as_str() == place && who.as_str() != character)
+            .map(|(who, _)| who.clone())
+            .collect()
+    };
+    if let Some(old) = old {
+        let stale: Vec<_> = peers_at(state, old)
+            .iter()
+            .map(|peer| colocation(character, peer))
+            .collect();
+        remove_exact(state, stale, changes);
+    }
+    if let Some(new) = new {
+        let mut fresh: Vec<_> = peers_at(state, &new)
+            .iter()
+            .map(|peer| colocation(character, peer))
+            .collect();
+        fresh.sort();
+        for fact in fresh {
+            add_fact(state, fact, changes);
+        }
     }
 }
 
@@ -507,14 +542,12 @@ fn sync_constraints(state: &mut State, changes: &mut FactChanges) {
             },
         )
         .collect();
-    remove_facts(
-        state,
-        |f| matches!(f, WorldFact::PhysicalConstraint { .. }) && !desired.contains(f),
-        changes,
-    );
-    for fact in desired {
-        add_fact(state, fact, changes);
+    let stale: Vec<_> = state.constraint_facts.difference(&desired).cloned().collect();
+    remove_exact(state, stale, changes);
+    for fact in &desired {
+        add_fact(state, fact.clone(), changes);
     }
+    state.constraint_facts = desired;
 }
 
 fn observed_location(state: &State, participants: &BTreeSet<String>) -> Option<String> {
@@ -546,11 +579,18 @@ fn learn(state: &mut State, character: &str, information: &str, changes: &mut Fa
 }
 
 fn possess(state: &mut State, character: String, object: String, changes: &mut FactChanges) {
-    remove_facts(
-        state,
-        |f| matches!(f, WorldFact::CharacterPossesses { character: old, object: held } if held == &object && old != &character),
-        changes,
-    );
+    if let Some(previous) = state.owners.insert(object.clone(), character.clone())
+        && previous != character
+    {
+        remove_exact(
+            state,
+            [WorldFact::CharacterPossesses {
+                character: previous,
+                object: object.clone(),
+            }],
+            changes,
+        );
+    }
     add_fact(
         state,
         WorldFact::CharacterPossesses { character, object },
@@ -583,8 +623,8 @@ pub fn track_world_state(scenes: &[&str], characters: &[&str]) -> WorldStateResu
         character_knowledge: Vec::new(),
         location_timeline: Vec::new(),
         information_flow: Vec::new(),
-        continuity_score: 0.0,
-        world_complexity: 0.0,
+        continuity_score: None,
+        world_complexity: None,
     })
 }
 
@@ -687,15 +727,15 @@ fn reduce_world_state(
     if scenes.is_empty() || cast.is_empty() {
         return Ok(WorldReduction {
             result: WorldStateResult {
-                availability: AnalysisAvailability::Complete,
-                diagnostics: Vec::new(),
+                availability: AnalysisAvailability::Unavailable,
+                diagnostics: vec!["no_scenes_or_characters".into()],
                 snapshots: Vec::new(),
                 violations: Vec::new(),
                 character_knowledge: Vec::new(),
                 location_timeline: Vec::new(),
                 information_flow: Vec::new(),
-                continuity_score: 1.0,
-                world_complexity: 0.0,
+                continuity_score: None,
+                world_complexity: None,
             },
             facts: HashSet::new(),
             deltas: Vec::new(),
@@ -719,7 +759,7 @@ fn reduce_world_state(
     for (scene, text) in scenes.iter().enumerate() {
         let mut changes = FactChanges::new(retain_snapshots, include_deltas);
         let mut participants = BTreeSet::new();
-        for event in events(text, &patterns) {
+        for event in events(text, &patterns, &cast) {
             match event.kind {
                 EventKind::Location(character, location) => {
                     if let Some(old) = state
@@ -746,11 +786,17 @@ fn reduce_world_state(
                                 fix_suggestion: "Review the constraint, movement and any missing release event.".into(),
                             });
                     }
-                    remove_facts(
-                        &mut state,
-                        |f| matches!(f, WorldFact::CharacterAt { character: who, location: old } if who == &character && old != &location),
-                        &mut changes,
-                    );
+                    let previous = state.locations.get(&character).cloned();
+                    if let Some(previous) = previous.as_ref().filter(|old| **old != location) {
+                        remove_exact(
+                            &mut state,
+                            [WorldFact::CharacterAt {
+                                character: character.clone(),
+                                location: previous.clone(),
+                            }],
+                            &mut changes,
+                        );
+                    }
                     state.locations.insert(character.clone(), location.clone());
                     if include_event_history {
                         state
@@ -763,12 +809,14 @@ fn reduce_world_state(
                     add_fact(
                         &mut state,
                         WorldFact::CharacterAt {
-                            character,
-                            location,
+                            character: character.clone(),
+                            location: location.clone(),
                         },
                         &mut changes,
                     );
-                    sync_colocation(&mut state, &mut changes);
+                    if previous.as_deref() != Some(location.as_str()) {
+                        move_colocation(&mut state, &character, previous.as_deref(), &mut changes);
+                    }
                 }
                 EventKind::Learn(character, information) => {
                     participants.insert(character.clone());
@@ -828,6 +876,7 @@ fn reduce_world_state(
                     possess(&mut state, to, object, &mut changes);
                 }
                 EventKind::Lock(exit, actor) => {
+                    let locker = actor.clone();
                     let location = if let Some(actor) = actor {
                         participants.insert(actor.clone());
                         state.locations.get(&actor).cloned()
@@ -835,10 +884,12 @@ fn reduce_world_state(
                         observed_location(&state, &participants)
                     };
                     if let Some(location) = location {
+                        // The one who locks holds the key and can leave; only
+                        // the others in the room are shut in.
                         for character in state
                             .locations
                             .iter()
-                            .filter(|(_, loc)| **loc == location)
+                            .filter(|(who, loc)| **loc == location && Some(*who) != locker.as_ref())
                             .map(|(c, _)| c.clone())
                             .collect::<Vec<_>>()
                         {
@@ -961,14 +1012,63 @@ fn reduce_world_state(
         character_knowledge,
         location_timeline,
         information_flow,
-        continuity_score: (1.0 - penalty / (scenes.len() as f64 * 0.5)).clamp(0.0, 1.0),
-        world_complexity: state.facts.len() as f64 / scenes.len() as f64,
+        continuity_score: Some((1.0 - penalty / (scenes.len() as f64 * 0.5)).clamp(0.0, 1.0)),
+        world_complexity: Some(state.facts.len() as f64 / scenes.len() as f64),
     };
     Ok(WorldReduction {
         result,
         facts: state.facts,
         deltas,
         after_scene: Some(scenes.len() - 1),
+    })
+}
+
+/// First clause of a free-text value, bounded so one sentence cannot store its
+/// whole remainder as a knowledge item.
+fn clause_head(value: &str) -> &str {
+    const MAX_CHARS: usize = 120;
+    let mut end = value.len();
+    for separator in [" and ", " but ", " while ", " when ", " because ", " as "] {
+        if let Some(at) = value.to_lowercase().find(separator).filter(|at| *at < end) {
+            end = at;
+        }
+    }
+    let head = value[..end].trim();
+    match head.char_indices().nth(MAX_CHARS) {
+        Some((cut, _)) => head[..cut].rsplit_once(' ').map_or(&head[..cut], |(a, _)| a),
+        None => head,
+    }
+}
+
+/// States and activities that follow "was in" or "came to" ("in love",
+/// "came to realize the truth", "went to bed") rather than naming a place.
+fn is_abstract_location(value: &str) -> bool {
+    const ABSTRACT: &[&str] = &[
+        "love", "bed", "trouble", "pain", "danger", "doubt", "tears", "shock", "awe", "fear",
+        "debt", "charge", "hurry", "mind", "peace", "terms", "sleep", "pieces", "motion", "power",
+        "order", "play", "question", "need", "view", "effect", "use", "time", "line", "step",
+        "realize", "understand", "see", "know", "believe", "think", "learn", "feel", "accept",
+        "appreciate", "regret", "trust", "expect", "rest",
+    ];
+    value
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| ABSTRACT.contains(&word.to_lowercase().as_str()))
+}
+
+/// Idioms built on the same verbs as holding an object ("took a deep breath",
+/// "held her tongue", "kept going", "took place").
+fn is_idiomatic_possession(value: &str) -> bool {
+    const IDIOM_NOUNS: &[&str] = &[
+        "breath", "tongue", "place", "care", "heart", "control", "aim", "seat", "turn", "look",
+        "step", "steps", "chance", "time", "advantage", "pride", "comfort", "courage", "stock",
+        "charge", "offense", "offence", "position", "stand", "notice", "part", "hold", "shape",
+        "form", "sight", "silent", "quiet", "still", "calm",
+    ];
+    let words: Vec<_> = value.split_whitespace().collect();
+    words.last().is_some_and(|last| {
+        IDIOM_NOUNS.contains(&last.to_lowercase().as_str())
+            || words.len() == 1 && last.to_lowercase().ends_with("ing")
     })
 }
 
@@ -1016,7 +1116,8 @@ mod tests {
     #[test]
     fn test_empty_input() {
         let result = track_world_state(&[], &[]);
-        assert_eq!(result.continuity_score, 1.0);
+        assert_eq!(result.continuity_score, None);
+        assert_eq!(result.availability, AnalysisAvailability::Unavailable);
         assert!(result.violations.is_empty());
         assert!(result.snapshots.is_empty());
     }
@@ -1052,18 +1153,19 @@ mod tests {
             .iter()
             .find(|c| c.character == "Bob");
         assert!(bob.is_some(), "Bob should be in character_knowledge");
-        assert!(
-            !bob.unwrap().knows.is_empty() || !bob.unwrap().witnessed.is_empty(),
-            "Bob should know or have witnessed something"
-        );
+        assert_eq!(bob.unwrap().knows, ["the safe was empty"]);
 
         // Alice should have been told (if extraction detected it)
         let alice = result
             .character_knowledge
             .iter()
             .find(|c| c.character == "Alice");
-        // Relaxed: extraction may not catch all formulations
-        assert!(alice.is_some(), "Alice should be in character_knowledge");
+        let alice = alice.expect("Alice should be in character_knowledge");
+        assert_eq!(alice.knows, ["the empty safe"]);
+        assert_eq!(
+            alice.told_by,
+            [("bob".to_string(), "the empty safe".to_string())]
+        );
     }
 
     #[test]
@@ -1152,7 +1254,7 @@ mod tests {
         let result = track_world_state(&scenes.map(|s| s as &str), &characters);
 
         // No violations expected — movement is consistent
-        assert_eq!(result.continuity_score, 1.0);
+        assert_eq!(result.continuity_score, Some(1.0));
     }
 
     #[test]
@@ -1165,7 +1267,7 @@ mod tests {
         let result = track_world_state(&scenes.map(|s| s as &str), &characters);
 
         // Should have extracted multiple facts per scene
-        assert!(result.world_complexity > 0.0);
+        assert!(result.world_complexity.unwrap() > 0.0);
     }
 
     #[test]

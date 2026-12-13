@@ -53,7 +53,6 @@ pub struct OpeningAnalysisResult {
     pub backstory_ratio: f64,
     pub voice_establishment: f64,
     pub engagement_trajectory: Vec<f64>,
-    pub promises_made: Vec<String>,
     /// Legacy alias: capped capitalized-token candidates, not verified introductions.
     pub characters_introduced: usize,
     /// Legacy alias: setting/sensory wordlist threshold, not verified world clarity.
@@ -255,22 +254,23 @@ fn count_characters_introduced(text: &str) -> usize {
         if i == 0 {
             continue;
         }
-        let prev = if i > 0 { words[i - 1] } else { "" };
-        let is_sentence_start = prev.ends_with('.') || prev.ends_with('!') || prev.ends_with('?');
-        if is_sentence_start {
+        let prev = words[i - 1].trim_end_matches(['"', '\'', '\u{201D}', '\u{2019}', ')']);
+        if prev.ends_with(['.', '!', '?']) {
             continue;
         }
 
-        if word
-            .chars()
-            .next()
-            .map(|c| c.is_uppercase())
-            .unwrap_or(false)
-            && word.len() > 1
-            && word.chars().all(|c| c.is_alphabetic())
+        let token = word.trim_matches(|c: char| !c.is_alphanumeric());
+        let token = token
+            .strip_suffix("'s")
+            .or_else(|| token.strip_suffix("\u{2019}s"))
+            .unwrap_or(token);
+        if token.chars().next().is_some_and(char::is_uppercase)
+            && token.chars().count() > 1
+            && token
+                .chars()
+                .all(|c| c.is_alphabetic() || matches!(c, '\'' | '\u{2019}' | '-'))
         {
-            let name = word.to_string();
-            names.insert(name);
+            names.insert(token.to_string());
         }
     }
 
@@ -339,7 +339,11 @@ pub fn analyze_opening_checked(
     let measured = measurement::measure(text)?;
     let paragraphs = crate::substrate::text::split_paragraphs(text);
 
-    let first_line = text.lines().next().unwrap_or("").trim();
+    let first_line = text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("");
     let first_paragraph = paragraphs.first().copied().unwrap_or("");
 
     // Hook classification
@@ -414,9 +418,6 @@ pub fn analyze_opening_checked(
 
     // Engagement trajectory (structural signals only)
     let engagement_trajectory = engagement_per_paragraph(&paragraphs, &measured.paragraphs);
-
-    // Promises
-    let promises_made = Vec::new();
 
     // Characters introduced
     let characters_introduced = count_characters_introduced(text);
@@ -563,7 +564,6 @@ pub fn analyze_opening_checked(
         backstory_ratio,
         voice_establishment,
         engagement_trajectory,
-        promises_made,
         characters_introduced,
         world_established,
         genre_alignment,
@@ -636,6 +636,20 @@ mod tests {
         let text = "First paragraph here.\n\nSecond paragraph with some action and running.\n\nThird paragraph with dialogue: \"Hello,\" she said.";
         let result = analyze_opening(text, "literary", None);
         assert_eq!(result.engagement_trajectory.len(), 3);
+    }
+
+    #[test]
+    fn test_leading_blank_lines_do_not_zero_first_line_signals() {
+        let plain = analyze_opening("She ran.\n\nThe rest follows.", "thriller", None);
+        let padded = analyze_opening("\n\n  She ran.\n\nThe rest follows.", "thriller", None);
+        assert_eq!(padded.first_line_word_count, plain.first_line_word_count);
+        assert_eq!(padded.first_line_word_count, 2);
+    }
+
+    #[test]
+    fn test_characters_introduced_counts_punctuated_names() {
+        let text = "Late that night Bram, Corwin's cousin, met \"Isolde\" and Fenwick-Hale at the gate.";
+        assert_eq!(count_characters_introduced(text), 4);
     }
 
     #[test]

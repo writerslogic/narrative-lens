@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     sync::OnceLock,
 };
 
@@ -40,16 +40,6 @@ fn serialize_sorted_ids<S: serde::Serializer>(
     ids.serialize(serializer)
 }
 
-fn serialize_sorted_states<S: serde::Serializer>(
-    states: &HashMap<String, EpistemicState>,
-    serializer: S,
-) -> std::result::Result<S::Ok, S::Error> {
-    states
-        .iter()
-        .collect::<BTreeMap<_, _>>()
-        .serialize(serializer)
-}
-
 /// A legacy lexical sentence candidate, not a verified story-world fact.
 /// Importance is an uncalibrated marker tier, not probability or information bits.
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -80,20 +70,6 @@ impl std::hash::Hash for StoryFact {
         self.established_scene.hash(state);
         self.importance.to_bits().hash(state);
     }
-}
-
-/// Per-character knowledge state.
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EpistemicState {
-    pub character: String,
-    #[serde(serialize_with = "serialize_sorted_ids")]
-    pub knows: HashSet<usize>,
-    #[serde(serialize_with = "serialize_sorted_ids")]
-    pub believes_false: HashSet<usize>,
-    #[serde(serialize_with = "serialize_sorted_ids")]
-    pub uncertain_about: HashSet<usize>,
 }
 
 // The ts-rs and schemars derives name the deprecated type in generated impls,
@@ -171,14 +147,9 @@ pub struct EpistemicResult {
     pub diagnostics: Vec<String>,
 
     pub facts: Vec<StoryFact>,
-    #[serde(serialize_with = "serialize_sorted_states")]
-    pub character_states: HashMap<String, EpistemicState>,
     pub asymmetries: Vec<EpistemicAsymmetry>,
     pub revelations: Vec<RevelationEvent>,
     pub suspense_curve: Vec<SuspensePoint>,
-    pub peak_suspense_scene: usize,
-    pub information_density: f64,
-    pub manipulation_score: f64,
     pub epistemic_insights: Vec<String>,
 }
 
@@ -288,13 +259,9 @@ fn empty_lexical_result(
         availability,
         diagnostics,
         facts: Vec::new(),
-        character_states: HashMap::new(),
         asymmetries: Vec::new(),
         revelations: Vec::new(),
         suspense_curve: Vec::new(),
-        peak_suspense_scene: 0,
-        information_density: 0.0,
-        manipulation_score: 0.0,
         epistemic_insights: Vec::new(),
     }
 }
@@ -312,7 +279,14 @@ fn named_characters(
         let before = sentence[..hit.start()].chars().next_back();
         let after = sentence[hit.end()..].chars().next();
         if before.is_none_or(|ch| !is_word(ch)) && after.is_none_or(|ch| !is_word(ch)) {
-            found.extend(identities.matches(hit.as_str()).iter());
+            found.extend(
+                identities
+                    .matches(hit.as_str())
+                    .iter()
+                    .filter(|&i| {
+                        !crate::substrate::utils::lowercase_common_word_hit(cast[i], hit.as_str())
+                    }),
+            );
             cursor = hit.end();
         } else {
             cursor = hit.start()
@@ -420,20 +394,6 @@ pub fn track_epistemics_checked(
         "lexical_sentence_candidates_only; truth_knowledge_and_psychological_effects_not_inferred".into(),
         "legacy_importance_is_uncalibrated_marker_tier; scalar_semantic_metrics_unavailable".into(),
     ]);
-    result.character_states = cast
-        .iter()
-        .map(|name| {
-            (
-                name.to_string(),
-                EpistemicState {
-                    character: name.to_string(),
-                    knows: HashSet::new(),
-                    believes_false: HashSet::new(),
-                    uncertain_about: HashSet::new(),
-                },
-            )
-        })
-        .collect();
     let mut ids = BTreeMap::new();
     let mut candidate_scenes = 0usize;
     for (scene, text) in scenes.iter().enumerate() {
@@ -519,6 +479,15 @@ pub fn track_epistemics_checked(
             });
         }
         candidate_scenes += usize::from(result.candidates.len() > before);
+    }
+    let unspaced = scenes
+        .iter()
+        .filter(|text| text.chars().any(crate::substrate::utils::is_unspaced_script))
+        .count();
+    if unspaced > 0 {
+        result.diagnostics.push(format!(
+            "unspaced_script_text_not_segmented: {unspaced} scenes contain scripts written without word spaces; sentence splitting, the five-word gate and the marker lexicon are English-only, so candidates there are missing or incomplete"
+        ));
     }
     result.candidate_scene_coverage =
         (!scenes.is_empty()).then(|| candidate_scenes as f64 / scenes.len() as f64);
@@ -788,7 +757,6 @@ mod tests {
     fn test_empty_input() {
         let result = track_epistemics(&[], &[], &[]);
         assert_eq!(result.facts.len(), 0);
-        assert_eq!(result.peak_suspense_scene, 0);
     }
 
     #[test]
@@ -809,7 +777,6 @@ mod tests {
 
         // Narration supplies review candidates, not verified knowledge.
         assert!(!result.facts.is_empty());
-        assert!(result.character_states["Mary"].knows.is_empty());
         assert!(result.asymmetries.is_empty());
     }
 
@@ -852,21 +819,11 @@ mod tests {
     }
 
     #[test]
-    fn test_manipulation_score_bounds() {
-        let scene = "Something happened. Then another thing.";
-        let result = track_epistemics(&[scene], &[], &[]);
-        assert!(result.manipulation_score >= 0.0);
-        assert!(result.manipulation_score <= 1.0);
-    }
-
-    #[test]
     fn test_multiple_characters_knowledge() {
         let scene = "\"I know where the treasure is,\" Alice told Bob loudly. \
                      Carol was standing nearby.";
         let result = track_epistemics(&[scene], &["Alice", "Bob", "Carol"], &["Alice"]);
 
-        assert!(result.character_states["Alice"].knows.is_empty());
-        assert!(result.character_states["Bob"].knows.is_empty());
         assert!(result.revelations.is_empty());
         assert_eq!(result.candidates[0].mentioned_characters, ["Alice", "Bob"]);
     }
@@ -890,7 +847,6 @@ mod tests {
 
         assert_eq!(result.candidate_scene_coverage, Some(1.0));
         assert_eq!(result.analyzed_sentences, 4);
-        assert_eq!(result.information_density, 0.0);
         assert!(!result.semantic_metrics_available);
     }
 

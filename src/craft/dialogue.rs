@@ -1,20 +1,20 @@
 /// Dialogue extraction and attribution: identifies who said what.
 ///
-/// Ports the Python `DialogueAttributor` as standalone functions. Attributes
-/// dialogue lines to characters via speech tags, proximity, continuation,
-/// and alternation patterns.
+/// Attributes dialogue lines to characters via speech tags, an optional
+/// narrative model, proximity to recent speakers, and speaker-pattern rules,
+/// and reports indirect speech separately.
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use bluepencil_core::stats::mattr::ttr;
+use bluepencil::stats::mattr::ttr;
 use serde::{Deserialize, Serialize};
 
 mod extraction;
 pub use extraction::{
     DialogueAttributionMode, DialogueExtractionOptions, DialogueExtractionResult, DialogueKind,
-    LocatedDialogueLine, extract_dialogue_checked,
+    LocatedDialogueLine, SpeakerBasis, extract_dialogue_checked,
 };
-pub(crate) use extraction::{QuotationScopes, quotation_scopes};
+pub(crate) use extraction::{QuotationScopes, extract_dialogue_heuristic, quotation_scopes};
 
 // ---------------------------------------------------------------------------
 // Constants & compiled patterns
@@ -222,6 +222,7 @@ static CONTRACTIONS: &[&str] = &[
 // ---------------------------------------------------------------------------
 
 /// Extract dialogue from a scene and attribute each quote to a speaker.
+#[deprecated(since = "0.4.0", note = "returns no lines when input exceeds a limit; use extract_dialogue_checked")]
 pub fn extract_dialogue(
     scene_text: &str,
     scene_id: usize,
@@ -326,7 +327,7 @@ pub fn analyze_dialogue_patterns(
             0.0
         };
         let avg_word_length = crate::substrate::utils::safe_div(
-            all_words.iter().map(String::len).sum::<usize>() as f64,
+            all_words.iter().map(|w| w.chars().count()).sum::<usize>() as f64,
             total_words as f64,
         );
         let contraction_count = all_words
@@ -402,7 +403,8 @@ pub fn analyze_dialogue_patterns(
 
 fn find_same_sounding_pairs(profiles: &HashMap<String, VoiceProfile>) -> Vec<SameSoundingPair> {
     let mut pairs = Vec::new();
-    let chars: Vec<(&String, &VoiceProfile)> = profiles.iter().collect();
+    let mut chars: Vec<(&String, &VoiceProfile)> = profiles.iter().collect();
+    chars.sort_by(|a, b| a.0.cmp(b.0));
 
     for i in 0..chars.len() {
         for j in (i + 1)..chars.len() {
@@ -423,42 +425,29 @@ fn find_same_sounding_pairs(profiles: &HashMap<String, VoiceProfile>) -> Vec<Sam
         b.similarity
             .partial_cmp(&a.similarity)
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.character_a.cmp(&b.character_a))
+            .then_with(|| a.character_b.cmp(&b.character_b))
     });
     pairs
 }
 
+/// Similarity on fixed, bounded scales: one minus the Euclidean distance between
+/// the six features (each scaled into [0, 1]) over the largest possible distance.
+/// This is the measure `voice.rs` uses; uncentred cosine over all-positive
+/// features reports nearly every pair as similar.
 fn voice_similarity(a: &VoiceProfile, b: &VoiceProfile) -> f64 {
-    // Normalize avg_line_length to a [0,1]-ish range before including in
-    // the cosine computation. Using /20.0 means a 40-word line becomes 2.0,
-    // which dominates the dot product and inflates similarity between
-    // profiles that differ on every other dimension. Cap at 1.0 instead.
-    let norm_line_len = 20.0_f64;
-    let dims_a = [
-        a.avg_word_length / 10.0,
-        a.vocabulary_richness,
-        a.question_frequency,
-        (a.avg_line_length / norm_line_len).min(1.0),
-        a.formality_score,
-        a.tag_variety_score,
-    ];
-    let dims_b = [
-        b.avg_word_length / 10.0,
-        b.vocabulary_richness,
-        b.question_frequency,
-        (b.avg_line_length / norm_line_len).min(1.0),
-        b.formality_score,
-        b.tag_variety_score,
-    ];
-
-    let dot: f64 = dims_a.iter().zip(dims_b.iter()).map(|(x, y)| x * y).sum();
-    let mag_a: f64 = dims_a.iter().map(|x| x * x).sum::<f64>().sqrt();
-    let mag_b: f64 = dims_b.iter().map(|x| x * x).sum::<f64>().sqrt();
-
-    if mag_a < 1e-9 || mag_b < 1e-9 {
-        return 0.0;
-    }
-
-    (dot / (mag_a * mag_b)).clamp(0.0, 1.0)
+    let dims = |p: &VoiceProfile| {
+        [
+            (p.avg_word_length / 10.0).clamp(0.0, 1.0),
+            p.vocabulary_richness.clamp(0.0, 1.0),
+            p.question_frequency.clamp(0.0, 1.0),
+            (p.avg_line_length / 20.0).clamp(0.0, 1.0),
+            p.formality_score.clamp(0.0, 1.0),
+            p.tag_variety_score.clamp(0.0, 1.0),
+        ]
+    };
+    let distance = crate::substrate::utils::euclidean_distance(&dims(a), &dims(b));
+    (1.0 - distance / 6f64.sqrt()).clamp(0.0, 1.0)
 }
 
 fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow {
@@ -509,10 +498,12 @@ fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow 
         prev_speaker = Some((&line.speaker, line.scene_id));
     }
 
-    let edges: Vec<ConversationEdge> = edge_counts
+    // HashMap order differs per process; edges are ordered by speaker pair.
+    let mut edges: Vec<ConversationEdge> = edge_counts
         .into_iter()
         .map(|((from, to), count)| ConversationEdge { from, to, count })
         .collect();
+    edges.sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
 
     // Dominators: characters with >50% of lines in any scene
     let mut dominators: HashSet<String> = HashSet::new();
@@ -533,11 +524,12 @@ fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow 
     }
 
     // Never-initiators: speakers who appear but never speak first in any scene
-    let never_initiators: Vec<String> = all_speakers
+    let mut never_initiators: Vec<String> = all_speakers
         .iter()
         .filter(|s| !initiators.contains(*s))
         .cloned()
         .collect();
+    never_initiators.sort();
 
     // Monologues: 5+ consecutive lines from the same speaker within a scene
     let mut monologues = Vec::new();
@@ -588,6 +580,7 @@ fn analyze_conversation_flow(all_dialogue: &[DialogueLine]) -> ConversationFlow 
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 
@@ -822,6 +815,25 @@ mod tests {
     }
 
     #[test]
+    fn conversation_flow_edges_are_ordered_by_speaker_pair() {
+        let round = "Merrow told Teller that the gate was open. Teller told her that he was tired \
+            and that it was late. She asked whether the key was lost. He replied that nobody knew. \
+            \"Fine,\" she said. He said that, honestly, nothing mattered. ";
+        let text = round.repeat(6);
+        let known = chars(&["Merrow", "Teller"]);
+        let lines = extract_dialogue(&text, 0, &known);
+        for _ in 0..8 {
+            let flow = analyze_dialogue_patterns(&lines, &known).conversation_flow;
+            let edges: Vec<(&str, &str, usize)> = flow
+                .edges
+                .iter()
+                .map(|e| (e.from.as_str(), e.to.as_str(), e.count))
+                .collect();
+            assert_eq!(edges, [("Merrow", "Teller", 6), ("Teller", "Merrow", 5)]);
+        }
+    }
+
+    #[test]
     fn test_conversation_flow_dominator() {
         // Alice speaks 4 of 5 lines in a scene
         let mut lines = Vec::new();
@@ -922,8 +934,6 @@ mod tests {
     /// `speech_verbs_used` for the attributed character.
     #[test]
     fn test_speech_verbs_used_from_tag() {
-        let text = r#""I have a secret," she whispered."#;
-        // Use a known character so attribution succeeds
         let known = chars(&["Alice"]);
         // Manually build a DialogueLine as attribution would produce
         let lines = vec![DialogueLine {
@@ -936,17 +946,45 @@ mod tests {
         }];
         let analysis = analyze_dialogue_patterns(&lines, &known);
         let profile = &analysis.voice_profiles["Alice"];
-        assert!(
-            profile.speech_verbs_used.contains(&"whispered".to_string()),
-            "speech_verbs_used should contain 'whispered', got: {:?}",
-            profile.speech_verbs_used
-        );
-        // Should NOT contain unrelated narration verbs
-        assert!(
-            !profile.speech_verbs_used.contains(&"said".to_string()),
-            "speech_verbs_used should not contain 'said' when it wasn't used"
-        );
-        // Suppress unused variable warning
-        let _ = text;
+        assert_eq!(profile.speech_verbs_used, vec!["whispered".to_string()]);
+    }
+
+    #[test]
+    fn mid_range_profiles_that_differ_are_not_same_sounding() {
+        let alice = VoiceProfile {
+            avg_word_length: 4.0,
+            vocabulary_richness: 0.8,
+            question_frequency: 0.3,
+            avg_line_length: 8.0,
+            formality_score: 0.95,
+            tag_variety_score: 1.0,
+            speech_verbs_used: vec![],
+        };
+        let bob = VoiceProfile {
+            avg_word_length: 5.0,
+            vocabulary_richness: 0.9,
+            question_frequency: 0.0,
+            avg_line_length: 12.0,
+            formality_score: 1.0,
+            tag_variety_score: 0.5,
+            speech_verbs_used: vec![],
+        };
+        assert!(voice_similarity(&alice, &bob) < 0.85);
+        let profiles = HashMap::from([("Alice".to_string(), alice), ("Bob".to_string(), bob)]);
+        assert!(find_same_sounding_pairs(&profiles).is_empty());
+    }
+
+    #[test]
+    fn avg_word_length_counts_characters_not_bytes() {
+        let lines = vec![DialogueLine {
+            scene_id: 0,
+            quote: "\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442} \u{43c}\u{438}\u{440}".into(),
+            speaker: "Alice".into(),
+            confidence: 0.95,
+            method: "explicit_tag".into(),
+            tag_verb: None,
+        }];
+        let analysis = analyze_dialogue_patterns(&lines, &chars(&["Alice"]));
+        assert_eq!(analysis.voice_profiles["Alice"].avg_word_length, 4.5);
     }
 }

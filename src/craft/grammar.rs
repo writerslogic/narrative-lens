@@ -55,85 +55,106 @@ pub(crate) fn check_selected(
     limit: usize,
     selection: &Selection,
 ) -> (Vec<GrammarFinding>, bool) {
-    let mut findings = Vec::new();
     if !(selection.repetition || selection.spelling || selection.whitespace) {
-        return (findings, false);
+        return (Vec::new(), false);
     }
     let offsets = crate::substrate::offsets::OffsetIndex::new(text)
         .expect("grammar text fits offset coordinates");
     let words = word_spans(text);
 
+    // Cheap candidates first, so the limit keeps the earliest findings in the
+    // text; suggestions are computed only for the ones that survive.
+    struct Candidate {
+        kind: FindingKind,
+        start: usize,
+        end: usize,
+        message: String,
+        misspelled: Option<String>,
+    }
+    let mut candidates: Vec<Candidate> = Vec::new();
+
     for pair in words.windows(2) {
-        if findings.len() > limit {
-            break;
-        }
         let (a, b) = (&pair[0], &pair[1]);
         if selection.repetition
             && a.word.eq_ignore_ascii_case(b.word)
             && separator_is_only_space(text, a.end, b.start)
         {
-            findings.push(finding(
-                FindingKind::Repetition,
-                &offsets,
-                b.start,
-                b.end,
-                format!("Repeated word ‘{}’.", b.word),
-                vec![],
-            ));
+            candidates.push(Candidate {
+                kind: FindingKind::Repetition,
+                start: b.start,
+                end: b.end,
+                message: format!("Repeated word ‘{}’.", b.word),
+                misspelled: None,
+            });
         }
     }
 
     for span in &words {
-        if findings.len() > limit {
-            break;
-        }
         let lower = span.word.to_lowercase();
         let looks_like_name = span.word.chars().next().is_some_and(char::is_uppercase);
         let possessive_or_contraction = span.word.contains(['\'', '’']);
+        // The dictionary is English: words in any other script or with
+        // non-ASCII letters are left alone rather than reported as misspelled.
+        let english_letters = span
+            .word
+            .chars()
+            .all(|c| c.is_ascii_alphabetic() || matches!(c, '\'' | '’'));
         if selection.spelling
+            && english_letters
             && !selection.dictionary.contains(&lower)
             && span.word.chars().count() >= 3
             && !looks_like_name
             && !possessive_or_contraction
             && crate::substrate::wordfreq::zipf_frequency(&lower) == 0.0
         {
-            findings.push(finding(
-                FindingKind::Spelling,
-                &offsets,
-                span.start,
-                span.end,
-                format!("‘{}’ is not in the local dictionary.", span.word),
-                crate::substrate::wordfreq::spelling_suggestions(&lower, 3),
-            ));
+            candidates.push(Candidate {
+                kind: FindingKind::Spelling,
+                start: span.start,
+                end: span.end,
+                message: format!("‘{}’ is not in the local dictionary.", span.word),
+                misspelled: Some(lower),
+            });
         }
     }
 
     let bytes = text.as_bytes();
     let mut index = 0;
-    while index + 1 < bytes.len() && findings.len() <= limit {
+    while index + 1 < bytes.len() {
         if selection.whitespace && bytes[index] == b' ' && bytes[index + 1] == b' ' {
             let start = index + 1;
             let mut end = start;
             while end < bytes.len() && bytes[end] == b' ' {
                 end += 1;
             }
-            findings.push(finding(
-                FindingKind::Whitespace,
-                &offsets,
+            candidates.push(Candidate {
+                kind: FindingKind::Whitespace,
                 start,
                 end,
-                "Multiple spaces.".into(),
-                vec![String::new()],
-            ));
+                message: "Multiple spaces.".into(),
+                misspelled: None,
+            });
             index = end;
         } else {
             index += 1;
         }
     }
 
-    let limited = findings.len() > limit;
-    findings.truncate(limit);
-    findings.sort_by_key(|item| (item.utf16_start, item.utf16_end));
+    candidates.sort_by_key(|c| (c.start, c.end));
+    let limited = candidates.len() > limit;
+    candidates.truncate(limit);
+    let findings = candidates
+        .into_iter()
+        .map(|c| {
+            let replacements = match (&c.kind, &c.misspelled) {
+                (FindingKind::Spelling, Some(lower)) => {
+                    crate::substrate::wordfreq::spelling_suggestions(lower, 3)
+                }
+                (FindingKind::Whitespace, _) => vec![String::new()],
+                _ => vec![],
+            };
+            finding(c.kind, &offsets, c.start, c.end, c.message, replacements)
+        })
+        .collect();
     (findings, limited)
 }
 
@@ -147,7 +168,13 @@ fn word_spans(text: &str) -> Vec<WordSpan<'_>> {
     let mut spans = Vec::new();
     let mut start = None;
     for (index, ch) in text.char_indices() {
-        let word_char = ch.is_alphabetic() || (start.is_some() && matches!(ch, '\'' | '’'));
+        let word_char = ch.is_alphabetic()
+            || (start.is_some()
+                && matches!(ch, '\'' | '’')
+                && text[index + ch.len_utf8()..]
+                    .chars()
+                    .next()
+                    .is_some_and(char::is_alphabetic));
         match (start, word_char) {
             (None, true) => start = Some(index),
             (Some(begin), false) => {
@@ -224,5 +251,36 @@ mod tests {
             .find(|f| f.kind == FindingKind::Repetition)
             .unwrap();
         assert_eq!(repeated.utf16_start, 6);
+    }
+
+    #[test]
+    fn non_english_scripts_are_not_reported_as_misspelled() {
+        for text in [
+            "这是一个很长的中文句子。",
+            "Привет мир друзья",
+            "Das ist schön",
+        ] {
+            assert!(
+                !check(text).iter().any(|f| f.kind == FindingKind::Spelling),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn limit_keeps_the_earliest_findings_in_the_text() {
+        let (found, limited) = check_bounded("a  go go go go. They saw qwick qwack qwock.", 2);
+        assert!(limited);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].kind, FindingKind::Whitespace);
+        assert!(found[0].utf16_start < found[1].utf16_start);
+    }
+
+    #[test]
+    fn closing_single_quotes_do_not_join_the_word() {
+        let found = check("She said ‘go go’ and left");
+        assert!(found.iter().any(|f| f.kind == FindingKind::Repetition));
+        let found = check("‘wnat’ she said");
+        assert!(found.iter().any(|f| f.kind == FindingKind::Spelling));
     }
 }

@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 //! Integration tests for the `continuity` analyzer category.
 
 use std::fs;
@@ -55,8 +56,8 @@ fn world_state_tracks_characters_across_real_scenes() {
         .collect();
 
     let result = world_state::track_world_state(&scene_refs, &characters);
-    assert!((0.0..=1.0).contains(&result.continuity_score));
-    assert!(result.world_complexity >= 0.0);
+    assert!((0.0..=1.0).contains(&result.continuity_score.unwrap()));
+    assert!(result.world_complexity.unwrap() >= 0.0);
 }
 
 #[test]

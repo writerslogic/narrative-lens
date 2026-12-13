@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use narrative_lens::{continuity::*, craft::*, structure::*, substrate::*};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -241,10 +242,6 @@ fn main() {
         entity::resolve_with_corrections(&[], entity::EntityType::Character, &[])
     );
     emit!(
-        BuildMentalModelResult,
-        mental_model::build_mental_model(&[], &[], &[], &[])
-    );
-    emit!(
         AnalyzeGapsResult,
         gap_analysis::analyze_gaps(&[], &[], &[], &[], 0, 0)
     );
@@ -307,16 +304,12 @@ fn main() {
         voice::analyze_character_voices(vec![])
     );
     emit!(
-        AnalyzeSubtextResult,
-        subtext::analyze_subtext(&[], &[], &[], "general")
-    );
-    emit!(
         GetStructureTemplateResult,
         structure::get_structure_template("three_act").unwrap()
     );
     emit!(
         ValidateStructureResult,
-        structure::validate_structure("three_act", vec![], vec![]).unwrap()
+        structure::validate_structure("three_act", vec![0.5], vec![]).unwrap()
     );
     emit!(
         AnalyzeForeshadowingResult,
@@ -325,10 +318,7 @@ fn main() {
     emit!(
         BuildPromisePayoffLedgerResult,
         promise_payoff::build_promise_payoff_ledger(&[], &[], "general", &[], &[], "three_act", 0)
-    );
-    emit!(
-        TrackThematicArgumentResult,
-        thematic_argument::track_thematic_argument(&[], &[], &[], &[], "general")
+            .expect("empty ledger")
     );
     emit!(
         AnalyzeOpeningResult,
@@ -363,7 +353,7 @@ fn main() {
     );
     emit!(
         DetectThemesSmartResult,
-        theme::detect_themes_smart(&[], &[])
+        theme::detect_themes_smart(&[], &[]).expect("empty themes")
     );
     emit!(AnalyzeResolutionResult, theme::analyze_resolution(&[]));
     emit!(

@@ -78,33 +78,21 @@ impl ContinuitySource {
         for m in &graph.mentions {
             push("mention", m.span, Some(&m.id), None, None);
         }
-        use narrative_graph::{EventKind, KnowledgeKind};
         for k in &graph.knowledge {
-            let predicate = match k.kind {
-                KnowledgeKind::Known => "known",
-                KnowledgeKind::Learned => "learned",
-                KnowledgeKind::Told => "told",
-            };
             push(
                 "knowledge",
                 k.span,
                 Some(&k.actor),
-                Some(predicate),
+                Some(k.kind.as_str()),
                 k.topic.as_deref(),
             );
         }
         for e in &graph.events {
-            let predicate = match e.kind {
-                EventKind::Duel => "duel",
-                EventKind::Proposal => "proposal",
-                EventKind::Journey => "journey",
-                EventKind::Death => "death",
-            };
             push(
                 "event",
                 e.span,
                 Some(&e.actor),
-                Some(predicate),
+                Some(e.kind.as_str()),
                 e.location.as_deref(),
             );
         }

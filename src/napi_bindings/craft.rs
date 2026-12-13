@@ -37,10 +37,6 @@ pub struct PacingMetricsInput {
     pub is_talking_head: bool,
     pub velocity: f64,
     pub word_count: f64,
-    pub entity_density: f64,
-    pub noun_density: f64,
-    pub information_novelty: f64,
-    pub action_density: f64,
 }
 
 fn to_pacing_metrics(m: PacingMetricsInput) -> napi::Result<pacing::PacingMetrics> {
@@ -50,10 +46,6 @@ fn to_pacing_metrics(m: PacingMetricsInput) -> napi::Result<pacing::PacingMetric
         is_talking_head: m.is_talking_head,
         velocity: super::finite_range(m.velocity, 0.0, u32::MAX as f64)?,
         word_count: super::unsigned_index(m.word_count)?,
-        entity_density: super::finite_range(m.entity_density, 0.0, 100.0)?,
-        noun_density: super::finite_range(m.noun_density, 0.0, 100.0)?,
-        information_novelty: super::finite_range(m.information_novelty, 0.0, 1.0)?,
-        action_density: super::finite_range(m.action_density, 0.0, 100.0)?,
     })
 }
 
@@ -177,7 +169,7 @@ pub fn analyze_scene_info_density(
 pub fn aggregate_pacing(scene_metrics: Vec<PacingMetricsInput>) -> napi::Result<serde_json::Value> {
     if scene_metrics.len() > 10_000 {
         return Err(napi::Error::from_reason(
-            "pacing metrics exceed10000 scenes",
+            "pacing metrics exceed 10000 scenes",
         ));
     }
     let metrics: Vec<pacing::PacingMetrics> = scene_metrics
@@ -321,7 +313,7 @@ pub fn analyze_syntax_tension(scene_text: String) -> napi::Result<serde_json::Va
 pub fn get_tension_metrics(scene_scores: Vec<f64>) -> napi::Result<serde_json::Value> {
     if scene_scores.len() > 10_000 {
         return Err(napi::Error::from_reason(
-            "tension scores exceed10000 scenes",
+            "tension scores exceed 10000 scenes",
         ));
     }
     for value in &scene_scores {
@@ -488,64 +480,5 @@ pub fn analyze_subtext_annotations(
         super::decode_input(annotations, "invalid author subtext annotations")?;
     let result =
         subtext::analyze_subtext_annotations(&manuscript, &annotations).map_err(super::reason)?;
-    super::encode_result(result)
-}
-
-// ---------------------------------------------------------------------------
-// subtext.rs
-// ---------------------------------------------------------------------------
-
-/// Analyze subtext across scenes (currently a reserved-for-reasoner stub:
-/// always returns empty instances with zero density).
-#[napi(
-    js_name = "analyzeSubtext",
-    ts_return_type = "import('./contracts/types/standalone.generated').AnalyzeSubtextResult"
-)]
-pub fn analyze_subtext(
-    scenes: Vec<String>,
-    dialogue_segment_scenes: Vec<f64>,
-    dialogue_segment_speakers: Vec<String>,
-    dialogue_segment_quotes: Vec<String>,
-    dialogue_segment_contexts: Vec<String>,
-    emotional_state_characters: Vec<String>,
-    emotional_state_scenes: Vec<f64>,
-    emotional_state_emotions: Vec<String>,
-    genre: String,
-) -> napi::Result<serde_json::Value> {
-    super::matching_lengths(&[
-        dialogue_segment_scenes.len(),
-        dialogue_segment_speakers.len(),
-        dialogue_segment_quotes.len(),
-        dialogue_segment_contexts.len(),
-    ])?;
-    super::matching_lengths(&[
-        emotional_state_characters.len(),
-        emotional_state_scenes.len(),
-        emotional_state_emotions.len(),
-    ])?;
-    let scene_refs: Vec<&str> = scenes.iter().map(String::as_str).collect();
-    let dialogue_segments: Vec<(usize, String, String, String)> = dialogue_segment_scenes
-        .into_iter()
-        .zip(dialogue_segment_speakers)
-        .zip(dialogue_segment_quotes)
-        .zip(dialogue_segment_contexts)
-        .map(|(((scene, speaker), quote), context)| {
-            Ok((super::unsigned_index(scene)?, speaker, quote, context))
-        })
-        .collect::<napi::Result<_>>()?;
-    let character_emotional_states: Vec<(String, usize, String)> = emotional_state_characters
-        .into_iter()
-        .zip(emotional_state_scenes)
-        .zip(emotional_state_emotions)
-        .map(|((character, scene), emotion)| {
-            Ok((character, super::unsigned_index(scene)?, emotion))
-        })
-        .collect::<napi::Result<_>>()?;
-    let result = subtext::analyze_subtext(
-        &scene_refs,
-        &dialogue_segments,
-        &character_emotional_states,
-        &genre,
-    );
     super::encode_result(result)
 }

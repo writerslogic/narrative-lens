@@ -121,11 +121,15 @@ fn checked_ner_bounds_inputs_and_observed_entities() {
             count <= MAX_NER_TEXTS
         );
         let text = "Alice ".repeat(count);
-        let result = ner_extract_entities_batch_with_backend_checked(&Names, &[&text]);
-        assert_eq!(result.is_ok(), count <= MAX_NER_ENTITIES);
-        if let Ok(result) = result {
-            assert_eq!(result.entities[0].len(), count);
-        }
+        let result = ner_extract_entities_batch_with_backend_checked(&Names, &[&text]).unwrap();
+        assert_eq!(result.entities[0].len(), count.min(MAX_NER_ENTITIES));
+        assert_eq!(
+            result
+                .diagnostics
+                .iter()
+                .any(|d| d.starts_with("ner_entities_truncated")),
+            count > MAX_NER_ENTITIES
+        );
     }
     for bytes in [
         MAX_NER_TEXT_BYTES - 1,
@@ -194,6 +198,9 @@ fn native_verified_ner_reports_actual_token_budget_failure() {
         .collect(),
         nominal_labels: Vec::new(),
         window_tokens: None,
+        roster_slots: None,
+        quantization: None,
+        inputs: Vec::new(),
     };
     onnx::set_model_bytes_verified(ModelKind::Ner, bytes, &tokenizer, &profile).unwrap();
     for tokens in [0, 1, 2] {
@@ -210,4 +217,37 @@ fn native_verified_ner_reports_actual_token_budget_failure() {
             assert_eq!(result.unwrap_err().code, "model_profile_token_limit");
         }
     }
+}
+
+#[test]
+fn one_over_limit_window_is_split_instead_of_failing_the_batch() {
+    struct Limited;
+    impl InferenceBackend for Limited {
+        fn embed(&self, texts: &[&str]) -> Vec<Vec<f64>> {
+            vec![Vec::new(); texts.len()]
+        }
+        fn check_model(&self, _: ModelKind) -> Result<(), ModelFailure> {
+            Ok(())
+        }
+        fn tag_batch_checked(&self, texts: &[&str]) -> Result<Vec<NerSpans>, ModelFailure> {
+            if texts.iter().any(|t| t.len() > 40) {
+                return Err(ModelFailure::execution("model_profile_token_limit"));
+            }
+            Ok(self.tag_batch(texts))
+        }
+        fn tag(&self, text: &str) -> NerSpans {
+            text.match_indices("Alice")
+                .map(|(s, _)| ("Alice".into(), "PER".into(), s, s + 5))
+                .collect()
+        }
+    }
+    let dense = format!("Alice {} Alice", "word ".repeat(40));
+    let short = "Alice waved.";
+    let result = ner_extract_entities_batch_with_backend_checked(&Limited, &[&dense, short]).unwrap();
+    assert_eq!(result.entities[0].len(), 2, "{:?}", result.entities[0]);
+    for (name, _, s, e) in &result.entities[0] {
+        assert_eq!(&dense[*s..*e], name);
+    }
+    assert_eq!(result.entities[1].len(), 1);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
 }

@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use log::debug;
 use serde::Serialize;
 
-use crate::substrate::utils::{round2, round3, round4};
+use crate::substrate::utils::{round2, round4};
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -12,6 +12,10 @@ use crate::substrate::utils::{round2, round3, round4};
 
 const THS_THRESHOLD: f64 = 0.85;
 const MIN_WORD_COUNT: usize = 500;
+/// Words per sentence below which a scene is labelled fast.
+const FAST_VELOCITY: f64 = 12.0;
+/// Words per sentence above which a scene is labelled slow or very slow.
+const SLOW_VELOCITY: f64 = 25.0;
 
 // ---------------------------------------------------------------------------
 // Static action verbs set
@@ -118,10 +122,6 @@ pub struct PacingMetrics {
     pub is_talking_head: bool,
     pub velocity: f64,
     pub word_count: usize,
-    pub entity_density: f64,
-    pub noun_density: f64,
-    pub information_novelty: f64,
-    pub action_density: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -144,11 +144,6 @@ pub struct AggregatedPacing {
     pub velocity_variance: f64,
     pub slow_scenes: Vec<usize>,
     pub fast_scenes: Vec<usize>,
-    pub per_scene_entity_density: Vec<f64>,
-    pub per_scene_action_density: Vec<f64>,
-    pub per_scene_novelty: Vec<f64>,
-    pub avg_entity_density: f64,
-    pub avg_action_density: f64,
 }
 
 // ---------------------------------------------------------------------------
@@ -176,10 +171,6 @@ pub fn analyze_scene(
         is_talking_head,
         velocity,
         word_count: total_tokens,
-        entity_density: 0.0,
-        noun_density: 0.0,
-        information_novelty: 0.0,
-        action_density: 0.0,
     }
 }
 
@@ -238,17 +229,24 @@ pub fn analyze_scene_info_density(
         let Some(first_char) = cleaned.chars().next() else {
             continue;
         };
-        if first_char.is_uppercase() && !at_sentence_start {
+        let token = w.trim_matches(|c: char| !c.is_alphanumeric());
+        let is_pronoun_i =
+            token == "I" || token.starts_with("I'") || token.starts_with("I\u{2019}");
+        if first_char.is_uppercase() && !at_sentence_start && !is_pronoun_i {
             entity_count += 1;
         }
 
-        // Heuristic noun detection: words >= 4 chars, lowercase, not common function words
-        if cleaned.len() >= 4 && first_char.is_lowercase() && !is_function_word(&lower) {
+        // Heuristic noun detection: words >= 4 chars, lowercase, not common function words.
+        // Tokens with an inner apostrophe are contractions or possessives, not nouns.
+        if cleaned.chars().count() >= 4
+            && first_char.is_lowercase()
+            && !token.contains(['\'', '\u{2019}'])
+            && !is_function_word(&lower)
+        {
             scene_nouns.push(lower);
         }
 
-        // Track sentence boundaries
-        at_sentence_start = w.ends_with('.') || w.ends_with('!') || w.ends_with('?');
+        at_sentence_start = ends_sentence(w);
     }
 
     let total_noun_count = scene_nouns.len();
@@ -269,6 +267,36 @@ pub fn analyze_scene_info_density(
         new_noun_count,
         total_noun_count,
     }
+}
+
+/// True when a whitespace token ends a sentence: a terminator that may be
+/// followed by closing quotes or brackets, excluding abbreviations such as `Dr.`.
+fn ends_sentence(token: &str) -> bool {
+    let trimmed =
+        token.trim_end_matches(['"', '\'', '\u{201d}', '\u{2019}', ')', ']', '}', '\u{bb}']);
+    if !(trimmed.ends_with(['.', '!', '?', '\u{2026}'])) {
+        return false;
+    }
+    let stem = trimmed.trim_start_matches(|c: char| !c.is_alphanumeric());
+    !matches!(
+        stem.to_ascii_lowercase().as_str(),
+        "mr."
+            | "mrs."
+            | "ms."
+            | "dr."
+            | "st."
+            | "prof."
+            | "sr."
+            | "jr."
+            | "capt."
+            | "col."
+            | "gen."
+            | "lt."
+            | "sgt."
+            | "mt."
+            | "vs."
+            | "etc."
+    )
 }
 
 fn is_function_word(w: &str) -> bool {
@@ -397,12 +425,12 @@ pub fn aggregate_pacing(scene_metrics: &[PacingMetrics]) -> Option<AggregatedPac
 
     let slow_scenes: Vec<usize> = scene_metrics
         .iter()
-        .filter(|m| m.velocity > 30.0)
+        .filter(|m| m.velocity > SLOW_VELOCITY)
         .map(|m| m.scene_id)
         .collect();
     let fast_scenes: Vec<usize> = scene_metrics
         .iter()
-        .filter(|m| m.velocity < 12.0)
+        .filter(|m| m.velocity < FAST_VELOCITY)
         .map(|m| m.scene_id)
         .collect();
 
@@ -410,13 +438,13 @@ pub fn aggregate_pacing(scene_metrics: &[PacingMetrics]) -> Option<AggregatedPac
     let mut assessments = Vec::with_capacity(scene_metrics.len());
     for m in scene_metrics {
         let v = m.velocity;
-        if v < 12.0 {
+        if v < FAST_VELOCITY {
             labels.push("fast".to_string());
             assessments.push(format!(
                 "Fast pace, avg {:.0} words/sentence; punchy, urgent feel",
                 v
             ));
-        } else if v <= 25.0 {
+        } else if v <= SLOW_VELOCITY {
             labels.push("good".to_string());
             assessments.push(format!("Balanced pace, avg {:.0} words/sentence", v));
         } else if v <= 35.0 {
@@ -452,24 +480,6 @@ pub fn aggregate_pacing(scene_metrics: &[PacingMetrics]) -> Option<AggregatedPac
         velocity_variance: round4(variance),
         slow_scenes,
         fast_scenes,
-        per_scene_entity_density: scene_metrics
-            .iter()
-            .map(|m| round2(m.entity_density))
-            .collect(),
-        per_scene_action_density: scene_metrics
-            .iter()
-            .map(|m| round2(m.action_density))
-            .collect(),
-        per_scene_novelty: scene_metrics
-            .iter()
-            .map(|m| round3(m.information_novelty))
-            .collect(),
-        avg_entity_density: round2(
-            scene_metrics.iter().map(|m| m.entity_density).sum::<f64>() / len,
-        ),
-        avg_action_density: round2(
-            scene_metrics.iter().map(|m| m.action_density).sum::<f64>() / len,
-        ),
     })
 }
 
@@ -668,5 +678,40 @@ mod tests {
             novelty2,
             novelty1
         );
+    }
+
+    #[test]
+    fn entity_density_ignores_pronoun_i_quotes_and_titles() {
+        let mut seen = HashSet::new();
+        let info = analyze_scene_info_density("\"Go.\" He ran. I saw it and I left.", &mut seen);
+        assert_eq!(info.entity_density, 0.0);
+        let info = analyze_scene_info_density("She met Dr. Watson there.", &mut HashSet::new());
+        assert!(info.entity_density > 0.0);
+    }
+
+    #[test]
+    fn nouns_skip_contractions_and_count_chars() {
+        let mut seen = HashSet::new();
+        let info =
+            analyze_scene_info_density("He didn't go. She wasn't in. \u{451}\u{436}", &mut seen);
+        assert_eq!(info.total_noun_count, 0);
+    }
+
+    #[test]
+    fn slow_and_fast_lists_agree_with_labels() {
+        let metrics: Vec<PacingMetrics> = [(0, 28), (1, 33), (2, 40), (3, 10), (4, 20)]
+            .iter()
+            .map(|&(id, words)| analyze_scene(id, 0, words * 10, 10))
+            .collect();
+        let agg = aggregate_pacing(&metrics).unwrap();
+        for (i, label) in agg.per_scene_label.iter().enumerate() {
+            let slow = matches!(label.as_str(), "slow" | "very_slow");
+            assert_eq!(agg.slow_scenes.contains(&i), slow, "scene {i} {label}");
+            assert_eq!(
+                agg.fast_scenes.contains(&i),
+                label == "fast",
+                "scene {i} {label}"
+            );
+        }
     }
 }

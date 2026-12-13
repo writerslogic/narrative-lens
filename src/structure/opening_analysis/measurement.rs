@@ -1,6 +1,6 @@
 use super::*;
 use crate::craft::{
-    dialogue::{DialogueExtractionOptions, extract_dialogue_checked},
+    dialogue::{DialogueExtractionOptions, extract_dialogue_heuristic},
     measurements,
 };
 use crate::manuscript::TextRange;
@@ -132,7 +132,7 @@ pub(super) fn measure(text: &str) -> crate::Result<MeasuredOpening> {
         }
     }
     found.sort_by_key(|(start, end, kind)| (*start, *end, *kind));
-    let quotes = extract_dialogue_checked(text, 0, &[], &DialogueExtractionOptions::default())?;
+    let quotes = extract_dialogue_heuristic(text, 0, &[], &DialogueExtractionOptions::default())?;
     let para_spans: Vec<_> = paragraphs.iter().map(|p| source_span(text, p)).collect();
     let mut spans: Vec<_> = found.iter().map(|(start, end, _)| (*start, *end)).collect();
     spans.extend(&para_spans);

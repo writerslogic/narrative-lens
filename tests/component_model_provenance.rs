@@ -204,6 +204,9 @@ fn actual_verified_model_identity_is_attached_to_nli_report() {
             .into(),
         nominal_labels: Vec::new(),
         window_tokens: None,
+        roster_slots: None,
+        quantization: None,
+        inputs: Vec::new(),
     };
     let identity =
         onnx::set_model_bytes_verified(ModelKind::Nli, model, &tokenizer, &manifest).unwrap();

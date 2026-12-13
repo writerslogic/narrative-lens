@@ -1,6 +1,6 @@
 [package]
 name = "narrative-lens"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -19,6 +19,7 @@ include = [
     "Cargo.toml",
     "Cargo.lock",
     "build.rs",
+    "build_freq_table.rs",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES",
@@ -37,8 +38,8 @@ path = "src/bin/narrative-lens.rs"
 required-features = ["cli"]
 
 [dependencies]
-bluepencil-core = { version = "0.2.0", default-features = false }
-narrative-graph = { version = "0.4", default-features = false }
+bluepencil = { version = "0.4", default-features = false }
+narrative-graph = { version = "0.5", default-features = false }
 serde = { version = "1.0", features = ["derive", "rc"] }
 regex = "1.10"
 log = "0.4"
@@ -119,3 +120,8 @@ strip = "none"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(lens_tract)"] }
+
+[[bin]]
+name = "discourse-tool"
+path = "src/bin/discourse_tool.rs"
+required-features = ["onnx"]

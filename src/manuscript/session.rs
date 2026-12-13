@@ -700,15 +700,17 @@ impl ManuscriptSession {
             .prepared
             .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
         let mut offset = 0;
-        for (scene, slot) in self.manuscript.scenes.iter().zip(&self.slots) {
+        for (index, (scene, slot)) in self.manuscript.scenes.iter().zip(&self.slots).enumerate() {
             if cancellation.is_cancelled() {
                 return Err(context::interrupted());
             }
             if offset + scene.text.len() > limits.model_input_bytes * 32 {
                 break;
             }
+            // Pending scenes were extracted under earlier controls; extract afresh.
+            let data = slot.data.as_ref().filter(|_| !self.pending.contains(&index));
             let spans_from_source;
-            let spans = if let Some(data) = &slot.data {
+            let spans = if let Some(data) = data {
                 &data.sentences
             } else {
                 spans_from_source = crate::substrate::utils::sentence_spans(&scene.text);
@@ -723,7 +725,7 @@ impl ManuscriptSession {
                     .upstream
                     .narrative
                     .as_deref()
-                    .or_else(|| slot.data.as_ref().and_then(Intermediate::graph))
+                    .or_else(|| data.and_then(Intermediate::graph))
                 {
                     graph
                 } else {

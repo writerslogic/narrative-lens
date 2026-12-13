@@ -1,0 +1,197 @@
+{
+  "analysis": {
+    "attributedLines": 8,
+    "attributionRate": 0.7272727272727273,
+    "conversationFlow": {
+      "dominators": [
+        "Brannoc"
+      ],
+      "edges": [
+        {
+          "count": 1,
+          "from": "Brannoc",
+          "to": "Odile"
+        },
+        {
+          "count": 1,
+          "from": "Ferris Vane",
+          "to": "Brannoc"
+        },
+        {
+          "count": 2,
+          "from": "Odile",
+          "to": "Brannoc"
+        }
+      ],
+      "monologues": [],
+      "neverInitiators": [
+        "Brannoc"
+      ]
+    },
+    "dialogueDistribution": {
+      "Brannoc": 0.5,
+      "Ferris Vane": 0.125,
+      "Odile": 0.375
+    },
+    "mostTalkative": "Brannoc",
+    "mostVerbose": "Odile",
+    "perCharacter": {
+      "Brannoc": {
+        "avgLineLength": 3.75,
+        "exclamationRate": 0.0,
+        "lineCount": 4,
+        "questionRate": 0.0,
+        "vocabularyRichness": 0.9333333333333333,
+        "wordCount": 15
+      },
+      "Ferris Vane": {
+        "avgLineLength": 4.0,
+        "exclamationRate": 0.0,
+        "lineCount": 1,
+        "questionRate": 0.0,
+        "vocabularyRichness": 1.0,
+        "wordCount": 4
+      },
+      "Odile": {
+        "avgLineLength": 4.666666666666667,
+        "exclamationRate": 0.0,
+        "lineCount": 3,
+        "questionRate": 0.6666666666666666,
+        "vocabularyRichness": 1.0,
+        "wordCount": 14
+      }
+    },
+    "sameSoundingPairs": [
+      {
+        "characterA": "Brannoc",
+        "characterB": "Ferris Vane",
+        "similarity": 0.8503936492484855
+      }
+    ],
+    "totalLines": 11,
+    "voiceProfiles": {
+      "Brannoc": {
+        "avgLineLength": 3.75,
+        "avgWordLength": 3.533333333333333,
+        "formalityScore": 0.8666666666666667,
+        "questionFrequency": 0.0,
+        "speechVerbsUsed": [
+          "muttered",
+          "said"
+        ],
+        "tagVarietyScore": 0.6666666666666666,
+        "vocabularyRichness": 0.9333333333333333
+      },
+      "Ferris Vane": {
+        "avgLineLength": 4.0,
+        "avgWordLength": 3.25,
+        "formalityScore": 1.0,
+        "questionFrequency": 0.0,
+        "speechVerbsUsed": [
+          "said"
+        ],
+        "tagVarietyScore": 1.0,
+        "vocabularyRichness": 1.0
+      },
+      "Odile": {
+        "avgLineLength": 4.666666666666667,
+        "avgWordLength": 4.285714285714286,
+        "formalityScore": 1.0,
+        "questionFrequency": 0.6666666666666666,
+        "speechVerbsUsed": [
+          "asked",
+          "said",
+          "whispered"
+        ],
+        "tagVarietyScore": 1.0,
+        "vocabularyRichness": 1.0
+      }
+    }
+  },
+  "lines": [
+    {
+      "confidence": 0.95,
+      "method": "explicit_tag",
+      "quote": "Where is the lantern?",
+      "sceneId": 0,
+      "speaker": "Odile",
+      "tagVerb": "asked"
+    },
+    {
+      "confidence": 0.95,
+      "method": "explicit_tag",
+      "quote": "On the shelf,",
+      "sceneId": 0,
+      "speaker": "Brannoc",
+      "tagVerb": "said"
+    },
+    {
+      "confidence": 0.95,
+      "method": "explicit_tag",
+      "quote": "Did you check twice?",
+      "sceneId": 0,
+      "speaker": "Odile",
+      "tagVerb": "whispered"
+    },
+    {
+      "confidence": 0.45,
+      "method": "pattern",
+      "quote": "I did not need to.",
+      "sceneId": 0,
+      "speaker": "Brannoc"
+    },
+    {
+      "confidence": 0.95,
+      "method": "explicit_tag",
+      "quote": "We leave at dawn,",
+      "sceneId": 1,
+      "speaker": "Ferris Vane",
+      "tagVerb": "said"
+    },
+    {
+      "confidence": 0.0,
+      "method": "unknown",
+      "quote": "Then I will pack.",
+      "sceneId": 1,
+      "speaker": "Unknown"
+    },
+    {
+      "confidence": 0.95,
+      "method": "explicit_tag",
+      "quote": "Don't forget the rope,",
+      "sceneId": 1,
+      "speaker": "Brannoc",
+      "tagVerb": "muttered"
+    },
+    {
+      "confidence": 0.9,
+      "method": "explicit_tag",
+      "quote": "it's still wet.",
+      "sceneId": 1,
+      "speaker": "Brannoc",
+      "tagVerb": "muttered"
+    },
+    {
+      "confidence": 0.0,
+      "method": "unknown",
+      "quote": "Who goes there?",
+      "sceneId": 2,
+      "speaker": "Unknown"
+    },
+    {
+      "confidence": 0.0,
+      "method": "unknown",
+      "quote": "A friend.",
+      "sceneId": 2,
+      "speaker": "Unknown"
+    },
+    {
+      "confidence": 0.9,
+      "method": "explicit_tag",
+      "quote": "Never trust a friend at midnight.",
+      "sceneId": 2,
+      "speaker": "Odile",
+      "tagVerb": "said"
+    }
+  ]
+}

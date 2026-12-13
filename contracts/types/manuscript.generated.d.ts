@@ -6,12 +6,14 @@ export type RuleMethod = "exact_pattern" | "dictionary_membership" | "formula_wi
 export type Severity = "info" | "suggestion" | "warning" | "error";
 export type Intention = "repetition" | "dialect" | "complex_prose" | "long_sentences" | "nonlinear" | "open_ending" | "supernatural";
 export type ModelPolicy = "disabled" | "fallback" | "required";
-export type ModelKind = "embedding" | "ner" | "emotion" | "nli" | "narrative_multitask";
-export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1" | "hugging_face_ekman7_v1" | "hugging_face_nli3_v1" | "narrative_multitask_v1";
+export type ModelKind = "embedding" | "ner" | "emotion" | "nli" | "narrative_multitask" | "speaker_multihead";
+export type ModelProfile = "hugging_face_masked_mean_v1" | "hugging_face_bio9_v1" | "hugging_face_ekman7_v1" | "hugging_face_nli3_v1" | "narrative_multitask_v1" | "speaker_multihead_v1";
+export type SpeakerQuantization = "none" | "weight_only_int8";
 export type ModelManifest = { schemaVersion: number, kind: ModelKind, profile: ModelProfile, modelSha256: string, tokenizerSha256: string, maxTokens: number, paddingTokenId: number,
 /**
  * Exact supported label names in source-logit order; empty for embeddings.
- * The narrative model lists its entity head here.
+ * The narrative model lists its entity head here. The speaker export
+ * ships none, so the field may be absent.
  */
 labels: Array<string>,
 /**
@@ -22,7 +24,19 @@ nominalLabels?: Array<string>,
 /**
  * Content tokens per narrative window (the training window); defaults to 400.
  */
-windowTokens?: number | null, };
+windowTokens?: number | null,
+/**
+ * The speaker model's roster slots per window; absent for every other kind.
+ */
+rosterSlots?: number | null,
+/**
+ * The speaker model's weight storage; absent for every other kind.
+ */
+quantization?: SpeakerQuantization | null,
+/**
+ * The speaker model's graph input names in profile order; empty for every other kind.
+ */
+inputs?: Array<string>, };
 export type ModelVerification = "unverified_legacy" | "verified_manifest_v1";
 export type ModelIdentity = { kind: ModelKind, verification: ModelVerification, manifest: ModelManifest | null, };
 export type AnalysisLimits = { maxFindings: number, sceneCandidates: number, nliPairs: number, nliSentencesPerScene: number, nliWindowScenes: number, modelInputBytes: number, };
@@ -52,7 +66,13 @@ surface: string,
  */
 action: CorrectionAction, };
 export type CorrectionAction = { "kind": "assign", canonical: string, } | { "kind": "reject" };
-export type Chronology = { key: string, lane: string, };
+export type Chronology = {
+/**
+ * Position within the lane. Keys are compared as strings, byte by byte, so
+ * `"10"` sorts before `"2"`: use zero-padded keys of equal width (`"02"`, `"10"`)
+ * for numeric order.
+ */
+key: string, lane: string, };
 export type Scene = { id: string, text: string, chronology: Chronology | null, chronologyLane: string | null, intentions: Array<Intention>, purpose: string, };
 export type Manuscript = { documentId: string, scenes: Array<Scene>, knownCharacters: Array<string>, configuration: Configuration, };
 export type TextRange = { byteStart: number, byteEnd: number, utf16Start: number, utf16End: number, };
