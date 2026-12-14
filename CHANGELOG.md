@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-14
+
+### Fixed
+
+- The native tract backend (Intel Macs, or any target built with `--cfg lens_tract`) compiles again: `onnx::set_model_directory_verified` did not cover `ModelKind::SpeakerMultihead`, which it now reports as `model_kind_not_in_backend`. CI checks that backend.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
@@ -171,7 +177,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Initial extraction of the craft, structure, and continuity analyzers from Emathy's
   meaning engine into a standalone crate.
 
-[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/writerslogic/narrative-lens/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/writerslogic/narrative-lens/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/writerslogic/narrative-lens/compare/v0.1.0...v0.2.0
