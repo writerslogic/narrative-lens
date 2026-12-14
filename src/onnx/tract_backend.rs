@@ -271,7 +271,7 @@ pub fn set_model_directory_verified(
         ModelKind::Ner => "ner-onnx",
         ModelKind::Emotion => "emotion-onnx",
         ModelKind::Nli => "nli-onnx",
-        ModelKind::NarrativeMultitask => {
+        ModelKind::NarrativeMultitask | ModelKind::SpeakerMultihead => {
             return Err(ModelFailure::incompatible("model_kind_not_in_backend"));
         }
     };
