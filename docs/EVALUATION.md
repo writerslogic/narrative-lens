@@ -34,8 +34,8 @@ For interactive latency, pass the same frozen manuscript to `node scripts/benchm
 
 | | 0.4.0 | 0.5.0 | Current |
 | --- | ---: | ---: | ---: |
-| All findings | 17,052 | 1,783 | 476 |
-| Spelling | 15,857 | 1,476 | 458 |
+| All findings | 17,052 | 1,783 | 355 |
+| Spelling | 15,857 | 1,476 | 337 |
 | Extra spaces | 985 | 132 | 10 |
 | Missing beats | 35 | 0 | 0 |
 | Planted misspellings found | not measured | 100 of 100 | 100 of 100 |
@@ -46,18 +46,19 @@ The current mechanics rules were tuned on 68 other novels and then counted on 14
 
 | Findings in 142 novels | Earlier rules | Current |
 | --- | ---: | ---: |
-| Spelling | 13,590 | 4,943 |
+| Spelling | 13,590 | 4,391 |
 | Extra spaces | 13,638 | 94 |
 | Repeated words, without `had had` and `that that` | 657 | 142 |
 
-These novels did expose one fault, full stops in titles such as "Mr." counted as single-spaced sentence ends, and the extra-spaces count is from after its repair. Most remaining spelling findings are dialect or foreign words that resemble an English one.
+These novels did expose one fault, full stops in titles such as "Mr." counted as single-spaced sentence ends, and the extra-spaces count is from after its repair. On 15 further novels, chosen partly for their dialect, leaving out words beside marks of dialect and words used only in speech lowers the spelling findings from 1,496 to 1,060. Most that remain are foreign, dialect or coined words that resemble an English one.
 
 Stricter rules also miss more real mistakes. The earlier rules reported all of the misspellings below and 98% of the doubled words:
 
 | Planted mistakes found | Current |
 | --- | ---: |
-| Misspellings from the codespell list, one to a sentence | 22,793 of 24,025 (95%) |
-| Random keyboard slips, one to a sentence | 12,558 of 14,001 (90%) |
+| Misspellings from the codespell list, one to a sentence | 22,771 of 24,025 (95%) |
+| Random keyboard slips, one to a sentence | 12,528 of 14,001 (89%) |
+| Random slips in the running text of 96 novels | 22,914 of 24,140 (95%) |
 | Words doubled at random places in the 142 novels | 67,079 of 78,169 (86%) |
 
 Doubled words that are often correct account for most of the misses: `in in`, `that that`, `had had`, and `it it`, `you you` and `her her` in most positions.

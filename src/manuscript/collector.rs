@@ -4,6 +4,44 @@ type Order = (usize, usize, String, String, usize);
 
 pub(super) const SPELLING: &str = "NL-GRAMMAR-SPELLING";
 
+/// Unknown words that belong to a character's voice: used three times or more, and only in
+/// speech, where a misspelling of the author's would stand in the narration too. `speech` is the
+/// share of the manuscript that is speech; the more of it there is, the more uses it takes.
+pub(super) fn voiced<'f>(
+    scenes: &[Scene],
+    speech: f64,
+    findings: impl IntoIterator<Item = &'f Finding>,
+) -> Result<BTreeSet<String>> {
+    const USES: usize = 3;
+    const CHANCE: f64 = 0.1;
+    let mut uses = BTreeMap::<String, Vec<&Evidence>>::new();
+    for finding in findings.into_iter().filter(|f| f.rule_id == SPELLING) {
+        if let Some(evidence) = finding.evidence.first() {
+            let word = evidence.quote.to_lowercase();
+            uses.entry(word).or_default().push(evidence);
+        }
+    }
+    uses.retain(|_, at| at.len() >= USES && speech.powf(at.len() as f64) <= CHANCE);
+    if uses.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    let texts = scenes
+        .iter()
+        .map(|s| (s.id.as_str(), s.text.as_str()))
+        .collect::<BTreeMap<_, _>>();
+    let mut voiced = BTreeSet::new();
+    'words: for (word, at) in uses {
+        for evidence in at {
+            let text = texts[evidence.scene_id.as_str()];
+            if !crate::craft::narration::in_speech(text, evidence.range.byte_start)? {
+                continue 'words;
+            }
+        }
+        voiced.insert(word);
+    }
+    Ok(voiced)
+}
+
 /// Report each unknown word once, at its first occurrence, with the number of uses.
 /// Occurrences in scenes whose spelling findings the author suppressed are merged
 /// separately, so they cannot hide the word in other scenes.

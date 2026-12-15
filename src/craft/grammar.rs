@@ -97,6 +97,7 @@ pub(crate) fn check_selected(
             .enumerate()
             .filter(|(_, span)| is_unknown(text, span))
             .collect::<Vec<_>>();
+        let dialect = (!unknown.is_empty()).then(|| Dialect::read(text, &words));
         for (nth, &(at, span)) in unknown.iter().enumerate() {
             // Names, possessives, contractions and words with other letters are left alone.
             if span.word.len() < 3 || !span.word.bytes().all(|b| b.is_ascii_lowercase()) {
@@ -105,6 +106,7 @@ pub(crate) fn check_selected(
             if !selection.dictionary.contains(span.word)
                 && !is_word_fragment(text, span, span.word)
                 && !is_formed_regularly(span.word)
+                && !dialect.as_ref().is_some_and(|d| d.covers(at, span))
             {
                 candidates.push(Candidate {
                     kind: FindingKind::Spelling,
@@ -392,6 +394,94 @@ fn in_unknown_passage(unknown: &[(usize, &WordSpan<'_>)], nth: usize, at: usize)
     others.any(|other| Some(other) != first)
 }
 
+/// Words that mark dialect and that no slip produces: letters dropped on purpose (`lookin’`,
+/// `th’`, `’ere`, `o’my`) and listed dialect words.
+struct Dialect<'t> {
+    text: &'t str,
+    /// Word number, start and spelling of each mark, in order.
+    marks: Vec<(usize, usize, &'t str)>,
+    /// Where each paragraph starts. A character's dialect says nothing of the next paragraph.
+    paragraphs: Vec<usize>,
+}
+
+impl<'t> Dialect<'t> {
+    fn read(text: &'t str, words: &[WordSpan<'t>]) -> Self {
+        let marks = words
+            .iter()
+            .enumerate()
+            .filter(|(_, span)| is_dialect_mark(text, span))
+            .map(|(at, span)| (at, span.start, span.word))
+            .collect::<Vec<_>>();
+        let paragraphs = if marks.is_empty() {
+            Vec::new()
+        } else {
+            super::narrator::paragraphs(text)
+                .map(|p| p.as_ptr() as usize - text.as_ptr() as usize)
+                .collect()
+        };
+        Self {
+            text,
+            marks,
+            paragraphs,
+        }
+    }
+
+    /// Whether a word stands next to a mark in its paragraph, or in reach of two different ones.
+    fn covers(&self, at: usize, span: &WordSpan<'_>) -> bool {
+        const NEXT: usize = 8;
+        const REACH: usize = 25;
+        let from = self.marks.partition_point(|&(mark, ..)| mark + REACH < at);
+        let to = self.marks.partition_point(|&(mark, ..)| mark <= at + REACH);
+        if from == to {
+            return false;
+        }
+        let next = self
+            .paragraphs
+            .partition_point(|&start| start <= span.start);
+        let start = next.checked_sub(1).map_or(0, |i| self.paragraphs[i]);
+        let end = self.paragraphs.get(next).map_or(self.text.len(), |&i| i);
+        let mut near = self.marks[from..to]
+            .iter()
+            .filter(|(_, mark, _)| (start..end).contains(mark));
+        let mut first = None;
+        near.any(|&(mark, _, word)| mark.abs_diff(at) <= NEXT || *first.get_or_insert(word) != word)
+    }
+}
+
+fn is_dialect_mark(text: &str, span: &WordSpan<'_>) -> bool {
+    const CLIPPED: &[&str] = &[
+        "a", "an", "fo", "ha", "i", "mo", "mus", "o", "ol", "t", "th", "wi", "wid",
+    ];
+    const BEHEADED: &[&str] = &[
+        "ad", "ave", "ead", "er", "ere", "im", "ome", "ope", "orse", "ouse", "ow", "ud", "un",
+        "uns",
+    ];
+    const DIALECT: &[&str] = &[
+        "ain't", "ain’t", "aye", "dat", "dey", "nay", "naw", "nowt", "owt", "wuz", "ye", "yer",
+    ];
+    let word = span.word;
+    let listed = |list: &[&str]| list.iter().any(|w| w.eq_ignore_ascii_case(word));
+    if word.len() <= "ain’t".len() && listed(DIALECT) {
+        return true;
+    }
+    if let Some((start, rest)) = word.split_once(['\'', '’']) {
+        // Not "I'm" or "O'Brien".
+        return matches!(start, "o" | "t" | "th" | "d" | "y" | "wi" | "i")
+            && !matches!(rest, "clock" | "you" | "know");
+    }
+    let apostrophe = |c: Option<char>| matches!(c, Some('\'' | '’'));
+    if apostrophe(text[span.end..].chars().next()) {
+        let clipped = |stem: &str| {
+            let whole = format!("{}g", stem.to_lowercase());
+            crate::substrate::dictionary::contains(&whole)
+        };
+        if listed(CLIPPED) || word.len() > 3 && word.ends_with("in") && clipped(word) {
+            return true;
+        }
+    }
+    apostrophe(text[..span.start].chars().next_back()) && listed(BEHEADED)
+}
+
 /// Whether `word` is a dictionary word of at least `shortest` letters with `suffix` added.
 fn has_stem(word: &str, suffix: &str, shortest: usize) -> bool {
     let known = |stem: &str| stem.len() >= shortest && crate::substrate::dictionary::contains(stem);
@@ -410,8 +500,8 @@ fn has_stem(word: &str, suffix: &str, shortest: usize) -> bool {
                     && known(&stem[..stem.len() - 1]))
 }
 
-/// Archaic words the dictionary leaves out, and words built from a listed one with an affix that
-/// is seldom part of a misspelling: "unsnuffed", "moonlessness", "palely".
+/// Archaic words the dictionary leaves out, drawn-out words, and words built from a listed one
+/// with an affix that is seldom part of a misspelling: "unsnuffed", "moonlessness", "palely".
 fn is_formed_regularly(word: &str) -> bool {
     const ARCHAIC: &[&str] = &[
         "begat", "canst", "didst", "dost", "doth", "dreampt", "durst", "hadst", "hast", "hath",
@@ -424,7 +514,10 @@ fn is_formed_regularly(word: &str) -> bool {
     const SUFFIXES: &[&str] = &[
         "less", "ness", "nesses", "like", "ish", "ship", "wise", "ism", "eth", "ward", "wards",
     ];
-    ARCHAIC.contains(&word)
+    // "Shhh", "sooo". Inside a word ("lettter") it is a slip.
+    let drawn_out = matches!(word.as_bytes(), [.., a, b, c] if a == b && b == c);
+    drawn_out
+        || ARCHAIC.contains(&word)
         || PREFIXES.iter().any(|prefix| {
             word.strip_prefix(prefix)
                 .is_some_and(|rest| rest.len() >= 5 && crate::substrate::dictionary::contains(rest))
@@ -623,6 +716,33 @@ mod tests {
                 "freind"
             ]
         );
+    }
+
+    #[test]
+    fn dialect_is_not_misspelled() {
+        for text in [
+            "‘I were nobbut lookin’ for th’ maister,’ he said.",
+            "“Ain’t you heerd, gal? Dat man done growed old,” she said.",
+            "He called ’ere and o’er the watter, and nobody came.",
+            "It was sooo late. Shhh, she said.",
+        ] {
+            assert_eq!(spelling(text), Vec::<String>::new(), "{text}");
+        }
+        // The closing mark of a quotation drops no letter, and "o’clock" is no dialect.
+        for text in [
+            "‘Let him in’ she said to the freind at the door.",
+            "At six o’clock the freind came.",
+        ] {
+            assert_eq!(spelling(text), ["freind"], "{text}");
+        }
+        // Nor does a character's dialect excuse the author's slip in the next paragraph.
+        let next = "“I ain’t goin’ up th’ hill,” he said.\n\nThe freind left.";
+        assert_eq!(spelling(next), ["freind"]);
+        let far = format!(
+            "“Aye,” he said. {}The freind left.",
+            "It rained on the roof. ".repeat(5)
+        );
+        assert_eq!(spelling(&far), ["freind"]);
     }
 
     #[test]

@@ -1063,9 +1063,23 @@ pub(super) fn build_report(
         sufficient += usize::from(d.metrics.word_count >= config.min_scene_words());
         diagnostics.extend(d.local.diagnostics.iter().cloned());
     }
-    let mut local =
-        super::collector::merge_spelling(config, data.iter().flat_map(|(d, _)| &d.local.findings));
     let metrics = data.iter().map(|(d, _)| &d.metrics).collect::<Vec<_>>();
+    let (words, spoken) = metrics.iter().fold((0.0, 0.0), |(words, spoken), m| {
+        let count = m.word_count as f64;
+        (words + count, spoken + count * m.dialogue_ratio)
+    });
+    let found = data.iter().flat_map(|(d, _)| &d.local.findings);
+    let speech = crate::substrate::utils::safe_div(spoken, words).min(1.0);
+    let voiced = super::collector::voiced(&m.scenes, speech, found.clone())?;
+    let mut local = super::collector::merge_spelling(
+        config,
+        found.filter(|f| {
+            f.rule_id != super::collector::SPELLING
+                || f.evidence
+                    .first()
+                    .is_none_or(|e| !voiced.contains(&e.quote.to_lowercase()))
+        }),
+    );
     super::style::judge(&m.document_id, config, &metrics, &mut local);
     let narrators = super::narrator::judge(&m.document_id, config, &m.scenes, data)?;
     let narrators_judged = narrators.is_some();

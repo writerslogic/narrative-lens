@@ -457,6 +457,28 @@ fn an_unknown_word_is_reported_once_per_manuscript_with_its_uses() {
 }
 
 #[test]
+fn a_word_repeated_only_in_speech_is_a_characters_voice() {
+    let spelling = "NL-GRAMMAR-SPELLING";
+    let filler = "The rain fell on the roof and nobody in the old house spoke. ".repeat(6);
+    let scene = |speech: &str| format!("{filler}\n\n“{speech},” she said.\n\n{filler}");
+    let words = |m: &Manuscript| {
+        let findings = analyze_manuscript(m).unwrap().findings;
+        let quotes = findings.iter().map(|f| f.evidence[0].quote.clone());
+        quotes.collect::<Vec<_>>()
+    };
+    let said = scene("I never qwick saw it");
+    let mut m = book(&[&said, &said, &said], &[spelling]);
+    assert!(words(&m).is_empty());
+    // Twice may be chance, and a use in the narration makes it the author's own.
+    assert_eq!(words(&book(&[&said, &said], &[spelling])), ["qwick"]);
+    m.scenes[1].text.push_str(" A qwick bird sang.");
+    assert_eq!(words(&m), ["qwick"]);
+    // Where everyone speaks all the time, three uses in speech say nothing.
+    let speech = "“A qwick bird sang over there,” she said.";
+    assert_eq!(words(&book(&[speech; 3], &[spelling])), ["qwick"]);
+}
+
+#[test]
 fn beats_are_assessed_only_with_purposes_and_tension_stands_out_by_scene() {
     let rule = "NL-STRUCTURE-MISSING-BEAT";
     let calm = "The quiet garden lay in the pale morning light and nothing at all stirred there.";

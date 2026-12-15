@@ -148,7 +148,17 @@ pub(super) fn is_past_verb(word: &str) -> bool {
 pub(super) fn follows_subject(word: &str) -> bool {
     matches!(
         word,
-        "was" | "were" | "is" | "had" | "has" | "did" | "does" | "would" | "could" | "must" | "might"
+        "was"
+            | "were"
+            | "is"
+            | "had"
+            | "has"
+            | "did"
+            | "does"
+            | "would"
+            | "could"
+            | "must"
+            | "might"
     ) || is_past_verb(word)
         || is_present_third(word)
 }
@@ -338,6 +348,19 @@ pub(crate) fn quote_spans(text: &str) -> Result<Vec<(usize, usize)>> {
         }
     }
     Ok(merged)
+}
+
+/// Whether the byte at `offset` is in quoted speech.
+pub(crate) fn in_speech(text: &str, offset: usize) -> Result<bool> {
+    for paragraph in super::narrator::paragraphs(text) {
+        let start = paragraph.as_ptr() as usize - text.as_ptr() as usize;
+        if offset < start + paragraph.len() {
+            let within =
+                |&(open, close): &(usize, usize)| (start + open..start + close).contains(&offset);
+            return Ok(quote_spans(paragraph)?.iter().any(within));
+        }
+    }
+    Ok(false)
 }
 
 /// `text` with each of `spans` (sorted, non-overlapping) replaced by spaces of
@@ -602,7 +625,9 @@ mod tests {
     #[test]
     fn a_long_speech_over_many_paragraphs_is_masked_and_does_not_fail() {
         let speech = "\u{201c}I walked all night and I saw nobody.\n\n".repeat(40);
-        let scene = format!("She sat down by him.\n\n{speech}\u{201c}So I came home.\u{201d}\n\nShe nodded.");
+        let scene = format!(
+            "She sat down by him.\n\n{speech}\u{201c}So I came home.\u{201d}\n\nShe nodded."
+        );
         assert!(!mask_quotes(&scene).unwrap().contains("walked"));
         let report = viewpoint_consistency(&scene).unwrap();
         assert_eq!(report.person, Some(Person::Third));

@@ -79,7 +79,7 @@ registry! {
         "Consecutive ASCII spaces within a line of prose; indentation, trailing spaces, columns, ornaments, and double spaces after sentences where that is the scene's habit are not reported.", "grammar", Info, ExactPattern,
         "Spacing conventions and author formatting can be intentional."),
     GrammarSpelling => ("NL-GRAMMAR-SPELLING", "Dictionary absence",
-        "Lowercase word absent from the local dictionary that resembles a listed word, reported once per manuscript; coinages, regular derivations and short words in foreign or dialect passages are not reported.",
+        "Lowercase word absent from the local dictionary that resembles a listed word, reported once per manuscript; coinages, regular derivations, short words in foreign passages, words beside marks of dialect such as `lookin’` and `ain’t`, and words used three times or more only in speech are not reported.",
         "grammar", Suggestion, DictionaryMembership,
         "Dictionary absence is not proof of a spelling error; suggestions are lexical distances, and a misspelling that resembles no listed word is not reported."),
     GrammarCapitalization => ("NL-GRAMMAR-CAPITALIZATION", "Capitalization adapter",
