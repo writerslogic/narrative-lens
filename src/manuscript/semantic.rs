@@ -405,6 +405,7 @@ fn observations(
 }
 type ModelPassage = (u64, usize, usize);
 type ModelPair = (ModelPassage, ModelPassage);
+type Scores = Vec<Option<[f64; 3]>>;
 
 #[derive(Default)]
 pub(super) struct ModelCache {
@@ -458,9 +459,10 @@ impl ModelCache {
         }
     }
 
-    /// Scores of `pairs`, or of the first of them when `expired` turns true on the way. Every
-    /// call scores new pairs, and the next one goes on from there. When the cache cannot hold
-    /// them all, there is nothing to go on from, and the call scores every pair.
+    /// Scores of `pairs`, in their order. When `expired` turns true on the way, those still
+    /// missing are `None`. Pairs whose second passage is in a `first` scene are scored before
+    /// the others. Every call scores new pairs, and the next one goes on from there. When the
+    /// cache cannot hold them all, there is nothing to go on from, and the call scores every pair.
     pub fn infer<'a>(
         &mut self,
         backend: &dyn crate::onnx::InferenceBackend,
@@ -469,8 +471,9 @@ impl ModelCache {
         pairs: &[Pair],
         cancelled: &dyn Fn() -> bool,
         expired: &dyn Fn() -> bool,
+        first: &dyn Fn(usize) -> bool,
     ) -> std::result::Result<
-        (Vec<[f64; 3]>, crate::onnx::model::ModelIdentity),
+        (Scores, crate::onnx::model::ModelIdentity),
         crate::onnx::checked::ModelFailure,
     > {
         use crate::onnx::{
@@ -497,41 +500,37 @@ impl ModelCache {
         }
         let cacheable = self.budget >= 2048;
         let resumable = pairs.len() <= self.budget / 2048;
-        let mut scored = false;
         let key = |(i, start, end): Passage| (data(i).0.identity, start, end);
         let slice = |(i, start, end): Passage| &m.scenes[i].text[start..end];
-        let mut output = Vec::with_capacity(pairs.len());
-        for chunk in pairs.chunks(16) {
+        let mut output = vec![None; pairs.len()];
+        let mut missing = Vec::new();
+        for (i, &(a, b)) in pairs.iter().enumerate() {
+            let k = (key(a), key(b));
+            if cacheable {
+                output[i] = self.entries.get(&k).map(|entry| entry.0);
+            }
+            if output[i].is_none() {
+                missing.push((i, k, (slice(a), slice(b))));
+            }
+        }
+        missing.sort_by_cached_key(|&(i, ..)| !first(pairs[i].1.0));
+        for (n, chunk) in missing.chunks(16).enumerate() {
             if cancelled() {
                 return Err(ModelFailure::execution("analysis_interrupted"));
             }
-            if scored && resumable && expired() {
+            if n > 0 && resumable && expired() {
                 break;
             }
-            let mut missing = Vec::new();
-            for &(a, b) in chunk {
-                let k = (key(a), key(b));
-                let hit = cacheable
-                    .then(|| self.entries.get(&k).map(|entry| entry.0))
-                    .flatten();
-                if hit.is_none() {
-                    missing.push((output.len(), k, (slice(a), slice(b))));
-                }
-                output.push(hit.unwrap_or_default());
+            let input = chunk.iter().map(|entry| entry.2).collect::<Vec<_>>();
+            let result = checked::nli(backend, &input)?;
+            if onnx::model_generation() != generation {
+                return Err(ModelFailure::execution("model_changed_during_inference"));
             }
-            if !missing.is_empty() {
-                let input = missing.iter().map(|entry| entry.2).collect::<Vec<_>>();
-                let result = checked::nli(backend, &input)?;
-                scored = true;
-                if onnx::model_generation() != generation {
-                    return Err(ModelFailure::execution("model_changed_during_inference"));
-                }
-                for ((i, k, _), probabilities) in missing.into_iter().zip(result) {
-                    let probabilities = [probabilities[0], probabilities[1], probabilities[2]];
-                    output[i] = probabilities;
-                    if cacheable && !self.entries.contains_key(&k) {
-                        self.remember(k, probabilities);
-                    }
+            for (&(i, k, _), probabilities) in chunk.iter().zip(result) {
+                let probabilities = [probabilities[0], probabilities[1], probabilities[2]];
+                output[i] = Some(probabilities);
+                if cacheable && !self.entries.contains_key(&k) {
+                    self.remember(k, probabilities);
                 }
             }
         }

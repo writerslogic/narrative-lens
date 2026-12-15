@@ -1053,6 +1053,26 @@ fn a_slow_model_delivers_its_findings_over_several_steps() {
     assert_eq!(slow.pairs.load(Ordering::Relaxed), total);
     assert_eq!(session.report(), Some(&fresh));
 
+    // The scenes on screen come first.
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    let request = AnalysisRequest {
+        max_work_units: 64,
+        max_millis: 1_000,
+        visible_scenes: vec!["s39".into()],
+        ..Default::default()
+    };
+    let slow_steps = (0..8).map(|_| {
+        session
+            .step_with_backend(1, &request, &Cancellation::default(), &slow, 1)
+            .unwrap()
+    });
+    let first = slow_steps.flat_map(|delta| delta.upserted).find(|f| {
+        f.confidence.source == ConfidenceSource::Model && f.evidence[0].scene_id == "s39"
+    });
+    assert!(first.is_some());
+    let coverage = nli(session.report().unwrap());
+    assert!(coverage.analyzed_units < total);
+
     // Findings of a model that is replaced halfway do not outlive it.
     let mut session = ManuscriptSession::new(m.clone()).unwrap();
     for _ in 0..8 {

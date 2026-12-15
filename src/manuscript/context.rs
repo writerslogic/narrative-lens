@@ -1265,6 +1265,7 @@ pub(super) fn build_report(
         deep,
         cancelled,
         &|| false,
+        &|_| false,
         &mut |f| collector.emit(f),
         &mut coverage,
     )?;
@@ -1328,7 +1329,7 @@ fn finish_report(mut report: Report, collector: super::collector::Collector<'_>)
 }
 
 /// `baseline` with the model's findings, and whether pairs are left to score because `expired`
-/// turned true on the way.
+/// turned true on the way. Pairs in `first` scenes are scored before the others.
 pub(super) fn deepen_report<'a>(
     manuscript: &Manuscript,
     data: &dyn Fn(usize) -> semantic::SceneData<'a>,
@@ -1336,6 +1337,7 @@ pub(super) fn deepen_report<'a>(
     backend: &dyn InferenceBackend,
     cancelled: &dyn Fn() -> bool,
     expired: &dyn Fn() -> bool,
+    first: &dyn Fn(usize) -> bool,
     model: &mut semantic::ModelCache,
     evidence: &mut semantic::EvidenceIndex,
 ) -> Result<(Report, bool)> {
@@ -1363,6 +1365,7 @@ pub(super) fn deepen_report<'a>(
         true,
         cancelled,
         expired,
+        first,
         &mut |finding| combined.get_or_insert_with(seed).1.emit(finding),
         &mut coverage,
     )?;
@@ -1382,6 +1385,7 @@ fn analyze_nli<'a>(
     deep: bool,
     cancelled: &dyn Fn() -> bool,
     expired: &dyn Fn() -> bool,
+    first: &dyn Fn(usize) -> bool,
     emit: &mut dyn FnMut(Finding),
     coverage: &mut Vec<Coverage>,
 ) -> Result<(Vec<ModelIdentity>, bool)> {
@@ -1425,17 +1429,21 @@ fn analyze_nli<'a>(
         cov.diagnostics
             .push("no_compatible_contradiction_candidates".into());
     } else {
-        let result = cache.infer(backend, m, data, &pairs, cancelled, expired);
+        let result = cache.infer(backend, m, data, &pairs, cancelled, expired, first);
         if cancelled() {
             return Err(interrupted());
         }
         match result {
             Ok((output, identity)) => {
-                pending = output.len() < pairs.len();
+                let scored = output.iter().flatten().count();
+                pending = scored < pairs.len();
                 model_identities.push(identity);
                 cov.status = Status::Complete;
-                cov.analyzed_units = output.len();
+                cov.analyzed_units = scored;
                 for (((i, a, b), (j, c, d)), probs) in pairs.iter().zip(output) {
+                    let Some(probs) = probs else {
+                        continue;
+                    };
                     if probs[0] >= config.thresholds.nli_contradiction.unwrap_or(0.8)
                         && probs[0] > probs[1]
                         && probs[0] > probs[2]

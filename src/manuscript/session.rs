@@ -1172,6 +1172,11 @@ impl ManuscriptSession {
                     backend,
                     &|| cancellation.is_cancelled(),
                     &stop,
+                    &|scene| {
+                        request
+                            .visible_scenes
+                            .contains(&self.manuscript.scenes[scene].id)
+                    },
                     &mut self.model,
                     &mut self.semantic_index,
                 )
