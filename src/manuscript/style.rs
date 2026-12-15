@@ -78,9 +78,11 @@ pub(super) fn judge(
             above.push(scene_id.clone());
             let stands_out = value(rule, sampled[scene_id.as_str()]) > highest;
             if stands_out {
-                finding.message.push_str(&format!(
-                    " The typical scene of this manuscript is at {usual:.1}."
-                ));
+                // No figure for the manuscript: the message is part of what a dismissal is
+                // matched on, and it must not change when another scene is edited.
+                finding
+                    .message
+                    .push_str(" Most of the manuscript is well below this.");
             }
             stands_out
         });

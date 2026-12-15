@@ -1456,3 +1456,27 @@ fn sentence_length_is_judged_against_the_rest_of_the_manuscript() {
     assert_eq!(findings(&[long.as_str(); 7], None).len(), 7);
     assert_eq!(findings(&[long.as_str(); 8], Some(25.0)).len(), 8);
 }
+
+#[test]
+fn findings_judged_against_the_manuscript_wait_for_the_global_pass() {
+    let plain = "The grey bird flew home over the hill. ".repeat(20);
+    let long = format!("The bird flew home {}. ", "and the bird flew home ".repeat(9)).repeat(4);
+    let mut texts = vec![plain.as_str(); 8];
+    texts[5] = &long;
+    let mut session = ManuscriptSession::new(manuscript(&texts, &["NL-PACING-LONG"])).unwrap();
+    finish(&mut session);
+    let before = session.findings().cloned().collect::<Vec<_>>();
+    assert_eq!(before.len(), 1);
+
+    let edit = session
+        .update(
+            session.revision(),
+            ManuscriptEdit::Replace {
+                scene: Scene::new("s0", "The bird flew. ".repeat(40)),
+            },
+        )
+        .unwrap();
+    assert_eq!(edit.removed, [before[0].fingerprint.clone()]);
+    finish(&mut session);
+    assert_eq!(session.findings().cloned().collect::<Vec<_>>(), before);
+}

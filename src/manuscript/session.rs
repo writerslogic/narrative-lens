@@ -1469,7 +1469,12 @@ impl ManuscriptSession {
                 (
                     Scope::Scene { scene_id } | Scope::Passage { scene_id },
                     "grammar" | "readability" | "pacing" | "prose",
-                ) => {
+                ) if !super::style::compared(
+                    &self.manuscript.configuration,
+                    &finding.rule_id,
+                    self.manuscript.scenes.len(),
+                ) =>
+                {
                     self.local_findings
                         .entry(self.lookup[scene_id])
                         .or_default()
