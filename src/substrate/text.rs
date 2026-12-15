@@ -121,8 +121,8 @@ fn quoted_spans(text: &str) -> impl Iterator<Item = &str> {
 // count_syllables
 // ---------------------------------------------------------------------------
 
-/// High-accuracy syllable counter. Uses a static override map for common
-/// English words and handles silent-e patterns and multi-vowel exceptions.
+/// English syllable count from BluePencil: the CMU Pronouncing Dictionary, then
+/// spelling rules. Straight and typographic apostrophes count the same.
 pub fn count_syllables(word: &str) -> usize {
     if word.bytes().any(|b| b.is_ascii_alphabetic())
         || word
@@ -130,7 +130,12 @@ pub fn count_syllables(word: &str) -> usize {
             .flat_map(char::to_lowercase)
             .any(|c| c.is_ascii_alphabetic())
     {
-        bluepencil::text::syllables::count(word)
+        // BluePencil's dictionary spells contractions with a straight apostrophe.
+        if word.contains('\u{2019}') {
+            bluepencil::text::syllables::count(&word.replace('\u{2019}', "'"))
+        } else {
+            bluepencil::text::syllables::count(word)
+        }
     } else {
         0
     }
