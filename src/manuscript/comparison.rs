@@ -100,19 +100,25 @@ fn eligible_scene_units(report: &Report, analyzer: &str) -> Option<usize> {
     }
 }
 
+/// Coverage reason for a structure rule that no scene purpose gives evidence for.
+pub(super) const NO_PURPOSES: &str = "scene_purposes_not_supplied";
+
 fn has_no_eligible_work(report: &Report, coverage: &Coverage) -> bool {
     match coverage.analyzer.as_str() {
         "nli" => coverage.total_units == 0,
-        "structure" => eligible_scene_units(report, "structure").is_some_and(|count| {
-            count
-                < report
-                    .configuration
-                    .as_ref()
-                    .expect("configuration required for eligibility")
-                    .thresholds
-                    .min_structure_scenes
-                    .unwrap_or(3)
-        }),
+        "structure" => {
+            coverage.diagnostics.iter().any(|d| d == NO_PURPOSES)
+                || eligible_scene_units(report, "structure").is_some_and(|count| {
+                    count
+                        < report
+                            .configuration
+                            .as_ref()
+                            .expect("configuration required for eligibility")
+                            .thresholds
+                            .min_structure_scenes
+                            .unwrap_or(3)
+                })
+        }
         analyzer => eligible_scene_units(report, analyzer) == Some(0),
     }
 }
@@ -229,6 +235,16 @@ pub(crate) fn anchor(document: &str, f: &Finding) -> String {
     }
     key
 }
+/// Identity of a finding across revisions. An unknown word is reported once per
+/// manuscript, so it stays the same finding when its first use moves to another scene.
+fn revision_key(document: &str, f: &Finding) -> String {
+    match f.evidence.first() {
+        Some(e) if f.rule_id == super::collector::SPELLING => {
+            format!("nl-spelling:{}", normalized(&e.quote))
+        }
+        _ => anchor(document, f),
+    }
+}
 pub(crate) fn contextual_anchor(document: &str, f: &Finding) -> String {
     let mut key = anchor(document, f);
     for e in f
@@ -260,12 +276,12 @@ pub fn compare_reports(before: &Report, after: &Report) -> RevisionComparison {
     let before_keys = before
         .findings
         .iter()
-        .map(|f| anchor(&before.document_id, f))
+        .map(|f| revision_key(&before.document_id, f))
         .collect::<Vec<_>>();
     let after_keys = after
         .findings
         .iter()
-        .map(|f| anchor(&after.document_id, f))
+        .map(|f| revision_key(&after.document_id, f))
         .collect::<Vec<_>>();
     let after_contexts = after
         .findings

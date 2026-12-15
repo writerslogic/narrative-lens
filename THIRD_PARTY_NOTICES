@@ -38,6 +38,38 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+Spelling word list (src/substrate/spelling_words.txt)
+Created from SCOWLv2 (https://github.com/en-wl/wordlist), tag rel-2026.02.25,
+commit 7e99edab8e32f9f9ea2b15f249ca8d4d67237410, with
+  ./scowl word-list 70 A,B,Z,C 5 --deaccent
+then lowercased, reduced to words of three or more ASCII letters, sorted in
+byte order and deduplicated. It does not use the Australian word list.
+SHA-256 of src/substrate/spelling_words.txt:
+6a94d01fe0959f3fb4216dc7e8f4961c397e90c2a0e4b20cf89eeb29baa25376
+
+Copyright 2000-2026 by Kevin Atkinson
+
+Permission to use, copy, modify, distribute, and sell any part of SCOWLv2, or
+word lists created from it, is hereby granted without fee, provided that the
+above copyright notice appears in all copies and that both the above
+copyright notice and this notice appear in supporting documentation.  Kevin
+Atkinson makes no representations about the suitability of this database for
+any purpose.  It is provided "as is" without express or implied warranty.
+
+SCOWL is derived from many sources, most of which are in the Public Domain.
+Data from the Corpus of Contemporary American English (COCA) was also used.
+
+All data from COCA comes from 3-gram data that is not freely available;
+however, the usage is within the rights given by the NDA that was signed when
+purchasing the data.  More information on COCA is available at
+https://www.english-corpora.org/coca/.
+
+The primary source of words for SCOWL comes from 12dicts and ENABLE2K.  Both
+are in the Public Domain, but Alan Beale <biljir@pobox.com> deserves special
+credit as he is the author of 12dicts and a major contributor to ENABLE2K.  In
+addition, he gave me an incredible amount of feedback and created a number of
+special lists in order to help improve the overall quality of SCOWL.
+
 Word frequency table (src/substrate/freq_data.txt)
 Derived from the wordfreq data set by Robyn Speer and contributors
 (https://github.com/rspeer/wordfreq). The table lists the 50,000 most

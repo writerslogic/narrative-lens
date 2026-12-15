@@ -21,6 +21,14 @@ pub fn zipf_frequency(word: &str) -> f32 {
     }
 }
 
+/// The frequency table ranks web text, so it also lists common misspellings. Words the
+/// spelling dictionary covers must be in it to be suggested.
+fn suggestible(word: &str) -> bool {
+    word.len() < 3
+        || !word.bytes().all(|b| b.is_ascii_lowercase())
+        || super::dictionary::contains(word)
+}
+
 const NO_NODE: u32 = u32::MAX;
 const MAX_DISTANCE: usize = 2;
 
@@ -48,7 +56,7 @@ impl SpellingIndex {
             max_length: 0,
         };
         for (word_index, word) in FREQ_WORDS.iter().enumerate() {
-            if FREQ_VALUES[word_index] < 3.0 {
+            if FREQ_VALUES[word_index] < 3.0 || !suggestible(word) {
                 continue;
             }
             let mut parent = 0;
@@ -226,6 +234,7 @@ mod tests {
                 if candidate.chars().next() != first
                     || candidate.chars().count().abs_diff(length) > MAX_DISTANCE
                     || frequency < 3.0
+                    || !suggestible(candidate)
                 {
                     return None;
                 }
@@ -321,7 +330,7 @@ mod tests {
         let longest = FREQ_WORDS
             .iter()
             .zip(FREQ_VALUES)
-            .filter(|(_, frequency)| **frequency >= 3.0)
+            .filter(|(word, frequency)| **frequency >= 3.0 && suggestible(word))
             .max_by_key(|(word, _)| word.chars().count())
             .unwrap()
             .0;

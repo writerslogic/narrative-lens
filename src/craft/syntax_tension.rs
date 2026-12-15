@@ -53,6 +53,9 @@ fn suspense_words() -> &'static HashSet<&'static str> {
     })
 }
 
+/// Upper end of the [`SceneTensionResult::score`] scale, which starts at 0.
+pub(crate) const MAX_SCORE: f64 = 10.0;
+
 /// Result of analyzing syntax tension in a single scene.
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
@@ -165,7 +168,7 @@ pub fn analyze_scene_text(scene_text: &str) -> SceneTensionResult {
         + paragraph_burst_score * 1.5
         + exclamation_density * 0.5
         + suspense_keyword_score * 1.5;
-    let score = (raw * 10.0 / 16.0).clamp(0.0, 10.0);
+    let score = (raw * MAX_SCORE / 16.0).clamp(0.0, MAX_SCORE);
 
     SceneTensionResult {
         score: round2(score),

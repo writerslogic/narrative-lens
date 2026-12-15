@@ -105,7 +105,8 @@ pub(crate) fn check_selected(
             && span.word.chars().count() >= 3
             && !looks_like_name
             && !possessive_or_contraction
-            && crate::substrate::wordfreq::zipf_frequency(&lower) == 0.0
+            && !crate::substrate::dictionary::contains(&lower)
+            && !is_word_fragment(text, span, &lower)
         {
             candidates.push(Candidate {
                 kind: FindingKind::Spelling,
@@ -126,13 +127,18 @@ pub(crate) fn check_selected(
             while end < bytes.len() && bytes[end] == b' ' {
                 end += 1;
             }
-            candidates.push(Candidate {
-                kind: FindingKind::Whitespace,
-                start,
-                end,
-                message: "Multiple spaces.".into(),
-                misspelled: None,
-            });
+            // Indentation and trailing spaces are layout, not extra spaces in the prose.
+            let indents = index == 0 || matches!(bytes[index - 1], b'\n' | b'\r' | b'\t');
+            let trails = matches!(bytes.get(end), None | Some(b'\n' | b'\r'));
+            if !indents && !trails {
+                candidates.push(Candidate {
+                    kind: FindingKind::Whitespace,
+                    start,
+                    end,
+                    message: "Multiple spaces.".into(),
+                    misspelled: None,
+                });
+            }
             index = end;
         } else {
             index += 1;
@@ -196,6 +202,22 @@ fn word_spans(text: &str) -> Vec<WordSpan<'_>> {
         });
     }
     spans
+}
+
+/// Part of a hyphenated compound, or a word whose apostrophe marks dropped letters
+/// (`goin’`, `’ere`): the dictionary lists neither, and neither is a misspelling.
+fn is_word_fragment(text: &str, span: &WordSpan<'_>, lower: &str) -> bool {
+    let hyphen = |c: Option<char>| matches!(c, Some('-' | '\u{2010}' | '\u{2011}'));
+    let letter = |c: Option<char>| c.is_some_and(char::is_alphabetic);
+    let mut before = text[..span.start].chars().rev();
+    let mut after = text[span.end..].chars();
+    let (previous, next) = (before.next(), after.next());
+    hyphen(previous) && letter(before.next())
+        || hyphen(next) && letter(after.next())
+        || previous == Some('’')
+        || matches!(next, Some('\'' | '’'))
+            && lower.ends_with("in")
+            && crate::substrate::dictionary::contains(&format!("{lower}g"))
 }
 
 fn separator_is_only_space(text: &str, start: usize, end: usize) -> bool {
@@ -274,6 +296,76 @@ mod tests {
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].kind, FindingKind::Whitespace);
         assert!(found[0].utf16_start < found[1].utf16_start);
+    }
+
+    fn spelling(text: &str) -> Vec<String> {
+        let units = text.encode_utf16().collect::<Vec<_>>();
+        check(text)
+            .iter()
+            .filter(|f| f.kind == FindingKind::Spelling)
+            .map(|f| {
+                String::from_utf16(&units[f.utf16_start as usize..f.utf16_end as usize]).unwrap()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn ordinary_fiction_vocabulary_is_accepted_and_common_misspellings_are_not() {
+        let prose = "She murmured, winced and squinted at the fogged windshield. He fidgeted \
+            with his hoodie, tiptoed past the mantelpiece, quitted the parlour and beheld \
+            the sawn coppice. I daresay the colour of her grey pyjamas endeavoured to please.";
+        assert_eq!(spelling(prose), Vec::<String>::new());
+        let typos = [
+            "recieved",
+            "definately",
+            "seperate",
+            "occured",
+            "untill",
+            "wierd",
+            "beleive",
+            "tommorow",
+            "accross",
+            "thier",
+            "freind",
+            "becuase",
+            "wich",
+            "alot",
+        ];
+        assert_eq!(spelling(&typos.join(" ")), typos);
+    }
+
+    #[test]
+    fn compounds_and_dropped_letters_are_not_misspellings() {
+        let text =
+            "A high-ceilinged, avant-garde walkie-talkie. He was goin’ up ’ere, talkin' low.";
+        assert_eq!(spelling(text), Vec::<String>::new());
+        assert_eq!(
+            spelling("He stopped--wnat now? ‘qwin’ he said"),
+            ["wnat", "qwin"]
+        );
+    }
+
+    #[test]
+    fn suggestions_are_dictionary_words() {
+        for typo in ["tehm", "recieve", "definatly"] {
+            for word in crate::substrate::wordfreq::spelling_suggestions(typo, 10) {
+                assert!(
+                    word.len() < 3
+                        || !word.bytes().all(|b| b.is_ascii_lowercase())
+                        || crate::substrate::dictionary::contains(&word),
+                    "{word}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn indentation_and_trailing_spaces_are_layout() {
+        let text = "    Indented.  \n      Again, and  here.\r\n\t  Tabbed.   ";
+        let found = check(text);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].kind, FindingKind::Whitespace);
+        assert!(text[..found[0].utf16_start as usize].ends_with("and "));
     }
 
     #[test]

@@ -951,24 +951,27 @@
       "split": "calibration",
       "family": "c-missing-conventional-beats",
       "annotationOrigin": "OpenAI Codex; original synthetic fiction; agent-authored labels; no human editorial review",
-      "rationale": "c-missing-conventional-beats",
+      "rationale": "c-missing-conventional-beats; purposes are supplied and none names a beat, so the template is assessed",
       "manuscript": {
         "documentId": "c-flat",
         "scenes": [
           {
             "id": "one",
             "text": "The clock at the harbor stopped.",
-            "intentions": []
+            "intentions": [],
+            "purpose": "quiet interlude"
           },
           {
             "id": "two",
             "text": "The clock at the harbor stopped.",
-            "intentions": []
+            "intentions": [],
+            "purpose": "quiet interlude"
           },
           {
             "id": "three",
             "text": "The clock at the harbor stopped.",
-            "intentions": []
+            "intentions": [],
+            "purpose": "quiet interlude"
           }
         ],
         "knownCharacters": [
@@ -1007,21 +1010,24 @@
             "text": "The clock at the harbor stopped.",
             "intentions": [
               "nonlinear"
-            ]
+            ],
+            "purpose": "quiet interlude"
           },
           {
             "id": "two",
             "text": "The clock at the harbor stopped.",
             "intentions": [
               "nonlinear"
-            ]
+            ],
+            "purpose": "quiet interlude"
           },
           {
             "id": "three",
             "text": "The clock at the harbor stopped.",
             "intentions": [
               "nonlinear"
-            ]
+            ],
+            "purpose": "quiet interlude"
           }
         ],
         "knownCharacters": [
@@ -1985,24 +1991,27 @@
       "split": "held_out",
       "family": "h-missing-conventional-beats",
       "annotationOrigin": "OpenAI Codex; original synthetic fiction; agent-authored labels; no human editorial review",
-      "rationale": "h-missing-conventional-beats",
+      "rationale": "h-missing-conventional-beats; purposes are supplied and none names a beat, so the template is assessed",
       "manuscript": {
         "documentId": "h-flat",
         "scenes": [
           {
             "id": "one",
             "text": "The clock at the observatory stopped.",
-            "intentions": []
+            "intentions": [],
+            "purpose": "quiet interlude"
           },
           {
             "id": "two",
             "text": "The clock at the observatory stopped.",
-            "intentions": []
+            "intentions": [],
+            "purpose": "quiet interlude"
           },
           {
             "id": "three",
             "text": "The clock at the observatory stopped.",
-            "intentions": []
+            "intentions": [],
+            "purpose": "quiet interlude"
           }
         ],
         "knownCharacters": [
@@ -2041,21 +2050,24 @@
             "text": "The clock at the observatory stopped.",
             "intentions": [
               "nonlinear"
-            ]
+            ],
+            "purpose": "quiet interlude"
           },
           {
             "id": "two",
             "text": "The clock at the observatory stopped.",
             "intentions": [
               "nonlinear"
-            ]
+            ],
+            "purpose": "quiet interlude"
           },
           {
             "id": "three",
             "text": "The clock at the observatory stopped.",
             "intentions": [
               "nonlinear"
-            ]
+            ],
+            "purpose": "quiet interlude"
           }
         ],
         "knownCharacters": [

@@ -1098,8 +1098,11 @@ impl ManuscriptSession {
                 &self.manuscript.configuration,
                 &scene.id,
             );
-            for f in data.local_findings() {
-                collector.emit(f.clone());
+            for f in super::collector::merge_spelling(
+                &self.manuscript.configuration,
+                data.local_findings(),
+            ) {
+                collector.emit(f);
             }
             delta.metrics.push(data.metrics().clone());
             delta
