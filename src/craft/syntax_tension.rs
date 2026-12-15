@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
@@ -262,20 +263,21 @@ fn compute_paragraph_burst_score(text: &str) -> f64 {
 /// True when the word, or the word with a common inflection removed, is a suspense keyword.
 fn is_suspense_word(word: &str) -> bool {
     let sw = suspense_words();
-    let lower = word.to_lowercase();
-    if sw.contains(lower.as_str()) {
-        return true;
-    }
-    let stems = [
-        lower.strip_suffix("ies").map(|s| format!("{s}y")),
-        lower.strip_suffix("es").map(str::to_string),
-        lower.strip_suffix('s').map(str::to_string),
-        lower.strip_suffix("ed").map(str::to_string),
-        lower.strip_suffix("ing").map(str::to_string),
-        lower.strip_suffix("ing").map(|s| format!("{s}e")),
-        lower.strip_suffix('d').map(str::to_string),
-    ];
-    stems.into_iter().flatten().any(|s| sw.contains(s.as_str()))
+    let lower = if word.bytes().all(|b| b.is_ascii_lowercase()) {
+        Cow::Borrowed(word)
+    } else {
+        Cow::Owned(word.to_lowercase())
+    };
+    let lower = lower.as_ref();
+    sw.contains(lower)
+        || ["es", "s", "ed", "ing", "d"]
+            .into_iter()
+            .filter_map(|suffix| lower.strip_suffix(suffix))
+            .any(|stem| sw.contains(stem))
+        || [("ies", "y"), ("ing", "e")]
+            .into_iter()
+            .filter_map(|(suffix, ending)| Some(lower.strip_suffix(suffix)?.to_owned() + ending))
+            .any(|stem| sw.contains(stem.as_str()))
 }
 
 /// Count suspense keywords per 100 words, normalized to 0.0-1.0.
