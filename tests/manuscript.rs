@@ -1614,3 +1614,47 @@ fn recording_a_viewpoint_character_updates_a_session() {
         assert_eq!(session.findings().count(), count, "{viewpoint:?}");
     }
 }
+
+#[test]
+fn a_session_step_over_many_scenes_publishes_what_single_steps_do() {
+    let filler = "The rain fell on the old roof and nobody in the house spoke. ".repeat(100);
+    let texts = (0..24)
+        .map(|i| format!("Scene {i} began. She saw the the gate. {filler}A qwick bird sang."))
+        .collect::<Vec<_>>();
+    let texts = texts.iter().map(String::as_str).collect::<Vec<_>>();
+    let m = manuscript(&texts, &["NL-GRAMMAR-REPETITION", "NL-GRAMMAR-SPELLING"]);
+    let run = |units: usize, retained_bytes: usize| {
+        let mut session = ManuscriptSession::new(m.clone()).unwrap();
+        let request = AnalysisRequest {
+            priority: AnalysisPriority::Local,
+            visible_scenes: vec!["s7".into(), "s3".into(), "s7".into()],
+            max_work_units: units,
+            max_millis: 60_000,
+            retained_bytes,
+            ..Default::default()
+        };
+        let (mut scenes, mut published) = (Vec::new(), Vec::new());
+        loop {
+            let delta = session
+                .step(1, &request, &Cancellation::default())
+                .unwrap();
+            let full = delta
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "retained_budget_exhausted");
+            scenes.extend(delta.metrics.into_iter().map(|m| m.scene_id));
+            published.extend(delta.upserted.into_iter().map(|f| f.fingerprint));
+            if full || delta.pending_scenes == 0 {
+                return (scenes, published, full, delta.retained_bytes);
+            }
+        }
+    };
+    let whole = run(24, 64 * 1024 * 1024);
+    assert_eq!(whole.0[..3], ["s7", "s3", "s0"]);
+    assert_eq!((whole.0.len(), whole.1.len(), whole.2), (24, 48, false));
+    assert_eq!(whole, run(1, 64 * 1024 * 1024));
+    // Data that outgrows the budget ends the step at the same scene.
+    let partial = run(24, whole.3 / 2);
+    assert!(partial.2 && (1..24).contains(&partial.0.len()));
+    assert_eq!(partial, run(1, whole.3 / 2));
+}

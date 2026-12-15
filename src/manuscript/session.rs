@@ -1,6 +1,6 @@
 use super::{
     collector::Collector,
-    context::{Intermediate, Prepared, build_report, deepen_report},
+    context::{Intermediate, Prepared, build_report, compute_scenes, deepen_report},
     dependencies::{PhysicalDependencies, is_physical},
     feedback::{self, FeedbackMemory},
     *,
@@ -9,7 +9,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -1017,42 +1017,31 @@ impl ManuscriptSession {
         if priority == AnalysisPriority::Immediate {
             return Ok(self.finish_delta(delta));
         }
-        let mut visible = request
+        let mut seen = BTreeSet::new();
+        let order = request
             .visible_scenes
             .iter()
             .filter_map(|id| self.lookup.get(id).copied())
             .chain(self.recent.filter(|_| !request.visible_only))
-            .collect::<Vec<_>>()
-            .into_iter();
-        let mut stats = CacheStats::default();
-        while delta.work_units < request.max_work_units && !stop() {
-            let Some(i) = visible
-                .by_ref()
-                .find(|i| self.pending.contains(i))
-                .or_else(|| {
-                    if request.visible_only {
-                        None
-                    } else {
-                        self.pending.first().copied()
-                    }
-                })
-            else {
-                break;
-            };
-            let prepared = self
-                .prepared
-                .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
+            .filter(|i| self.pending.contains(i))
+            .chain(
+                self.pending
+                    .iter()
+                    .copied()
+                    .filter(|_| !request.visible_only),
+            )
+            .filter(|&i| seen.insert(i))
+            .take(request.max_work_units)
+            .collect::<Vec<_>>();
+        for (&i, (data, cancelled)) in order.iter().zip(self.compute(
+            &order,
+            request.retained_bytes - supplied_bytes,
+            cancellation,
+            &stop,
+        )) {
             let scene = &self.manuscript.scenes[i];
             let slot = &mut self.slots[i];
-            let data = match prepared.compute_upstream(
-                &self.manuscript.document_id,
-                &self.manuscript.configuration,
-                scene,
-                slot.data.as_ref(),
-                false,
-                &mut stats,
-                &slot.upstream,
-            ) {
+            let data = match data {
                 Ok(data) => data,
                 Err(error) if delta.work_units != 0 => {
                     delta.diagnostics.push(Diagnostic {
@@ -1065,7 +1054,7 @@ impl ManuscriptSession {
                 Err(error) => return Err(error),
             };
             delta.work_units += 1;
-            if cancellation.is_cancelled() {
+            if cancelled {
                 break;
             }
             let charge = data.retained_bytes();
@@ -1233,6 +1222,51 @@ impl ManuscriptSession {
             };
         }
         Ok(delta)
+    }
+
+    /// Analyzes the scenes of `order` on several threads until `stop`, or until their data
+    /// outgrows `budget`. Returns the outcomes from the first scene on without gaps, each with
+    /// whether the request was cancelled by the time it was ready.
+    fn compute(
+        &mut self,
+        order: &[usize],
+        budget: usize,
+        cancellation: &Cancellation,
+        stop: &(impl Fn() -> bool + Sync),
+    ) -> Vec<(Result<Intermediate>, bool)> {
+        if order.is_empty() || stop() {
+            return Vec::new();
+        }
+        let prepared = self
+            .prepared
+            .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
+        let (manuscript, slots) = (&self.manuscript, &self.slots);
+        let text = order.iter().map(|&i| manuscript.scenes[i].text.len()).sum();
+        let added = AtomicUsize::new(self.bytes);
+        compute_scenes(
+            order.len(),
+            text,
+            || !stop() && added.load(Ordering::Relaxed) <= budget,
+            |at| {
+                let (scene, slot) = (&manuscript.scenes[order[at]], &slots[order[at]]);
+                let data = prepared.compute_upstream(
+                    &manuscript.document_id,
+                    &manuscript.configuration,
+                    scene,
+                    slot.data.as_ref(),
+                    false,
+                    &mut CacheStats::default(),
+                    &slot.upstream,
+                );
+                if let Ok(data) = &data {
+                    let grown = data.retained_bytes().saturating_sub(slot.charge);
+                    added.fetch_add(grown, Ordering::Relaxed);
+                }
+                let cancelled = cancellation.is_cancelled();
+                let go_on = data.is_ok() && !cancelled;
+                ((data, cancelled), go_on)
+            },
+        )
     }
 
     fn position(&self, id: &str) -> Result<usize> {

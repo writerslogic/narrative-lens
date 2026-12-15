@@ -254,21 +254,26 @@ impl AnalysisContext {
             .filter(|s| !local_valid || entries.get(&s.id).is_none_or(|e| e.text != s.text))
             .map(|s| s.text.len())
             .sum();
-        let computed = compute_scenes(m.scenes.len(), uncached, |i| {
-            let scene = &m.scenes[i];
-            let evidence = upstream.get(&scene.id).unwrap_or(&empty);
-            let mut stats = CacheStats::default();
-            let result = compute_scene(
-                &prepared,
-                m,
-                scene,
-                entries.get(&scene.id),
-                local_valid,
-                evidence,
-                &mut stats,
-            );
-            (result, stats)
-        });
+        let computed = compute_scenes(
+            m.scenes.len(),
+            uncached,
+            || true,
+            |i| {
+                let scene = &m.scenes[i];
+                let mut stats = CacheStats::default();
+                let result = compute_scene(
+                    &prepared,
+                    m,
+                    scene,
+                    entries.get(&scene.id),
+                    local_valid,
+                    upstream.get(&scene.id).unwrap_or(&empty),
+                    &mut stats,
+                );
+                let go_on = result.is_ok();
+                ((result, stats), go_on)
+            },
+        );
         let mut data = Vec::with_capacity(m.scenes.len());
         for (scene, (result, stats)) in m.scenes.iter().zip(computed) {
             self.stats.reused_scenes += stats.reused_scenes;
@@ -413,30 +418,33 @@ fn compute_scene(
 }
 
 /// Runs `compute` for scenes `0..count` on the calling thread and as many others as
-/// `uncached` bytes of text keep busy. Returns the outcomes in scene order, up to and
-/// including the first failure.
-fn compute_scenes<T: Send>(
+/// `uncached` bytes of text keep busy, and starts no scene once `proceed` is false.
+/// `compute` says whether to go on after its scene. Returns the outcomes in scene order
+/// without gaps, up to and including the first that said to stop.
+pub(super) fn compute_scenes<T: Send>(
     count: usize,
     uncached: usize,
-    compute: impl Fn(usize) -> (Result<T>, CacheStats) + Sync,
-) -> Vec<(Result<T>, CacheStats)> {
+    proceed: impl Fn() -> bool + Sync,
+    compute: impl Fn(usize) -> (T, bool) + Sync,
+) -> Vec<T> {
     // A few milliseconds of analysis, well above the cost of starting a thread.
     const BYTES_PER_THREAD: usize = 8 * 1024;
     let next = AtomicUsize::new(0);
-    // Scenes are claimed in order, so every scene before a failed one is still computed.
+    // Scenes are claimed in order, so every scene before the last one claimed is computed.
     let work = || {
         let mut done = Vec::new();
-        loop {
+        while proceed() {
             let i = next.fetch_add(1, Ordering::Relaxed);
             if i >= count {
-                return done;
+                break;
             }
             let outcome = compute(i);
-            if outcome.0.is_err() {
+            if !outcome.1 {
                 next.store(count, Ordering::Relaxed);
             }
             done.push((i, outcome));
         }
+        done
     };
     let threads = (uncached / BYTES_PER_THREAD).min(count);
     let threads = if threads > 1 {
@@ -445,7 +453,7 @@ fn compute_scenes<T: Send>(
         1
     };
     if threads == 1 {
-        return work().into_iter().map(|(_, outcome)| outcome).collect();
+        return work().into_iter().map(|(_, outcome)| outcome.0).collect();
     }
     let mut done = std::thread::scope(|scope| {
         // Where no thread can be started, the calling thread does all the work.
@@ -464,10 +472,10 @@ fn compute_scenes<T: Send>(
     done.sort_unstable_by_key(|&(i, _)| i);
     let end = done
         .iter()
-        .position(|(_, outcome)| outcome.0.is_err())
+        .position(|(_, outcome)| !outcome.1)
         .map_or(done.len(), |i| i + 1);
     done.truncate(end);
-    done.into_iter().map(|(_, outcome)| outcome).collect()
+    done.into_iter().map(|(_, outcome)| outcome.0).collect()
 }
 
 pub(super) fn interrupted() -> Error {
@@ -1525,10 +1533,30 @@ mod compute_scenes_tests {
     use super::*;
 
     #[test]
+    fn scenes_finished_before_a_stop_have_no_gaps() {
+        for uncached in [0, usize::MAX] {
+            let started = AtomicUsize::new(0);
+            let outcomes = compute_scenes(
+                64,
+                uncached,
+                || started.load(Ordering::Relaxed) < 20,
+                |i| {
+                    started.fetch_add(1, Ordering::Relaxed);
+                    std::thread::sleep(std::time::Duration::from_micros(64 - i as u64));
+                    (i, true)
+                },
+            );
+            assert!((20..64).contains(&outcomes.len()) || uncached != 0 && outcomes.len() == 64);
+            assert!(outcomes.iter().copied().eq(0..outcomes.len()));
+            assert!(compute_scenes(64, uncached, || false, |i| (i, true)).is_empty());
+        }
+    }
+
+    #[test]
     fn outcomes_keep_scene_order_and_stop_at_the_first_failure() {
         for uncached in [0, usize::MAX] {
             for failures in [vec![], vec![0], vec![63], vec![40, 17, 23]] {
-                let outcomes = compute_scenes(64, uncached, |i| {
+                let outcomes = compute_scenes(64, uncached, || true, |i| {
                     let stats = CacheStats {
                         entries: i,
                         ..Default::default()
@@ -1539,7 +1567,8 @@ mod compute_scenes_tests {
                     } else {
                         Ok(())
                     };
-                    (result, stats)
+                    let go_on = result.is_ok();
+                    ((result, stats), go_on)
                 });
                 let first = failures.iter().min();
                 assert_eq!(outcomes.len(), first.map_or(64, |f| f + 1));
