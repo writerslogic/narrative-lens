@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use log::debug;
@@ -438,8 +438,11 @@ fn flesch_kincaid_grade(words: usize, sentences: usize, syllables: usize) -> f64
 }
 
 pub(crate) fn scene_grade(text: &str, sentences: usize) -> (usize, f64) {
+    // Most words repeat, and a syllable lookup costs far more than finding the word here.
+    let mut counts = HashMap::new();
     let (words, syllables) = word_slices(text).fold((0, 0), |(words, syllables), word| {
-        (words + 1, syllables + count_syllables(word))
+        let count = *counts.entry(word).or_insert_with(|| count_syllables(word));
+        (words + 1, syllables + count)
     });
     (
         words,
