@@ -48,7 +48,7 @@ fn valid_input_is_sorted_and_escaped() {
     let (r, dest) = run("valid", Some("beta\t4.0\nal\"pha\t5.25\n"), 2);
     assert_eq!(r.unwrap(), 2);
     let out = fs::read_to_string(dest).unwrap();
-    let words: Vec<&str> = out.lines().skip(1).take(2).collect();
-    assert_eq!(words, ["    \"al\\\"pha\",", "    \"beta\","]);
+    assert!(out.starts_with("static FREQ_TEXT: &str = \"al\\\"phabeta\";\n"));
+    assert!(out.contains("    0,\n    6,\n    10,\n"));
     assert!(out.contains("    5.25,\n    4.00,\n"));
 }

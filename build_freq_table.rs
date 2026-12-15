@@ -71,14 +71,15 @@ pub fn entries<'a>(
 fn write(entries: &[(&str, f32)], dest: &Path) -> Result<(), String> {
     let io = |e: std::io::Error| format!("cannot write {}: {e}", dest.display());
     let mut out = std::io::BufWriter::new(fs::File::create(dest).map_err(io)?);
-    writeln!(out, "static FREQ_WORDS: &[&str] = &[").map_err(io)?;
+    // One string and the offsets into it: a table of `&str` would need a load-time
+    // relocation for every word.
+    let text: String = entries.iter().map(|(word, _)| *word).collect();
+    writeln!(out, "static FREQ_TEXT: &str = {text:?};").map_err(io)?;
+    writeln!(out, "static FREQ_STARTS: &[u32] = &[\n    0,").map_err(io)?;
+    let mut end = 0;
     for (word, _) in entries {
-        writeln!(
-            out,
-            "    \"{}\",",
-            word.replace('\\', "\\\\").replace('"', "\\\"")
-        )
-        .map_err(io)?;
+        end += word.len();
+        writeln!(out, "    {end},").map_err(io)?;
     }
     writeln!(out, "];").map_err(io)?;
     writeln!(out, "#[allow(clippy::approx_constant)]").map_err(io)?;

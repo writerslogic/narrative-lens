@@ -15,10 +15,21 @@ include!(concat!(env!("OUT_DIR"), "/freq_table.rs"));
 /// Zipf scale: 7.0+ = "the", 6.0 = "is", 5.0 = "way", 4.0 = "actually", 3.0 = rare
 pub fn zipf_frequency(word: &str) -> f32 {
     let lower = word.to_lowercase();
-    match FREQ_WORDS.binary_search(&lower.as_str()) {
-        Ok(idx) => FREQ_VALUES[idx],
-        Err(_) => 0.0,
+    let (mut low, mut high) = (0, FREQ_VALUES.len());
+    while low < high {
+        let middle = low + (high - low) / 2;
+        match freq_word(middle).cmp(&lower) {
+            std::cmp::Ordering::Less => low = middle + 1,
+            std::cmp::Ordering::Equal => return FREQ_VALUES[middle],
+            std::cmp::Ordering::Greater => high = middle,
+        }
     }
+    0.0
+}
+
+/// The table's words, in order.
+fn freq_word(index: usize) -> &'static str {
+    &FREQ_TEXT[FREQ_STARTS[index] as usize..FREQ_STARTS[index + 1] as usize]
 }
 
 /// The suggestible words as a trie, written by `build_spelling.rs`.
@@ -155,12 +166,12 @@ pub fn spelling_suggestions(word: &str, limit: usize) -> Vec<String> {
     candidates.sort_by(|&(a, da), &(b, db)| {
         da.cmp(&db)
             .then_with(|| FREQ_VALUES[b].total_cmp(&FREQ_VALUES[a]))
-            .then_with(|| FREQ_WORDS[a].cmp(FREQ_WORDS[b]))
+            .then_with(|| a.cmp(&b))
     });
     candidates
         .into_iter()
         .take(limit)
-        .map(|(index, _)| FREQ_WORDS[index].to_string())
+        .map(|(index, _)| freq_word(index).to_string())
         .collect()
 }
 
@@ -193,6 +204,10 @@ fn edit_distance_bounded(a: &str, b: &str, maximum: usize) -> Option<usize> {
 mod tests {
     use super::*;
 
+    fn freq_words() -> Vec<&'static str> {
+        (0..FREQ_VALUES.len()).map(freq_word).collect()
+    }
+
     fn suggestible(word: &str) -> bool {
         word.len() < 3
             || !word.bytes().all(|b| b.is_ascii_lowercase())
@@ -204,7 +219,7 @@ mod tests {
         let word = word.as_str();
         let first = word.chars().next();
         let length = word.chars().count();
-        let mut matches: Vec<_> = FREQ_WORDS
+        let mut matches: Vec<_> = freq_words()
             .iter()
             .zip(FREQ_VALUES)
             .filter_map(|(&candidate, &frequency)| {
@@ -278,7 +293,7 @@ mod tests {
 
     #[test]
     fn component_performance_spelling_matches_scan_for_dictionary_mutations() {
-        for word in FREQ_WORDS
+        for word in freq_words()
             .iter()
             .step_by(997)
             .filter(|w| w.len() >= 4)
@@ -304,8 +319,8 @@ mod tests {
                 );
             }
         }
-        let longest = FREQ_WORDS
-            .iter()
+        let longest = freq_words()
+            .into_iter()
             .zip(FREQ_VALUES)
             .filter(|(word, frequency)| **frequency >= 3.0 && suggestible(word))
             .max_by_key(|(word, _)| word.chars().count())
@@ -330,9 +345,11 @@ mod tests {
 
     #[test]
     fn table_is_complete_and_strictly_sorted() {
-        assert!(FREQ_WORDS.len() >= 49_000, "{}", FREQ_WORDS.len());
-        assert_eq!(FREQ_WORDS.len(), FREQ_VALUES.len());
-        assert!(FREQ_WORDS.windows(2).all(|pair| pair[0] < pair[1]));
+        let words = freq_words();
+        assert!(words.len() >= 49_000, "{}", words.len());
+        assert_eq!(words.len() + 1, FREQ_STARTS.len());
+        assert_eq!(words.concat(), FREQ_TEXT);
+        assert!(words.windows(2).all(|pair| pair[0] < pair[1]));
         assert!(zipf_frequency("the") > 7.0);
     }
 
