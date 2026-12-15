@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+### Changed
+
+- Manuscript analysis runs scenes on several threads, at most one per available core and one per 8 KiB of text. Results, their order and the first error reported are the same as on one thread. Sessions and targets without threads stay serial.
+- Analysis with known characters, the first spelling check and the command-line program's start are faster, and the program and the Node addon are smaller. Output is unchanged.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added
