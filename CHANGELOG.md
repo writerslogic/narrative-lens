@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 - Breaking: depend on `bluepencil` 0.5; the type behind `manuscript::BluePencilReadability` changes to that release. Syllables are now counted from the CMU Pronouncing Dictionary before spelling rules, so syllable counts and the readability scores built on them can differ from 0.4.
 
+### Removed
+
+- Breaking: cliché, filter-word and passive-voice checks, which BluePencil reports with fuller rules. `prose_quality::collect_prose_examples` no longer returns `cliche`, `filter_word` or `passive_voice`, `text::detect_show_dont_tell` no longer returns `show_dont_tell_filter_word`, `explain::explain_show_dont_tell` no longer has an entry for it, and `text::passive_regex` and `text::contains_passive` are gone.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed

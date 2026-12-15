@@ -101,7 +101,7 @@ const samples = {
   ExplainTensionResult: api.explainTension(0, 0.5, 1, 0, 0, 3, 1),
   ExplainToneShiftResult: api.explainToneShift('hopeful', 'grim', 1, 'general'),
   ExplainWhiteRoomResult: api.explainWhiteRoom(0, 0, 1000),
-  ExplainShowDontTellResult: api.explainShowDontTell('filter_word', 'She noticed the garden.'),
+  ExplainShowDontTellResult: api.explainShowDontTell('narrative_distance', 'She noticed the garden.'),
   ComputeSceneConfidenceResult: api.computeSceneConfidence(scenes[0], 0),
   ComputeReadabilityConfidenceResult: api.computeReadabilityConfidence(100, 5),
   WordFrequenciesResult: api.wordFrequencies('garden key garden', 5),

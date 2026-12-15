@@ -1,6 +1,3 @@
-use std::sync::OnceLock;
-
-use crate::craft::lexicon::WordMatcher;
 use crate::substrate::text::{truncate_snippet, unicode_words};
 
 use log::debug;
@@ -50,75 +47,6 @@ const NON_ADVERBS: &[&str] = &[
     "silly",
     "lily",
 ];
-
-// ---------------------------------------------------------------------------
-// Cliche detection
-// ---------------------------------------------------------------------------
-
-const CLICHE_PHRASES: &[&str] = &[
-    "dark as night",
-    "quiet as a mouse",
-    "light as a feather",
-    "cold as ice",
-    "heart skipped a beat",
-    "blood ran cold",
-    "time stood still",
-    "nod slowly",
-    "nodded slowly",
-    "let out a breath",
-    "tears streamed down",
-    "in the nick of time",
-    "against all odds",
-    "it was a dark and stormy night",
-    "piercing blue eyes",
-    "raven black hair",
-    "chiseled jaw",
-    "breathe a sigh of relief",
-    "sent shivers down",
-    "knuckles turned white",
-    "pit of her stomach",
-    "pit of his stomach",
-    "eyes widened in shock",
-    "deafening silence",
-    "crystal clear",
-    "better late than never",
-    "at the end of the day",
-    "sigh of relief",
-    "stomach dropped",
-    "bated breath",
-    "the last straw",
-    "tip of the iceberg",
-];
-
-fn cliche_matcher() -> &'static WordMatcher {
-    static INST: OnceLock<WordMatcher> = OnceLock::new();
-    INST.get_or_init(|| WordMatcher::new(CLICHE_PHRASES))
-}
-
-// ---------------------------------------------------------------------------
-// Filter words (narrative distance)
-// ---------------------------------------------------------------------------
-
-const FILTER_WORDS: &[&str] = &[
-    "seemed", "felt", "realized", "noticed", "watched", "heard", "saw", "thought", "wondered",
-    "knew",
-];
-
-fn filter_word_matcher() -> &'static WordMatcher {
-    static M: OnceLock<WordMatcher> = OnceLock::new();
-    M.get_or_init(|| WordMatcher::new(FILTER_WORDS))
-}
-
-/// Returns true if the sentence looks like dialogue (starts/ends with quotes).
-fn is_dialogue(sent: &str) -> bool {
-    let t = sent.trim();
-    t.starts_with('"')
-        || t.starts_with('\u{201c}')
-        || t.starts_with('\u{2018}')
-        || t.starts_with('\'')
-        || t.starts_with('\u{ab}')
-        || t.starts_with('\u{2014}')
-}
 
 /// Longest speech tag (words outside the quotes) that still counts as bare dialogue.
 const MAX_TAG_WORDS: usize = 3;
@@ -254,9 +182,9 @@ const COMMON_ADJECTIVES: &[&str] = &[
     "gleaming",
 ];
 
-/// Collect prose quality issues from scenes: overlong sentences, passive voice,
-/// adverb clusters, repetitive openers, cliches, floating-head dialogue,
-/// filter words, monotonous rhythm, and purple prose.
+/// Collect prose quality issues from scenes: overlong sentences, adverb clusters,
+/// repetitive openers, floating-head dialogue, monotonous rhythm, and purple prose.
+/// Cliches, filter words and passive voice are BluePencil's to report.
 /// Also includes show-don't-tell and word echo results from crate::substrate::text.
 pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
     debug!(
@@ -264,8 +192,6 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
         scenes.len()
     );
     let mut per_scene: Vec<Vec<ProseExample>> = Vec::with_capacity(scenes.len());
-    let cliche = cliche_matcher();
-    let filter_matcher = filter_word_matcher();
 
     for (i, scene_text) in scenes.iter().enumerate() {
         let mut examples: Vec<ProseExample> = Vec::new();
@@ -292,16 +218,6 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
                         "This {}-word sentence may lose readers. Consider splitting it.",
                         wc
                     ),
-                });
-            }
-
-            // Passive voice
-            if crate::substrate::text::contains_passive(sent) && wc > 8 {
-                examples.push(ProseExample {
-                    scene_id: i,
-                    issue_type: "passive_voice".into(),
-                    snippet: truncate_snippet(sent, 120),
-                    suggestion: "Consider rewriting in active voice for stronger impact.".into(),
                 });
             }
 
@@ -351,22 +267,6 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
             }
             prev_opener = opener;
 
-            // Filter words in narration
-            if !is_dialogue(sent)
-                && wc > 5
-                && let Some(m) = filter_matcher.find_first(sent)
-            {
-                examples.push(ProseExample {
-                    scene_id: i,
-                    issue_type: "filter_word".into(),
-                    snippet: truncate_snippet(sent, 120),
-                    suggestion: format!(
-                        "Filter word '{}' creates narrative distance. Describe directly instead.",
-                        m.text.to_lowercase()
-                    ),
-                });
-            }
-
             // Purple prose: 3+ adjectives modifying the same noun
             if wc >= 4 {
                 let lower_words: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
@@ -412,37 +312,6 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
                     });
                 }
             }
-        }
-
-        // Cliche detection (whole scene): whole-word phrases over whitespace-normalised
-        // text, so line breaks and doubled spaces inside a phrase still match.
-        let normalized = scene_text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let mut cliche_matches: Vec<_> = cliche.find_iter(&normalized).collect();
-        cliche_matches.sort_by_key(|m| (m.start, std::cmp::Reverse(m.end)));
-        let mut cliche_end = 0usize;
-        for mat in cliche_matches {
-            if mat.start < cliche_end {
-                continue;
-            }
-            cliche_end = mat.end;
-            let ctx_start = crate::substrate::text::floor_char_boundary(
-                &normalized,
-                mat.start.saturating_sub(20),
-            );
-            let ctx_end = crate::substrate::text::ceil_char_boundary(
-                &normalized,
-                (mat.end + 20).min(normalized.len()),
-            );
-            let context = &normalized[ctx_start..ctx_end];
-            examples.push(ProseExample {
-                scene_id: i,
-                issue_type: "cliche".into(),
-                snippet: truncate_snippet(context, 120),
-                suggestion: format!(
-                    "Cliche '{}' weakens the prose. Find a fresh, specific image.",
-                    mat.text
-                ),
-            });
         }
 
         // Dialogue without action beats: 5+ consecutive quoted lines
@@ -600,14 +469,6 @@ mod tests {
     }
 
     #[test]
-    fn test_passive_voice() {
-        let text =
-            "The report was completed by the team after a long and careful review.".to_string();
-        let results = collect_prose_examples(&[text]);
-        assert!(results.iter().any(|p| p.issue_type == "passive_voice"));
-    }
-
-    #[test]
     fn test_adverb_cluster() {
         let text = "She quickly gracefully silently moved through the door.".to_string();
         let results = collect_prose_examples(&[text]);
@@ -637,9 +498,9 @@ mod tests {
 
     #[test]
     fn later_scenes_are_not_starved_by_the_cap() {
-        let passive = "The report was completed by the team after a long and careful review. ";
+        let clustered = "He slowly, quietly, and sadly left. ";
         let scenes = vec![
-            passive.repeat(30),
+            clustered.repeat(30),
             (0..55).map(|_| "word").collect::<Vec<_>>().join(" ") + ".",
         ];
         let results = collect_prose_examples(&scenes);
@@ -681,43 +542,6 @@ mod tests {
     }
 
     #[test]
-    fn cliche_needs_whole_words_and_spans_whitespace() {
-        let r = collect_prose_examples(&["They ate the last strawberry.".into()]);
-        assert!(!r.iter().any(|p| p.issue_type == "cliche"));
-        let r = collect_prose_examples(&["The air was crystal clearing.".into()]);
-        assert!(!r.iter().any(|p| p.issue_type == "cliche"));
-        let r = collect_prose_examples(&["It was the last\n  straw for him.".into()]);
-        assert_eq!(r.iter().filter(|p| p.issue_type == "cliche").count(), 1);
-        let r = collect_prose_examples(&["She would breathe a sigh of relief.".into()]);
-        assert_eq!(r.iter().filter(|p| p.issue_type == "cliche").count(), 1);
-    }
-
-    #[test]
-    fn test_cliche_detection() {
-        let text = "Her heart skipped a beat when she saw him.".to_string();
-        let results = collect_prose_examples(&[text]);
-        assert!(results.iter().any(|p| p.issue_type == "cliche"));
-    }
-
-    #[test]
-    fn test_cliche_multiple() {
-        let text = "It was a dark and stormy night. His blood ran cold.".to_string();
-        let results = collect_prose_examples(&[text]);
-        let cliches: Vec<_> = results
-            .iter()
-            .filter(|p| p.issue_type == "cliche")
-            .collect();
-        assert!(cliches.len() >= 2);
-    }
-
-    #[test]
-    fn test_no_cliche_in_clean_prose() {
-        let text = "The morning light filtered through the curtains.".to_string();
-        let results = collect_prose_examples(&[text]);
-        assert!(!results.iter().any(|p| p.issue_type == "cliche"));
-    }
-
-    #[test]
     fn test_floating_head_dialogue() {
         let text = "\"Hello,\" she said.\n\"Hi there.\"\n\"How are you?\"\n\"Fine.\"\n\"Good.\"\n\"Great.\"".to_string();
         let results = collect_prose_examples(&[text]);
@@ -737,20 +561,6 @@ mod tests {
                 .iter()
                 .any(|p| p.issue_type == "floating_head_dialogue")
         );
-    }
-
-    #[test]
-    fn test_filter_word_detection() {
-        let text = "He noticed the door was slightly open and wondered about it.".to_string();
-        let results = collect_prose_examples(&[text]);
-        assert!(results.iter().any(|p| p.issue_type == "filter_word"));
-    }
-
-    #[test]
-    fn test_filter_word_not_in_dialogue() {
-        let text = "\"She seemed upset,\" he said.".to_string();
-        let results = collect_prose_examples(&[text]);
-        assert!(!results.iter().any(|p| p.issue_type == "filter_word"));
     }
 
     #[test]

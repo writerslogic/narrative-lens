@@ -294,20 +294,6 @@ pub fn explain_show_dont_tell(issue_type: &str, snippet: &str) -> ExplainedFindi
             calibrated: false,
             confidence: 0.75,
         },
-        "filter_word" => ExplainedFinding {
-            finding_type: "show_dont_tell".into(),
-            severity: "suggestion".into(),
-            title: "Filter word creates narrative distance".into(),
-            explanation: "'Could see' creates distance between the reader and the character. \
-                 Remove the filter and describe directly: 'She could see the flames' \
-                 becomes 'Flames licked the curtains.'"
-                .to_string(),
-            evidence: snippet.into(),
-            suggestion: "Remove the filter word and state the observation directly.".into(),
-            confidence_basis: ConfidenceBasis::HeuristicRule,
-            calibrated: false,
-            confidence: 0.8,
-        },
         "diluted_action" => ExplainedFinding {
             finding_type: "show_dont_tell".into(),
             severity: "suggestion".into(),
@@ -471,12 +457,6 @@ mod tests {
         let f = explain_show_dont_tell("narrative_distance", "She felt angry.");
         assert!(f.explanation.contains("physical sensation"));
         assert_eq!(f.evidence, "She felt angry.");
-    }
-
-    #[test]
-    fn test_show_dont_tell_filter_word() {
-        let f = explain_show_dont_tell("filter_word", "He could see the door.");
-        assert!(f.explanation.contains("distance"));
     }
 
     #[test]
