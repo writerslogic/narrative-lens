@@ -44,6 +44,7 @@ pub(super) struct Intermediate {
     grammar: Arc<GrammarData>,
     pub(super) world: Arc<WorldData>,
     metrics: SceneMetrics,
+    pub(super) narrator: crate::craft::narrator::Narrator,
     pub(super) sentences: Arc<Vec<(usize, usize)>>,
     local: Arc<Local>,
     graph: Option<Arc<narrative_graph::DocumentAnalysis>>,
@@ -639,8 +640,8 @@ impl Prepared {
                 limited,
             })
         };
-        let (metrics, sentences) = if let Some(d) = old {
-            (d.metrics.clone(), Arc::clone(&d.sentences))
+        let (metrics, narrator, sentences) = if let Some(d) = old {
+            (d.metrics.clone(), d.narrator, Arc::clone(&d.sentences))
         } else {
             stats.recomputed_metrics_scenes += 1;
             let sentences = crate::substrate::utils::sentence_spans(&scene.text);
@@ -670,6 +671,7 @@ impl Prepared {
                     ),
                     tension: syntax_tension::analyze_scene_text(&scene.text).score,
                 },
+                crate::craft::narrator::read(&scene.text),
                 Arc::new(sentences),
             )
         };
@@ -746,6 +748,7 @@ impl Prepared {
             grammar: grammar_data,
             world: world_data,
             metrics,
+            narrator,
             sentences,
             local: Arc::default(),
             graph: if retain_graph { graph } else { None },
@@ -1055,6 +1058,9 @@ pub(super) fn build_report(
         super::collector::merge_spelling(config, data.iter().flat_map(|(d, _)| &d.local.findings));
     let metrics = data.iter().map(|(d, _)| &d.metrics).collect::<Vec<_>>();
     super::style::judge(&m.document_id, config, &metrics, &mut local);
+    let narrators = super::narrator::judge(&m.document_id, config, &m.scenes, data)?;
+    let narrators_judged = narrators.is_some();
+    local.extend(narrators.into_iter().flatten());
     for f in local {
         collector.emit(f);
     }
@@ -1083,6 +1089,23 @@ pub(super) fn build_report(
             ..Coverage::scenes(analyzer, selected, analyzed, nonempty, m.scenes.len())
         });
     }
+    let narrator_selected = config.selected(super::narrator::RULE);
+    coverage.push(Coverage {
+        diagnostics: if !narrator_selected {
+            vec!["rule_not_selected".into()]
+        } else if !narrators_judged {
+            vec![super::narrator::TOO_FEW.into()]
+        } else {
+            Vec::new()
+        },
+        ..Coverage::scenes(
+            "voice",
+            narrator_selected,
+            if narrators_judged { nonempty } else { 0 },
+            nonempty,
+            m.scenes.len(),
+        )
+    });
     let structure_selected = config.selected("NL-STRUCTURE-MISSING-BEAT");
     let enough_scenes = nonempty >= config.thresholds.min_structure_scenes.unwrap_or(3);
     let nonlinear = nonempty > 0

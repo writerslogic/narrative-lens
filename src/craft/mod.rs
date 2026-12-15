@@ -8,6 +8,7 @@ pub mod lexical;
 pub mod lexicon;
 pub(crate) mod measurements;
 pub mod narration;
+pub(crate) mod narrator;
 pub mod pacing;
 pub mod prose_quality;
 pub mod readability;

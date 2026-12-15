@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+### Added
+
+- `NL-VOICE-NARRATOR` reports a scene whose narrator differs from the rest of the manuscript: one told by an "I" in a third-person book, or one without an "I" in a first-person book. It needs eight scenes with a clear narrator, reports at most three, and leaves out the first and last scenes, letters and diaries. English only. Breaking: `RuleId` has a new variant, `VoiceNarrator`, and reports have a `voice` coverage entry.
+
+### Fixed
+
+- `craft::narration::tense_consistency` and `viewpoint_consistency` no longer fail on a speech of more than 32 paragraphs, or read such a speech as narration. `viewpoint_consistency` takes the narrator's person from pronouns in the narration, so a first-person narrator who mostly describes others is no longer called third person.
+
 ### Changed
 
 - Manuscript analysis runs scenes on several threads, at most one per available core and one per 8 KiB of text. Results, their order and the first error reported are the same as on one thread. Sessions and targets without threads stay serial.

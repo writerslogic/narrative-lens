@@ -119,6 +119,10 @@ fn has_no_eligible_work(report: &Report, coverage: &Coverage) -> bool {
                             .unwrap_or(3)
                 })
         }
+        "voice" => coverage
+            .diagnostics
+            .iter()
+            .any(|d| d == super::narrator::TOO_FEW),
         analyzer => eligible_scene_units(report, analyzer) == Some(0),
     }
 }

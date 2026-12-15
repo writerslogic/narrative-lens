@@ -70,4 +70,11 @@ Authored paragraphs. `tests/discourse_modes.rs` scores `classify_paragraph` agai
 
 The test asserts that macro-F1 clears the frozen baseline by 0.15 on every split and that blind accuracy and coverage stay above fixed floors.
 
+`NL-VOICE-NARRATOR` was set on 27 public-domain novels, revised after a second set of 30, and then scored on 31 more, all split into chapters (3,330 in total). Over the 88 novels it makes three reports:
+
+- two chapters in which the first-person narrator really is absent (a police report in *The Moonstone*, a doctor's story in *The Moon and Sixpence*), both deliberate;
+- one wrong, verse recited inside a long speech in *Babbitt*.
+
+The last 31 novels had one wrong report, *A Portrait of the Artist as a Young Man*, from a fault in reading speech marked by dashes; that fault was fixed afterwards with the thresholds unchanged. They now have none. These books have no accidental changes of narrator, so recall was measured by placing one chapter from a book of the other kind inside each: 389 of 580 (67%) were reported, and 345 of 580 (59%) when the books were cut into pieces of about 1,500 words. Most misses are scenes too short or too mixed to judge. The novels are older than most manuscripts, and recall on real slips is unmeasured.
+
 `craft::narration::tense_consistency` and `viewpoint_consistency`, and `craft::emotion::emotion_arc`, have unit tests only. Their precision on manuscripts is unmeasured: the tense and viewpoint checks read surface word forms and do not resolve pronouns, and the arc aggregates the emotion model's outputs without an independent reference.

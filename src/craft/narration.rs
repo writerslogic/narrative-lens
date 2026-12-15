@@ -343,8 +343,19 @@ pub(crate) fn mask_spans(text: &str, spans: &[(usize, usize)]) -> String {
     masked
 }
 
+/// `text` with quoted speech masked. Reads one paragraph at a time: a speech over several paragraphs
+/// opens a quotation in each and closes only the last.
 pub(crate) fn mask_quotes(text: &str) -> Result<String> {
-    Ok(mask_spans(text, &quote_spans(text)?))
+    let mut spans = Vec::new();
+    for paragraph in super::narrator::paragraphs(text) {
+        let at = paragraph.as_ptr() as usize - text.as_ptr() as usize;
+        spans.extend(
+            quote_spans(paragraph)?
+                .into_iter()
+                .map(|(start, end)| (at + start, at + end)),
+        );
+    }
+    Ok(mask_spans(text, &spans))
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -461,16 +472,9 @@ pub fn viewpoint_consistency(scene: &str) -> Result<ViewpointReport> {
         return Ok(report);
     }
     let masked = mask_quotes(scene)?;
-    let (mut first, mut third, mut sentences) = (0usize, 0usize, 0usize);
     let mut access: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
     for (start, end) in sentence_spans(&masked) {
         let sentence = &masked[start..end];
-        sentences += 1;
-        match sentence_cues(sentence).person {
-            Some(Person::First) => first += 1,
-            Some(Person::Third) => third += 1,
-            _ => {}
-        }
         let raw: Vec<&str> = split_words(sentence).collect();
         let mut seen = HashSet::new();
         for i in 0..raw.len() {
@@ -492,15 +496,7 @@ pub fn viewpoint_consistency(scene: &str) -> Result<ViewpointReport> {
             }
         }
     }
-    if sentences > 0 {
-        report.person = if first * 5 >= sentences {
-            Some(Person::First)
-        } else if third > 0 {
-            Some(Person::Third)
-        } else {
-            None
-        };
-    }
+    report.person = super::narrator::person(scene);
     for (character, (count, start, end)) in access {
         report.interior_access.push(ViewpointAccess {
             character,
@@ -584,6 +580,16 @@ mod tests {
         assert!(report.interior_access.iter().all(|a| a.sentences == 2));
         let single = viewpoint_consistency("Anna wondered whether he would come. She crossed the room. Anna feared the answer. Mark laughed.").unwrap();
         assert!(!single.multiple_viewpoints);
+    }
+
+    #[test]
+    fn a_long_speech_over_many_paragraphs_is_masked_and_does_not_fail() {
+        let speech = "\u{201c}I walked all night and I saw nobody.\n\n".repeat(40);
+        let scene = format!("She sat down by him.\n\n{speech}\u{201c}So I came home.\u{201d}\n\nShe nodded.");
+        assert!(!mask_quotes(&scene).unwrap().contains("walked"));
+        let report = viewpoint_consistency(&scene).unwrap();
+        assert_eq!(report.person, Some(Person::Third));
+        assert!(tense_consistency(&scene).is_ok());
     }
 
     #[test]

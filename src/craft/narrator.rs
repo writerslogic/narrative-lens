@@ -1,0 +1,455 @@
+//! Who tells a scene: an "I", or someone outside it. Reads the pronouns of the narration only.
+//!
+//! Every character says "I", so speech is skipped, including speech that runs over several
+//! paragraphs. English only: text in another language gets no answer.
+
+use super::narration::Person;
+
+/// Pronouns of one part of a scene's narration.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Pronouns {
+    words: usize,
+    /// I, me, my, mine, myself.
+    singular: usize,
+    /// "I" alone, the narrator as the one who acts.
+    subject: usize,
+    /// We, us, our, ours, ourselves.
+    plural: usize,
+    /// He, she, they and their forms.
+    third: usize,
+}
+
+const PARTS: usize = 4;
+/// Marks that open a paragraph of speech in books without quotation marks.
+const DASHES: [char; 3] = ['\u{2014}', '\u{2015}', '\u{2013}'];
+
+/// What a scene's narration says about its narrator.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Narrator {
+    /// The likely person, for a manuscript's majority.
+    pub(crate) leans: Option<Person>,
+    /// The person, where the whole scene is clear enough to set against that majority.
+    pub(crate) clear: Option<Person>,
+    /// Byte offset of the first pronoun that shows the person it leans to.
+    pub(crate) first: usize,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Marks {
+    Double,
+    Single,
+    Dash,
+}
+
+/// The marks the scene puts around speech. Quotations inside speech use the other kind, so the
+/// mark that opens more paragraphs decides, then the more common one.
+fn marks(text: &str) -> Marks {
+    // (opening a paragraph, anywhere)
+    let (mut double, mut single) = ((0usize, 0usize), (0usize, 0usize));
+    let mut dashes = 0usize;
+    for paragraph in paragraphs(text) {
+        let paragraph = paragraph.trim_start();
+        dashes += usize::from(paragraph.starts_with(DASHES));
+        for (at, byte) in paragraph.bytes().enumerate() {
+            // The first bytes of the marks matched below.
+            if !matches!(byte, b'"' | b'\'' | 0xc2 | 0xe2) {
+                continue;
+            }
+            let mut rest = paragraph[at..].chars();
+            let Some(mark) = rest.next() else {
+                break;
+            };
+            let next = rest.next().unwrap_or(' ');
+            let before = paragraph[..at].chars().next_back().unwrap_or(' ');
+            let opens = !before.is_alphanumeric() && !next.is_whitespace();
+            let count = match mark {
+                '"' if opens => &mut double,
+                '\u{201c}' | '\u{201e}' | '\u{ab}' => &mut double,
+                // An apostrophe that starts a word rarely comes before a capital.
+                '\'' | '\u{2018}' if opens && next.is_uppercase() => &mut single,
+                _ => continue,
+            };
+            count.0 += usize::from(at == 0);
+            count.1 += 1;
+        }
+    }
+    if double.1 + single.1 == 0 || dashes > double.0 + single.0 {
+        Marks::Dash
+    } else if single > double {
+        Marks::Single
+    } else {
+        Marks::Double
+    }
+}
+
+pub(crate) fn paragraphs(text: &str) -> impl Iterator<Item = &str> {
+    // Hard-wrapped text separates paragraphs with a blank line; other text with a line break.
+    let blank = text.contains("\n\n") || text.contains("\n\r\n");
+    let mut rest = Some(text);
+    std::iter::from_fn(move || {
+        let text = rest?;
+        let mut from = 0;
+        while let Some(at) = text[from..].find('\n').map(|i| from + i) {
+            let ends = if blank {
+                text[at + 1..]
+                    .trim_start_matches([' ', '\t', '\r'])
+                    .starts_with('\n')
+            } else {
+                // A line that stops mid-sentence is wrapped, not finished.
+                !text[..at]
+                    .trim_end()
+                    .ends_with(|c: char| c.is_alphanumeric() || c == ',')
+            };
+            if ends {
+                rest = Some(&text[at + 1..]);
+                return Some(&text[..at]);
+            }
+            from = at + 1;
+        }
+        rest = None;
+        Some(text)
+    })
+}
+
+fn month(word: &str) -> bool {
+    [
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+    ]
+    .iter()
+    .any(|m| word.eq_ignore_ascii_case(m) || word.eq_ignore_ascii_case(&m[..3]))
+        || word.eq_ignore_ascii_case("sept")
+}
+
+/// A salutation, a close or a date line, as letters and diaries have them.
+fn document_line(paragraph: &str) -> bool {
+    let start = paragraph.trim_start_matches(|c: char| !c.is_alphanumeric());
+    let line = start.split('\n').next().unwrap_or(start);
+    let words = line
+        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '\u{2019}'))
+        .filter(|w| !w.is_empty());
+    let head = words.clone().take(8).collect::<Vec<_>>();
+    let Some(&first) = head.first() else {
+        return false;
+    };
+    let dear = |w: &str| ["Dear", "DEAR", "Dearest", "DEAREST"].contains(&w);
+    if dear(first)
+        || (matches!(first, "My" | "MY")
+            && head
+                .get(1)
+                .is_some_and(|w| dear(w) || ["dear", "dearest", "darling", "beloved"].contains(w)))
+    {
+        // "Dear me, how late it was" is not a letter.
+        return !line.starts_with("Dear me")
+            && line
+                .find([',', ':', '\u{2014}', '-'])
+                .map_or(head.len() < 8, |at| at <= 60);
+    }
+    if head.len() >= 8 {
+        return false;
+    }
+    let dated = head.iter().any(|w| month(w))
+        && head
+            .iter()
+            .any(|w| w.starts_with(|c: char| c.is_ascii_digit()));
+    dated
+        || matches!(first, "Yours" | "Sincerely" | "Love")
+        || (first == "Your" && line.contains(','))
+}
+
+/// Calls `word` with each word of the narration in `text`.
+fn narration_words<'a>(text: &'a str, mut word: impl FnMut(&'a str)) -> bool {
+    let marks = marks(text);
+    let mut document = false;
+    for paragraph in paragraphs(text) {
+        let lead = paragraph.trim_start();
+        document |= document_line(lead);
+        if marks == Marks::Dash && lead.starts_with(DASHES) {
+            continue;
+        }
+        // An open quotation ends with its paragraph; the next one opens its own.
+        let mut quoted = false;
+        let mut before = ' ';
+        let mut start = None;
+        let mut end = 0;
+        while end < paragraph.len() {
+            let at = end;
+            // Most of a text is runs of plain letters.
+            let run = paragraph.as_bytes()[at..]
+                .iter()
+                .take_while(|b| b.is_ascii_alphanumeric())
+                .count();
+            if run > 0 {
+                start.get_or_insert(at);
+                end += run;
+                before = 'a';
+                continue;
+            }
+            let Some(c) = paragraph[at..].chars().next() else {
+                break;
+            };
+            end += c.len_utf8();
+            let next = paragraph[end..].chars().next().unwrap_or(' ');
+            let apostrophe = matches!(c, '\'' | '\u{2019}')
+                && before.is_alphanumeric()
+                && next.is_alphanumeric();
+            if c.is_alphanumeric() || apostrophe {
+                start.get_or_insert(at);
+            } else if let Some(from) = start.take()
+                && !quoted
+            {
+                word(&paragraph[from..at]);
+            }
+            match (marks, c) {
+                (Marks::Double, '\u{201c}' | '\u{201e}' | '\u{ab}') => quoted = true,
+                (Marks::Double, '\u{201d}' | '\u{bb}') => quoted = false,
+                (Marks::Double, '"') => quoted = !quoted,
+                (Marks::Single, '\u{2018}') => quoted = true,
+                (Marks::Single, '\'') if !quoted => {
+                    quoted = !before.is_alphanumeric() && next.is_alphanumeric();
+                }
+                (Marks::Single, '\'' | '\u{2019}') if !apostrophe => {
+                    // After a letter it may be a dropped one or a possessive: "runnin' late".
+                    quoted &= before.is_alphanumeric();
+                }
+                _ => {}
+            }
+            before = c;
+        }
+        if let Some(from) = start
+            && !quoted
+        {
+            word(&paragraph[from..]);
+        }
+    }
+    document
+}
+
+impl Pronouns {
+    /// Count `word`; returns the person an "I", "he", "she" or "they" shows.
+    fn count(&mut self, word: &str) -> Option<Person> {
+        self.words += 1;
+        let initial = word.as_bytes().first()?.to_ascii_lowercase();
+        if !matches!(
+            initial,
+            b'i' | b'm' | b'w' | b'u' | b'o' | b'h' | b's' | b't'
+        ) {
+            return None;
+        }
+        let mut stem = [0; 9];
+        let mut length = 0;
+        for byte in word.bytes() {
+            // "I'm" and "he'd" count as their pronoun.
+            if byte == b'\'' || byte == 0xe2 {
+                break;
+            }
+            *stem.get_mut(length)? = byte.to_ascii_lowercase();
+            length += 1;
+        }
+        match &stem[..length] {
+            b"i" if word.starts_with('I') => {
+                self.subject += 1;
+                self.singular += 1;
+                return Some(Person::First);
+            }
+            b"me" | b"my" | b"mine" | b"myself" => self.singular += 1,
+            b"us" if word == "US" => {}
+            b"we" | b"us" | b"our" | b"ours" | b"ourselves" => self.plural += 1,
+            b"he" | b"she" | b"they" | b"him" | b"her" | b"them" | b"his" | b"hers" | b"their"
+            | b"himself" | b"herself" => {
+                self.third += 1;
+                return Some(Person::Third);
+            }
+            _ => {}
+        }
+        None
+    }
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            words: self.words + other.words,
+            singular: self.singular + other.singular,
+            subject: self.subject + other.subject,
+            plural: self.plural + other.plural,
+            third: self.third + other.third,
+        }
+    }
+}
+
+/// Read who narrates `text`. Thresholds were set on 27 public-domain novels; see
+/// `docs/EVALUATION.md`.
+pub(crate) fn read(text: &str) -> Narrator {
+    let mut words = Vec::new();
+    let document = narration_words(text, |w| words.push(w));
+    let mut parts = [Pronouns::default(); PARTS];
+    let (mut first, mut third) = (None, None);
+    let size = words.len().div_ceil(PARTS).max(1);
+    for (part, words) in parts.iter_mut().zip(words.chunks(size)) {
+        for word in words {
+            let seen = match part.count(word) {
+                Some(Person::First) => &mut first,
+                Some(_) => &mut third,
+                None => continue,
+            };
+            seen.get_or_insert(word.as_ptr() as usize - text.as_ptr() as usize);
+        }
+    }
+    let all = parts
+        .iter()
+        .copied()
+        .fold(Pronouns::default(), Pronouns::add);
+    // A third-person narrator close to a character lets the character's "I" through; there
+    // "he" and "she" far outnumber it.
+    let says_i = all.singular * 100 >= all.words && all.singular * 5 >= all.third;
+    let others = all.third * 50 >= all.words;
+    let leans = if all.words < 150 {
+        None
+    } else if all.subject >= 3 && says_i {
+        // A letter or diary entry is written by a character, whoever narrates the book.
+        (!document).then_some(Person::First)
+    } else if others && all.singular * 250 <= all.words && all.plural * 250 <= all.words {
+        Some(Person::Third)
+    } else {
+        None
+    };
+    let clear = leans.filter(|person| match person {
+        // Throughout the scene, not in one quoted tale or document.
+        Person::First => {
+            all.words >= 300 && all.subject >= 5 && parts.iter().all(|p| p.subject > 0)
+        }
+        // A narrator who tells of others can go unmentioned for a page or two.
+        _ => {
+            all.words >= 600
+                && all.subject <= 1
+                && all.singular * 1000 <= all.words
+                && all.plural * 500 <= all.words
+        }
+    });
+    Narrator {
+        leans,
+        clear,
+        first: match leans {
+            Some(Person::First) => first,
+            _ => third,
+        }
+        .unwrap_or(0),
+    }
+}
+
+/// The person of a passage of any length: its narration's own pronouns, however few.
+pub(crate) fn person(text: &str) -> Option<Person> {
+    let mut all = Pronouns::default();
+    narration_words(text, |w| {
+        all.count(w);
+    });
+    if all.subject > 0 && all.singular * 100 >= all.words {
+        Some(Person::First)
+    } else {
+        (all.third > 0).then_some(Person::Third)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIRST: &str = "I crossed the yard and tried the gate. My brother had left it open, and the rain had come in after him. I looked for a lamp and found none. ";
+    const THIRD: &str = "She crossed the yard and tried the gate. Her brother had left it open, and the rain had come in after him. She looked for a lamp and found none. ";
+
+    fn clear(text: &str) -> Option<Person> {
+        read(text).clear
+    }
+
+    #[test]
+    fn narration_decides_and_short_scenes_do_not() {
+        assert_eq!(clear(&FIRST.repeat(12)), Some(Person::First));
+        assert_eq!(clear(&THIRD.repeat(25)), Some(Person::Third));
+        assert_eq!(clear(FIRST), None);
+        assert_eq!(read(&THIRD.repeat(8)).leans, Some(Person::Third));
+        assert_eq!(clear(&THIRD.repeat(8)), None);
+    }
+
+    #[test]
+    fn a_tale_told_in_speech_is_not_the_narrator() {
+        for (open, inner, close) in [
+            ("\u{201c}", "\u{2018}No,\u{2019}", "\u{201d}"),
+            ("\"", "'No,'", "\""),
+            ("\u{2018}", "\u{201c}No,\u{201d}", "\u{2019}"),
+        ] {
+            // Each paragraph of a long speech opens a quotation; only the last one closes it.
+            let tale = format!(
+                "{open}{}{inner} I said. {inner} I said.\n\n",
+                FIRST.repeat(3)
+            )
+            .repeat(9);
+            let scene = format!(
+                "{}\n\n{tale}{open}So I went home.{close}\n\n{}",
+                THIRD.repeat(13),
+                THIRD.repeat(13)
+            );
+            assert_eq!(clear(&scene), Some(Person::Third), "{open}");
+        }
+    }
+
+    #[test]
+    fn speech_marked_by_dashes_is_not_the_narrator() {
+        let speech = format!(
+            "\u{2014}{}\n\n\u{2014}\u{2018}No,\u{2019} I said.\n\n",
+            FIRST.repeat(3)
+        );
+        let scene = format!("{}\n\n", THIRD.repeat(6)) + &speech;
+        assert_eq!(clear(&scene.repeat(5)), Some(Person::Third));
+    }
+
+    #[test]
+    fn letters_and_diaries_are_left_undecided() {
+        let body = FIRST.repeat(12);
+        for head in [
+            "Dear Anna,",
+            "My dearest brother,",
+            "3 May. Bistritz.",
+            "London, June 5th",
+        ] {
+            assert_eq!(read(&format!("{head}\n\n{body}")).leans, None, "{head}");
+        }
+        for head in ["Dear me, how late it was", "Mary, 3", "Chapter 12"] {
+            assert_eq!(
+                clear(&format!("{head}\n\n{body}")),
+                Some(Person::First),
+                "{head}"
+            );
+        }
+    }
+
+    #[test]
+    fn unquoted_thoughts_do_not_make_a_first_person_scene() {
+        let scene = format!("{THIRD}{THIRD}I should have known, she thought. ").repeat(12);
+        assert_eq!(clear(&scene), None);
+        assert_ne!(read(&scene).leans, Some(Person::First));
+    }
+
+    #[test]
+    fn the_first_pronoun_is_located_in_the_narration() {
+        let scene = format!("\u{201c}I know,\u{201d} said Tom. {}", FIRST.repeat(12));
+        assert_eq!(read(&scene).first, scene.find("I crossed").unwrap());
+    }
+
+    #[test]
+    fn wrapped_lines_do_not_end_a_quotation() {
+        let speech = format!(
+            "\u{201c}{}\u{201d}",
+            FIRST.repeat(12).replace(" and ", "\nand ")
+        );
+        assert_eq!(read(&speech).leans, None);
+    }
+}

@@ -1480,3 +1480,69 @@ fn findings_judged_against_the_manuscript_wait_for_the_global_pass() {
     finish(&mut session);
     assert_eq!(session.findings().cloned().collect::<Vec<_>>(), before);
 }
+
+const TOLD_BY_I: &str = "I crossed the yard and tried the gate. My brother had left it open, and the rain had come in after him. I looked for a lamp and found none. ";
+const TOLD_OF_HER: &str = "She crossed the yard and tried the gate. Her brother had left it open, and the rain had come in after him. She looked for a lamp and found none. ";
+
+#[test]
+fn a_scene_with_another_narrator_is_reported_against_the_rest() {
+    let (first, third) = (TOLD_BY_I.repeat(25), TOLD_OF_HER.repeat(25));
+    let odd = |usual: &str, other: &str, total: usize, at: &[usize]| {
+        let mut texts = vec![usual; total];
+        at.iter().for_each(|&i| texts[i] = other);
+        let report = analyze_manuscript(&manuscript(&texts, &["NL-VOICE-NARRATOR"])).unwrap();
+        report
+            .findings
+            .iter()
+            .map(|f| match &f.scope {
+                Scope::Scene { scene_id } => {
+                    assert_eq!(f.evidence[0].scene_id, *scene_id);
+                    assert!(f.evidence[0].quote.contains("crossed the yard"));
+                    scene_id.clone()
+                }
+                other => panic!("{other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(odd(&third, &first, 9, &[4]), ["s4"]);
+    assert_eq!(odd(&first, &third, 9, &[4]), ["s4"]);
+    // Too few scenes, a prologue or an epilogue, and a book that alternates.
+    assert!(odd(&third, &first, 7, &[4]).is_empty());
+    assert!(odd(&third, &first, 9, &[0]).is_empty());
+    assert!(odd(&third, &first, 9, &[8]).is_empty());
+    assert_eq!(odd(&third, &first, 24, &[4, 9, 14]).len(), 3);
+    assert!(odd(&third, &first, 40, &[4, 9, 14, 19]).is_empty());
+    assert!(odd(&third, &first, 16, &[4, 9, 14]).is_empty());
+}
+
+#[test]
+fn a_change_of_narrator_is_coverage_aware_and_waits_for_the_global_pass() {
+    let (first, third) = (TOLD_BY_I.repeat(25), TOLD_OF_HER.repeat(25));
+    let voice = |texts: &[&str], rule| {
+        let report = analyze_manuscript(&manuscript(texts, &[rule])).unwrap();
+        report.coverage.into_iter().find(|c| c.analyzer == "voice").unwrap()
+    };
+    let rule = "NL-VOICE-NARRATOR";
+    assert_eq!(voice(&[third.as_str(); 8], rule).status, Status::Complete);
+    assert!(voice(&[third.as_str(); 8], "NL-PACING-LONG").is_intentionally_disabled());
+    let short = voice(&[third.as_str(); 7], rule);
+    assert_eq!(short.status, Status::InsufficientInput);
+    assert_eq!(short.diagnostics, ["too_few_scenes_with_a_clear_narrator"]);
+
+    let mut texts = vec![third.as_str(); 9];
+    texts[5] = &first;
+    let mut session = ManuscriptSession::new(manuscript(&texts, &["NL-VOICE-NARRATOR"])).unwrap();
+    finish(&mut session);
+    let before = session.findings().cloned().collect::<Vec<_>>();
+    assert_eq!(before.len(), 1);
+    session
+        .update(
+            session.revision(),
+            ManuscriptEdit::Replace {
+                scene: Scene::new("s5", third.clone()),
+            },
+        )
+        .unwrap();
+    finish(&mut session);
+    assert_eq!(session.findings().count(), 0);
+}

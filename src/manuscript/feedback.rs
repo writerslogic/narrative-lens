@@ -472,7 +472,7 @@ fn stage_weight(rule: RuleId, stage: DraftStage) -> i32 {
         (DraftStage::Development | DraftStage::Revision, NarrativeDependency) => 14,
         (DraftStage::Development, StructureMissingBeat) => 10,
         (DraftStage::Development | DraftStage::Revision, ContinuityNli) => 8,
-        (DraftStage::Revision, PacingLong | ReadabilityComplex) => 8,
+        (DraftStage::Revision, PacingLong | ReadabilityComplex | VoiceNarrator) => 8,
         (
             DraftStage::Copyedit,
             GrammarRepetition | GrammarSpelling | GrammarWhitespace | ProseLexicon,
@@ -528,6 +528,12 @@ fn editorial_guidance(rule: RuleId) -> (&'static str, Option<&'static str>) {
             "Dense syntax and vocabulary can make the scene's main action or decision harder to follow.",
             Some(
                 "Find the main action in the quoted sentence. Bring it earlier or divide the sentence if clarity is the goal.",
+            ),
+        ),
+        VoiceNarrator => (
+            "Readers settle into one narrator. A single scene told by another can read as a slip.",
+            Some(
+                "Check who tells this scene. If the change is meant, let the opening lines show it.",
             ),
         ),
         GrammarRepetition => (
