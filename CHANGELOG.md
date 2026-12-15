@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+### Changed
+
+- Breaking: depend on `bluepencil` 0.5; the type behind `manuscript::BluePencilReadability` changes to that release. Syllables are now counted from the CMU Pronouncing Dictionary before spelling rules, so syllable counts and the readability scores built on them can differ from 0.4.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed

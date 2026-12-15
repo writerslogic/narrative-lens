@@ -43,9 +43,9 @@ dependencies = [
 
 [[package]]
 name = "bluepencil"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adb3432a54cb3c47a23aa5f8757095e9e069a2cfbff0ded2f5ff0f6d094b7146"
+checksum = "c069483a8099b2a5a598fe5ca084e85059a23355984868a277eb3482e159d403"
 dependencies = [
  "schemars",
  "serde",
@@ -314,7 +314,7 @@ checksum = "2b92daaf0f1d0346e479a27e685781d8ff21d7a723bce6ee9e18f91131c6a8a5"
 
 [[package]]
 name = "narrative-lens"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aho-corasick",
  "bluepencil",
