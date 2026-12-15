@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Changed
 
 - Breaking: depend on `bluepencil` 0.5; the type behind `manuscript::BluePencilReadability` changes to that release. Syllables are now counted from the CMU Pronouncing Dictionary before spelling rules, so syllable counts and the readability scores built on them can differ from 0.4.
@@ -185,7 +187,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Initial extraction of the craft, structure, and continuity analyzers from Emathy's
   meaning engine into a standalone crate.
 
-[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.5.0
 [0.4.1]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/writerslogic/narrative-lens/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/writerslogic/narrative-lens/compare/v0.2.0...v0.3.0

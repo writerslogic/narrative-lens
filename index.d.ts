@@ -148,9 +148,9 @@ export declare function checkGenreComplianceChecked(genre: string, evidence: Par
 export declare function checkGrammar(text: string): Array<GrammarFindingJs>
 
 /**
- * Collect prose quality issues from scenes: overlong sentences, passive
- * voice, adverb clusters, repetitive openers, cliches, floating-head
- * dialogue, filter words, monotonous rhythm, and purple prose.
+ * Collect prose quality issues from scenes: overlong sentences, adverb
+ * clusters, repetitive openers, floating-head dialogue, monotonous rhythm,
+ * and purple prose.
  */
 export declare function collectProseExamples(scenes: Array<string>): import('./contracts/types/standalone.generated').CollectProseExamplesResult
 
@@ -222,7 +222,7 @@ export declare function explainPacing(velocity: number, sceneId: number, isTalki
 export declare function explainReadability(fkgl: number, targetMin: number, targetMax: number, genre: string): import('./contracts/types/standalone.generated').ExplainReadabilityResult
 
 /**
- * Explain a show-don't-tell issue (`narrative_distance`, `filter_word`,
+ * Explain a show-don't-tell issue (`narrative_distance`,
  * `diluted_action`, or any other issue type) found in `snippet`.
  */
 export declare function explainShowDontTell(issueType: string, snippet: string): import('./contracts/types/standalone.generated').ExplainShowDontTellResult
