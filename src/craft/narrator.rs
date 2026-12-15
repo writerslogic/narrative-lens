@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use super::narration::{Person, follows_subject, is_function_word, may_precede_verb};
+use super::narration::{Person, follows_subject, is_function_word, is_past_verb, may_precede_verb};
 
 /// Pronouns of one part of a scene's narration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -189,9 +189,31 @@ fn marks(text: &str) -> Marks {
     }
 }
 
+/// Whether a line stops mid-sentence: it is wrapped, not finished.
+fn stops_mid_sentence(line: &str) -> bool {
+    line.trim_end()
+        .ends_with(|c: char| c.is_alphanumeric() || c == ',')
+}
+
+/// Whether lines are wrapped to a width, so that only a blank line ends a paragraph. Elsewhere a
+/// blank line may mark a section break in text whose every line is a paragraph.
+fn hard_wrapped(text: &str) -> bool {
+    let (mut blank, mut breaks, mut wrapped) = (false, 0usize, 0usize);
+    let mut lines = text.split('\n').peekable();
+    while let Some(line) = lines.next() {
+        let Some(next) = lines.peek() else { break };
+        if line.trim().is_empty() || next.trim().is_empty() {
+            blank = true;
+        } else {
+            breaks += 1;
+            wrapped += usize::from(stops_mid_sentence(line));
+        }
+    }
+    blank && wrapped * 3 >= breaks
+}
+
 pub(crate) fn paragraphs(text: &str) -> impl Iterator<Item = &str> {
-    // Hard-wrapped text separates paragraphs with a blank line; other text with a line break.
-    let blank = text.contains("\n\n") || text.contains("\n\r\n");
+    let blank = hard_wrapped(text);
     let mut rest = Some(text);
     std::iter::from_fn(move || {
         let text = rest?;
@@ -202,10 +224,7 @@ pub(crate) fn paragraphs(text: &str) -> impl Iterator<Item = &str> {
                     .trim_start_matches([' ', '\t', '\r'])
                     .starts_with('\n')
             } else {
-                // A line that stops mid-sentence is wrapped, not finished.
-                !text[..at]
-                    .trim_end()
-                    .ends_with(|c: char| c.is_alphanumeric() || c == ',')
+                !stops_mid_sentence(&text[from..at])
             };
             if ends {
                 rest = Some(&text[at + 1..]);
@@ -274,14 +293,37 @@ fn document_line(paragraph: &str) -> bool {
         || (first == "Your" && line.contains(','))
 }
 
+/// A speech after its speaker's name, as scripts, transcripts and chats have them: "AMORY: No."
+fn labelled(paragraph: &str) -> bool {
+    let start = paragraph.trim_start_matches(['*', '_', ' ', '\t']);
+    let Some((name, speech)) = start.split_once(':') else {
+        return false;
+    };
+    name.len() <= 40
+        && speech.starts_with(|c: char| c.is_whitespace() || matches!(c, '*' | '_'))
+        && !speech.trim().is_empty()
+        && name.split_whitespace().count() <= 4
+        && name
+            .split_whitespace()
+            .all(|w| w.starts_with(|c: char| c.is_uppercase() || c.is_ascii_digit() || c == '('))
+        && !name.is_empty()
+}
+
+/// Labelled speeches a scene needs before they are read as such.
+const MIN_LABELLED: usize = 3;
+
 /// Calls `word` with each word of the narration in `text`.
 fn narration_words<'a>(text: &'a str, mut word: impl FnMut(&'a str)) -> bool {
     let marks = marks(text);
     let mut document = false;
+    let script = paragraphs(text)
+        .filter(|p| labelled(p.trim_start()))
+        .nth(MIN_LABELLED - 1)
+        .is_some();
     for paragraph in paragraphs(text) {
         let lead = paragraph.trim_start();
         document |= document_line(lead);
-        if marks == Marks::Dash && lead.starts_with(DASHES) {
+        if marks == Marks::Dash && lead.starts_with(DASHES) || script && labelled(lead) {
             continue;
         }
         // An open quotation ends with its paragraph; the next one opens its own.
@@ -393,6 +435,52 @@ impl Pronouns {
     }
 }
 
+/// Verbs told in the past and in the present after one kind of subject.
+#[derive(Clone, Copy, Default)]
+struct Tenses {
+    past: usize,
+    present: usize,
+}
+
+impl Tenses {
+    /// Count the verb of `subject`, an "I", "he" or "she" with the words after it.
+    fn count(&mut self, subject: &str, after: &[&str]) {
+        let after_pronoun = subject.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+        match after_pronoun.trim_start_matches(['\'', '\u{2019}']) {
+            "" => {}
+            "m" | "ve" | "ll" => return self.present += 1,
+            // "He'd" and "she's" may be either.
+            _ => return,
+        }
+        for word in after.iter().take(2) {
+            let verb = word
+                .strip_suffix("n't")
+                .or_else(|| word.strip_suffix("n\u{2019}t"))
+                .unwrap_or(word);
+            match verb {
+                "was" | "were" | "had" | "did" | "began" | "chose" | "forgot" | "meant" | "won"
+                | "bought" | "spent" => return self.past += 1,
+                "am" | "is" | "have" | "has" | "do" | "does" | "will" | "wo" | "can" | "ca"
+                | "cannot" | "shall" => return self.present += 1,
+                "could" | "would" | "should" | "might" | "must" | "may" => return,
+                _ if is_past_verb(verb) => return self.past += 1,
+                _ if may_precede_verb(verb) => {}
+                _ if is_function_word(verb) => return,
+                _ => return self.present += 1,
+            }
+        }
+    }
+}
+
+/// Whether the "I" of a scene is a character thinking, with no marks around the thought: "She
+/// shut the door. I have to call him." The story is told in the past and the thoughts are not.
+fn thinks(i: Tenses, others: Tenses) -> bool {
+    others.past + others.present >= 5
+        && others.past >= others.present * 3
+        && i.past + i.present >= 5
+        && i.past * 5 < (i.past + i.present) * 2
+}
+
 /// Read who narrates `text`. Thresholds were set on 27 public-domain novels; see
 /// `docs/EVALUATION.md`.
 pub(crate) fn read(text: &str) -> Narrator {
@@ -400,16 +488,27 @@ pub(crate) fn read(text: &str) -> Narrator {
     let document = narration_words(text, |w| words.push(w));
     let mut parts = [Pronouns::default(); PARTS];
     let (mut first, mut third) = (None, None);
+    let mut i = Tenses::default();
+    let mut acts = Tenses::default();
     let size = words.len().div_ceil(PARTS).max(1);
-    for (part, words) in parts.iter_mut().zip(words.chunks(size)) {
-        for word in words {
-            let seen = match part.count(word) {
-                Some(Person::First) => &mut first,
-                Some(_) => &mut third,
-                None => continue,
-            };
-            seen.get_or_insert(word.as_ptr() as usize - text.as_ptr() as usize);
-        }
+    for (at, word) in words.iter().enumerate() {
+        let seen = match parts[at / size].count(word) {
+            Some(Person::First) => {
+                i.count(word, &words[at + 1..]);
+                &mut first
+            }
+            Some(_) => {
+                if matches!(word.get(..2), Some("he" | "He"))
+                    && !word[2..].starts_with(|c: char| c.is_alphabetic())
+                    || matches!(word.get(..3), Some("she" | "She"))
+                {
+                    acts.count(word, &words[at + 1..]);
+                }
+                &mut third
+            }
+            None => continue,
+        };
+        seen.get_or_insert(word.as_ptr() as usize - text.as_ptr() as usize);
     }
     let all = parts
         .iter()
@@ -423,7 +522,7 @@ pub(crate) fn read(text: &str) -> Narrator {
         None
     } else if all.subject >= 3 && says_i {
         // A letter or diary entry is written by a character, whoever narrates the book.
-        (!document).then_some(Person::First)
+        (!document && !thinks(i, acts)).then_some(Person::First)
     } else if others && all.singular * 250 <= all.words && all.plural * 250 <= all.words {
         Some(Person::Third)
     } else {
@@ -537,6 +636,43 @@ mod tests {
                 "{head}"
             );
         }
+    }
+
+    #[test]
+    fn labelled_speeches_are_not_the_narrator() {
+        let script = "SHE: I like you.\n\nHE: (Coldly) I want to go. I have to.\n\nMRS. CONNAGE: I asked you who is coming.\n\n";
+        let scene = format!("{}\n\n{}", THIRD.repeat(25), script.repeat(12));
+        assert_eq!(clear(&scene), Some(Person::Third));
+        assert_eq!(read(&script.repeat(20)).leans, None);
+        assert!(!labelled("I had one wish: to leave."));
+        // One colon after a name is not a script.
+        let once = format!("{}\n\nMara: I never saw her again.", FIRST.repeat(12));
+        assert_eq!(clear(&once), Some(Person::First));
+    }
+
+    #[test]
+    fn a_section_break_does_not_join_the_paragraphs_around_it() {
+        // Each line is a paragraph, and the first speech runs on into the next one.
+        let text = "He shut the door.\n\n\u{201c}I went home.\n\u{201c}I slept.\u{201d}\nShe nodded.\nHe left.";
+        assert_eq!(paragraphs(text).filter(|p| !p.is_empty()).count(), 5);
+        let wrapped =
+            "He shut the door and went\ndown to the yard, where\nthe car was.\n\nShe nodded.";
+        assert_eq!(
+            paragraphs(wrapped).filter(|p| !p.trim().is_empty()).count(),
+            2
+        );
+    }
+
+    #[test]
+    fn thoughts_in_another_tense_are_a_characters() {
+        const THOUGHT: &str = "She crossed the yard and tried the gate. I have to call him, she thought. I want to know. I have to see it. She looked for a lamp and found none. I am so tired of this. ";
+        assert_eq!(read(&THOUGHT.repeat(12)).leans, None);
+        // A narrator may break off to comment in the present.
+        let scene = format!("{}{THOUGHT}", FIRST.repeat(12));
+        assert_eq!(clear(&scene), Some(Person::First));
+        // Told in the present throughout, "I" is the narrator.
+        let present = "She crosses the yard and tries the gate. I watch her and I want to call. She looks for a lamp. I have one. ";
+        assert_eq!(clear(&present.repeat(16)), Some(Person::First));
     }
 
     #[test]

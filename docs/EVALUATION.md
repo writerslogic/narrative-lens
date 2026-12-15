@@ -75,17 +75,19 @@ The test asserts that macro-F1 clears the frozen baseline by 0.15 on every split
 - two chapters in which the first-person narrator really is absent (a police report in *The Moonstone*, a doctor's story in *The Moon and Sixpence*), both deliberate;
 - one wrong, verse recited inside a long speech in *Babbitt*.
 
-The last 31 novels had one wrong report, *A Portrait of the Artist as a Young Man*, from a fault in reading speech marked by dashes; that fault was fixed afterwards with the thresholds unchanged. They now have none. These books have no accidental changes of narrator, so recall was measured by placing one chapter from a book of the other kind inside each: 389 of 580 (67%) were reported, and 345 of 580 (59%) when the books were cut into pieces of about 1,500 words. Most misses are scenes too short or too mixed to judge. Recall on real slips is unmeasured.
+The last 31 novels had one wrong report, *A Portrait of the Artist as a Young Man*, from a fault in reading speech marked by dashes; that fault was fixed afterwards with the thresholds unchanged. They now have none. These books have no accidental changes of narrator, so recall was measured by placing one chapter from a book of the other kind inside each: 401 of 580 (69%) were reported, and 352 of 580 (61%) when the books were cut into pieces of about 1,500 words. Most misses are scenes too short or too mixed to judge. Recall on real slips is unmeasured.
 
-On 31 modern books (1,440 chapters) the rule made no report, and two when they were cut into 2,890 pieces of about 1,500 words. It found fewer planted scenes there: 109 of 255 chapters (43%) and 173 of 315 pieces (55%). It stays silent in books that mix in diaries, transcripts or letters, or that leave speech unmarked.
+On 31 modern books (1,440 chapters) the rule made no report, and one when they were cut into 2,890 pieces of about 1,500 words. It found fewer planted scenes there: 107 of 255 chapters (42%) and 169 of 315 pieces (54%). It stays silent in books that mix in diaries, transcripts or letters, or that leave speech unmarked.
+
+A further 77 books, mostly modern and all unseen, came without usable chapter breaks and were cut into pieces. The rule as it then stood made four reports in 3,699 pieces of about 1,500 words and five in 1,814 of about 3,000. One was a diary. Four came from one third-person novel that prints its characters' thoughts unmarked (as in "She shut the door. I have to call him."), and one from verse. An "I" whose verbs are mostly in the present, beside a "he" or "she" who acts in the past, is now taken for a character's thought. That leaves two reports at each size: the diary, and three scenes whose first-person narrator goes unmentioned. Planted scenes found went from 287 to 278 of 580 (48%) in the shorter pieces and from 274 to 290 of 490 (59%) in the longer. Speeches after a speaker's name, as in a script or transcript, are no longer read as narration either. The limits for the thought check were chosen with these books included, so the later figures are not from unseen text.
 
 With `Scene.viewpoint` recorded, the same rule was scored as follows:
 
 | Check | Result |
 |---|---|
-| First-person novels with the right narrator recorded: 19 used to choose the limit, 11 unseen, 4 modern | 1 report in 623 chapters, 0 in 307, 1 in 145 |
-| The same novels with another character recorded | found in 361 of 657 chapters (55%), 140 of 329 (43%), 135 of 173 (78%) |
-| Eight pairs of novels interleaved as alternating narrators | 0 reports in 294 scenes; 94 of 128 planted changes found (73%), none without `viewpoint` |
+| First-person novels with the right narrator recorded: 19 used to choose the limit, 11 unseen, 4 modern, and 11 more, mostly modern, in pieces of about 3,000 words | 1 report in 623 chapters, 0 in 307, 1 in 145, 1 in 250 pieces |
+| The same novels with another character recorded | found in 359 of 657 chapters (55%), 139 of 329 (42%), 134 of 173 (77%), 217 of 312 pieces (70%) |
+| Eight pairs of novels interleaved as alternating narrators | 0 reports in 294 scenes; 93 of 128 planted changes found (73%), none without `viewpoint` |
 | A modern novel whose chapters are titled by viewpoint character | 0 reports in 82 chapters; 33 of 40 planted first-person scenes found |
 
 The unseen novels first gave two reports, both for a relative with the narrator's surname; titles such as "Mr." are no longer ignored when names are matched, and the figures are from after that change.

@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Added
 
-- `NL-VOICE-NARRATOR` reports a scene whose narrator differs from the rest of the manuscript: one told by an "I" in a third-person book, or one without an "I" in a first-person book. It needs eight scenes with a clear narrator, reports at most three, and leaves out the first and last scenes, letters and diaries. English only. Breaking: `RuleId` has a new variant, `VoiceNarrator`, and reports have a `voice` coverage entry.
+- `NL-VOICE-NARRATOR` reports a scene whose narrator differs from the rest of the manuscript: one told by an "I" in a third-person book, or one without an "I" in a first-person book. It needs eight scenes with a clear narrator, reports at most three, and leaves out the first and last scenes, letters, diaries, scripts, and scenes whose "I" is a character's unmarked thought. English only. Breaking: `RuleId` has a new variant, `VoiceNarrator`, and reports have a `voice` coverage entry.
 - `manuscript::Scene::viewpoint` (JSON `viewpoint`, also in CLI manifests) names the viewpoint character the author recorded. `NL-VOICE-NARRATOR` then reports an "I" that speaks of that character as someone else, in a manuscript of any length, and compares a scene with the character's other scenes, so it also works in books that alternate narrators. Entity corrections assigned to the name count as other names for the character. Breaking for code that builds `Scene` without `Scene::new`.
 
 ### Fixed
