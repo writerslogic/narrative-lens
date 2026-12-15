@@ -151,6 +151,24 @@ await session.update(revision, {
 Use stable proposition names and canonical participant IDs. Replacing a scene’s annotations is atomic. Splices rebase intact passages and retract overlapping annotations. Author truth is private unless explicitly marked `readerVisible`. Optional story intervals bound the onset of a state using lexically ordered keys within a lane and perspective. A `validThrough` key limits how long that observation can establish a premise, inclusively. Overlap and unrelated timelines can leave prerequisites indeterminate. An explicitly nonlinear manuscript without comparable times supports within-scene ordering. Open questions remain open through the supplied ending unless there is affirmative evidence of abandonment.
 
 The `NL-NARRATIVE-DEPENDENCY` rule selects the reading and its root findings. Its score records an exact failed evidence requirement. Narrative inference uses categorical support, without probability estimates. For a dependency, the anchor and its distinct premise rows are jointly required. Witnesses within a positive premise row are alternatives. The report retains up to twelve representative witnesses per state or signal class. Reanalysis considers older witnesses when recent evidence is withdrawn. An inference’s optional `supportGroups` lists exclusive ends of jointly required witness groups within `support`. Additional passages give context. `narrativeImpacts` compares these explanations across revisions, including surviving witnesses and downstream dependencies reached through `via`. Quote and scene references locate each path in the two reports. For nonblocking storage, `currentReportJson()` returns the revision/report tuple as serialized JSON. `sceneObservations` accesses locally prepared evidence before the global reading is ready.
+## Continuity rules for annotated stories
+
+`continuity::story_rules` (Rust only) checks what a writer recorded against scene dates, reading order and the prose. Every rule is deterministic and returns the passages behind each finding.
+
+| Function | Finds | Two scenes are ordered by |
+|---|---|---|
+| `knowledge_findings` | a character passing on a fact before learning it, or a value they learned was wrong; two characters in one scene knowing opposite values | story time, an undated scene standing at the latest time read so far |
+| `causal_findings` | an effect dated before an ancestor cause behind undated links; an undated effect told before its cause; a cause whose passage was cut or moved | day; reading order only when a date is missing |
+| `effect_before_cause_findings` | one link dated at both ends with the effect first | the start times given |
+| `cue_findings` | a secret stated before it is told "for the first time"; an item out of reach and then used (English) | day when both are dated and differ, otherwise reading order |
+| `declared_fact_findings` | narration that contradicts a recorded fact (English) | the fact's bounds |
+
+Scene and annotation ids are strings and sort as strings. Pass UUIDs in one form, such as lowercase with hyphens, or the order of findings changes. Leave out an annotation whose quotation is no longer in the prose, except a cause given to `causal_findings`, which looks for the missing passage.
+
+A `DeclaredFact` can be about anything: the prose is searched for the writer's own label. `FactKind` says how to compare the value. `Choice` and `Entity` need the other values it could have been, `State` takes the acts the state rules out, and `Text` is never assessed. A finding needs the narrator to state another value for the same named person in wording the reader fully recognizes, so most paraphrases, all pronouns and all speech are missed. `FactReport::unassessed` lists facts that were not checked, with the reason; a fact in neither list was checked and not contradicted.
+
+On 84 public-domain novels (218,306 narration sentences) the readers gave no character two values for one label. The novels have no sheets, and no sentence in them matched the age, count, date or entity readers, so those have fixture coverage only. To repeat the run, set `NARRATIVE_LENS_NOVELS` to the folders of text files and run the ignored test `continuity::story_rules::declared_facts::tests::novels`.
+
 ## Semantic continuity analysis
 
 `analyzeManuscriptContinuity(manuscript, provider, { model })` runs a source-backed continuity review for location, custody, and knowledge. For a retained manuscript, call `session.analyzeContinuity(revision, provider, { model })` and use the returned revision for edits. The provider accepts an OpenAI-compatible JSON-schema completion request and an abort signal.

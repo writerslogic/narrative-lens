@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [0.5.0] - 2026-12-14
 
+### Added
+
+- `continuity::story_rules` checks a writer's annotations for contradictions: knowledge used before it is learned or after it is disproved, effects placed before their causes, causes whose passage was cut or moved, secrets told before their first telling, and items used while out of reach. Rust only.
+- `continuity::story_rules::declared_fact_findings` checks recorded facts about a character (choices, colours, numbers, dates, related entities, and states with the acts they rule out) against the narration, within the scenes each fact holds for. English only; facts it cannot check are returned with the reason. See `docs/INTEGRATION.md` "Continuity rules for annotated stories".
+
 ### Changed
 
 - Breaking: depend on `bluepencil` 0.5; the type behind `manuscript::BluePencilReadability` changes to that release. Syllables are now counted from the CMU Pronouncing Dictionary before spelling rules, so syllable counts and the readability scores built on them can differ from 0.4.

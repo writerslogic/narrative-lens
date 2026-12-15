@@ -10,5 +10,6 @@ pub mod narrative;
 pub mod ner;
 #[cfg(feature = "onnx")]
 pub mod speakers;
+pub mod story_rules;
 pub mod timeline;
 pub mod world_state;
