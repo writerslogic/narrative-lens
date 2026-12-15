@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use super::lexicon::is_word_char;
 use crate::Result;
 use crate::manuscript::TextRange;
+use crate::substrate::offsets::OffsetIndex;
 use crate::substrate::utils::{round3, sentence_spans};
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -1169,15 +1170,14 @@ fn temporal_of(sentences: &[String], primary: DiscourseMode, shares: &[f64; 6]) 
 
 /// Classify one paragraph. `range` in the result spans the whole `text`.
 pub fn classify_paragraph(text: &str) -> Result<ParagraphDiscourse> {
-    classify_span(text, 0, text.len())
+    classify_span(text, TextRange::new(text, 0, text.len())?)
 }
 
-fn classify_span(full: &str, start: usize, end: usize) -> Result<ParagraphDiscourse> {
-    let text = &full[start..end];
+/// Classify one paragraph, `text`, which lies at `range` in its scene.
+fn classify_span(text: &str, range: TextRange) -> Result<ParagraphDiscourse> {
     let spans = super::narration::quote_spans(text)?;
 
     let (ev, words, quoted_share, sentences) = aggregate(text, &spans);
-    let range = TextRange::new(full, start, end)?;
     let mut ranked: Vec<(DiscourseMode, f64)> = MODES
         .iter()
         .zip(ev.shares.iter())
@@ -1276,6 +1276,7 @@ pub fn classify_sentences(paragraph: &str) -> Result<Vec<SentenceDiscourse>> {
     let spans = super::narration::quote_spans(paragraph)?;
     let masked = super::narration::mask_spans(paragraph, &spans);
     let english = super::narration::looks_english(paragraph) != Some(false);
+    let offsets = OffsetIndex::new(paragraph)?;
     let mut out = Vec::new();
     for (index, (start, end)) in sentence_spans(paragraph).into_iter().enumerate() {
         let words = tokens(&paragraph[start..end]).len();
@@ -1295,7 +1296,7 @@ pub fn classify_sentences(paragraph: &str) -> Result<Vec<SentenceDiscourse>> {
             settled.then_some(ranked[0].0)
         };
         out.push(SentenceDiscourse {
-            range: TextRange::new(paragraph, start, end)?,
+            range: TextRange::indexed(&offsets, start, end)?,
             mode,
             quoted_share: round3(quoted_share),
             shares: ranked
@@ -1348,8 +1349,10 @@ pub fn analyze_scene(scene: &str) -> Result<SceneDiscourse> {
     }
 
     let mut paragraphs = Vec::with_capacity(bounds.len());
+    let offsets = OffsetIndex::new(scene)?;
     for (a, b) in bounds {
-        paragraphs.push(classify_span(scene, a, b)?);
+        let range = TextRange::indexed(&offsets, a, b)?;
+        paragraphs.push(classify_span(&scene[a..b], range)?);
     }
 
     let assessed: Vec<(usize, &ParagraphDiscourse)> = paragraphs
