@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ### Fixed
 
 - Structure beats in manuscript reports compare scene tension on the matcher's 0 to 1 scale. The 0 to 10 scores were clamped to 1, so scenes scoring above 1 looked equally tense and every beat was reported missing.
+- Manuscript analysis no longer fails with "invalid upstream narrative coordinates" on a scene where a character quotes someone inside a speech. Lookups of quoted speech also handle the nested quotation, and the error names the invalid field.
 
 ## [0.4.1] - 2026-12-14
 
