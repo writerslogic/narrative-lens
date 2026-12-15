@@ -197,6 +197,55 @@ fn an_entity_is_contradicted_only_by_another_known_entity() {
 }
 
 #[test]
+fn names_may_hold_full_stops_and_either_apostrophe() {
+    let mut place = fact(
+        "Location",
+        "Home Harbor",
+        FactKind::Entity {
+            alternatives: list(&["North Dock", "St. Anne’s Pier"]),
+        },
+    );
+    place.valid_from = vec![StoryBound {
+        day: Some(2),
+        order: Some(1),
+    }];
+    place.valid_to = vec![StoryBound {
+        day: Some(4),
+        order: None,
+    }];
+    let scenes = [
+        scene(0, Some(2), &[]),
+        scene(1, Some(2), &["The orders kept Mara at West Dock."]),
+        scene(2, Some(3), &["Mara was in St. Anne’s Pier."]),
+        scene(
+            3,
+            Some(1),
+            &["One day before the order, Mara was in St. Anne’s Pier."],
+        ),
+        scene(4, Some(1), &["Mara was in St. Anne's Pier."]),
+        scene(5, Some(4), &["Mara was in St. Anne's Pier."]),
+    ];
+    let report = declared_fact_findings(&[place], &scenes, "en");
+    let found: Vec<_> = report
+        .findings
+        .iter()
+        .map(|f| (f.scene_id.as_str(), f.found.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [("s2", "St. Anne’s Pier"), ("s5", "St. Anne's Pier")]
+    );
+
+    let mut captain = fact("Eyes", "brown", FactKind::Colour);
+    captain.subject_names = list(&["Inez O'Brien"]);
+    check(
+        &captain,
+        &[("Inez O’Brien's blue eyes opened.", "blue")],
+        &["Inez, O'Brien's blue eyes opened."],
+    );
+}
+
+#[test]
 fn a_state_rules_out_its_own_acts_and_the_ones_the_writer_names() {
     check(
         &fact(

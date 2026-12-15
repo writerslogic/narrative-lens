@@ -23,7 +23,7 @@ mod tests;
 
 use appearance::Feature;
 use readers::{Act, Mention, Reader, Shade};
-use text::{folded, narration, number, words};
+use text::{folded, narration, number, runs_on, words};
 
 /// Where a fact starts or stops holding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -369,7 +369,7 @@ impl Names {
                 names.iter().find(|(name, _)| {
                     words.get(at..at + name.len()).is_some_and(|part| {
                         part.iter().zip(name).all(|(w, n)| w.text == *n)
-                            && part.iter().skip(1).all(|w| w.gap.trim().len() <= 1)
+                            && part.iter().skip(1).all(|w| runs_on(w.gap))
                             && quote[part[0].range.clone()].starts_with(char::is_uppercase)
                     })
                 })

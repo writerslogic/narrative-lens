@@ -32,6 +32,11 @@ pub(super) fn words(text: &str) -> Vec<Word<'_>> {
     out
 }
 
+/// Whether a name or label may run on over this gap: "St. Anne’s Pier", "O'Brien", "half-elf".
+pub(super) fn runs_on(gap: &str) -> bool {
+    matches!(gap, " " | "-" | ". " | "." | "'" | "’" | "' " | "’ ")
+}
+
 /// `value` in lowercase with single spaces between its words: "Half-Elf" is "half elf".
 pub(super) fn folded(value: &str) -> String {
     let words: Vec<String> = words(value).into_iter().map(|w| w.text).collect();

@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use super::appearance::{self, Colour, DATED, Feature, PLAIN};
-use super::text::{Word, folded, gerund, narrates, number, words};
+use super::text::{Word, folded, gerund, narrates, number, runs_on, words};
 
 /// A name in a sentence.
 pub(super) struct Mention<'a> {
@@ -236,6 +236,11 @@ fn spaced(words: &[Word<'_>]) -> bool {
     words.iter().all(|w| matches!(w.gap, " " | "-"))
 }
 
+/// Whether `words` can be one name. What they spell is compared separately.
+fn named(words: &[Word<'_>]) -> bool {
+    words.iter().all(|w| runs_on(w.gap))
+}
+
 /// Whether `words` open with the words of `label`, and how many that is.
 fn opens(words: &[Word<'_>], label: &str) -> Option<usize> {
     let mut taken = 0;
@@ -245,7 +250,7 @@ fn opens(words: &[Word<'_>], label: &str) -> Option<usize> {
         }
         taken += 1;
     }
-    spaced(&words[..taken]).then_some(taken)
+    named(&words[..taken]).then_some(taken)
 }
 
 /// What follows "Name's label was", when the sentence opens with it.
@@ -329,7 +334,7 @@ fn choice(label: &str, value: &str, others: &[String], mention: &Mention<'_>) ->
         let part = &part[skip..];
         let text: Vec<&str> = part.iter().map(|w| w.text.as_str()).collect();
         let text = text.join(" ");
-        (spaced(part.get(1..)?)
+        (named(part.get(1..)?)
             && text != value
             && (bare || skip == 1 || LASTING.contains(&text.as_str()))
             && others.contains(&text))
@@ -353,7 +358,7 @@ fn choice(label: &str, value: &str, others: &[String], mention: &Mention<'_>) ->
     // "Mara, an elf, ..."; "Mara, the major, and Tom" is a list.
     if first.gap == ", " && matches!(first.text.as_str(), "a" | "an") {
         let end = all.iter().skip(1).position(|w| w.gap.starts_with(','))? + 1;
-        return spaced(&all[1..end]).then(|| pick(&all[..end], base, false))?;
+        return named(&all[1..end]).then(|| pick(&all[..end], base, false))?;
     }
     None
 }
@@ -551,7 +556,7 @@ fn entity(label: &str, value: &str, others: &[String], mention: &Mention<'_>) ->
         let part = &part[article(part)..];
         let text: Vec<&str> = part.iter().map(|w| w.text.as_str()).collect();
         let text = text.join(" ");
-        (spaced(part.get(1..)?) && text != value && others.contains(&text))
+        (named(part.get(1..)?) && text != value && others.contains(&text))
             .then(|| stated(mention, span(base, part)))
     };
     if let Some((base, text)) = owned(mention) {
