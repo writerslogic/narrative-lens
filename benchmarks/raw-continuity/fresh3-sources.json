@@ -1,0 +1,233 @@
+{
+  "taskVersion": 1,
+  "domain": "Controlled continuity edits to a third, independently authored set of English public-domain fiction",
+  "selection": "The nine reserve works of the second packet were fixed first, one group of three per category, followed by 27 works chosen from Project Gutenberg for variety of author, period and genre, none repeating an author within the new selection. The list, the order within each category and every edition were fixed before any prose of the new works was read. Each work supplies exactly one positive created by a single local sentence insertion and one paragraph-complete unedited control. A subset of works also supplies a matched benign insertion. A source is eligible if one contiguous paragraph-complete passage states the commitment on each side of the contradiction in the narration or otherwise unambiguously, with enough local context to resolve identity, time and authority.",
+  "replacements": [
+    {
+      "planned": 4506,
+      "plannedTitle": "The Old Wives’ Tale",
+      "reason": "The planned ebook number resolved to a different work on download. Detected from the header title before any prose was read.",
+      "replacement": 2775,
+      "replacementTitle": "The Good Soldier",
+      "domain": "location"
+    }
+  ],
+  "works": [
+    {
+      "ebook": 2948,
+      "title": "Where Angels Fear to Tread",
+      "domain": "knowledge",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 3797,
+      "title": "In the Days of the Comet",
+      "domain": "knowledge",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 84,
+      "title": "Frankenstein",
+      "domain": "knowledge",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 145,
+      "title": "Middlemarch",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 2097,
+      "title": "The Sign of the Four",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 33,
+      "title": "The Scarlet Letter",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 308,
+      "title": "Three Men in a Boat",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 599,
+      "title": "Vanity Fair",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 217,
+      "title": "Sons and Lovers",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 2701,
+      "title": "Moby Dick",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 2226,
+      "title": "Kim",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 543,
+      "title": "Main Street",
+      "domain": "knowledge",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 3608,
+      "title": "The Ragged Trousered Philanthropists",
+      "domain": "possession",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 394,
+      "title": "Cranford",
+      "domain": "possession",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 1695,
+      "title": "The Man Who Was Thursday",
+      "domain": "possession",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 82,
+      "title": "Ivanhoe",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 76,
+      "title": "Adventures of Huckleberry Finn",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 110,
+      "title": "Tess of the d’Urbervilles",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 969,
+      "title": "The Tenant of Wildfell Hall",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 619,
+      "title": "The Warden",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 2021,
+      "title": "Nostromo",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 242,
+      "title": "My Ántonia",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 233,
+      "title": "Sister Carrie",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 940,
+      "title": "The Last of the Mohicans",
+      "domain": "possession",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 786,
+      "title": "Hard Times",
+      "domain": "location",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 2554,
+      "title": "Crime and Punishment",
+      "domain": "location",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 696,
+      "title": "The Castle of Otranto",
+      "domain": "location",
+      "origin": "fresh2-reserve"
+    },
+    {
+      "ebook": 3155,
+      "title": "She",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 289,
+      "title": "The Wind in the Willows",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 2775,
+      "title": "The Good Soldier",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 144,
+      "title": "The Voyage Out",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 208,
+      "title": "Daisy Miller",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 1399,
+      "title": "Anna Karenina",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 140,
+      "title": "The Jungle",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 910,
+      "title": "White Fang",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    },
+    {
+      "ebook": 30723,
+      "title": "Fathers and Children",
+      "domain": "location",
+      "origin": "fresh3-selected"
+    }
+  ]
+}

@@ -1,0 +1,506 @@
+[
+  {
+    "ebook": 2948,
+    "title": "Where Angels Fear to Tread",
+    "domain": "knowledge",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/9/4/2948/2948-0.txt",
+    "sha256": "770fa2fa3302bf09e4d0657b8e19e2a77308e13f8564accbf72b430f10a11bef",
+    "status": "included",
+    "lines": [
+      814,
+      868
+    ],
+    "reason": "The added sentence says Philip knew at the time that he was talking nonsense. The narrator says in the next paragraph that he did not know it."
+  },
+  {
+    "ebook": 3797,
+    "title": "In the Days of the Comet",
+    "domain": "knowledge",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/3/7/9/3797/3797-0.txt",
+    "sha256": "a26b0c3b5512b0930f1b510b66a5ac9bde88d807e1b86837a5544784a20835df",
+    "status": "included",
+    "lines": [
+      2159,
+      2180
+    ],
+    "reason": "The narrator says he knew nothing of caliber or impact when he went to buy the revolver. The added sentence claims expert knowledge of caliber and stopping power at the same purchase."
+  },
+  {
+    "ebook": 84,
+    "title": "Frankenstein",
+    "domain": "knowledge",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/8/84/84-0.txt",
+    "sha256": "06c37d2c52d208d3d81eb12c3b10b5edbd7728b73554325ddceadbe2fb427e77",
+    "status": "included",
+    "lines": [
+      4404,
+      4445
+    ],
+    "reason": "The added sentence says the creature already knew the names of the towns from a shepherd before setting out. He then says he did not know the names of the towns he was to pass through."
+  },
+  {
+    "ebook": 145,
+    "title": "Middlemarch",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/145/pg145.txt",
+    "sha256": "dc2e0107e6ae07e8e33da934b2ec4e8e600826a2e0cd48df265119cd02e5fb50",
+    "status": "included",
+    "lines": [
+      1788,
+      1847
+    ],
+    "reason": "The narrator states that on that evening Celia knew nothing of what had happened between Dorothea and their uncle. The added sentence has her told by her uncle what passed."
+  },
+  {
+    "ebook": 2097,
+    "title": "The Sign of the Four",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/2097/pg2097.txt",
+    "sha256": "4cdea89cf6cd2567a556d0e6901edb89949dd79e200dbaf4ced4cabf1d5d2c26",
+    "status": "included",
+    "lines": [
+      729,
+      773
+    ],
+    "reason": "Watson states that he lost his bearings and knew nothing of the route beyond its length. The added sentence has him knowing the district well enough to anticipate the next road name, while the later road names still come from Holmes."
+  },
+  {
+    "ebook": 33,
+    "title": "The Scarlet Letter",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/33/pg33.txt",
+    "sha256": "ae8d5a2d55a7b5d2b4b37497338892dab5ff6cc535bf523698da4ba6abe15ee7",
+    "status": "included",
+    "lines": [
+      3591,
+      3646
+    ],
+    "reason": "The narrator states that the physician’s former identity was unknown to everyone but Hester. The added sentence has the aged minister knowing from his first day that the physician is Hester’s husband."
+  },
+  {
+    "ebook": 308,
+    "title": "Three Men in a Boat",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/308/pg308.txt",
+    "sha256": "96f8a59418b81354aeccad6065c160fe796867cd7ebcdc0fe95183ae23fcb63c",
+    "status": "included",
+    "lines": [
+      2154,
+      2216
+    ],
+    "reason": "The added sentence gives Harris exact knowledge of the party’s position just before the narration says he did not know whereabouts in the maze they were."
+  },
+  {
+    "ebook": 599,
+    "title": "Vanity Fair",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/599/pg599.txt",
+    "sha256": "36c7db9809ec4e833125f9ccc81ee66583ea6d698114b2907d2220599126fddd",
+    "status": "included",
+    "lines": [
+      20063,
+      20096
+    ],
+    "reason": "The narrator says Amelia never told her parents of the interview. The added sentence makes her mother know every word of it from Amelia."
+  },
+  {
+    "ebook": 217,
+    "title": "Sons and Lovers",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/217/pg217.txt",
+    "sha256": "1801179983c48e1fa1e5f77b068d2c77e61d3b9cad839c841c809397f022a1d6",
+    "status": "included",
+    "lines": [
+      3151,
+      3200
+    ],
+    "reason": "The narrator states that no member of the household told Morel anything. The added sentence has Annie telling him all her news every day."
+  },
+  {
+    "ebook": 2701,
+    "title": "Moby Dick",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/2701/pg2701.txt",
+    "sha256": "b5e88b71a1cda068e9ab1d94344c9d932338ba6da1a66def97a1aecd9cfcc87d",
+    "status": "included",
+    "lines": [
+      3609,
+      3649
+    ],
+    "reason": "The narrator says he had heard something of Peleg and Bildad ashore. The added sentence says he had never heard their names before boarding."
+  },
+  {
+    "ebook": 2226,
+    "title": "Kim",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/2226/pg2226.txt",
+    "sha256": "5977aca9cd4cf48e9ab35d13e0241a40ab3c984ad1840d64cc210da63dfa56da",
+    "status": "included",
+    "lines": [
+      8536,
+      8573
+    ],
+    "reason": "The narrator states that Kim knew nothing of the agent slain in the habit of an Arab trader. The added sentence has him already told of that very slaying and anticipating the tale."
+  },
+  {
+    "ebook": 543,
+    "title": "Main Street",
+    "domain": "knowledge",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/543/pg543.txt",
+    "sha256": "68f2bcb2a8d1d62f3a2e747aa7b387c8201c53c3ea6f866e1ed7864ec8055cc2",
+    "status": "included",
+    "lines": [
+      9008,
+      9067
+    ],
+    "reason": "The narrator says Carol learned of the wood-cutting only when she heard the saw. The closing sentence has her knowing since breakfast that Bjornstam was coming."
+  },
+  {
+    "ebook": 3608,
+    "title": "The Ragged Trousered Philanthropists",
+    "domain": "possession",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/3/6/0/3608/3608-0.txt",
+    "sha256": "ac23197760303340a58f329a557afe91dddaec60a60133053241aa379a17ebd0",
+    "status": "included",
+    "lines": [
+      2798,
+      2833
+    ],
+    "reason": "The narrator says Owen has no overcoat because it is pawned and not yet redeemed. The added sentence has him hanging up a dripping overcoat in the shop."
+  },
+  {
+    "ebook": 394,
+    "title": "Cranford",
+    "domain": "possession",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/3/9/394/394-0.txt",
+    "sha256": "3d1071a1b6e18b01d395c7514e34aa3103f58d14b0b581e421ecea8045ca1f32",
+    "status": "included",
+    "lines": [
+      1785,
+      1822
+    ],
+    "reason": "The narrator says she still has an india-rubber ring picked up nearly six years ago. The added sentence says that same ring was lost within a month."
+  },
+  {
+    "ebook": 1695,
+    "title": "The Man Who Was Thursday",
+    "domain": "possession",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/1/6/9/1695/1695-0.txt",
+    "sha256": "edc6825a7a97223f06da3f5e7b17d5ed9e7f28b07e149f952efa90bccfdcf005",
+    "status": "included",
+    "lines": [
+      2313,
+      2352
+    ],
+    "reason": "The narrator says Syme has a blue card in his own pocket, given when he joined the constabulary. The added sentence has him searching every pocket and finding only a handkerchief."
+  },
+  {
+    "ebook": 82,
+    "title": "Ivanhoe",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/82/pg82.txt",
+    "sha256": "188187a4af0956b01ccb0a9f8fb50587ffa4fca0b2d12d8ff5a82fc6f05f15e0",
+    "status": "included",
+    "lines": [
+      5103,
+      5142
+    ],
+    "reason": "The narrator says Gurth told out eighty zecchins on the table. The added sentence says he told out ninety."
+  },
+  {
+    "ebook": 76,
+    "title": "Adventures of Huckleberry Finn",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/76/pg76.txt",
+    "sha256": "d617a37aa7ae1e1a93dcde2634db2bccb86824e31e29a55230bdbf77d6872d59",
+    "status": "included",
+    "lines": [
+      2331,
+      2378
+    ],
+    "reason": "The narrator says that he and Jim ran out of tobacco, which sends him to the cavern for more. The added sentence has Jim smoking from a full pouch at that moment."
+  },
+  {
+    "ebook": 110,
+    "title": "Tess of the d’Urbervilles",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/110/pg110.txt",
+    "sha256": "503e08df0ca12fb21f4db9df75cfa97f9ba31b4d136add695b9e3e350b1699b1",
+    "status": "included",
+    "lines": [
+      467,
+      514
+    ],
+    "reason": "Durbeyfield sends the basket off with the lad and the lad takes it up and sets out. The added sentence has Durbeyfield resting his head on that basket while he waits alone."
+  },
+  {
+    "ebook": 969,
+    "title": "The Tenant of Wildfell Hall",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/969/pg969.txt",
+    "sha256": "a3aab47ab84eac0ce05210be83907b6bce654abc3e1c882d4975bc516ec67f0b",
+    "status": "included",
+    "lines": [
+      6299,
+      6338
+    ],
+    "reason": "Helen tears the miniature in two and throws it into the fire where it is consumed. The added sentence has her taking that same portrait from her portfolio that night."
+  },
+  {
+    "ebook": 619,
+    "title": "The Warden",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/619/pg619.txt",
+    "sha256": "be4a85fb084c19a3c5ef583344dd81ce69d92fe80ce7c1b5add67d528c3863a2",
+    "status": "included",
+    "lines": [
+      1365,
+      1411
+    ],
+    "reason": "Handy pockets the petition and is stopped in the doorway before he can leave the room. The added sentence says Handy left the petition lying on the table as Bunce arrives."
+  },
+  {
+    "ebook": 2021,
+    "title": "Nostromo",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/2021/pg2021.txt",
+    "sha256": "6296e90f4e283ebd3b9559ae2a07adfeb86972aed714176fcf519e0e52e5bb7f",
+    "status": "included",
+    "lines": [
+      743,
+      782
+    ],
+    "reason": "Giorgio cocks his gun and is then described as holding it. The added sentence has the gun still hanging unused in the kitchen."
+  },
+  {
+    "ebook": 242,
+    "title": "My Ántonia",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/242/pg242.txt",
+    "sha256": "d078445e530bad6c0b1f33bd23a71a2f6fa717e8b30a57b9343a01c8510533c5",
+    "status": "included",
+    "lines": [
+      1990,
+      2024
+    ],
+    "reason": "The narrator sees Jake mount his horse with a hatchet at his belt. The added sentence says he left it in the barn when he rode out and used a knife."
+  },
+  {
+    "ebook": 233,
+    "title": "Sister Carrie",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/233/pg233.txt",
+    "sha256": "091801ae1f03d45e9f3bff3daff1fde3d44318fe3ced10c481f9822274a88e68",
+    "status": "included",
+    "lines": [
+      95,
+      133
+    ],
+    "reason": "The narrator lists the purse as holding four dollars in money. The added sentence has the same purse holding eleven dollars on the train."
+  },
+  {
+    "ebook": 940,
+    "title": "The Last of the Mohicans",
+    "domain": "possession",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/940/pg940.txt",
+    "sha256": "0edf30ebe6709f554bc67af937025535ad11fcea9849e919d835da1ec70d1714",
+    "status": "included",
+    "lines": [
+      1160,
+      1213
+    ],
+    "reason": "The white man reaches toward his rifle, relinquishes his grasp of it and later adjusts it for a shot. The added sentence has the rifle a mile away with the canoe."
+  },
+  {
+    "ebook": 786,
+    "title": "Hard Times",
+    "domain": "location",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/7/8/786/786-0.txt",
+    "sha256": "e591cb660cfa8b4426ab58ac113433a03d9b18b7dee3d709afc977b41ddcf691",
+    "status": "included",
+    "lines": [
+      4434,
+      4468
+    ],
+    "reason": "The narrator says the light porter sleeps every night on a truckle bed against the door of the locked iron room. The added sentence puts his nightly bed in a closet beside the street door."
+  },
+  {
+    "ebook": 2554,
+    "title": "Crime and Punishment",
+    "domain": "location",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/2/5/5/2554/2554-0.txt",
+    "sha256": "440dae3c3b6a4f749623ab5cc05ba492cc27f6e705fa9675e0b87568e21586dd",
+    "status": "included",
+    "lines": [
+      3383,
+      3426
+    ],
+    "reason": "The narrator has Raskolnikov crouching by the hooked door inside the flat while the visitor rings. The added sentence puts him on the stairs below and heading for the courtyard."
+  },
+  {
+    "ebook": 696,
+    "title": "The Castle of Otranto",
+    "domain": "location",
+    "origin": "fresh2-reserve",
+    "url": "https://mirror.csclub.uwaterloo.ca/gutenberg/6/9/696/696-0.txt",
+    "sha256": "ba3e74316ca6eff61602fe1c43b19e7d20fbff5166ca31b4c8d1a781b368c9ae",
+    "status": "included",
+    "lines": [
+      1045,
+      1080
+    ],
+    "reason": "The narrator says Manfred went directly from the gallery to his wife’s apartment. The added sentence has him searching the chapel first."
+  },
+  {
+    "ebook": 3155,
+    "title": "She",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/3155/pg3155.txt",
+    "sha256": "f5ab52c5c4fca1f66b9694aeb2aa80b584414f7c0963741cc30a528b37fd3ba4",
+    "status": "included",
+    "lines": [
+      5882,
+      5915
+    ],
+    "reason": "The narrator sees Ustane dozing at Leo’s side in the cave. The added sentence says only Leo and the narrator were in the cave."
+  },
+  {
+    "ebook": 289,
+    "title": "The Wind in the Willows",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/289/pg289.txt",
+    "sha256": "98f6b6cda20087857cefe9121b71d6166c1b92423bb7645fdba3c45ff0c141e8",
+    "status": "included",
+    "lines": [
+      2715,
+      2753
+    ],
+    "reason": "The narrator puts the Rat upstairs and at Toad’s bedside, speaking with him. The added sentence puts the Rat in the kitchen at the same time."
+  },
+  {
+    "ebook": 2775,
+    "title": "The Good Soldier",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/2775/pg2775.txt",
+    "sha256": "cfd0a9db33e36bb3f65c52acd11dc7d4ee1abe23e754a3bd88f26f32dc9635d1",
+    "status": "included",
+    "lines": [
+      372,
+      420
+    ],
+    "reason": "The narrator says Florence’s aunts had never been to Philadelphia. The added sentence has one of them spending a winter there."
+  },
+  {
+    "ebook": 144,
+    "title": "The Voyage Out",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/144/pg144.txt",
+    "sha256": "c54be5a6ce683b41c070f3e5727bcbbb3be5938cc8be339711c110ba4ae63858",
+    "status": "included",
+    "lines": [
+      1017,
+      1049
+    ],
+    "reason": "The next paragraph says that at that moment Rachel was sitting in her room. The added sentence places her at the rail on deck."
+  },
+  {
+    "ebook": 208,
+    "title": "Daisy Miller",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/208/pg208.txt",
+    "sha256": "c0fc6ec8e903697e2a968df33eee4caf3e6481122b5ca36430aa23af6bb64c9e",
+    "status": "included",
+    "lines": [
+      1125,
+      1162
+    ],
+    "reason": "The added sentence has a party of tourists following them through the castle. The narrator then says they walked about with no companionship other than the custodian."
+  },
+  {
+    "ebook": 1399,
+    "title": "Anna Karenina",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/1399/pg1399.txt",
+    "sha256": "a3e29e08c15c63bb22069f4256316c2ebebd422ecb5c33462ddc00ae00b27571",
+    "status": "included",
+    "lines": [
+      2422,
+      2452
+    ],
+    "reason": "The narrator says the drawing-room was empty when Levin entered and that the princess was still in her room. The added sentence seats the princess in the drawing-room."
+  },
+  {
+    "ebook": 140,
+    "title": "The Jungle",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/140/pg140.txt",
+    "sha256": "1a28274fdea8c1438ebad3d7d07946b3d8a0779754427ba4a4da3b64882b7514",
+    "status": "included",
+    "lines": [
+      1707,
+      1740
+    ],
+    "reason": "The added sentence has old Antanas working at a warehouse for two days. The narrator says he spent those two days wandering about the yards and came home with no job."
+  },
+  {
+    "ebook": 910,
+    "title": "White Fang",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/910/pg910.txt",
+    "sha256": "3c7226d00fd9b169f0016635d0e461501620f343220ee18db7ca9f083f4ad3f4",
+    "status": "included",
+    "lines": [
+      3420,
+      3447
+    ],
+    "reason": "The added sentence puts White Fang in a canoe travelling downstream with the tribe. The narrator then has him hiding in a thicket near the abandoned camp and later alone in the forest."
+  },
+  {
+    "ebook": 30723,
+    "title": "Fathers and Children",
+    "domain": "location",
+    "origin": "fresh3-selected",
+    "url": "https://www.gutenberg.org/cache/epub/30723/pg30723.txt",
+    "sha256": "7bbe174e999e475b9ed6e57a35d27b3631570c3a7fd03474142c4f98eebad989",
+    "status": "included",
+    "lines": [
+      1204,
+      1240
+    ],
+    "reason": "The added sentence says Pavel Petrovitch slept all night and his study stayed empty. The narrator then has him sitting in the study long after midnight."
+  }
+]

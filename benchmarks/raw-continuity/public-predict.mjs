@@ -9,7 +9,7 @@ import { localModelTimeout, studyProvider } from './study-provider.mjs';
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
   model: { type: 'string' }, id: { type: 'string', multiple: true }, manifest: { type: 'string' },
   jobs: { type: 'string', default: '1' }, witnesses: { type: 'string' },
-  direct: { type: 'boolean' }, strategy: { type: 'string' }, completions: { type: 'string' },
+  direct: { type: 'boolean' }, strategy: { type: 'string' }, completions: { type: 'string' }, threshold: { type: 'string' },
 } });
 const [endpoint, corpus, output] = positionals;
 assert.ok(endpoint && corpus && output && values.model,
@@ -23,7 +23,8 @@ const manifest = values.manifest && JSON.parse(readFileSync(values.manifest)).in
 const selected = new Set(manifest?.map(row => row.id) ?? values.id);
 const oracle = values.witnesses && new Map(JSON.parse(readFileSync(values.witnesses)).items.map(x => [x.id, x.witnesses]));
 assert.ok(!values.direct || !oracle);
-assert.ok(!values.strategy || !values.direct && ['paired', 'observations'].includes(values.strategy));
+assert.ok(!values.strategy || !values.direct && ['paired', 'observations', 'screened'].includes(values.strategy));
+assert.ok(values.threshold === undefined || values.strategy === 'screened' && Number.isFinite(Number(values.threshold)));
 assert.ok(!values.completions || !values.direct && values.completions !== output);
 assert.ok(endpoint !== 'horde-text' || !values.direct, 'The frozen direct comparator requires its original structured response mode');
 const native = process.env.NAPI_RS_NATIVE_LIBRARY_PATH;
@@ -31,7 +32,7 @@ assert.ok(values.direct || native, 'Point NAPI_RS_NATIVE_LIBRARY_PATH at the exa
 const addonSha256 = values.direct ? null : digest(readFileSync(native));
 const sources = (values.direct ? ['./learned.mjs', './corpus.mjs', './public-predict.mjs', './study-provider.mjs'] :
   ['../../semantic-projection.cjs', '../../index.js', './public-predict.mjs', './study-provider.mjs']).map(path => readFileSync(new URL(path, import.meta.url)));
-sources.push(Buffer.from(endpoint), Buffer.from(addonSha256 ?? ''), Buffer.from(values.strategy ?? ''),
+sources.push(Buffer.from(endpoint), Buffer.from(addonSha256 ?? ''), Buffer.from(values.strategy ?? ''), Buffer.from(values.threshold ?? ''),
   values.witnesses ? readFileSync(values.witnesses) : Buffer.alloc(0));
 if (!anonymous) sources.push(Buffer.from(String(localModelTimeout())));
 const revision = digest(Buffer.concat(sources));
@@ -64,7 +65,8 @@ await Promise.all(Array.from({ length: jobs }, async () => {
         ...prediction }) + '\n');
       continue;
     }
-    const options = { model: values.model, strategy: values.strategy };
+    const options = { model: values.model, strategy: values.strategy,
+      ...(values.threshold !== undefined && { threshold: Number(values.threshold) }) };
     if (oracle) {
       const locations = oracle.get(work.id);
       assert.ok(locations);
@@ -74,7 +76,7 @@ await Promise.all(Array.from({ length: jobs }, async () => {
     let sequence = 0;
     const completionProvider = !values.completions ? provider : async (request, settings) => {
       const started = performance.now();
-      const meta = { id: work.id, sha256, revision, sequence: ++sequence, stage: request.response_format.json_schema.name,
+      const meta = { id: work.id, sha256, revision, sequence: ++sequence, stage: request.response_format?.json_schema.name ?? 'screened',
         request: digest(JSON.stringify(request)) };
       let result;
       try {

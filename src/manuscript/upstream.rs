@@ -1,5 +1,5 @@
 use super::{Error, Intention, Result, Scene, SceneMetrics, TextRange};
-use narrative_graph::DocumentAnalysis;
+use narrative_graph::{DialogueLine, DocumentAnalysis};
 use std::sync::Arc;
 
 pub use bluepencil::stats::readability::Readability as BluePencilReadability;
@@ -83,6 +83,45 @@ impl<'a> NarrativeScene<'a> {
     }
 }
 
+/// Finds the dialogue line covering a span. Graph reports a quotation inside
+/// a speech as its own line, so line ends are ordered only across the outer
+/// lines; a nested line always lies inside the outer line before it.
+pub(super) struct Quotations<'a> {
+    lines: &'a [DialogueLine],
+    outer: Vec<usize>,
+}
+
+impl<'a> Quotations<'a> {
+    /// `lines` must be ordered by start, as [`validate_graph`] checks.
+    pub(super) fn new(lines: &'a [DialogueLine]) -> Self {
+        let mut end = 0;
+        let mut outer = Vec::new();
+        for (index, line) in lines.iter().enumerate() {
+            if outer.is_empty() || line.span[1] > end {
+                end = line.span[1];
+                outer.push(index);
+            }
+        }
+        Self { lines, outer }
+    }
+
+    /// The innermost line that overlaps `span`.
+    pub(super) fn find(&self, span: [usize; 2]) -> Option<&'a DialogueLine> {
+        let overlaps = |line: &&DialogueLine| line.span[0] < span[1] && span[0] < line.span[1];
+        let at = self
+            .outer
+            .partition_point(|&i| self.lines[i].span[1] <= span[0]);
+        let first = *self.outer.get(at)?;
+        let next = self.outer.get(at + 1).map_or(self.lines.len(), |&i| i);
+        let outer = Some(&self.lines[first]).filter(overlaps)?;
+        self.lines[first + 1..next]
+            .iter()
+            .rev()
+            .find(overlaps)
+            .or(Some(outer))
+    }
+}
+
 pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> {
     use narrative_graph::{AggregateTriple, TripleCandidate};
     let span = |[a, b]: [usize; 2]| a <= b && text.is_char_boundary(a) && text.is_char_boundary(b);
@@ -103,7 +142,8 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
                 + strings(&a.rules)
         })
     };
-    let count = || {
+    // Names the first field whose coordinates or confidence are invalid.
+    let count = || -> std::result::Result<usize, &'static str> {
         let mut bytes = size_of::<DocumentAnalysis>()
             + 64
             + vec_bytes(&g.analysis.candidates)
@@ -116,13 +156,14 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             + vec_bytes(&g.knowledge)
             + vec_bytes(&g.dialogue.lines);
         for c in &g.analysis.candidates {
-            bytes += triple(c)?;
+            bytes += triple(c).ok_or("candidates")?;
         }
         for a in &g.analysis.aggregates {
-            bytes += aggregate(a)?;
+            bytes += aggregate(a).ok_or("aggregates")?;
         }
         for c in &g.analysis.conflicts {
-            bytes += aggregate(&c.left)? + aggregate(&c.right)?;
+            bytes +=
+                aggregate(&c.left).ok_or("conflicts")? + aggregate(&c.right).ok_or("conflicts")?;
         }
         for character in &g.characters {
             bytes += character.id.capacity()
@@ -135,42 +176,47 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
                 .sum::<usize>();
         }
         for m in &g.mentions {
-            span(m.span).then_some(())?;
+            span(m.span).then_some(()).ok_or("mentions")?;
             bytes += m.id.capacity();
         }
         for f in &g.timeline {
             if f.calibrated_confidence
                 .is_some_and(|p| !(0.0..=1.0).contains(&p))
             {
-                return None;
+                return Err("timeline");
             }
-            bytes += triple(&f.candidate)?;
+            bytes += triple(&f.candidate).ok_or("timeline")?;
         }
         for e in &g.events {
             (span(e.span) && inside(e.span, e.trigger) && e.trigger[0] < e.trigger[1])
-                .then_some(())?;
+                .then_some(())
+                .ok_or("events")?;
             bytes += e.actor.capacity() + optional(&e.target) + optional(&e.location);
         }
         for k in &g.knowledge {
-            (span(k.span) && inside(k.span, k.content)).then_some(())?;
+            (span(k.span) && inside(k.span, k.content))
+                .then_some(())
+                .ok_or("knowledge")?;
             bytes += k.actor.capacity() + optional(&k.recipient) + optional(&k.topic);
         }
         let mut start = 0;
-        let mut end = 0;
         for l in &g.dialogue.lines {
+            // A quotation nested in a speech is its own line, so only starts
+            // are ordered; see [`Quotations`].
             (span(l.span)
                 && l.span[0] >= start
-                && l.span[1] >= end
                 && l.spoken_spans.iter().all(|&s| inside(l.span, s)))
-            .then_some(())?;
+            .then_some(())
+            .ok_or("dialogue")?;
             start = l.span[0];
-            end = l.span[1];
             bytes += optional(&l.speaker) + optional(&l.listener) + vec_bytes(&l.spoken_spans);
         }
-        Some(bytes)
+        Ok(bytes)
     };
-    count().ok_or_else(|| {
-        Error::InvalidInput("invalid upstream narrative coordinates or confidence".into())
+    count().map_err(|field| {
+        Error::InvalidInput(format!(
+            "invalid upstream narrative coordinates or confidence in {field}"
+        ))
     })
 }
 
@@ -203,4 +249,62 @@ pub(super) fn measurement_key(
     }
     let [a, b, c, d, e] = scores.map(f64::to_bits);
     Ok(Some([a, b, c, d, e, r.words as u64, r.sentences as u64]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(span: [usize; 2]) -> DialogueLine {
+        DialogueLine {
+            speaker: None,
+            listener: None,
+            span,
+            spoken_spans: vec![span],
+            tag_span: None,
+        }
+    }
+
+    #[test]
+    fn a_quotation_nested_in_a_speech_is_valid_graph_output() {
+        let text = "“I reached the gate at dusk and the old warden stood there. ‘You will not \
+                    pass tonight,’ he said to me. So I turned back,” Anna told them.\n\n“And the \
+                    key?” Peter asked.";
+        let graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+        let lines = &graph.dialogue.lines;
+        assert!(
+            lines.windows(2).any(|w| w[1].span[1] < w[0].span[1]),
+            "the fixture must produce a nested line: {lines:?}"
+        );
+        validate_graph(&graph, text).unwrap();
+    }
+
+    #[test]
+    fn unordered_dialogue_lines_are_rejected() {
+        let text = "a".repeat(40);
+        let mut graph = narrative_graph::analyze_document(&text, &Default::default()).unwrap();
+        graph.dialogue.lines = vec![line([10, 20]), line([5, 30])];
+        let error = validate_graph(&graph, &text).unwrap_err();
+        assert!(error.to_string().ends_with("in dialogue"), "{error}");
+    }
+
+    #[test]
+    fn quotations_find_every_overlap_and_prefer_the_nested_line() {
+        // Disjoint, nested twice in one speech, crossing, then disjoint again.
+        let lines = [[2, 5], [8, 30], [10, 14], [18, 22], [26, 34], [40, 44]].map(line);
+        let quotations = Quotations::new(&lines);
+        for start in 0..48 {
+            for end in start + 1..48 {
+                let overlaps = lines.iter().any(|l| l.span[0] < end && start < l.span[1]);
+                let found = quotations.find([start, end]);
+                assert_eq!(found.is_some(), overlaps, "{start}..{end}");
+                if let Some(l) = found {
+                    assert!(l.span[0] < end && start < l.span[1], "{start}..{end}");
+                }
+            }
+        }
+        assert_eq!(quotations.find([11, 13]).unwrap().span, [10, 14]);
+        assert_eq!(quotations.find([15, 17]).unwrap().span, [8, 30]);
+        assert_eq!(quotations.find([19, 20]).unwrap().span, [18, 22]);
+    }
 }

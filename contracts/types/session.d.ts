@@ -53,12 +53,17 @@ export interface ContinuityCompletionRequest {
   model: string
   temperature: number
   max_tokens: number
-  response_format: { type: 'json_schema'; json_schema: { name: string; strict: boolean; schema: object } }
+  /** Structured stages of the paired and observation strategies. */
+  response_format?: { type: 'json_schema'; json_schema: { name: string; strict: boolean; schema: object } }
+  /** Screened requests ask for the ranked alternatives of the first answer token. */
+  logprobs?: true
+  top_logprobs?: number
   messages: { role: 'system' | 'user'; content: string }[]
 }
 
 export type ContinuityProvider = (request: ContinuityCompletionRequest, options: { signal: AbortSignal }) => Promise<{
-  choices: { finish_reason: string | null; message: { content: string | null } }[]
+  choices: { finish_reason: string | null; message: { content: string | null }
+    logprobs?: { content: { token: string; logprob: number; top_logprobs: { token: string; logprob: number }[] }[] } | null }[]
 }>
 
 export interface ContinuityOptions {
@@ -66,7 +71,9 @@ export interface ContinuityOptions {
   /** Immutable model and provider configuration identifier for reuse within a session. */
   modelRevision?: string
   signal?: AbortSignal
-  strategy?: 'paired' | 'observations'
+  strategy?: 'paired' | 'observations' | 'screened'
+  /** Screened strategy only: minimum log10 odds that every pair check supports the contradiction. */
+  threshold?: number
   /** Restrict diagnostic interpretation to these one-based source passage numbers. */
   witnessPairs?: { a: number; b: number }[]
 }
@@ -133,7 +140,12 @@ export interface ContinuityTrace {
     'no_eligible_pairs' | 'no_observations' | 'interpretation_failed' | 'unsupported_assumptions'
   passages: { sceneId: string; lane: string | null; chronology: string | null; span: [number, number]; text: string }[]
   observations: ContinuityObservation[]
+  strategy?: 'screened'
+  threshold?: number
   pairs: { a: number; b: number; outcome: string; domain?: 'presence' | 'custody' | 'access';
+    screen?: number; contradiction?: number; exclusion?: number | null; compatibility?: number | null; score?: number | null
+    refined?: true; contextPassage?: number
+    kind?: 'presence' | 'custody' | 'access' | 'other' | null;
     retrievalBasis?: 'locative_reference' | 'physical_custody';
     interpretations?: { a: ContinuityEndpoint | null; b: ContinuityEndpoint | null; raw: unknown;
       grounding: { a: ContinuityGrounding; b: ContinuityGrounding } }[]; links?: unknown[];
@@ -144,7 +156,7 @@ export interface ContinuityTrace {
   filters: Record<string, number>
   admitted: Omit<DocumentEvidenceInput, 'source'> & { contexts?: { relationId: string; span: [number, number] }[] }
   models: { stage: 'propose' | 'observe' | 'link' | 'observations' | 'clause_observations' | 'support' | 'movement_support' |
-    'time_reference' | 'time_reference_choice'
+    'time_reference' | 'time_reference_choice' | 'screen' | 'partner' | 'pair' | 'kind' | 'context'
     ms: number; invalid: boolean; cacheHit?: true }[]
   stateReadings?: ContinuityObservationResult['readings']
   observationCoverage?: ContinuityObservationResult['coverage']

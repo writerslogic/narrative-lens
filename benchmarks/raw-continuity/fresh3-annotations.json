@@ -1,0 +1,923 @@
+{
+  "provenance": "Project Gutenberg works fixed before their prose was read and scoped against the unchanged task. A model author independent of detector development wrote the single local edits, checked each positive adversarially for a reading in which both statements hold, and checked each original control for accidental contradiction, all before any prediction on these excerpts. These author-checked judgments have no separate human adjudication.",
+  "items": [
+    {
+      "id": "prose-02074502edc2b9147408288a",
+      "category": "negative",
+      "reason": "Looking at the empty place is consistent with its destruction.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-0793d5b41e665348eace8c1e",
+      "category": "location",
+      "reason": "The narrator sees Ustane dozing at Leo’s side in the cave. The added sentence says only Leo and the narrator were in the cave.",
+      "claim": [
+        "Save for Leo and myself the cave was empty, and I stood there a long while unobserved by any living creature."
+      ],
+      "opposition": [
+        "At his side, half-lying on the floor, half-leaning against the stone couch, was Ustane."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-0aa183a4996e7cbf7dda11c5",
+      "category": "negative",
+      "reason": "Relying on Holmes to name the road is compatible with having lost his bearings.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-0aa51436d50c07fc104e19c5",
+      "category": "knowledge",
+      "reason": "The narrator says he knew nothing of caliber or impact when he went to buy the revolver. The added sentence claims expert knowledge of caliber and stopping power at the same purchase.",
+      "claim": [
+        "I knew the caliber and stopping power of every pattern then on the market, and I chose this one for its caliber alone."
+      ],
+      "opposition": [
+        "As I knew nothing of caliber or impact"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-0dc29769dc209486f63d8c9f",
+      "category": "possession",
+      "reason": "Giorgio cocks his gun and is then described as holding it. The added sentence has the gun still hanging unused in the kitchen.",
+      "claim": [
+        "Giorgio’s only gun, forgotten in the first alarm, still hung on its nail in the kitchen."
+      ],
+      "opposition": [
+        "In a pause of stillness Giorgio cocked his gun."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-1469beed817fa3dc6caa16bb",
+      "category": "negative",
+      "reason": "The besieged household, Giorgio’s cocked gun and the mob’s sounds outside form a consistent scene.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-164c55d5b7268d963d941998",
+      "category": "negative",
+      "reason": "Sedley’s secret speculation and the later arrears are consistent with the parents being unaware of Amelia’s interview.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-186f16ceefbca7933713ccd4",
+      "category": "negative",
+      "reason": "The old man’s boast is already in the narration.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-19aa22a636a3065b2d4d0781",
+      "category": "knowledge",
+      "reason": "The narrator says Amelia never told her parents of the interview. The added sentence makes her mother know every word of it from Amelia.",
+      "claim": [
+        "Amelia’s mother, who had heard from her every word that passed at the interview, wondered whether the lawyer’s pride had anything to do with their ill luck."
+      ],
+      "opposition": [
+        "she never told them of the interview."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-26ba11b3d8fc1bdf557fc008",
+      "category": "possession",
+      "reason": "The narrator says she still has an india-rubber ring picked up nearly six years ago. The added sentence says that same ring was lost within a month.",
+      "claim": [
+        "The india-rubber ring that I picked up off the floor nearly six years ago was lost within a month, and I have never set eyes on it since."
+      ],
+      "opposition": [
+        "I have one which is not new—one that I picked up off the floor nearly six years ago."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-2a53912e90570885ee03b8e6",
+      "category": "negative",
+      "reason": "Hippolita and Matilda disclaiming knowledge of Isabella is consistent with the scene.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-2aac515d96e3239b92d7a7c2",
+      "category": "negative",
+      "reason": "Sunday’s demand for the card, Gogol’s unmasking and Syme’s recognition are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-2e1f2463c111d5679e4dc9b1",
+      "category": "negative",
+      "reason": "A footman in the passage does not occupy the drawing-room.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-2e42377b9414a5014a015d6f",
+      "category": "location",
+      "reason": "The added sentence has a party of tourists following them through the castle. The narrator then says they walked about with no companionship other than the custodian.",
+      "claim": [
+        "A party of German tourists with a guide followed close behind them through every vaulted chamber."
+      ],
+      "opposition": [
+        "They had the good fortune to have been able to walk about without other companionship than that of the custodian"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-31030edc9b32b6684d92e0ad",
+      "category": "negative",
+      "reason": "Praising the earlier hearsay agrees with the narrator’s statement.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-329707713cc9bef3559f31a9",
+      "category": "knowledge",
+      "reason": "The narrator states that on that evening Celia knew nothing of what had happened between Dorothea and their uncle. The added sentence has her told by her uncle what passed.",
+      "claim": [
+        "Celia, who had been told by her uncle himself all that had passed between him and her sister that afternoon, was careful to say nothing of it."
+      ],
+      "opposition": [
+        "That evening, of course, Celia knew nothing of what had happened."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-329f387cda5b7edd55b2e326",
+      "category": "negative",
+      "reason": "Mrs. Sparsit’s authority over the office after hours, the armoury and the deaf serving-woman are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-3c835cfb3b0b51a45a5acaef",
+      "category": "negative",
+      "reason": "The tribe leaving while White Fang hides, and the search for him, are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-3e12d3af8675beb5c62e54f0",
+      "category": "possession",
+      "reason": "The narrator says that he and Jim ran out of tobacco, which sends him to the cavern for more. The added sentence has Jim smoking from a full pouch at that moment.",
+      "claim": [
+        "Jim filled his pipe from the full pouch hanging at his belt, and we sat smoking in the grass."
+      ],
+      "opposition": [
+        "we was laying around in the grass at the upper end of the ridge, and got out of tobacco."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-3eef46dadd4fd2abe2e1efe5",
+      "category": "knowledge",
+      "reason": "The added sentence says the creature already knew the names of the towns from a shepherd before setting out. He then says he did not know the names of the towns he was to pass through.",
+      "claim": [
+        "Before I set out, a kindly shepherd at the edge of the wood had taught me the name of every town upon my road, and I knew them all by heart."
+      ],
+      "opposition": [
+        "I did not know the names of the towns that I was to pass through"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-3f8609bb816dd4ed3211b54b",
+      "category": "negative",
+      "reason": "A remark by another member of the party takes no position on Harris’s knowledge.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-42c5b56355c9ba356d342f14",
+      "category": "knowledge",
+      "reason": "The narrator states that no member of the household told Morel anything. The added sentence has Annie telling him all her news every day.",
+      "claim": [
+        "Only Annie ever confided in him, telling him all the news of her day the moment he came in from the pit."
+      ],
+      "opposition": [
+        "No one told him anything."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-4386f11e0dbbaf4e5180b62e",
+      "category": "location",
+      "reason": "The narrator says Manfred went directly from the gallery to his wife’s apartment. The added sentence has him searching the chapel first.",
+      "claim": [
+        "He had come to her only after searching the chapel from end to end."
+      ],
+      "opposition": [
+        "had gone directly to the apartment of his wife"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-44dfc617ec5b6c26611d292f",
+      "category": "location",
+      "reason": "The narrator says the drawing-room was empty when Levin entered and that the princess was still in her room. The added sentence seats the princess in the drawing-room.",
+      "claim": [
+        "The old princess, knitting by the lamp in the drawing-room, did not look up as he came in."
+      ],
+      "opposition": [
+        "glancing round the empty drawing-room"
+      ],
+      "additional": [
+        "The princess was still in her room"
+      ]
+    },
+    {
+      "id": "prose-4884b0db3004009849088e92",
+      "category": "location",
+      "reason": "The added sentence has old Antanas working at a warehouse for two days. The narrator says he spent those two days wandering about the yards and came home with no job.",
+      "claim": [
+        "Old Antanas, meanwhile, had found a place sweeping out a warehouse and had worked there both days."
+      ],
+      "opposition": [
+        "spent the two days wandering about from one part of the yards to another"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-4b1a2a7ecda0b1904444c635",
+      "category": "negative",
+      "reason": "Celia reading Dorothea’s crying as temper over Sir James is consistent with her ignorance of the proposal.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-4c9478af894f9cca42248bab",
+      "category": "negative",
+      "reason": "Badger leaving, the Rat taking over the watch and Toad feigning illness are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-4fc7119f4e3bebc8f8db3916",
+      "category": "possession",
+      "reason": "The narrator lists the purse as holding four dollars in money. The added sentence has the same purse holding eleven dollars on the train.",
+      "claim": [
+        "She counted the eleven dollars in her purse, and the sum seemed to her a considerable fortune."
+      ],
+      "opposition": [
+        "a yellow leather snap purse, containing her ticket, a scrap of paper with her sister’s address in Van Buren Street, and four dollars in money"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-51e1be22d37873d486bf5e75",
+      "category": "negative",
+      "reason": "A bare greeting does not tell him anything.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-5361b56d99bf8a94df2ca6dc",
+      "category": "negative",
+      "reason": "Hearing them set off agrees with their departure.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-542cab8c4a341351da692e1a",
+      "category": "negative",
+      "reason": "The visitors ringing and shouting outside while Raskolnikov stays hidden inside is consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-55f398b64bbcbf95b0e00e97",
+      "category": "negative",
+      "reason": "Huntingdon taking and returning the miniature, then its destruction, form a coherent sequence.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-56b5804ba3ed13725b982755",
+      "category": "location",
+      "reason": "The narrator says the light porter sleeps every night on a truckle bed against the door of the locked iron room. The added sentence puts his nightly bed in a closet beside the street door.",
+      "claim": [
+        "The light porter slept each night in a little closet beside the street door, where his mistress’s bell could not reach him."
+      ],
+      "opposition": [
+        "against the door of which strong chamber the light porter laid his head every night, on a truckle bed"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-58efe076ff5f011ceb752abd",
+      "category": "negative",
+      "reason": "Recounting the stated sum agrees with the inventory.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-597814bc9f9953c2fda2a88d",
+      "category": "negative",
+      "reason": "The aunts judging the narrator’s idleness without ever having visited Philadelphia is consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-599d08f0ef71d3bf16b9cef9",
+      "category": "negative",
+      "reason": "The town welcoming a skilful newcomer as Roger Chillingworth is consistent with his hidden identity.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-5cc7184ff105aef3bc5601e4",
+      "category": "negative",
+      "reason": "Helen wondering about Rachel’s whereabouts while the narrator reports her indoors is consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-62b717d7403e055162a8ab2a",
+      "category": "location",
+      "reason": "The narrator puts the Rat upstairs and at Toad’s bedside, speaking with him. The added sentence puts the Rat in the kitchen at the same time.",
+      "claim": [
+        "Down in the kitchen the Rat himself was still scraping the porridge-pot, and the sound of it came up the stairs."
+      ],
+      "opposition": [
+        "inquired the Rat cheerfully, as he approached Toad’s bedside."
+      ],
+      "additional": [
+        "went upstairs to relieve Badger"
+      ]
+    },
+    {
+      "id": "prose-657c1f6ad46a7c904160853f",
+      "category": "negative",
+      "reason": "Remaining motionless is the narrator’s own account.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-68bb2306a5a2f67428322eca",
+      "category": "knowledge",
+      "reason": "The narrator states that the physician’s former identity was unknown to everyone but Hester. The added sentence has the aged minister knowing from his first day that the physician is Hester’s husband.",
+      "claim": [
+        "The aged minister of the First Church, who had married the two in Amsterdam, knew the physician for Hester’s husband from his first day in the town."
+      ],
+      "opposition": [
+        "Unknown to all but Hester Prynne"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-6a2eaf0e19f508ea5d35d151",
+      "category": "negative",
+      "reason": "Kim listening and not interrupting is consistent with his knowing nothing about the earlier agent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-6ba84da744466381173f2c36",
+      "category": "negative",
+      "reason": "Repeating the remark each visit leaves their absence from Philadelphia intact.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-6c702a44ddbb1efe676a5cef",
+      "category": "negative",
+      "reason": "Choosing a clumsy weapon by its look and an army ticket is consistent with ignorance of caliber.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-73d933ba91bf6a8aa91b281f",
+      "category": "possession",
+      "reason": "The narrator says Syme has a blue card in his own pocket, given when he joined the constabulary. The added sentence has him searching every pocket and finding only a handkerchief.",
+      "claim": [
+        "Syme felt in every pocket for his own card and found nothing there but a crumpled handkerchief."
+      ],
+      "opposition": [
+        "the blue card in his own pocket"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-752966956fd4900b597ee225",
+      "category": "negative",
+      "reason": "Holly’s visit, Ustane dozing and his return to his own bed-chamber are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-757093b407f3f0f8f4f07446",
+      "category": "possession",
+      "reason": "The narrator sees Jake mount his horse with a hatchet at his belt. The added sentence says he left it in the barn when he rode out and used a knife.",
+      "claim": [
+        "He had left the hatchet hanging on its peg in the barn when he rode out, and cut the cedar down with a borrowed knife."
+      ],
+      "opposition": [
+        "I saw that he had a hatchet slung to his belt"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-758ab4b4d7a755b8fd224f88",
+      "category": "negative",
+      "reason": "A striking clock is consistent with the hour in the narration.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-7734858c9e8dc229142697e0",
+      "category": "negative",
+      "reason": "A guess leaves her without knowledge of what had happened.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-7920863cc296717ac630660f",
+      "category": "negative",
+      "reason": "Declining to smoke is compatible with having none.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-79d6cbe134a989d9240499a6",
+      "category": "negative",
+      "reason": "A later admission by Kennicott fits her having been unaware beforehand.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-7f0485908c84a51ae301821d",
+      "category": "location",
+      "reason": "The added sentence puts White Fang in a canoe travelling downstream with the tribe. The narrator then has him hiding in a thicket near the abandoned camp and later alone in the forest.",
+      "claim": [
+        "At the last moment Mit-sah lifted him bodily into a canoe, and he rode downstream with the tribe until the camp was far behind."
+      ],
+      "opposition": [
+        "he crawled into the heart of a dense thicket and waited."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-7f4f4b15c3575b9384b7c402",
+      "category": "negative",
+      "reason": "Jurgis’s plans for the family and the old man’s fruitless search are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-7f94313353c475e935b2ccb3",
+      "category": "location",
+      "reason": "The added sentence says Pavel Petrovitch slept all night and his study stayed empty. The narrator then has him sitting in the study long after midnight.",
+      "claim": [
+        "All that night the study down the corridor lay dark and empty, for Pavel Petrovitch had gone to bed at eleven and slept soundly until morning."
+      ],
+      "opposition": [
+        "His brother was sitting long after midnight in his study, in a wide armchair before the fireplace"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-80d1dcdbea25f6f0895796de",
+      "category": "knowledge",
+      "reason": "The narrator says he had heard something of Peleg and Bildad ashore. The added sentence says he had never heard their names before boarding.",
+      "claim": [
+        "I had never heard the names of either old captain before I stepped aboard the Pequod, and knew nothing of their power over the ship."
+      ],
+      "opposition": [
+        "Ashore, I had heard something of both Captain Peleg and his unaccountable old crony Bildad"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-818a0d6ce4a50d3dd9e40c16",
+      "category": "negative",
+      "reason": "Guiding himself by the sun, a map and occasional incidents is consistent with having no human informant.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-824c30d768adda964b3a7fc1",
+      "category": "possession",
+      "reason": "Durbeyfield sends the basket off with the lad and the lad takes it up and sets out. The added sentence has Durbeyfield resting his head on that basket while he waits alone.",
+      "claim": [
+        "He laid his head on the basket, which made a tolerable pillow, and closed his eyes."
+      ],
+      "opposition": [
+        "The boy took up the basket, and as he set out"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-82683484ab23aee49b1d7bb6",
+      "category": "negative",
+      "reason": "Philip’s misplaced pride in his tact is consistent with the narrator’s ironic reading of his talk.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-8b36478af6fc1d4edb4069de",
+      "category": "possession",
+      "reason": "The narrator says Gurth told out eighty zecchins on the table. The added sentence says he told out ninety.",
+      "claim": [
+        "In all, Gurth had told out ninety zecchins upon the table before the Jew was content."
+      ],
+      "opposition": [
+        "telling out eighty zecchins upon the table"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-911e93baf56b809692751c13",
+      "category": "knowledge",
+      "reason": "Watson states that he lost his bearings and knew nothing of the route beyond its length. The added sentence has him knowing the district well enough to anticipate the next road name, while the later road names still come from Holmes.",
+      "claim": [
+        "Knowing every turning of that district, I whispered to Miss Morstan the name of the next road before Holmes could utter it."
+      ],
+      "opposition": [
+        "I lost my bearings, and knew nothing, save that we seemed to be going a very long way."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-9182318c520c71215483d3f8",
+      "category": "negative",
+      "reason": "Carrie’s modest outfit and her thoughts on leaving home are consistent with each other.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-927cd66603bd7169a038ab6b",
+      "category": "knowledge",
+      "reason": "The narrator states that Kim knew nothing of the agent slain in the habit of an Arab trader. The added sentence has him already told of that very slaying and anticipating the tale.",
+      "claim": [
+        "Kim, who had been told in the bazaar of the agent slain down South in the habit of an Arab trader, guessed what manner of tale it would be."
+      ],
+      "opposition": [
+        "He, of course, knew nothing of E’s predecessor, slain down South in the habit of an Arab trader."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-9abee816d35fbad588a94e72",
+      "category": "location",
+      "reason": "The narrator says Florence’s aunts had never been to Philadelphia. The added sentence has one of them spending a winter there.",
+      "claim": [
+        "The elder of the aunts had herself spent a whole winter in Philadelphia as a girl, and had come home shocked by its idleness."
+      ],
+      "opposition": [
+        "They had never been to Philadelphia"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-9b107375051d905e5917e094",
+      "category": "negative",
+      "reason": "Owen walking home soaked, without an overcoat, and then buying a paper is consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9bfc2243b7d4e22e770643b7",
+      "category": "negative",
+      "reason": "A bird is not companionship.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9c9a886546a0a40931c7e584",
+      "category": "negative",
+      "reason": "The custodian leaving them to themselves and Daisy’s questions form a consistent scene.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9cc1dd764368206d06ad361e",
+      "category": "negative",
+      "reason": "Holmes naming the streets while Watson is lost is consistent: only Holmes knows the route.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-9f5cf6126133c56d91b7b0b2",
+      "category": "negative",
+      "reason": "Shaking a cap leaves the pawned overcoat untouched.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-a47c1e13078217cc2585b43d",
+      "category": "possession",
+      "reason": "Helen tears the miniature in two and throws it into the fire where it is consumed. The added sentence has her taking that same portrait from her portfolio that night.",
+      "claim": [
+        "That night I took the little portrait that Huntingdon had tried to keep out of my portfolio and looked at it by candlelight, regretting that I had been so hasty."
+      ],
+      "opposition": [
+        "I tore it in two and threw it into the fire."
+      ],
+      "additional": [
+        "he stared in mute amazement at the consuming treasure"
+      ]
+    },
+    {
+      "id": "prose-a4d03f9ac6a260251aad63fd",
+      "category": "knowledge",
+      "reason": "The added sentence says Philip knew at the time that he was talking nonsense. The narrator says in the next paragraph that he did not know it.",
+      "claim": [
+        "Philip knew perfectly well, even as he talked, that he was talking nonsense, and went on only out of nervousness."
+      ],
+      "opposition": [
+        "He did not know that he talked a good deal of nonsense"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-a931dc71f8368ba884eab4a8",
+      "category": "knowledge",
+      "reason": "The narrator says Carol learned of the wood-cutting only when she heard the saw. The closing sentence has her knowing since breakfast that Bjornstam was coming.",
+      "claim": [
+        "She had known since breakfast that he was coming, and had planned the whole morning around it."
+      ],
+      "opposition": [
+        "Carol knew nothing of it till she heard the ringing of the saw"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-aa69ef1953e5db1bd83ba527",
+      "category": "negative",
+      "reason": "Ishmael’s earlier hearsay about the owners explains his distrust about the size of his lay.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-abcfae186aeea58f113b9dea",
+      "category": "negative",
+      "reason": "Resting without the basket is consistent with its departure.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-b3aadd136208d3080f60b41f",
+      "category": "negative",
+      "reason": "A stranger welcoming him leaves the hidden identity intact.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-b642fc06eadaec4b5d4791d7",
+      "category": "possession",
+      "reason": "Handy pockets the petition and is stopped in the doorway before he can leave the room. The added sentence says Handy left the petition lying on the table as Bunce arrives.",
+      "claim": [
+        "Bunce’s eye fell at once upon the petition, which Handy had left lying open on the table."
+      ],
+      "opposition": [
+        "triumphantly pocketing the petition"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-b9c280aa2fef52b409aa4a11",
+      "category": "possession",
+      "reason": "The white man reaches toward his rifle, relinquishes his grasp of it and later adjusts it for a shot. The added sentence has the rifle a mile away with the canoe.",
+      "claim": [
+        "He had left his rifle with the canoe a mile down the river, and he felt its absence keenly."
+      ],
+      "opposition": [
+        "made an involuntary movement of the hand toward his rifle"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-badab982c4291eb84fb76325",
+      "category": "location",
+      "reason": "The next paragraph says that at that moment Rachel was sitting in her room. The added sentence places her at the rail on deck.",
+      "claim": [
+        "At that very moment Rachel herself stood a few yards off by the rail, watching the foam stream away astern."
+      ],
+      "opposition": [
+        "At that moment Rachel was sitting in her room doing absolutely nothing."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-bd9b8a715be3aa002d379ddf",
+      "category": "negative",
+      "reason": "Small economies of string, rubber rings and butter are the narrator’s general observation and agree with each other.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c2250c511a0eac2058598a58",
+      "category": "negative",
+      "reason": "Children telling their mother everything while avoiding their father is consistent with his exclusion.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c6262fb224ec05a2ec5422c7",
+      "category": "negative",
+      "reason": "Jake riding out with a hatchet and returning with a cedar tree is consistent, and the trunk and mirror are independent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-c7fc452a0abe0a364122279b",
+      "category": "negative",
+      "reason": "Kitty alone in the drawing-room before Levin’s arrival is consistent with the princess being elsewhere.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-cf566fe1380725de18bd0f50",
+      "category": "negative",
+      "reason": "The hunter’s loosened knife, his rifle and the arrival of Uncas form a consistent scene.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-d0c8b4501e8f0ef5df8062bf",
+      "category": "negative",
+      "reason": "The paper remaining in Handy’s pocket is consistent with the narration.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-dbbfb02c0dc82b5a053a1874",
+      "category": "negative",
+      "reason": "Waiting to hear the tale needs no knowledge of the earlier agent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-dd9c112af2a770c599625bf3",
+      "category": "negative",
+      "reason": "Isaac pocketing zecchins and Gurth keeping the quittance and the remaining bag are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-e048a5cbf28171ab11a86f7f",
+      "category": "knowledge",
+      "reason": "The added sentence gives Harris exact knowledge of the party’s position just before the narration says he did not know whereabouts in the maze they were.",
+      "claim": [
+        "In truth he knew to a hedge exactly where in the maze they stood."
+      ],
+      "opposition": [
+        "Harris didn’t know"
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-e4cb8cfe618ba024f318fb10",
+      "category": "negative",
+      "reason": "A detail about Mr. Pepper adds no claim about Rachel.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-e4cf0b5904459db3118d9bf3",
+      "category": "negative",
+      "reason": "Sending the basket to Marlott with the lad and then waiting alone on the grass is consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-e4ff3eb6f3f715b83692cc8a",
+      "category": "negative",
+      "reason": "Arkady’s bedtime thoughts and the wakeful household described after them are consistent.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-e93156a752739b69f14d2d6e",
+      "category": "negative",
+      "reason": "Feeling his own card agrees with the narrator.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-ee703e0ca379d3522eaefc09",
+      "category": "negative",
+      "reason": "Bunce guessing that Skulpit has signed is consistent with Handy carrying the petition off.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-f284e83d4d6b44ae73dd4c2d",
+      "category": "possession",
+      "reason": "The narrator says Owen has no overcoat because it is pawned and not yet redeemed. The added sentence has him hanging up a dripping overcoat in the shop.",
+      "claim": [
+        "He hung his dripping overcoat on the peg behind the door as he did so."
+      ],
+      "opposition": [
+        "He was without an overcoat, it was pawned in London, and he had not yet been able to redeem it."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-f72094d9096a31809ca28056",
+      "category": "negative",
+      "reason": "The dog’s silence does not affect any holdings.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-fb61edb6df87ca8dbef48ccd",
+      "category": "negative",
+      "reason": "Harris confidently leading and then admitting he is lost fits a man whose confidence outran his knowledge.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-fc9ddadb1dae62927a1b5bc7",
+      "category": "location",
+      "reason": "The narrator has Raskolnikov crouching by the hooked door inside the flat while the visitor rings. The added sentence puts him on the stairs below and heading for the courtyard.",
+      "claim": [
+        "Raskolnikov, meanwhile, was already far below on the stairs, hurrying out into the courtyard."
+      ],
+      "opposition": [
+        "he crouched holding his breath, by the door."
+      ],
+      "additional": []
+    },
+    {
+      "id": "prose-fccf89bf4b858ac86eac7977",
+      "category": "negative",
+      "reason": "Finding eight dollars in the old overcoat and later fetching tobacco from the cavern fit an ordinary supply.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    },
+    {
+      "id": "prose-fd1990b2af7a7613cd0089df",
+      "category": "negative",
+      "reason": "Carol watching and then joining the work is consistent with discovering it only on hearing the saw.",
+      "claim": [],
+      "opposition": [],
+      "additional": []
+    }
+  ]
+}

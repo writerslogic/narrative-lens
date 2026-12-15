@@ -348,6 +348,7 @@ fn observations(
             r"(?i)^\s+(?:(stayed|remained|waited|is present|was present)(?: (?:in|at|inside|near))?|(left|departed|withdrew)(?: from)?)(?: (?:the )?([\p{L}-]+(?: [\p{L}-]+){0,3}))?[.!]?\s*$"
         ).expect("presence predicate")
         });
+        let quotations = super::upstream::Quotations::new(&graph.dialogue.lines);
         for mention in &graph.mentions {
             let pos = local
                 .sentences
@@ -362,13 +363,7 @@ fn observations(
             {
                 continue;
             }
-            let quoted = graph.dialogue.lines.partition_point(|q| q.span[1] <= start);
-            if graph
-                .dialogue
-                .lines
-                .get(quoted)
-                .is_some_and(|q| q.span[0] < end)
-            {
+            if quotations.find([start, end]).is_some() {
                 continue;
             }
             if let Some(c) = PRESENCE.captures(&text[mention.span[1]..end]) {
@@ -391,16 +386,7 @@ fn observations(
                 continue;
             }
             let c = &fact.candidate;
-            let quoted = graph
-                .dialogue
-                .lines
-                .partition_point(|line| line.span[1] <= c.span[0]);
-            if graph
-                .dialogue
-                .lines
-                .get(quoted)
-                .is_some_and(|line| line.span[0] < c.span[1])
-            {
+            if quotations.find(c.span).is_some() {
                 continue;
             }
             observe(

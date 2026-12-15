@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+### Added
+
+- Continuity: `strategy: 'screened'` for `analyzeContinuity` and `analyzeManuscriptContinuity`. It asks the provider short Yes or No questions and reads the log probabilities of the first answer token: whether each sentence is contradicted, which sentence contradicts it, and three pair checks. It then classifies the conflict, cites a context passage and reports at most one finding per passage. `threshold` (log10 odds, default −5, calibrated with qwen3:4b-instruct) controls precision, and the provider must return `top_logprobs`. Recall is low: on the fresh2 held-out split the default found 4 of 23 inserted contradictions with 1 false finding; a threshold of −7 found 7 with 14 false findings.
+
+### Fixed
+
+- Manuscript analysis no longer fails with "invalid upstream narrative coordinates" on a scene where a character quotes someone inside a speech. Lookups of quoted speech also handle the nested quotation, and the error names the invalid field.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed
