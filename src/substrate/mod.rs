@@ -9,6 +9,7 @@ pub mod nlp;
 pub mod sbert;
 pub mod text;
 pub mod utils;
+mod word_hash;
 pub mod word_stats;
 pub mod wordfreq;
 
