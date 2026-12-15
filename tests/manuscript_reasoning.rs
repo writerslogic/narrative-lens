@@ -579,6 +579,36 @@ fn graph_public_output_drives_causal_and_expectation_links_and_clean_controls() 
 }
 
 #[test]
+fn a_marriage_someone_only_dreams_or_supposes_is_not_read_as_narrated() {
+    let marriages = |text: &str| {
+        let reading = analyze_manuscript(&book(&[text])).unwrap().narrative;
+        reading.map_or(0, |r| {
+            r.observations
+                .iter()
+                .filter(|o| o.fact.role == NarrativeRole::Relationship)
+                .count()
+        })
+    };
+    assert_eq!(marriages("Robert married Alice."), 1);
+    for text in [
+        "Clara dreamed that Robert married Alice.",
+        "Perhaps Robert married Alice.",
+        "According to Clara, Robert married Alice.",
+    ] {
+        assert_eq!(marriages(text), 0, "{text}");
+    }
+    let reading = analyze_manuscript(&book(&["According to Clara, Robert married Alice."]))
+        .unwrap()
+        .narrative
+        .unwrap();
+    assert!(
+        reading.observations.iter().any(
+            |o| o.fact.role == NarrativeRole::Tell && o.fact.actor.as_deref() == Some("clara")
+        )
+    );
+}
+
+#[test]
 fn insert_rebase_and_supersede_unicode_annotations_atomically() {
     let m = book(&["Her promise."]);
     let c = cue(

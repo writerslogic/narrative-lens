@@ -382,7 +382,7 @@ fn observations(
             }
         }
         for fact in &graph.timeline {
-            if fact.state.is_some() || fact.ends_state {
+            if fact.state.is_some() || fact.ends_state || !super::upstream::stated(fact, false) {
                 continue;
             }
             let c = &fact.candidate;

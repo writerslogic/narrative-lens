@@ -308,9 +308,9 @@ dependencies = [
 
 [[package]]
 name = "narrative-graph"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b92daaf0f1d0346e479a27e685781d8ff21d7a723bce6ee9e18f91131c6a8a5"
+checksum = "4fd3cd0b36447e8f64d829fa49edf5593db01852420d608030824ef92ce43fd8"
 
 [[package]]
 name = "narrative-lens"

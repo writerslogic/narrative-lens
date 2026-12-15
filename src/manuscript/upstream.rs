@@ -1,5 +1,5 @@
 use super::{Error, Intention, Result, Scene, SceneMetrics, TextRange};
-use narrative_graph::{DialogueLine, DocumentAnalysis};
+use narrative_graph::{DialogueLine, DocumentAnalysis, FactOccurrence, Factuality, Modality};
 use std::sync::Arc;
 
 pub use bluepencil::stats::readability::Readability as BluePencilReadability;
@@ -122,6 +122,16 @@ impl<'a> Quotations<'a> {
     }
 }
 
+/// Whether the story states the fact, by its narration or, when `spoken`, by a character. The
+/// timeline also lists what a character only thinks, wishes or calls possible.
+pub(super) fn stated(fact: &FactOccurrence, spoken: bool) -> bool {
+    (fact.factuality == Factuality::Asserted || spoken && fact.factuality == Factuality::Reported)
+        && !matches!(
+            fact.modality,
+            Modality::Possible | Modality::Conditional | Modality::Intended
+        )
+}
+
 pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> {
     use narrative_graph::{AggregateTriple, TripleCandidate};
     let span = |[a, b]: [usize; 2]| a <= b && text.is_char_boundary(a) && text.is_char_boundary(b);
@@ -185,7 +195,14 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             {
                 return Err("timeline");
             }
-            bytes += triple(&f.candidate).ok_or("timeline")?;
+            if f.evidence.as_ref().is_some_and(|e| {
+                ![e.sentence, e.cue, e.subject.span, e.object.span]
+                    .into_iter()
+                    .all(span)
+            }) {
+                return Err("timeline");
+            }
+            bytes += triple(&f.candidate).ok_or("timeline")? + optional(&f.speaker);
         }
         for e in &g.events {
             (span(e.span) && inside(e.span, e.trigger) && e.trigger[0] < e.trigger[1])
@@ -262,6 +279,7 @@ mod tests {
             span,
             spoken_spans: vec![span],
             tag_span: None,
+            supplied: false,
         }
     }
 

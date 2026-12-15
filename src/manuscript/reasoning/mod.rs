@@ -22,7 +22,9 @@ use super::{Evidence, EvidenceRole, Manuscript, Scene, TextRange, config::valida
 use crate::{
     Error, Result, manuscript::author_source::AuthorSource, substrate::offsets::OffsetIndex,
 };
-use narrative_graph::{DocumentAnalysis, EventKind, KnowledgeKind, Polarity, RelationshipState};
+use narrative_graph::{
+    DocumentAnalysis, EventKind, Factuality, KnowledgeKind, Polarity, RelationshipState,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -657,8 +659,15 @@ pub(super) fn project(
             continue;
         }
         let utterance = quotation(c.span);
+        // "According to Clara, ..." is Clara's statement, without quotation marks.
+        let source = (f.factuality == Factuality::Reported)
+            .then_some(f.speaker.as_deref())
+            .flatten();
+        if !super::upstream::stated(f, utterance.is_some() || source.is_some()) {
+            continue;
+        }
         let value = !f.ends_state && f.polarity == Polarity::Asserted;
-        if utterance.is_some() || f.state.is_none() {
+        if utterance.is_some() || source.is_some() || f.state.is_none() {
             let (role, speaker, listener) = if let Some(line) = utterance {
                 let Some(speaker) = line.speaker.as_deref() else {
                     continue;
@@ -671,6 +680,8 @@ pub(super) fn project(
                     continue;
                 }
                 (Tell, Some(speaker), line.listener.as_deref())
+            } else if source.is_some() {
+                (Tell, source, None)
             } else {
                 (Assertion, None, None)
             };

@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Changed
 
+- Breaking: depend on `narrative-graph` 0.6; the type behind `manuscript::NarrativeGraphAnalysis` changes to that release. Character IDs can differ from 0.5, so match stored IDs again. Speakers and shared surnames are resolved more carefully, and analysis is faster. Relations that a character only dreams, wishes or supposes no longer count as narrated, and a claim the narration credits to someone (`According to Clara, ...`) counts as that character's statement.
 - Manuscript analysis runs scenes on several threads, at most one per available core and one per 8 KiB of text. Results, their order and the first error reported are the same as on one thread. The steps of a `ManuscriptSession` do the same, so a novel opens in about a sixth of the time. Targets without threads stay serial.
 - A `ManuscriptSession` publishes model findings as they are ready. A step whose time runs out during model work returns the findings so far as a provisional result, with the pairs checked in the `nli` coverage entry, and the next step goes on from there, if the retained-byte budget has room for the scores. Before, they all came together after the last pair.
 - Analysis with known characters, the first spelling check and the command-line program's start are faster, and the program and the Node addon are smaller. Output is unchanged.
