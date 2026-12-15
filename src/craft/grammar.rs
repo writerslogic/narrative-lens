@@ -90,22 +90,19 @@ pub(crate) fn check_selected(
     }
 
     for span in &words {
-        let lower = span.word.to_lowercase();
-        let looks_like_name = span.word.chars().next().is_some_and(char::is_uppercase);
-        let possessive_or_contraction = span.word.contains(['\'', '’']);
-        // The dictionary is English: words in any other script or with
-        // non-ASCII letters are left alone rather than reported as misspelled.
-        let english_letters = span
-            .word
-            .chars()
-            .all(|c| c.is_ascii_alphabetic() || matches!(c, '\'' | '’'));
-        if selection.spelling
-            && english_letters
+        // The dictionary is English: words in any other script or with non-ASCII letters
+        // are left alone rather than reported as misspelled, as are names, possessives
+        // and contractions.
+        let checked = selection.spelling
+            && span.word.len() >= 3
+            && span.word.bytes().all(|b| b.is_ascii_alphabetic())
+            && !span.word.starts_with(|c: char| c.is_ascii_uppercase());
+        if !checked {
+            continue;
+        }
+        let lower = span.word.to_ascii_lowercase();
+        if !crate::substrate::dictionary::contains(&lower)
             && !selection.dictionary.contains(&lower)
-            && span.word.chars().count() >= 3
-            && !looks_like_name
-            && !possessive_or_contraction
-            && !crate::substrate::dictionary::contains(&lower)
             && !is_word_fragment(text, span, &lower)
         {
             candidates.push(Candidate {
