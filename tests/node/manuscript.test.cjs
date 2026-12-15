@@ -75,16 +75,21 @@ test('manuscript evidence, async results, and cache mutations match fresh result
 
 test('expensive asynchronous analysis leaves timers responsive', async () => {
   const passage = 'Maren stood at the edge of the dock, watching the last ferry pull away without her. The water slapped against the pilings, cold and indifferent. She had missed it on purpose, though she was not yet ready to admit that to herself. ';
-  const m = { documentId: 'responsive-novel-v1', scenes: Array.from({ length: 160 }, (_, i) => ({ id: `scene-${i}`, text: passage.repeat(12) })), configuration: { rules: ['NL-READABILITY-COMPLEX', 'NL-PACING-LONG'] } };
-  let ticks = 0;
-  let settled = false;
-  const timer = setInterval(() => { if (!settled) ticks++; }, 2);
-  try {
-    const report = await analyzeManuscriptAsync(m);
-    settled = true;
-    assert.equal(report.metrics.length, 160);
-    assert.ok(ticks >= 3, `expected timer ticks during native computation; saw ${ticks}`);
-  } finally { clearInterval(timer); }
+  // Grow the manuscript until the analysis outlasts several timer periods on this machine.
+  for (let repeats = 12; ; repeats *= 3) {
+    const m = { documentId: 'responsive-novel-v1', scenes: Array.from({ length: 160 }, (_, i) => ({ id: `scene-${i}`, text: passage.repeat(repeats) })), configuration: { rules: ['NL-READABILITY-COMPLEX', 'NL-PACING-LONG'] } };
+    let ticks = 0;
+    const timer = setInterval(() => ticks++, 2);
+    const started = performance.now();
+    try {
+      const report = await analyzeManuscriptAsync(m);
+      const elapsed = performance.now() - started;
+      assert.equal(report.metrics.length, 160);
+      if (elapsed < 60 && repeats < 300) continue;
+      assert.ok(ticks >= 3, `expected timer ticks during ${elapsed} ms of native computation; saw ${ticks}`);
+      return;
+    } finally { clearInterval(timer); }
+  }
 });
 
 test('context rejects simultaneous work without losing cached state', async () => {
