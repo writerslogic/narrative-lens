@@ -76,6 +76,8 @@ pub struct KnowledgeFinding {
     pub scenes: Vec<String>,
     pub order: StoryOrder,
     pub evidence: Vec<AuthorSource>,
+    /// The event behind each passage in `evidence`, in the same order.
+    pub event_ids: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -98,7 +100,7 @@ struct Change<'a> {
     value: Option<bool>,
     /// The value is the proposition's truth as of this event.
     agrees: bool,
-    source: &'a AuthorSource,
+    event: &'a AuthorKnowledgeEvent,
 }
 
 impl Change<'_> {
@@ -117,7 +119,7 @@ struct Use<'a> {
     value: bool,
     at: At,
     sequence: u32,
-    source: &'a AuthorSource,
+    event: &'a AuthorKnowledgeEvent,
 }
 
 type Tracks<'a> = BTreeMap<(&'a str, &'a str), Vec<Change<'a>>>;
@@ -191,7 +193,7 @@ fn replay<'a>(
                     stance,
                     value,
                     agrees: value.is_some() && value == now,
-                    source: &event.evidence,
+                    event,
                 });
             }
         };
@@ -223,7 +225,7 @@ fn replay<'a>(
                         value: *value,
                         at,
                         sequence: event.sequence,
-                        source: &event.evidence,
+                        event,
                     });
                 }
             }
@@ -273,10 +275,10 @@ pub fn knowledge_findings(
         };
         let used_order = (used.at.rank, used.sequence);
         let finding = |kind: KnowledgeFindingKind, other: At, changes: &[&Change<'_>]| {
-            let evidence: Vec<AuthorSource> = std::iter::once(used.source)
-                .chain(changes.iter().map(|c| c.source))
-                .cloned()
+            let events: Vec<&AuthorKnowledgeEvent> = std::iter::once(used.event)
+                .chain(changes.iter().map(|c| c.event))
                 .collect();
+            let evidence: Vec<AuthorSource> = events.iter().map(|e| e.evidence.clone()).collect();
             let scenes: Vec<String> = evidence.iter().map(|e| e.scene_id.clone()).collect();
             KnowledgeFinding {
                 kind,
@@ -294,6 +296,7 @@ pub fn knowledge_findings(
                 scenes,
                 order: order(used.at, other),
                 evidence,
+                event_ids: events.iter().map(|e| e.id.clone()).collect(),
             }
         };
         let first = changes
@@ -365,7 +368,10 @@ fn scene_conflicts<'a>(
                         continue;
                     }
                     let mut at = vec![scene.id.clone()];
-                    for id in [&left.source.scene_id, &right.source.scene_id] {
+                    for id in [
+                        &left.event.evidence.scene_id,
+                        &right.event.evidence.scene_id,
+                    ] {
                         if !at.contains(id) {
                             at.push(id.clone());
                         }
@@ -379,7 +385,8 @@ fn scene_conflicts<'a>(
                         proposition: propositions[fact].description.clone(),
                         scenes: at,
                         order: order(here, left.at),
-                        evidence: vec![left.source.clone(), right.source.clone()],
+                        evidence: vec![left.event.evidence.clone(), right.event.evidence.clone()],
+                        event_ids: vec![left.event.id.clone(), right.event.id.clone()],
                     });
                 }
             }

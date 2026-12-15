@@ -630,10 +630,10 @@ const OBJECT_LEADS: &[&str] = &["a", "an", "the", "her", "his", "their"];
 const LOOSE: &[&str] = &["run", "stand", "walk", "hold", "touch"];
 
 /// Verbs a narrator uses of so many things that they say nothing without the recorded object:
-/// "flew to the window", "jumped to his feet", "cried" for "called out", "saw to it".
+/// "flew to the window", "jumped to his feet", "cried" for "called out", "drove" for a passenger.
 const FIGURATIVE: &[&str] = &[
-    "break", "call", "cry", "fall", "feel", "fly", "go", "have", "hear", "jump", "leap", "leave",
-    "make", "move", "see", "take", "turn", "use",
+    "break", "call", "cry", "drive", "fall", "feel", "fly", "go", "have", "hear", "jump", "leap",
+    "leave", "make", "move", "see", "take", "turn", "use",
 ];
 
 /// Words after which a hand may be someone else's: "watched him wave with his left hand".
@@ -730,7 +730,14 @@ pub(super) fn claims(
     labels.push("location".into());
     labels.push("allegiance".into());
     for label in &labels {
-        if let Some((_, found)) = shade_of(label, mention) {
+        // Every shade is far from one of these, so it is reported against that one.
+        let shade = ["red", "green", "white", "black"]
+            .into_iter()
+            .find_map(|recorded| match super::colour_reader(label, recorded)? {
+                reader @ Reader::Shade { .. } => reader.contradicted(mention),
+                _ => None,
+            });
+        if let Some(found) = shade {
             out.push(("shade", label.clone(), found.value));
         }
         if let Some((_, found)) = count(label, mention) {

@@ -167,7 +167,17 @@ Scene and annotation ids are strings and sort as strings. Pass UUIDs in one form
 
 A `DeclaredFact` can be about anything: the prose is searched for the writer's own label. `FactKind` says how to compare the value. `Choice` and `Entity` need the other values it could have been, `State` takes the acts the state rules out, and `Text` is never assessed. A finding needs the narrator to state another value for the same named person in wording the reader fully recognizes, so most paraphrases, all pronouns and all speech are missed. `FactReport::unassessed` lists facts that were not checked, with the reason; a fact in neither list was checked and not contradicted.
 
-On 84 public-domain novels (218,306 narration sentences) the readers gave no character two values for one label. The novels have no sheets, and no sentence in them matched the age, count, date or entity readers, so those have fixture coverage only. To repeat the run, set `NARRATIVE_LENS_NOVELS` to the folders of text files and run the ignored test `continuity::story_rules::declared_facts::tests::novels`.
+Precision was checked by hand on what the readers took from 84 public-domain novels (218,306 narration sentences). The novels have no character sheets, so this measures whether a sentence was read correctly, not whether a writer would agree with a finding. Four more colour readings came from labels the run invented and nobody would record, such as "locks were", and are left out.
+
+| Reader | Readings | Correct |
+|---|---|---|
+| Eye and hair colour | 4 | 4 |
+| Colour of anything else | 9 | 9 |
+| State: acts such as running, speaking, or using an arm | 86 | 86 |
+| Choice | 47 sentences of a form it reads | not measured: only two named something a choice list would hold, an occupation |
+| Age, count, date, entity | 0 | not measured: fixtures only |
+
+To repeat the run, set `NARRATIVE_LENS_NOVELS` to the folders of text files and run the ignored test `continuity::story_rules::declared_facts::tests::novels`.
 
 ## Semantic continuity analysis
 

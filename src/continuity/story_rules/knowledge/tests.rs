@@ -164,6 +164,7 @@ fn acting_on_a_belief_after_learning_it_was_wrong_is_flagged() {
     assert_eq!(found[0].character_id, "Mara");
     assert_eq!(found[0].scenes, ["s3", "s1", "s0"]);
     assert_eq!(found[0].evidence.len(), 3);
+    assert_eq!(found[0].event_ids, ["e3", "e2", "e1"]);
 }
 
 #[test]

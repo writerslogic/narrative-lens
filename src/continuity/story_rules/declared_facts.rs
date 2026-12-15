@@ -191,7 +191,18 @@ fn colour_reader(label: &str, value: &str) -> Option<Reader> {
     // These change colour with a mood or the weather.
     if matches!(
         noun,
-        "face" | "cheek" | "cheeks" | "lips" | "nose" | "hands" | "fingers" | "knuckles"
+        "face"
+            | "countenance"
+            | "complexion"
+            | "brow"
+            | "forehead"
+            | "cheek"
+            | "cheeks"
+            | "lips"
+            | "nose"
+            | "hands"
+            | "fingers"
+            | "knuckles"
     ) {
         return None;
     }
