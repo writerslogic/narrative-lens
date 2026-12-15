@@ -32,15 +32,35 @@ For interactive latency, pass the same frozen manuscript to `node scripts/benchm
 
 `node scripts/measure_default_report.mjs NOVEL.txt...` counts the findings of the default configuration, split into chapters, and plants one misspelling in each of up to 20 chapters. Published novels are assumed to be clean, so spelling findings on them are false unless the word is dialect, foreign or invented. Project Gutenberg texts 1342, 98, 768, 2701 and 1260 (about 776,000 words):
 
-| | 0.4.0 | Current |
-| --- | ---: | ---: |
-| All findings | 17,052 | 1,783 |
-| Spelling | 15,857 | 1,476 |
-| Extra spaces | 985 | 132 |
-| Missing beats | 35 | 0 |
-| Planted misspellings found | not measured | 100 of 100 |
+| | 0.4.0 | 0.5.0 | Current |
+| --- | ---: | ---: | ---: |
+| All findings | 17,052 | 1,783 | 476 |
+| Spelling | 15,857 | 1,476 | 458 |
+| Extra spaces | 985 | 132 | 10 |
+| Missing beats | 35 | 0 | 0 |
+| Planted misspellings found | not measured | 100 of 100 | 100 of 100 |
 
 These five novels were used to choose the word list. The planted words are common misspellings picked by hand.
+
+The current mechanics rules were tuned on 68 other novels and then counted on 142 published novels (12.1 million words) that were not used for tuning:
+
+| Findings in 142 novels | Earlier rules | Current |
+| --- | ---: | ---: |
+| Spelling | 13,590 | 4,943 |
+| Extra spaces | 13,638 | 94 |
+| Repeated words, without `had had` and `that that` | 657 | 142 |
+
+These novels did expose one fault, full stops in titles such as "Mr." counted as single-spaced sentence ends, and the extra-spaces count is from after its repair. Most remaining spelling findings are dialect or foreign words that resemble an English one.
+
+Stricter rules also miss more real mistakes. The earlier rules reported all of the misspellings below and 98% of the doubled words:
+
+| Planted mistakes found | Current |
+| --- | ---: |
+| Misspellings from the codespell list, one to a sentence | 22,793 of 24,025 (95%) |
+| Random keyboard slips, one to a sentence | 12,558 of 14,001 (90%) |
+| Words doubled at random places in the 142 novels | 67,079 of 78,169 (86%) |
+
+Doubled words that are often correct account for most of the misses: `in in`, `that that`, `had had`, and `it it`, `you you` and `her her` in most positions.
 
 ## Raw continuity detection
 

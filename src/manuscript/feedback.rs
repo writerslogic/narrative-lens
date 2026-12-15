@@ -537,9 +537,9 @@ fn editorial_guidance(rule: RuleId) -> (&'static str, Option<&'static str>) {
             ),
         ),
         GrammarRepetition => (
-            "A repeated word can interrupt the intended cadence.",
+            "A word typed twice makes the reader stop, and is usually a slip.",
             Some(
-                "Read the highlighted words aloud. If the echo is accidental, remove one occurrence.",
+                "Remove one of the two words, unless the repetition is meant.",
             ),
         ),
         GrammarSpelling => (

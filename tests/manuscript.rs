@@ -456,7 +456,7 @@ fn explicit_object_transfers_unlocks_and_negations_do_not_create_false_conflicts
 }
 #[test]
 fn bounded_candidates_are_reported_as_partial_instead_of_clean() {
-    let text = "go ".repeat(4100);
+    let text = "the the cat. ".repeat(4100);
     let m = manuscript(&[&text], &["NL-GRAMMAR-REPETITION"]);
     let r = analyze_manuscript(&m).unwrap();
     assert_eq!(r.findings.len(), 4096);

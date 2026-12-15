@@ -155,7 +155,7 @@
         "scenes": [
           {
             "id": "opening",
-            "text": "Never never open that door, Zoë whispered.",
+            "text": "Slowly slowly open that door, Zoë whispered.",
             "intentions": [
               "repetition"
             ]
@@ -173,7 +173,7 @@
       },
       "expected": [],
       "exhaustive": true,
-      "textSha256": "d1a67a0acba36265609421e65bfee52ba7fbd1b0eb37407b2957c39b3969ea7f"
+      "textSha256": "4db4532afa03323109656c8939ca2c4711b1424c082d0aa17d086affe64540be"
     },
     {
       "id": "c-rhetorical-punctuation",
@@ -258,7 +258,7 @@
         "scenes": [
           {
             "id": "opening",
-            "text": "Zoë saw a qwick bird beside the wyrmlet.",
+            "text": "Zoë saw a qwick bird beside the griffyn.",
             "intentions": []
           }
         ],
@@ -270,7 +270,7 @@
             "NL-GRAMMAR-SPELLING"
           ],
           "dictionary": [
-            "wyrmlet"
+            "griffyn"
           ]
         }
       },
@@ -290,7 +290,7 @@
         }
       ],
       "exhaustive": true,
-      "textSha256": "882a24da870211d3d1aa45a5b1fe98eb8b83c5dde0085dfb820e3facd2f38713"
+      "textSha256": "b38ba0a08f7ad12e35e6ff7011d5d092aee2c4cf674e95aeb9b99b2ba4855d41"
     },
     {
       "id": "c-dialect",
@@ -1195,7 +1195,7 @@
         "scenes": [
           {
             "id": "opening",
-            "text": "Never never open that door, Mara whispered.",
+            "text": "Slowly slowly open that door, Mara whispered.",
             "intentions": [
               "repetition"
             ]
@@ -1213,7 +1213,7 @@
       },
       "expected": [],
       "exhaustive": true,
-      "textSha256": "95a0bdcf19cdce592a8699c12d08dd4a3a19a8934df93f43f255239ba82f2e9c"
+      "textSha256": "5e99da2265d7935f4e5f37ff0f700a0bf51a63e735cf4d94ebd273d955c72e23"
     },
     {
       "id": "h-rhetorical-punctuation",
@@ -1298,7 +1298,7 @@
         "scenes": [
           {
             "id": "opening",
-            "text": "Mara saw a qwick bird beside the wyrmlet.",
+            "text": "Mara saw a qwick bird beside the griffyn.",
             "intentions": []
           }
         ],
@@ -1310,7 +1310,7 @@
             "NL-GRAMMAR-SPELLING"
           ],
           "dictionary": [
-            "wyrmlet"
+            "griffyn"
           ]
         }
       },
@@ -1330,7 +1330,7 @@
         }
       ],
       "exhaustive": true,
-      "textSha256": "1efd6bf9d1ee8ce9b155698c8c63ad5017202faaff623e8becbef17e3e555ead"
+      "textSha256": "f8dbc42c7306d6c831587b4b80cbceff10fd364bddabd4911561ea842c892d32"
     },
     {
       "id": "h-dialect",

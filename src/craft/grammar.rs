@@ -2,6 +2,8 @@
 //! it reports high-confidence mechanical issues and unknown lowercase words, while
 //! leaving names, invented language, dialect, and stylistic choices alone.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -63,61 +65,61 @@ pub(crate) fn check_selected(
     let words = word_spans(text);
 
     // Cheap candidates first, so the limit keeps the earliest findings in the
-    // text; suggestions are computed only for the ones that survive.
-    struct Candidate {
+    // text; corrections are looked up in that order, until the limit is reached.
+    struct Candidate<'t> {
         kind: FindingKind,
         start: usize,
         end: usize,
         message: String,
-        misspelled: Option<String>,
+        /// The unknown word, and whether it stands among other unknown ones.
+        misspelled: Option<(&'t str, bool)>,
     }
-    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut candidates: Vec<Candidate<'_>> = Vec::new();
 
-    for pair in words.windows(2) {
-        let (a, b) = (&pair[0], &pair[1]);
-        if selection.repetition
-            && a.word.eq_ignore_ascii_case(b.word)
-            && separator_is_only_space(text, a.end, b.start)
-            // "She had had enough" and "he said that that was all" are correct English.
-            && !["had", "that"].iter().any(|w| b.word.eq_ignore_ascii_case(w))
-        {
-            candidates.push(Candidate {
-                kind: FindingKind::Repetition,
-                start: b.start,
-                end: b.end,
-                message: format!("Repeated word ‘{}’.", b.word),
-                misspelled: None,
-            });
+    if selection.repetition {
+        for at in 1..words.len() {
+            if is_doubling_slip(text, &words, at) {
+                let word = &words[at];
+                candidates.push(Candidate {
+                    kind: FindingKind::Repetition,
+                    start: word.start,
+                    end: word.end,
+                    message: format!("Repeated word ‘{}’.", word.word),
+                    misspelled: None,
+                });
+            }
         }
     }
 
-    for span in &words {
-        // The dictionary is English: words in any other script or with non-ASCII letters
-        // are left alone rather than reported as misspelled, as are names, possessives
-        // and contractions.
-        let checked = selection.spelling
-            && span.word.len() >= 3
-            && span.word.bytes().all(|b| b.is_ascii_alphabetic())
-            && !span.word.starts_with(|c: char| c.is_ascii_uppercase());
-        if !checked {
-            continue;
-        }
-        let lower = span.word.to_ascii_lowercase();
-        if !crate::substrate::dictionary::contains(&lower)
-            && !selection.dictionary.contains(&lower)
-            && !is_word_fragment(text, span, &lower)
-        {
-            candidates.push(Candidate {
-                kind: FindingKind::Spelling,
-                start: span.start,
-                end: span.end,
-                message: format!("‘{}’ is not in the local dictionary.", span.word),
-                misspelled: Some(lower),
-            });
+    if selection.spelling {
+        let unknown = words
+            .iter()
+            .enumerate()
+            .filter(|(_, span)| is_unknown(text, span))
+            .collect::<Vec<_>>();
+        for (nth, &(at, span)) in unknown.iter().enumerate() {
+            // Names, possessives, contractions and words with other letters are left alone.
+            if span.word.len() < 3 || !span.word.bytes().all(|b| b.is_ascii_lowercase()) {
+                continue;
+            }
+            if !selection.dictionary.contains(span.word)
+                && !is_word_fragment(text, span, span.word)
+                && !is_formed_regularly(span.word)
+            {
+                candidates.push(Candidate {
+                    kind: FindingKind::Spelling,
+                    start: span.start,
+                    end: span.end,
+                    message: format!("‘{}’ is not in the local dictionary.", span.word),
+                    misspelled: Some((span.word, in_unknown_passage(&unknown, nth, at))),
+                });
+            }
         }
     }
 
     let bytes = text.as_bytes();
+    let wide_sentence_gaps = selection.whitespace && uses_wide_sentence_gaps(text);
+    let (mut line_end, mut prose_line) = (0, false);
     let mut index = 0;
     while index + 1 < bytes.len() {
         if selection.whitespace && bytes[index] == b' ' && bytes[index + 1] == b' ' {
@@ -129,7 +131,13 @@ pub(crate) fn check_selected(
             // Indentation and trailing spaces are layout, not extra spaces in the prose.
             let indents = index == 0 || matches!(bytes[index - 1], b'\n' | b'\r' | b'\t');
             let trails = matches!(bytes.get(end), None | Some(b'\n' | b'\r'));
-            if !indents && !trails {
+            let conventional = wide_sentence_gaps && ends_sentence(&text[..index]);
+            if index >= line_end {
+                line_end = text[index..].find('\n').map_or(text.len(), |i| index + i);
+                let start = text[..index].rfind('\n').map_or(0, |i| i + 1);
+                prose_line = is_prose_line(&text[start..line_end]);
+            }
+            if !(indents || trails || conventional) && prose_line {
                 candidates.push(Candidate {
                     kind: FindingKind::Whitespace,
                     start,
@@ -145,22 +153,36 @@ pub(crate) fn check_selected(
     }
 
     candidates.sort_by_key(|c| (c.start, c.end));
-    let limited = candidates.len() > limit;
-    candidates.truncate(limit);
-    let findings = candidates
-        .into_iter()
-        .map(|c| {
-            let replacements = match (&c.kind, &c.misspelled) {
-                (FindingKind::Spelling, Some(lower)) => {
-                    crate::substrate::wordfreq::spelling_suggestions(lower, 3)
+    let mut corrections = HashMap::<(&str, bool), Vec<String>>::new();
+    let mut findings = Vec::new();
+    for c in candidates {
+        let replacements = match c.misspelled {
+            Some((word, crowded)) => {
+                let words = corrections
+                    .entry((word, crowded))
+                    .or_insert_with(|| likely_corrections(word, crowded));
+                // An unknown word that resembles no other is a coinage or a foreign word.
+                if words.is_empty() {
+                    continue;
                 }
-                (FindingKind::Whitespace, _) => vec![String::new()],
-                _ => vec![],
-            };
-            finding(c.kind, &offsets, c.start, c.end, c.message, replacements)
-        })
-        .collect();
-    (findings, limited)
+                words.clone()
+            }
+            None if c.kind == FindingKind::Whitespace => vec![String::new()],
+            None => vec![],
+        };
+        if findings.len() == limit {
+            return (findings, true);
+        }
+        findings.push(finding(
+            c.kind,
+            &offsets,
+            c.start,
+            c.end,
+            c.message,
+            replacements,
+        ));
+    }
+    (findings, false)
 }
 
 struct WordSpan<'a> {
@@ -219,11 +241,279 @@ fn is_word_fragment(text: &str, span: &WordSpan<'_>, lower: &str) -> bool {
             && crate::substrate::dictionary::contains(&format!("{lower}g"))
 }
 
+/// Whether only space stands between two words of one paragraph.
 fn separator_is_only_space(text: &str, start: usize, end: usize) -> bool {
     let between = &text[start..end];
     !between.is_empty()
         && between.chars().all(char::is_whitespace)
-        && !between.contains(['.', '!', '?', ',', ';', ':'])
+        && between.matches('\n').count() < 2
+}
+
+/// Doubled on purpose, for emphasis or as a cry, or by grammar: a verb's particle before a
+/// preposition ("came in in the evening"), "had had", "that that".
+const DOUBLED_ON_PURPOSE: &[&str] = &[
+    "about",
+    "again",
+    "ah",
+    "always",
+    "big",
+    "blah",
+    "bye",
+    "dear",
+    "down",
+    "etc",
+    "far",
+    "go",
+    "good",
+    "goody",
+    "ha",
+    "had",
+    "hey",
+    "ho",
+    "in",
+    "knock",
+    "little",
+    "long",
+    "many",
+    "more",
+    "much",
+    "never",
+    "no",
+    "now",
+    "oh",
+    "old",
+    "please",
+    "really",
+    "so",
+    "something",
+    "that",
+    "thousand",
+    "too",
+    "very",
+    "wait",
+    "way",
+    "well",
+    "why",
+    "yeah",
+    "yes",
+];
+
+/// Whether the word at `at` was typed twice by mistake. Fiction doubles words for emphasis and
+/// for sound, and grammar doubles others, so the pair must be unlikely on both counts.
+fn is_doubling_slip(text: &str, words: &[WordSpan<'_>], at: usize) -> bool {
+    let (first, second) = (&words[at - 1], &words[at]);
+    if !first.word.eq_ignore_ascii_case(second.word)
+        || !separator_is_only_space(text, first.end, second.start)
+        // A second capital makes a name or a title: "Duran Duran", "in the The Times".
+        || second.word != "I" && second.word.starts_with(char::is_uppercase)
+    {
+        return false;
+    }
+    let word = second.word.to_lowercase();
+    let word = word.as_str();
+    if DOUBLED_ON_PURPOSE.contains(&word)
+        || word.len() >= 3
+            && word.bytes().all(|b| b.is_ascii_alphabetic())
+            && !crate::substrate::dictionary::contains(word)
+    {
+        return false;
+    }
+    let joined = |a: &WordSpan<'_>, b: &WordSpan<'_>| {
+        a.word.eq_ignore_ascii_case(b.word) && separator_is_only_space(text, a.end, b.start)
+    };
+    let previous = at.checked_sub(2).map(|i| &words[i]);
+    if previous.is_some_and(|p| joined(p, first))
+        || words.get(at + 1).is_some_and(|next| joined(second, next))
+    {
+        return false;
+    }
+    let before = text[..first.start].trim_end().chars().next_back();
+    let after = text[second.end..].trim_start().chars().next();
+    let starts_clause = !before.is_some_and(char::is_alphanumeric);
+    let hyphen = |c: Option<char>| matches!(c, Some('-' | '\u{2010}' | '\u{2011}'));
+    if starts_clause && !after.is_some_and(char::is_alphanumeric) || hyphen(before) || hyphen(after)
+    {
+        return false;
+    }
+    let previous = previous
+        .filter(|_| !starts_clause)
+        .map(|p| p.word.to_lowercase())
+        .unwrap_or_default();
+    let previous = previous.as_str();
+    match word {
+        // "She gave her her coat", but not "with her her coat".
+        "her" => matches!(
+            previous,
+            "in" | "on" | "at" | "with" | "from" | "to" | "of" | "for" | "by" | "and" | "into"
+        ),
+        // "When she saw it it was gone", but not "and it it was gone".
+        "it" | "you" | "what" => {
+            starts_clause
+                || matches!(
+                    previous,
+                    "and" | "but" | "or" | "if" | "that" | "when" | "because" | "as" | "so"
+                )
+        }
+        // "What it is is a mistake."
+        "is" | "are" | "was" | "were" => {
+            !matches!(previous, "it" | "there" | "this" | "that" | "they" | "all")
+                && !previous.ends_with("ever")
+        }
+        _ => true,
+    }
+}
+
+/// Whether a word is missing from the dictionary. It may still be no misspelling.
+fn is_unknown(text: &str, span: &WordSpan<'_>) -> bool {
+    let word = span.word;
+    word.starts_with(char::is_lowercase)
+        && !word.contains(['\'', '’'])
+        && if word.is_ascii() {
+            word.len() >= 3 && {
+                let lower = word.to_ascii_lowercase();
+                !crate::substrate::dictionary::contains(&lower)
+                    && !is_word_fragment(text, span, &lower)
+            }
+        } else {
+            true
+        }
+}
+
+/// Whether a word stands among other unknown ones, as in a foreign phrase, dialect or code.
+/// Looks at the four nearest on either side, so it stays linear however many there are.
+fn in_unknown_passage(unknown: &[(usize, &WordSpan<'_>)], nth: usize, at: usize) -> bool {
+    const REACH: usize = 8;
+    let word = unknown[nth].1.word;
+    let mut others = unknown[nth.saturating_sub(4)..(nth + 5).min(unknown.len())]
+        .iter()
+        .filter(|(other, span)| other.abs_diff(at) <= REACH && span.word != word)
+        .map(|(_, span)| span.word);
+    let first = others.next();
+    others.any(|other| Some(other) != first)
+}
+
+/// Whether `word` is a dictionary word of at least `shortest` letters with `suffix` added.
+fn has_stem(word: &str, suffix: &str, shortest: usize) -> bool {
+    let known = |stem: &str| stem.len() >= shortest && crate::substrate::dictionary::contains(stem);
+    let Some(stem) = word.strip_suffix(suffix) else {
+        return false;
+    };
+    let bytes = stem.as_bytes();
+    known(stem)
+        || stem
+            .strip_suffix('i')
+            .is_some_and(|s| known(&format!("{s}y")))
+        || suffix.starts_with(['a', 'e', 'i', 'y'])
+            && (known(&format!("{stem}e"))
+                || bytes.len() > 3
+                    && bytes[bytes.len() - 1] == bytes[bytes.len() - 2]
+                    && known(&stem[..stem.len() - 1]))
+}
+
+/// Archaic words the dictionary leaves out, and words built from a listed one with an affix that
+/// is seldom part of a misspelling: "unsnuffed", "moonlessness", "palely".
+fn is_formed_regularly(word: &str) -> bool {
+    const ARCHAIC: &[&str] = &[
+        "begat", "canst", "didst", "dost", "doth", "dreampt", "durst", "hadst", "hast", "hath",
+        "mayst", "mightst", "shalt", "wouldst",
+    ];
+    const PREFIXES: &[&str] = &[
+        "un", "re", "non", "over", "super", "sub", "mis", "mid", "down", "out", "under", "counter",
+        "semi",
+    ];
+    const SUFFIXES: &[&str] = &[
+        "less", "ness", "nesses", "like", "ish", "ship", "wise", "ism", "eth", "ward", "wards",
+    ];
+    ARCHAIC.contains(&word)
+        || PREFIXES.iter().any(|prefix| {
+            word.strip_prefix(prefix)
+                .is_some_and(|rest| rest.len() >= 5 && crate::substrate::dictionary::contains(rest))
+        })
+        || SUFFIXES.iter().any(|suffix| has_stem(word, suffix, 4))
+        || ["ly", "s"].iter().any(|suffix| {
+            word.strip_suffix(suffix)
+                .is_some_and(|rest| rest.len() >= 5 && crate::substrate::dictionary::contains(rest))
+        })
+}
+
+/// Whether one letter added, dropped or changed, or two swapped, turn one word into the other.
+fn is_one_slip(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let start = a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    let (a, b) = (&a[start..], &b[start..]);
+    let end = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    match (&a[..a.len() - end], &b[..b.len() - end]) {
+        ([a, b], [c, d]) => a == d && b == c,
+        (a, b) => a.len() <= 1 && b.len() <= 1,
+    }
+}
+
+/// The words `word` may have been meant for, or none when it is more likely a word of its own.
+/// Among other unknown words (`crowded`) it is taken for a foreign or dialect word, unless it is
+/// long enough for its likeness to a listed word to be no accident.
+fn likely_corrections(word: &str, crowded: bool) -> Vec<String> {
+    const SUFFIXES: &[&str] = &[
+        "ing", "ings", "er", "ers", "ed", "es", "est", "able", "ment", "ments", "ful", "fuls", "y",
+    ];
+    let common = |part: &str| {
+        crate::substrate::dictionary::contains(part)
+            && crate::substrate::wordfreq::zipf_frequency(part) >= 3.0
+    };
+    if crowded && word.len() <= CROWDED_LEN {
+        return Vec::new();
+    }
+    let corrections = crate::substrate::wordfreq::spelling_suggestions(word, 3);
+    // Two letters away, a short word resembles many others, and a compound or a regular form is
+    // likelier than a mistake.
+    let one_slip = corrections.iter().any(|c| is_one_slip(word, c));
+    if !one_slip
+        && (crowded
+            || word.len() <= 5
+            || SUFFIXES.iter().any(|suffix| has_stem(word, suffix, 4))
+            || (4..word.len().saturating_sub(3))
+                .any(|at| common(&word[..at]) && common(&word[at..])))
+    {
+        return Vec::new();
+    }
+    corrections
+}
+
+/// Letters up to which an unknown word among others is not compared with listed ones.
+const CROWDED_LEN: usize = 5;
+
+/// Whether `before` ends a sentence, with any closing marks after the stop.
+fn ends_sentence(before: &str) -> bool {
+    before
+        .trim_end_matches(['"', '\'', '”', '’', ')', ']', '*', '_', '»'])
+        .ends_with(['.', '!', '?', ':', '…'])
+}
+
+/// Whether most sentences are followed by two spaces, a typing convention and no mistake.
+fn uses_wide_sentence_gaps(text: &str) -> bool {
+    let (mut wide, mut single) = (0usize, 0usize);
+    for (at, _) in text.match_indices(' ') {
+        if !text[..at].ends_with(' ') && ends_sentence(&text[..at]) {
+            let rest = &text[at + 1..];
+            if rest.starts_with(' ') {
+                wide += usize::from(!rest.trim_start_matches(' ').starts_with(['\n', '\r']));
+            } else {
+                // "Mr. Crawley" has one space in either convention.
+                let token = text[..at].rsplit(char::is_whitespace).next();
+                single += usize::from(!token.is_some_and(super::pacing::is_abbreviation));
+            }
+        }
+    }
+    wide > single
+}
+
+/// Whether a line holds prose: not an ornament such as "*  *  *", and not columns.
+fn is_prose_line(line: &str) -> bool {
+    line.contains(char::is_alphabetic) && !line.trim().contains("    ")
 }
 
 fn finding(
@@ -276,14 +566,89 @@ mod tests {
         }
     }
 
+    fn repeated(text: &str) -> usize {
+        let found = check(text);
+        found
+            .iter()
+            .filter(|f| f.kind == FindingKind::Repetition)
+            .count()
+    }
+
+    #[test]
+    fn words_doubled_on_purpose_are_not_repetitions() {
+        for text in [
+            "“No no no,” she said. Run run run!",
+            "It was a very very long way, far far away.",
+            "Knock knock. Kiss kiss, L. Tick tick, went the clock.",
+            "Everybody called me Karen Karen. He was in the The Ipcress File.",
+            "A loud kaa kaa from the da-dum da-dum of the drums.",
+            "EDDARD\n\nEddard\n\neddard went home.",
+            "The men came in in the evening. The story they put about about him grew.",
+            "She gave her her coat. When she read it it seemed short. I told you you would.",
+            "What light there was was gone. Whoever it is is early.",
+        ] {
+            assert_eq!(repeated(text), 0, "{text}");
+        }
+        for text in [
+            "She was was tired.",
+            "She left with her her coat.",
+            "And it it was gone.",
+            "He opened the door door and left.",
+            "He went to the\nthe gate.",
+            "Then I I went.",
+            "When he he left, nobody spoke.",
+            "The cup stood on on the shelf.",
+        ] {
+            assert_eq!(repeated(text), 1, "{text}");
+        }
+    }
+
+    #[test]
+    fn words_that_are_no_slip_of_another_are_not_misspellings() {
+        let coined = "He unsnuffed the candle with a wolflike, moonlessness grin. The beadboard \
+            smelled of fishbones. Thou hast a kirpan, and she drew the chloroformed rag palely.";
+        assert_eq!(spelling(coined), Vec::<String>::new());
+        let foreign = "She sang: des yeux qui font baiser les miens, un rire qui se perd.";
+        assert_eq!(spelling(foreign), Vec::<String>::new());
+        // Typed wrong, a word resembles the one that was meant, even between two others.
+        let typos = "He definately recieved the lettter at the untill of his everbody freind.";
+        assert_eq!(
+            spelling(typos),
+            [
+                "definately",
+                "recieved",
+                "lettter",
+                "untill",
+                "everbody",
+                "freind"
+            ]
+        );
+    }
+
+    #[test]
+    fn wide_gaps_between_sentences_and_ornaments_are_layout() {
+        let spaces = |text: &str| {
+            let found = check(text);
+            found
+                .iter()
+                .filter(|f| f.kind == FindingKind::Whitespace)
+                .count()
+        };
+        assert_eq!(spaces("She left.  He stayed.  “Why?”  Nobody knew."), 0);
+        assert_eq!(spaces("She left.  He  stayed.  Nobody knew."), 1);
+        assert_eq!(spaces("She left.  He stayed. Nobody knew. It rained."), 1);
+        assert_eq!(spaces("Mr. Voss and Mrs. Voss left.  He stayed."), 0);
+        assert_eq!(spaces("*  *  *\nChapter One     iv"), 0);
+    }
+
     #[test]
     fn offsets_are_utf16() {
-        let found = check("😀 go go");
+        let found = check("😀 go to to it");
         let repeated = found
             .iter()
             .find(|f| f.kind == FindingKind::Repetition)
             .unwrap();
-        assert_eq!(repeated.utf16_start, 6);
+        assert_eq!(repeated.utf16_start, 9);
     }
 
     #[test]
@@ -302,7 +667,7 @@ mod tests {
 
     #[test]
     fn limit_keeps_the_earliest_findings_in_the_text() {
-        let (found, limited) = check_bounded("a  go go go go. They saw qwick qwack qwock.", 2);
+        let (found, limited) = check_bounded("She  went went to to it. They saw a qwick fox.", 2);
         assert!(limited);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].kind, FindingKind::Whitespace);
@@ -342,7 +707,9 @@ mod tests {
             "wich",
             "alot",
         ];
-        assert_eq!(spelling(&typos.join(" ")), typos);
+        for typo in typos {
+            assert_eq!(spelling(&format!("She said the {typo} thing.")), [typo]);
+        }
     }
 
     #[test]
@@ -351,8 +718,8 @@ mod tests {
             "A high-ceilinged, avant-garde walkie-talkie. He was goin’ up ’ere, talkin' low.";
         assert_eq!(spelling(text), Vec::<String>::new());
         assert_eq!(
-            spelling("He stopped--wnat now? ‘qwin’ he said"),
-            ["wnat", "qwin"]
+            spelling("He stopped--wnat now? ‘qwick’ he said"),
+            ["wnat", "qwick"]
         );
     }
 
@@ -381,7 +748,7 @@ mod tests {
 
     #[test]
     fn closing_single_quotes_do_not_join_the_word() {
-        let found = check("She said ‘go go’ and left");
+        let found = check("She said ‘go to to it’ and left");
         assert!(found.iter().any(|f| f.kind == FindingKind::Repetition));
         let found = check("‘wnat’ she said");
         assert!(found.iter().any(|f| f.kind == FindingKind::Spelling));

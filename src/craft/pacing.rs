@@ -274,11 +274,13 @@ pub fn analyze_scene_info_density(
 fn ends_sentence(token: &str) -> bool {
     let trimmed =
         token.trim_end_matches(['"', '\'', '\u{201d}', '\u{2019}', ')', ']', '}', '\u{bb}']);
-    if !(trimmed.ends_with(['.', '!', '?', '\u{2026}'])) {
-        return false;
-    }
-    let stem = trimmed.trim_start_matches(|c: char| !c.is_alphanumeric());
-    !matches!(
+    trimmed.ends_with(['.', '!', '?', '\u{2026}']) && !is_abbreviation(trimmed)
+}
+
+/// Whether a token is an abbreviation whose full stop seldom ends a sentence.
+pub(crate) fn is_abbreviation(token: &str) -> bool {
+    let stem = token.trim_start_matches(|c: char| !c.is_alphanumeric());
+    matches!(
         stem.to_ascii_lowercase().as_str(),
         "mr."
             | "mrs."

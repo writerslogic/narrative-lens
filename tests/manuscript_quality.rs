@@ -56,13 +56,13 @@ fn no_selected_rules_produces_no_partial_analysis_diagnostic() {
 }
 #[test]
 fn exact_candidate_limit_is_not_misreported_as_truncation() {
-    let text = "go ".repeat(4097);
+    let text = "the the cat. ".repeat(4096);
     let r = analyze_manuscript(&book(&[&text], &["NL-GRAMMAR-REPETITION"])).unwrap();
     assert_eq!(r.findings.len(), 4096);
     assert!(
         !r.diagnostics
             .iter()
-            .any(|d| d.code == "scene_candidate_limit")
+            .any(|d| d.code == "grammar_candidate_limit")
     );
 }
 #[test]
@@ -220,9 +220,9 @@ fn imported_reports_reject_confidence_and_coordinate_corruption() {
 }
 #[test]
 fn dictionaries_filter_before_candidate_limits_and_only_invalidate_grammar() {
-    let mut m = book(&["A wyrmlet saw a qwick bird."], &["NL-GRAMMAR-SPELLING"]);
+    let mut m = book(&["A griffyn saw a qwick bird."], &["NL-GRAMMAR-SPELLING"]);
     m.configuration.limits.scene_candidates = 1;
-    m.configuration.dictionary = vec!["wyrmlet".into()];
+    m.configuration.dictionary = vec!["griffyn".into()];
     let mut c = AnalysisContext::default();
     let r = c.analyze(&m).unwrap();
     assert_eq!(r.findings.len(), 1);
@@ -402,8 +402,8 @@ fn an_unknown_word_is_reported_once_per_manuscript_with_its_uses() {
     let m = book(
         &[
             "The bird sang.",
-            "A wyrmlet saw a wyrmlet.",
-            "The qwick wyrmlet slept.",
+            "A griffyn saw a griffyn.",
+            "The qwick griffyn slept.",
         ],
         &[spelling],
     );
@@ -425,7 +425,7 @@ fn an_unknown_word_is_reported_once_per_manuscript_with_its_uses() {
     assert_eq!(
         quotes(&m),
         [
-            (second.clone(), "wyrmlet".into(), true),
+            (second.clone(), "griffyn".into(), true),
             (third.clone(), "qwick".into(), false)
         ]
     );
@@ -444,7 +444,7 @@ fn an_unknown_word_is_reported_once_per_manuscript_with_its_uses() {
         quotes(&suppressed),
         [
             (third.clone(), "qwick".into(), false),
-            (third, "wyrmlet".into(), false)
+            (third, "griffyn".into(), false)
         ]
     );
 

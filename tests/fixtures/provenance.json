@@ -19,7 +19,7 @@
   },
   "findingCorpus": {
     "corpus": "evaluation-v2.json",
-    "sha256": "27e8ab8cb1bfeb3109f6126c8b8d61bf1975fc856fc9864af74261e1d80fce84",
+    "sha256": "1dfd561cd3994267d3c69e9ac377a2ce13c3d4b967bc5a2f06687e0c376406d5",
     "caseCount": 52,
     "splits": {
       "calibration": 26,
@@ -31,6 +31,6 @@
     "version": "finding-level-fiction-v2.1",
     "baselineCorpus": "evaluation-v2-baseline.json",
     "baselineCorpusSha256": "18f7d96d302ead56bcf370e47fd3eb5a121999774af153a36e4533561037c139",
-    "caveat": "Baseline v2 reused one short object assertion across splits; v2.1 replaces that held-out passage. Empty-input boundary cases remain identical and contribute no calibration scores. Related templates are not independent editorial samples."
+    "caveat": "Baseline v2 reused one short object assertion across splits; v2.1 replaces that held-out passage. The wording of the deliberate-repetition and author-dictionary cases was replaced when the grammar rules stopped reporting the original words. Empty-input boundary cases remain identical and contribute no calibration scores. Related templates are not independent editorial samples."
   }
 }
