@@ -5,7 +5,7 @@ use super::{
     finding::{Confidence, Evidence, EvidenceRole, Finding, Scope, Severity},
 };
 use crate::{Result, continuity::entity::CorrectionAction};
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -48,6 +48,18 @@ pub(crate) enum EventKind {
     ObjectTransfer(String),
 }
 
+/// Longest place and longest rest of a transfer sentence, in characters. They are checked
+/// after a match: as repeat counts in the patterns, each character would compile its own
+/// copy of the Unicode letter tables.
+const PLACE_CHARS: usize = 80;
+const TRANSFER_CHARS: usize = 256;
+/// The default 10 MiB less those copies, so the same casts are accepted as with a count.
+const CHARACTER_MATCHER_LIMIT: usize = 10 * (1 << 20) - 3_751_600;
+
+fn fits(text: &str, characters: usize) -> bool {
+    text.chars().nth(characters).is_none()
+}
+
 #[derive(Debug)]
 pub(crate) struct Parser {
     aliases: Vec<(String, String)>,
@@ -86,9 +98,14 @@ impl Parser {
                 .collect::<Vec<_>>()
                 .join("|");
             let pattern = format!(
-                r#"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?P<who>{cp})\s+(?:(?P<verb>was locked in|was trapped in|was in|was at|entered|walked into|escaped from|was released from)\s+(?:the\s+)?(?P<place>[\p{{L}}\p{{N}}][\p{{L}}\p{{N}}\s-]{{0,79}}?)[.!;]|(?:had|has)\s+(?P<eyes>blue|brown|green|gray|grey|hazel|black|amber|violet|red)\s+eyes[.!;])"#
+                r#"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?P<who>{cp})\s+(?:(?P<verb>was locked in|was trapped in|was in|was at|entered|walked into|escaped from|was released from)\s+(?:the\s+)?(?P<place>[\p{{L}}\p{{N}}][\p{{L}}\p{{N}}\s-]*?)[.!;]|(?:had|has)\s+(?P<eyes>blue|brown|green|gray|grey|hazel|black|amber|violet|red)\s+eyes[.!;])"#
             );
-            Some(Regex::new(&pattern).map_err(|_| "character matcher exceeds regex limits")?)
+            Some(
+                RegexBuilder::new(&pattern)
+                    .size_limit(CHARACTER_MATCHER_LIMIT)
+                    .build()
+                    .map_err(|_| "character matcher exceeds regex limits")?,
+            )
         } else {
             None
         };
@@ -100,7 +117,7 @@ impl Parser {
                 .map(|s| regex::escape(s))
                 .collect::<Vec<_>>()
                 .join("|");
-            Some(Regex::new(&format!(r"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?:{cp})\s+(?:moved|carried|took|picked up|gave|handed)\s+(?:the\s+)?(key|sword|letter|ring|book)\b[^.!;]{{0,256}}[.!;]")).map_err(|_| "transfer matcher exceeds regex limits")?)
+            Some(Regex::new(&format!(r"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?:{cp})\s+(?:moved|carried|took|picked up|gave|handed)\s+(?:the\s+)?(key|sword|letter|ring|book)\b[^.!;]*[.!;]")).map_err(|_| "transfer matcher exceeds regex limits")?)
         };
         Ok(Self {
             aliases,
@@ -125,7 +142,11 @@ impl Parser {
                 if matches!(sentence.trim_start().chars().next(), Some('"' | '“' | '‘')) {
                     continue;
                 }
-                if let Some(caps) = re.captures(sentence) {
+                if let Some(caps) = re.captures(sentence)
+                    && caps
+                        .name("place")
+                        .is_none_or(|p| fits(p.as_str(), PLACE_CHARS))
+                {
                     let m = caps.get(0).expect("capture has whole match");
                     let character = self
                         .aliases
@@ -192,7 +213,13 @@ impl Parser {
                 if events.len() > limit {
                     break;
                 }
-                if let Some(c) = re.captures(&text[start..end]) {
+                let sentence = &text[start..end];
+                if let Some(c) = re.captures(sentence)
+                    && fits(
+                        &sentence[c.get(1).map_or(0, |m| m.end())..c.get_match().end() - 1],
+                        TRANSFER_CHARS,
+                    )
+                {
                     events.push(Event {
                         start,
                         end,
@@ -209,7 +236,9 @@ impl Parser {
                 if events.len() > limit {
                     break;
                 }
-                if let Some(c) = object.captures(&text[start..end]) {
+                if let Some(c) = object.captures(&text[start..end])
+                    && fits(&c[2], PLACE_CHARS)
+                {
                     let m = c.get(0).expect("capture has whole match");
                     events.push(Event {
                         start: start + m.start(),
@@ -243,7 +272,7 @@ fn door_regex() -> &'static Regex {
 }
 fn object_regex() -> &'static Regex {
     static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)^\s*The\s+(key|sword|letter|ring|book)\s+was\s+(?:in|on|at)\s+(?:the\s+)?([\p{L}\p{N}][\p{L}\p{N}\s-]{0,79}?)[.!;]").expect("object regex"))
+    RE.get_or_init(|| Regex::new(r"(?i)^\s*The\s+(key|sword|letter|ring|book)\s+was\s+(?:in|on|at)\s+(?:the\s+)?([\p{L}\p{N}][\p{L}\p{N}\s-]*?)[.!;]").expect("object regex"))
 }
 fn normalize(text: &str) -> String {
     text.split_whitespace()
@@ -725,4 +754,33 @@ fn apply(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_and_transfers_match_up_to_their_length_limit() {
+        let parser = Parser::new(&["Ann".into()], &[]).unwrap();
+        let events = |text: &str| {
+            let selection = EventSelection {
+                location: true,
+                attribute: true,
+                object: true,
+            };
+            parser
+                .extract_bounded(text, &[(0, text.len())], 10, selection)
+                .len()
+        };
+        for (characters, expected) in [(79, 1), (80, 1), (81, 0)] {
+            let place = "é".repeat(characters);
+            assert_eq!(events(&format!("Ann was in the {place}.")), expected);
+            assert_eq!(events(&format!("The key was on {place}!")), expected);
+        }
+        for (characters, expected) in [(255, 1), (256, 1), (257, 0)] {
+            let rest = format!(" {}", "é".repeat(characters - 1));
+            assert_eq!(events(&format!("Ann took the key{rest}.")), expected);
+        }
+    }
 }
