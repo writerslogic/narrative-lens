@@ -3,28 +3,8 @@ use std::path::Path;
 
 #[path = "build_freq_table.rs"]
 mod build_freq_table;
-#[path = "src/substrate/word_hash.rs"]
-mod word_hash;
-
-/// Writes the spelling words grouped by bucket, one per line, and where each bucket starts.
-fn write_dictionary(words: &Path, out_dir: &Path) -> std::io::Result<()> {
-    let text = std::fs::read_to_string(words)?;
-    let mut buckets = vec![String::new(); word_hash::BUCKETS];
-    for word in text.lines() {
-        let bucket = &mut buckets[word_hash::bucket(word.as_bytes())];
-        bucket.push_str(word);
-        bucket.push('\n');
-    }
-    let mut starts = Vec::new();
-    let mut start = 0u32;
-    for bucket in &buckets {
-        starts.extend(start.to_le_bytes());
-        start += bucket.len() as u32;
-    }
-    starts.extend(start.to_le_bytes());
-    std::fs::write(out_dir.join("spelling_words.txt"), buckets.concat())?;
-    std::fs::write(out_dir.join("spelling_starts.bin"), starts)
-}
+#[path = "build_spelling.rs"]
+mod build_spelling;
 
 fn main() {
     #[cfg(feature = "node-api")]
@@ -59,10 +39,15 @@ fn main() {
         panic!("frequency table generation failed: {message}");
     }
 
-    let words = Path::new(&manifest_dir).join("src/substrate/spelling_words.txt");
     println!("cargo:rerun-if-changed=src/substrate/spelling_words.txt");
     println!("cargo:rerun-if-changed=src/substrate/word_hash.rs");
-    if let Err(error) = write_dictionary(&words, Path::new(&out_dir)) {
-        panic!("spelling dictionary generation failed: {error}");
+    println!("cargo:rerun-if-changed=build_spelling.rs");
+    let words_path = Path::new(&manifest_dir).join("src/substrate/spelling_words.txt");
+    let text = build_freq_table::read(&freq_path).expect("read above");
+    let frequencies =
+        build_freq_table::entries(&text, &freq_path, build_freq_table::EXPECTED_MIN_ENTRIES)
+            .expect("checked above");
+    if let Err(error) = build_spelling::generate(&words_path, &frequencies, Path::new(&out_dir)) {
+        panic!("spelling table generation failed: {error}");
     }
 }

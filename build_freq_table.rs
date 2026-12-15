@@ -11,8 +11,22 @@ pub const EXPECTED_MIN_ENTRIES: usize = 50_000;
 /// Reads `word<TAB>zipf` lines, writes the sorted table to `dest`, and returns the entry count.
 /// Fails on an unreadable file, a malformed line, a duplicate key, or too few entries.
 pub fn generate(freq_path: &Path, dest: &Path, min_entries: usize) -> Result<usize, String> {
-    let text = fs::read_to_string(freq_path)
-        .map_err(|e| format!("cannot read {}: {e}", freq_path.display()))?;
+    let text = read(freq_path)?;
+    let entries = entries(&text, freq_path, min_entries)?;
+    write(&entries, dest)?;
+    Ok(entries.len())
+}
+
+pub fn read(freq_path: &Path) -> Result<String, String> {
+    fs::read_to_string(freq_path).map_err(|e| format!("cannot read {}: {e}", freq_path.display()))
+}
+
+/// The table's words, sorted, with their frequencies.
+pub fn entries<'a>(
+    text: &'a str,
+    freq_path: &Path,
+    min_entries: usize,
+) -> Result<Vec<(&'a str, f32)>, String> {
     let mut entries: Vec<(&str, f32)> = Vec::new();
     for (number, line) in text.lines().enumerate() {
         let number = number + 1;
@@ -51,11 +65,14 @@ pub fn generate(freq_path: &Path, dest: &Path, min_entries: usize) -> Result<usi
             pair[0].0
         ));
     }
+    Ok(entries)
+}
 
+fn write(entries: &[(&str, f32)], dest: &Path) -> Result<(), String> {
     let io = |e: std::io::Error| format!("cannot write {}: {e}", dest.display());
     let mut out = std::io::BufWriter::new(fs::File::create(dest).map_err(io)?);
     writeln!(out, "static FREQ_WORDS: &[&str] = &[").map_err(io)?;
-    for (word, _) in &entries {
+    for (word, _) in entries {
         writeln!(
             out,
             "    \"{}\",",
@@ -66,10 +83,9 @@ pub fn generate(freq_path: &Path, dest: &Path, min_entries: usize) -> Result<usi
     writeln!(out, "];").map_err(io)?;
     writeln!(out, "#[allow(clippy::approx_constant)]").map_err(io)?;
     writeln!(out, "static FREQ_VALUES: &[f32] = &[").map_err(io)?;
-    for (_, freq) in &entries {
+    for (_, freq) in entries {
         writeln!(out, "    {freq:.2},").map_err(io)?;
     }
     writeln!(out, "];").map_err(io)?;
-    out.flush().map_err(io)?;
-    Ok(entries.len())
+    out.flush().map_err(io)
 }

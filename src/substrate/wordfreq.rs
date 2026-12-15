@@ -5,7 +5,7 @@
 //! (OSCAR), Twitter and Reddit, as a snapshot through about 2021. The table is CC BY-SA 4.0
 //! while the code stays Apache-2.0; credits are in `THIRD_PARTY_NOTICES`.
 //! Frequency lookups use binary search with zero runtime initialization cost.
-//! Spelling suggestions lazily share a compact trie of the eligible lexicon.
+//! Spelling suggestions search a build-time trie of the eligible lexicon.
 
 // Include the generated frequency table (sorted arrays for binary search)
 include!(concat!(env!("OUT_DIR"), "/freq_table.rs"));
@@ -21,77 +21,48 @@ pub fn zipf_frequency(word: &str) -> f32 {
     }
 }
 
-/// The frequency table ranks web text, so it also lists common misspellings. Words the
-/// spelling dictionary covers must be in it to be suggested.
-fn suggestible(word: &str) -> bool {
-    word.len() < 3
-        || !word.bytes().all(|b| b.is_ascii_lowercase())
-        || super::dictionary::contains(word)
-}
-
-const NO_NODE: u32 = u32::MAX;
+/// The suggestible words as a trie, written by `build_spelling.rs`.
+static SUGGESTIONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/spelling_suggestions.bin"));
 const MAX_DISTANCE: usize = 2;
 
-struct SpellingNode {
-    character: char,
-    child: u32,
-    sibling: u32,
-    word: u32,
+struct Node {
+    character: u32,
+    child: Option<usize>,
+    sibling: Option<usize>,
+    /// Index into the frequency table, when a word ends here.
+    word: Option<usize>,
 }
 
 struct SpellingIndex {
-    nodes: Vec<SpellingNode>,
+    nodes: &'static [[u8; 8]],
     max_length: usize,
 }
 
 impl SpellingIndex {
-    fn build() -> Self {
-        let mut index = Self {
-            nodes: vec![SpellingNode {
-                character: '\0',
-                child: NO_NODE,
-                sibling: NO_NODE,
-                word: NO_NODE,
-            }],
-            max_length: 0,
-        };
-        for (word_index, word) in FREQ_WORDS.iter().enumerate() {
-            if FREQ_VALUES[word_index] < 3.0 || !suggestible(word) {
-                continue;
-            }
-            let mut parent = 0;
-            let mut length = 0;
-            for character in word.chars() {
-                length += 1;
-                let mut child = index.nodes[parent].child;
-                while child != NO_NODE && index.nodes[child as usize].character != character {
-                    child = index.nodes[child as usize].sibling;
-                }
-                if child == NO_NODE {
-                    child =
-                        u32::try_from(index.nodes.len()).expect("embedded lexicon index fits u32");
-                    index.nodes.push(SpellingNode {
-                        character,
-                        child: NO_NODE,
-                        sibling: index.nodes[parent].child,
-                        word: NO_NODE,
-                    });
-                    index.nodes[parent].child = child;
-                }
-                parent = child as usize;
-            }
-            index.nodes[parent].word =
-                u32::try_from(word_index).expect("embedded lexicon index fits u32");
-            index.max_length = index.max_length.max(length);
+    fn new() -> Self {
+        let (max_length, nodes) = SUGGESTIONS.split_first_chunk().expect("embedded trie");
+        Self {
+            nodes: nodes.as_chunks().0,
+            max_length: u32::from_le_bytes(*max_length) as usize,
         }
-        index.nodes.shrink_to_fit();
-        index
+    }
+
+    fn node(&self, at: usize) -> Node {
+        let bits = u64::from_le_bytes(self.nodes[at]);
+        let field = |from: u32, to: u32| (bits >> from) as usize & ((1 << (to - from)) - 1);
+        let (sibling, word) = (field(22, 42), field(42, 64));
+        Node {
+            character: field(0, 21) as u32,
+            child: (field(21, 22) != 0).then_some(at + 1),
+            sibling: (sibling != 0).then_some(sibling),
+            word: word.checked_sub(1),
+        }
     }
 
     fn search(
         &self,
-        mut node: u32,
-        query: &[char],
+        mut next: Option<usize>,
+        query: &[u32],
         previous: &[usize],
         rows: &mut [Vec<usize>],
         depth: usize,
@@ -102,8 +73,8 @@ impl SpellingIndex {
         };
         let lo = depth.saturating_sub(MAX_DISTANCE).max(1);
         let hi = (depth + MAX_DISTANCE).min(query.len());
-        while node != NO_NODE {
-            let entry = &self.nodes[node as usize];
+        while let Some(at) = next {
+            let entry = self.node(at);
             current[0] = depth;
             if lo > 1 {
                 current[lo - 1] = MAX_DISTANCE + 1;
@@ -120,9 +91,9 @@ impl SpellingIndex {
             }
             if depth.abs_diff(query.len()) <= MAX_DISTANCE
                 && current[query.len()] <= MAX_DISTANCE
-                && entry.word != NO_NODE
+                && let Some(word) = entry.word
             {
-                matches.push((entry.word as usize, current[query.len()]));
+                matches.push((word, current[query.len()]));
             }
             if minimum <= MAX_DISTANCE {
                 self.search(
@@ -134,7 +105,7 @@ impl SpellingIndex {
                     matches,
                 );
             }
-            node = entry.sibling;
+            next = entry.sibling;
         }
     }
 }
@@ -148,21 +119,19 @@ pub fn spelling_suggestions(word: &str, limit: usize) -> Vec<String> {
     }
     let word = word.to_lowercase();
     let word = word.as_str();
-    static INDEX: std::sync::OnceLock<SpellingIndex> = std::sync::OnceLock::new();
-    let index = INDEX.get_or_init(SpellingIndex::build);
+    let index = SpellingIndex::new();
     let length = word.chars().count();
     if length > index.max_length + MAX_DISTANCE {
         return Vec::new();
     }
-    let query: Vec<char> = word.chars().collect();
-    let mut first = index.nodes[0].child;
-    while first != NO_NODE && index.nodes[first as usize].character != query[0] {
-        first = index.nodes[first as usize].sibling;
+    let query: Vec<u32> = word.chars().map(u32::from).collect();
+    let mut first = index.node(0);
+    while first.character != query[0] {
+        let Some(sibling) = first.sibling else {
+            return Vec::new();
+        };
+        first = index.node(sibling);
     }
-    if first == NO_NODE {
-        return Vec::new();
-    }
-    let first = &index.nodes[first as usize];
     let suffix = &query[1..];
     let previous: Vec<usize> = (0..=suffix.len()).collect();
     let mut rows = vec![
@@ -170,8 +139,10 @@ pub fn spelling_suggestions(word: &str, limit: usize) -> Vec<String> {
         (suffix.len() + MAX_DISTANCE).min(index.max_length.saturating_sub(1))
     ];
     let mut candidates = Vec::new();
-    if suffix.len() <= MAX_DISTANCE && first.word != NO_NODE {
-        candidates.push((first.word as usize, suffix.len()));
+    if suffix.len() <= MAX_DISTANCE
+        && let Some(word) = first.word
+    {
+        candidates.push((word, suffix.len()));
     }
     index.search(
         first.child,
@@ -221,6 +192,12 @@ fn edit_distance_bounded(a: &str, b: &str, maximum: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn suggestible(word: &str) -> bool {
+        word.len() < 3
+            || !word.bytes().all(|b| b.is_ascii_lowercase())
+            || crate::substrate::dictionary::contains(word)
+    }
 
     fn reference_suggestions(word: &str) -> Vec<String> {
         let word = word.to_lowercase();
