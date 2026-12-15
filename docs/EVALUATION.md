@@ -75,6 +75,19 @@ The test asserts that macro-F1 clears the frozen baseline by 0.15 on every split
 - two chapters in which the first-person narrator really is absent (a police report in *The Moonstone*, a doctor's story in *The Moon and Sixpence*), both deliberate;
 - one wrong, verse recited inside a long speech in *Babbitt*.
 
-The last 31 novels had one wrong report, *A Portrait of the Artist as a Young Man*, from a fault in reading speech marked by dashes; that fault was fixed afterwards with the thresholds unchanged. They now have none. These books have no accidental changes of narrator, so recall was measured by placing one chapter from a book of the other kind inside each: 389 of 580 (67%) were reported, and 345 of 580 (59%) when the books were cut into pieces of about 1,500 words. Most misses are scenes too short or too mixed to judge. The novels are older than most manuscripts, and recall on real slips is unmeasured.
+The last 31 novels had one wrong report, *A Portrait of the Artist as a Young Man*, from a fault in reading speech marked by dashes; that fault was fixed afterwards with the thresholds unchanged. They now have none. These books have no accidental changes of narrator, so recall was measured by placing one chapter from a book of the other kind inside each: 389 of 580 (67%) were reported, and 345 of 580 (59%) when the books were cut into pieces of about 1,500 words. Most misses are scenes too short or too mixed to judge. Recall on real slips is unmeasured.
+
+On 31 modern books (1,440 chapters) the rule made no report, and two when they were cut into 2,890 pieces of about 1,500 words. It found fewer planted scenes there: 109 of 255 chapters (43%) and 173 of 315 pieces (55%). It stays silent in books that mix in diaries, transcripts or letters, or that leave speech unmarked.
+
+With `Scene.viewpoint` recorded, the same rule was scored as follows:
+
+| Check | Result |
+|---|---|
+| First-person novels with the right narrator recorded: 19 used to choose the limit, 11 unseen, 4 modern | 1 report in 623 chapters, 0 in 307, 1 in 145 |
+| The same novels with another character recorded | found in 361 of 657 chapters (55%), 140 of 329 (43%), 135 of 173 (78%) |
+| Eight pairs of novels interleaved as alternating narrators | 0 reports in 294 scenes; 94 of 128 planted changes found (73%), none without `viewpoint` |
+| A modern novel whose chapters are titled by viewpoint character | 0 reports in 82 chapters; 33 of 40 planted first-person scenes found |
+
+The unseen novels first gave two reports, both for a relative with the narrator's surname; titles such as "Mr." are no longer ignored when names are matched, and the figures are from after that change.
 
 `craft::narration::tense_consistency` and `viewpoint_consistency`, and `craft::emotion::emotion_arc`, have unit tests only. Their precision on manuscripts is unmeasured: the tense and viewpoint checks read surface word forms and do not resolve pronouns, and the arc aggregates the emotion model's outputs without an independent reference.

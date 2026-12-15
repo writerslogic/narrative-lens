@@ -139,9 +139,26 @@ fn split_words(text: &str) -> impl Iterator<Item = &str> {
         .filter(|w| !w.is_empty())
 }
 
-fn is_past_verb(word: &str) -> bool {
+pub(super) fn is_past_verb(word: &str) -> bool {
     irregular_past().contains(word)
         || (word.len() > 3 && word.ends_with("ed") && !not_past_verbs().contains(word))
+}
+
+/// Whether `word` after a name makes the name its subject: "Mara crossed", "Mara had".
+pub(super) fn follows_subject(word: &str) -> bool {
+    matches!(
+        word,
+        "was" | "were" | "is" | "had" | "has" | "did" | "does" | "would" | "could" | "must" | "might"
+    ) || is_past_verb(word)
+        || is_present_third(word)
+}
+
+pub(super) fn is_function_word(lower: &str) -> bool {
+    function_words().contains(lower)
+}
+
+pub(super) fn may_precede_verb(lower: &str) -> bool {
+    lower.ends_with("ly") || skip_adverbs().contains(lower)
 }
 
 /// A third-person present verb by its ending, for verbs outside the list.

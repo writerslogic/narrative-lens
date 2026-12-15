@@ -271,6 +271,8 @@ struct SceneFile {
     intentions: Vec<Intention>,
     #[serde(default)]
     purpose: String,
+    #[serde(default)]
+    viewpoint: Option<String>,
 }
 #[derive(Clone)]
 struct Source {
@@ -383,6 +385,7 @@ fn inputs(a: &Args) -> Result<(Manuscript, BTreeMap<String, Source>), String> {
             scene.chronology_lane = f.chronology_lane;
             scene.intentions = f.intentions;
             scene.purpose = f.purpose;
+            scene.viewpoint = f.viewpoint;
             files.push(base.join(f.path));
             scenes.push(scene);
         }

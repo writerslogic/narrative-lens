@@ -69,6 +69,8 @@ Call `editorialReview(revision, request)` on a Node session or `editorial_review
 
 Connect your existing author review action to `recordFeedback` with the current revision, finding fingerprint, drafting stage and verdict. `useful` and `too_broad` gradually adjust priority for that rule at that drafting stage. The learning window uses up to 24 recent distinct judgments per rule and stage. `incorrect` and `intentional` mark an exact finding as reviewed; `defer` applies at the selected stage. Source changes make an exact decision eligible for another review. Raw reports and confidence scores stay available alongside the editorial view.
 
+Set `viewpoint` on a scene to the name of its viewpoint character when the author has recorded one. `NL-VOICE-NARRATOR` checks the narration against it. List other names for the character as `entityCorrections` assigned to the same name. Leave it out when two characters share the name. The record can be the mistake, so present the finding as a question.
+
 StoryLogic or another caller persists the document-bound `feedbackSnapshot` and restores it into the next session. Use `forgetFeedback` to undo a recorded decision. Changes to analysis input still use the manuscript controls, such as identity corrections and scene intentions. Confirmed story facts belong in the existing structured author proposition and knowledge-event APIs, where truth, actor, and applicability can be declared explicitly.
 
 ## Local models

@@ -1546,3 +1546,71 @@ fn a_change_of_narrator_is_coverage_aware_and_waits_for_the_global_pass() {
     finish(&mut session);
     assert_eq!(session.findings().count(), 0);
 }
+
+#[test]
+fn a_recorded_viewpoint_character_is_checked_against_the_narration() {
+    use narrative_lens::continuity::entity::{CorrectionAction, EntityCorrection};
+    let first = TOLD_BY_I.repeat(8);
+    let names_mara = format!("{first}Mara crossed the hall. Then Mara laughed. ");
+    let mut m = manuscript(&[&first, &names_mara, &names_mara], &["NL-VOICE-NARRATOR"]);
+    m.scenes[0].viewpoint = Some("Mara Voss".into());
+    m.scenes[1].viewpoint = Some("Mara Voss".into());
+    m.scenes[2].viewpoint = Some("Tom".into());
+    let found = |m: &Manuscript| {
+        let report = analyze_manuscript(m).unwrap();
+        report
+            .findings
+            .iter()
+            .map(|f| (f.evidence[0].scene_id.clone(), f.evidence[0].quote.trim().to_owned()))
+            .collect::<Vec<_>>()
+    };
+    let hall = "Mara crossed the hall.".to_owned();
+    assert_eq!(found(&m), [("s1".into(), hall.clone())]);
+    // Another name for the character counts as the character.
+    m.configuration.entity_corrections = vec![EntityCorrection {
+        surface: "Mara".into(),
+        action: CorrectionAction::Assign { canonical: "Tom".into() },
+    }];
+    assert_eq!(found(&m), [("s1".into(), hall.clone()), ("s2".into(), hall)]);
+    m.scenes[0].viewpoint = Some(" ".into());
+    assert!(analyze_manuscript(&m).is_err());
+}
+
+#[test]
+fn a_scene_is_judged_against_its_viewpoint_characters_other_scenes() {
+    let first = TOLD_BY_I.repeat(25);
+    let third = TOLD_OF_HER.replace("She crossed", "Mara crossed").repeat(25);
+    let unnamed = TOLD_OF_HER.repeat(25);
+    // Mara tells her scenes and Tom's are told about him, turn by turn.
+    let found = |odd: &str, recorded: bool| {
+        let mut texts = [first.as_str(), unnamed.as_str()].repeat(6);
+        texts[4] = odd;
+        let mut m = manuscript(&texts, &["NL-VOICE-NARRATOR"]);
+        for (i, scene) in m.scenes.iter_mut().enumerate().filter(|_| recorded) {
+            scene.viewpoint = Some(["Mara", "Tom"][i % 2].into());
+        }
+        let report = analyze_manuscript(&m).unwrap();
+        report.findings.into_iter().map(|f| f.evidence[0].scene_id.clone()).collect::<Vec<_>>()
+    };
+    assert!(found(&first, true).is_empty());
+    assert_eq!(found(&third, true), ["s4"]);
+    assert!(found(&third, false).is_empty());
+    // Mara is out of sight, not told of.
+    assert!(found(&unnamed, true).is_empty());
+}
+
+#[test]
+fn recording_a_viewpoint_character_updates_a_session() {
+    let first = TOLD_BY_I.repeat(8);
+    let scene = format!("{first}Mara crossed the hall. Then Mara laughed. ");
+    let mut session = ManuscriptSession::new(manuscript(&[&first, &scene], &["NL-VOICE-NARRATOR"])).unwrap();
+    finish(&mut session);
+    assert_eq!(session.findings().count(), 0);
+    for (viewpoint, count) in [(Some("Mara"), 1), (Some("Tom"), 0), (None, 0)] {
+        let mut scene = Scene::new("s1", scene.clone());
+        scene.viewpoint = viewpoint.map(Into::into);
+        session.update(session.revision(), ManuscriptEdit::Replace { scene }).unwrap();
+        finish(&mut session);
+        assert_eq!(session.findings().count(), count, "{viewpoint:?}");
+    }
+}

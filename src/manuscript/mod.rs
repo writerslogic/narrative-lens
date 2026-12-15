@@ -68,6 +68,10 @@ pub struct Scene {
     pub intentions: Vec<Intention>,
     #[serde(default)]
     pub purpose: String,
+    /// Name of the scene's viewpoint character, as the author recorded it. Entity corrections
+    /// assigned to this name count as other names for the character.
+    #[serde(default)]
+    pub viewpoint: Option<String>,
 }
 impl Scene {
     pub(crate) fn validate(&self) -> Result<()> {
@@ -83,6 +87,9 @@ impl Scene {
         }
         if let Some(lane) = &scene.chronology_lane {
             config::validate_id(lane)?;
+        }
+        if let Some(name) = &scene.viewpoint {
+            config::validate_name(name)?;
         }
         if scene
             .chronology
@@ -109,6 +116,7 @@ impl Scene {
             chronology_lane: None,
             intentions: Vec::new(),
             purpose: String::new(),
+            viewpoint: None,
         }
     }
     #[deprecated(

@@ -3,7 +3,10 @@
 //! Every character says "I", so speech is skipped, including speech that runs over several
 //! paragraphs. English only: text in another language gets no answer.
 
-use super::narration::Person;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use super::narration::{Person, follows_subject, is_function_word, may_precede_verb};
 
 /// Pronouns of one part of a scene's narration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -24,7 +27,7 @@ const PARTS: usize = 4;
 const DASHES: [char; 3] = ['\u{2014}', '\u{2015}', '\u{2013}'];
 
 /// What a scene's narration says about its narrator.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Narrator {
     /// The likely person, for a manuscript's majority.
     pub(crate) leans: Option<Person>,
@@ -32,6 +35,110 @@ pub(crate) struct Narrator {
     pub(crate) clear: Option<Person>,
     /// Byte offset of the first pronoun that shows the person it leans to.
     pub(crate) first: usize,
+    /// Names the narration uses as the subject of a verb, in alphabetical order.
+    pub(crate) named: Arc<[Named]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Named {
+    pub(crate) name: String,
+    pub(crate) count: usize,
+    /// Byte offset of the first use.
+    pub(crate) first: usize,
+}
+
+/// Names in front of a verb in the narration. `words` are slices of `text`.
+fn named(text: &str, words: &[&str]) -> Arc<[Named]> {
+    let start = |word: &str| word.as_ptr() as usize - text.as_ptr() as usize;
+    let joined = |a: &str, b: &str| {
+        let between = &text[start(a) + a.len()..start(b)];
+        // "Mr. Holmes"
+        let between = if a.len() <= 4 {
+            between.strip_prefix('.').unwrap_or(between)
+        } else {
+            between
+        };
+        !between.is_empty() && between.chars().all(char::is_whitespace)
+    };
+    let capital = |word: &str| word.chars().next().is_some_and(char::is_uppercase);
+    let mut found = BTreeMap::<String, (usize, usize)>::new();
+    let mut index = 0;
+    while index < words.len() {
+        if !capital(words[index]) {
+            index += 1;
+            continue;
+        }
+        let mut end = index + 1;
+        while end < words.len() && capital(words[end]) && joined(words[end - 1], words[end]) {
+            end += 1;
+        }
+        // "When Mara crossed": the sentence's first word is not part of the name.
+        let mut from = index;
+        while from < end && is_function_word(&words[from].to_lowercase()) {
+            from += 1;
+        }
+        index = end;
+        let mut last = end - 1;
+        let mut verb = words.get(end).filter(|w| joined(words[last], w));
+        if verb.is_some_and(|w| may_precede_verb(w)) {
+            last = end;
+            verb = words.get(end + 1).filter(|w| joined(words[last], w));
+        }
+        if from < end && verb.is_some_and(|w| follows_subject(w)) {
+            found
+                .entry(words[from..end].join(" "))
+                .or_insert((0, start(words[from])))
+                .0 += 1;
+        }
+    }
+    found
+        .into_iter()
+        .map(|(name, (count, first))| Named { name, count, first })
+        .collect()
+}
+
+impl Narrator {
+    /// How often the narration makes one of `names` the subject of a verb, and where first.
+    ///
+    /// "Mr. Voss" is not taken for a character named Voss: a family shares its surname, and a
+    /// narrator seldom uses a title for themself.
+    pub(crate) fn speaks_of(&self, names: &[&str]) -> Option<(usize, usize)> {
+        const TITLES: [&str; 14] = [
+            "Mr",
+            "Mrs",
+            "Miss",
+            "Ms",
+            "Dr",
+            "Sir",
+            "Lady",
+            "Lord",
+            "Captain",
+            "Colonel",
+            "Major",
+            "Professor",
+            "Sergeant",
+            "The",
+        ];
+        self.named
+            .iter()
+            .filter(|used| {
+                names.iter().any(|name| {
+                    let mut words = name.split([' ', '.']).filter(|w| !w.is_empty());
+                    words.clone().eq(used.name.split(' '))
+                        // "Mara" for Mara Voss.
+                        || words
+                            .next()
+                            .is_some_and(|given| used.name == given && !TITLES.contains(&given))
+                })
+            })
+            .map(|used| (used.count, used.first))
+            .reduce(|a, b| (a.0 + b.0, a.1.min(b.1)))
+    }
+
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.named.len() * std::mem::size_of::<Named>()
+            + self.named.iter().map(|n| n.name.capacity()).sum::<usize>()
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -343,6 +450,7 @@ pub(crate) fn read(text: &str) -> Narrator {
             _ => third,
         }
         .unwrap_or(0),
+        named: named(text, &words),
     }
 }
 
@@ -442,6 +550,20 @@ mod tests {
     fn the_first_pronoun_is_located_in_the_narration() {
         let scene = format!("\u{201c}I know,\u{201d} said Tom. {}", FIRST.repeat(12));
         assert_eq!(read(&scene).first, scene.find("I crossed").unwrap());
+    }
+
+    #[test]
+    fn names_are_counted_as_subjects_in_the_narration_only() {
+        let read = read(
+            "Mara Voss crossed the yard. When Mara slowly turned, Mr. Holmes had gone. \
+             \u{201c}Mara knew,\u{201d} said Tom. I gave it to Mara. Miss Voss laughed.",
+        );
+        assert_eq!(read.speaks_of(&["Mara Voss"]), Some((2, 0)));
+        assert_eq!(read.speaks_of(&["Mr. Holmes"]).unwrap().0, 1);
+        assert_eq!(read.speaks_of(&["Holmes"]), None);
+        assert_eq!(read.speaks_of(&["Voss"]), None);
+        assert_eq!(read.speaks_of(&["Miss Tey"]), None);
+        assert_eq!(read.speaks_of(&["Tom"]), None);
     }
 
     #[test]

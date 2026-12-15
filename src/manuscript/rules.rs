@@ -95,7 +95,7 @@ registry! {
         "pacing", Suggestion, FormulaWithHeuristicInputs,
         "Sentence length is a defined surface measurement rather than a pacing-quality verdict."),
     VoiceNarrator => ("NL-VOICE-NARRATOR", "Change of narrator",
-        "One of at most three scenes told in the first person in a manuscript told in the third, or the reverse; needs eight scenes with a clear narrator, and leaves out the first and last scenes, letters and diaries.",
+        "A scene told by an \"I\" who speaks of its recorded viewpoint character as someone else, or one of at most three scenes told in the first person where the character's other scenes, or the manuscript, are told in the third, or the reverse. The comparison needs five such scenes of the character or eight of the manuscript, and leaves out the first and last scenes, letters and diaries.",
         "voice", Suggestion, TemplateHeuristic,
         "English pronouns outside quoted speech; a change of narrator is often deliberate, and a first-person narrator can stay out of sight for a scene."),
     ProseLexicon => ("NL-PROSE-LEXICON", "Author editorial term",

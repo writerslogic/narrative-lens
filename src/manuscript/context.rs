@@ -57,6 +57,7 @@ impl Intermediate {
     pub(super) fn retained_bytes(&self) -> usize {
         std::mem::size_of::<Self>()
             + self.metrics.scene_id.capacity()
+            + self.narrator.retained_bytes()
             + self.sentences.capacity() * std::mem::size_of::<(usize, usize)>()
             + std::mem::size_of::<GrammarData>()
             + self.grammar.findings.capacity() * std::mem::size_of::<grammar::GrammarFinding>()
@@ -641,7 +642,7 @@ impl Prepared {
             })
         };
         let (metrics, narrator, sentences) = if let Some(d) = old {
-            (d.metrics.clone(), d.narrator, Arc::clone(&d.sentences))
+            (d.metrics.clone(), d.narrator.clone(), Arc::clone(&d.sentences))
         } else {
             stats.recomputed_metrics_scenes += 1;
             let sentences = crate::substrate::utils::sentence_spans(&scene.text);
