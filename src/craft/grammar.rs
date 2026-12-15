@@ -78,6 +78,8 @@ pub(crate) fn check_selected(
         if selection.repetition
             && a.word.eq_ignore_ascii_case(b.word)
             && separator_is_only_space(text, a.end, b.start)
+            // "She had had enough" and "he said that that was all" are correct English.
+            && !["had", "that"].iter().any(|w| b.word.eq_ignore_ascii_case(w))
         {
             candidates.push(Candidate {
                 kind: FindingKind::Repetition,
@@ -260,6 +262,18 @@ mod tests {
             )
         );
         assert!(!found.iter().any(|f| f.message.contains("Mara")));
+    }
+
+    #[test]
+    fn doubled_words_that_are_correct_english_are_not_repetitions() {
+        for (text, expected) in [
+            ("She had had enough and said that that was all.", 0),
+            ("She saw the the gate and and went to to it.", 3),
+        ] {
+            let found = check(text);
+            let repeated = found.iter().filter(|f| f.kind == FindingKind::Repetition);
+            assert_eq!(repeated.count(), expected, "{text}");
+        }
     }
 
     #[test]

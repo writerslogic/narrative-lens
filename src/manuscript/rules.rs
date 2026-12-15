@@ -73,7 +73,7 @@ macro_rules! registry {
 
 registry! {
     GrammarRepetition => ("NL-GRAMMAR-REPETITION", "Repeated word",
-        "Identical consecutive words separated only by whitespace.", "grammar", Warning, ExactPattern,
+        "Identical consecutive words separated only by whitespace, except `had had` and `that that`.", "grammar", Warning, ExactPattern,
         "A literal repetition can be intentional; author controls can suppress it."),
     GrammarWhitespace => ("NL-GRAMMAR-WHITESPACE", "Extra spaces",
         "Consecutive ASCII spaces within a line; indentation and trailing spaces are not reported.", "grammar", Info, ExactPattern,
