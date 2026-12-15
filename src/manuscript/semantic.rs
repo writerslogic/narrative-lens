@@ -458,6 +458,9 @@ impl ModelCache {
         }
     }
 
+    /// Scores of `pairs`, or of the first of them when `expired` turns true on the way. Every
+    /// call scores new pairs, and the next one goes on from there. When the cache cannot hold
+    /// them all, there is nothing to go on from, and the call scores every pair.
     pub fn infer<'a>(
         &mut self,
         backend: &dyn crate::onnx::InferenceBackend,
@@ -465,6 +468,7 @@ impl ModelCache {
         data: &dyn Fn(usize) -> SceneData<'a>,
         pairs: &[Pair],
         cancelled: &dyn Fn() -> bool,
+        expired: &dyn Fn() -> bool,
     ) -> std::result::Result<
         (Vec<[f64; 3]>, crate::onnx::model::ModelIdentity),
         crate::onnx::checked::ModelFailure,
@@ -492,12 +496,17 @@ impl ModelCache {
             };
         }
         let cacheable = self.budget >= 2048;
+        let resumable = pairs.len() <= self.budget / 2048;
+        let mut scored = false;
         let key = |(i, start, end): Passage| (data(i).0.identity, start, end);
         let slice = |(i, start, end): Passage| &m.scenes[i].text[start..end];
         let mut output = Vec::with_capacity(pairs.len());
         for chunk in pairs.chunks(16) {
             if cancelled() {
                 return Err(ModelFailure::execution("analysis_interrupted"));
+            }
+            if scored && resumable && expired() {
+                break;
             }
             let mut missing = Vec::new();
             for &(a, b) in chunk {
@@ -513,6 +522,7 @@ impl ModelCache {
             if !missing.is_empty() {
                 let input = missing.iter().map(|entry| entry.2).collect::<Vec<_>>();
                 let result = checked::nli(backend, &input)?;
+                scored = true;
                 if onnx::model_generation() != generation {
                     return Err(ModelFailure::execution("model_changed_during_inference"));
                 }

@@ -232,6 +232,8 @@ pub struct ManuscriptSession {
     generation: u64,
     backend_revision: Option<u64>,
     report: Option<Report>,
+    /// The global report, kept while `report` holds the findings of some model pairs.
+    baseline: Option<Report>,
     stage: AnalysisPriority,
     findings: CurrentFindings,
     local_findings: BTreeMap<usize, Vec<String>>,
@@ -269,6 +271,7 @@ impl ManuscriptSession {
             generation: crate::onnx::model_generation(),
             backend_revision: None,
             report: None,
+            baseline: None,
             stage: AnalysisPriority::Immediate,
             findings: CurrentFindings::default(),
             local_findings: BTreeMap::new(),
@@ -984,7 +987,7 @@ impl ManuscriptSession {
             self.generation = generation;
             self.backend_revision = backend_revision;
             self.model = Default::default();
-            if self.stage == AnalysisPriority::Deep {
+            if self.stage == AnalysisPriority::Deep || self.baseline.take().is_some() {
                 self.invalidate_modeled(&mut delta);
                 self.stage = AnalysisPriority::Local;
             }
@@ -1162,8 +1165,12 @@ impl ManuscriptSession {
                 deepen_report(
                     &self.manuscript,
                     &scene_data,
-                    self.report.as_ref().expect("global report"),
+                    self.baseline
+                        .as_ref()
+                        .or(self.report.as_ref())
+                        .expect("global report"),
                     backend,
+                    &|| cancellation.is_cancelled(),
                     &stop,
                     &mut self.model,
                     &mut self.semantic_index,
@@ -1186,6 +1193,7 @@ impl ManuscriptSession {
                     &mut self.model,
                     &mut self.semantic_index,
                 )
+                .map(|report| (report, false))
             };
             delta.narrative_observations_evaluated = self.reasoning.evaluated;
             delta.semantic_scenes_refreshed = self.semantic_index.refreshed;
@@ -1193,9 +1201,15 @@ impl ManuscriptSession {
                 && generation == crate::onnx::model_generation()
                 && (result.is_ok() || !stop())
             {
-                let report = result?;
-                self.publish_report(report, &mut delta);
-                self.stage = if deep {
+                let (report, pending) = result?;
+                let last = self.publish_report(report, &mut delta);
+                // Findings of the pairs scored so far are out; the next step scores more.
+                self.baseline = if pending {
+                    self.baseline.take().or(last)
+                } else {
+                    None
+                };
+                self.stage = if deep && !pending {
                     AnalysisPriority::Deep
                 } else {
                     AnalysisPriority::Global
@@ -1206,6 +1220,7 @@ impl ManuscriptSession {
         if cancellation.is_cancelled() {
             delta.assessment = Assessment::Cancelled;
         } else if self.generation != crate::onnx::model_generation() {
+            self.baseline = None;
             self.invalidate_modeled(&mut delta);
             delta
                 .upserted
@@ -1446,6 +1461,7 @@ impl ManuscriptSession {
         if self.findings.report.is_empty() {
             self.report = None;
         }
+        self.baseline = None;
         self.stage = AnalysisPriority::Immediate;
         self.revision = revision;
         delta.revision = revision;
@@ -1479,7 +1495,8 @@ impl ManuscriptSession {
     fn finding(&self, id: &str) -> Option<&Finding> {
         self.findings.get(id, self.report.as_ref())
     }
-    fn publish_report(&mut self, report: Report, delta: &mut AnalysisDelta) {
+    /// Replaces the report and returns the last one.
+    fn publish_report(&mut self, report: Report, delta: &mut AnalysisDelta) -> Option<Report> {
         let by_id = report
             .findings
             .iter()
@@ -1528,7 +1545,7 @@ impl ManuscriptSession {
             report: by_id,
             local: BTreeMap::new(),
         };
-        self.report = Some(report);
+        self.report.replace(report)
     }
     fn retained_bytes(&self) -> usize {
         self.bytes

@@ -966,6 +966,142 @@ fn cancelled_model_batch_resumes_without_publishing_or_inferring_twice() {
 }
 
 #[test]
+fn a_slow_model_delivers_its_findings_over_several_steps() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Slow {
+        inner: TestBackend,
+        pairs: AtomicUsize,
+    }
+    impl InferenceBackend for Slow {
+        fn embed(&self, texts: &[&str]) -> Vec<Vec<f64>> {
+            self.inner.embed(texts)
+        }
+        fn tag(&self, text: &str) -> Vec<(String, String, usize, usize)> {
+            self.inner.tag(text)
+        }
+        fn check_model(&self, kind: ModelKind) -> Result<(), ModelFailure> {
+            self.inner.check_model(kind)
+        }
+        fn classify_pairs(&self, pairs: &[(&str, &str)]) -> Vec<Vec<f64>> {
+            std::thread::sleep(std::time::Duration::from_millis(1_100));
+            self.pairs.fetch_add(pairs.len(), Ordering::Relaxed);
+            self.inner.classify_pairs(pairs)
+        }
+    }
+
+    let texts = ["Zoë had blue eyes.", "Zoë had green eyes."].repeat(20);
+    let mut m = manuscript(&texts, &["NL-CONTINUITY-NLI", "NL-CONTINUITY-ATTRIBUTE"]);
+    m.configuration.nli = ModelPolicy::Required;
+    let backend = || Slow {
+        inner: TestBackend {
+            failure: None,
+            output: vec![0.95, 0.03, 0.02],
+        },
+        pairs: AtomicUsize::new(0),
+    };
+    let fresh = analyze_with_backend(&m, &backend().inner).unwrap();
+    let nli = |report: &Report| {
+        report
+            .coverage
+            .iter()
+            .find(|c| c.analyzer == "nli")
+            .unwrap()
+            .clone()
+    };
+    let total = nli(&fresh).analyzed_units;
+    assert!(total > 32, "{total}");
+    let step = |session: &mut ManuscriptSession, backend: &Slow, revision| {
+        let request = AnalysisRequest {
+            max_work_units: 64,
+            max_millis: 1_000,
+            ..Default::default()
+        };
+        let before = session.report().is_some();
+        let delta = session
+            .step_with_backend(1, &request, &Cancellation::default(), backend, revision)
+            .unwrap();
+        (before, delta)
+    };
+
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    let slow = backend();
+    let mut scored = 0;
+    let mut partial = 0;
+    for _ in 0..total + 8 {
+        let (had_report, delta) = step(&mut session, &slow, 1);
+        if !had_report {
+            continue;
+        }
+        let coverage = nli(session.report().unwrap());
+        assert!(coverage.analyzed_units > scored);
+        scored = coverage.analyzed_units;
+        assert!(delta.removed.is_empty());
+        assert!(!delta.upserted.is_empty());
+        if delta.priority == AnalysisPriority::Deep {
+            break;
+        }
+        partial += 1;
+        assert_eq!(delta.priority, AnalysisPriority::Global);
+        assert_eq!(delta.assessment, Assessment::Provisional);
+        assert!(
+            coverage
+                .diagnostics
+                .contains(&"deep_analysis_pending".into())
+        );
+    }
+    assert!(partial >= 2);
+    assert_eq!(slow.pairs.load(Ordering::Relaxed), total);
+    assert_eq!(session.report(), Some(&fresh));
+
+    // Findings of a model that is replaced halfway do not outlive it.
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    for _ in 0..8 {
+        if session
+            .findings()
+            .any(|f| f.confidence.source == ConfidenceSource::Model)
+        {
+            break;
+        }
+        step(&mut session, &slow, 1);
+    }
+    let mut other = backend();
+    other.inner.output = vec![0.02, 0.03, 0.95];
+    let (_, changed) = step(&mut session, &other, 2);
+    assert!(!changed.removed.is_empty());
+    assert!(
+        session
+            .findings()
+            .all(|f| f.confidence.source != ConfidenceSource::Model)
+    );
+
+    // Without room to keep the scores, one step checks every pair.
+    let mut session = ManuscriptSession::new(m).unwrap();
+    let mut request = AnalysisRequest {
+        priority: AnalysisPriority::Local,
+        max_work_units: 64,
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    let stop = Cancellation::default();
+    let local = session
+        .step_with_backend(1, &request, &stop, &slow, 1)
+        .unwrap();
+    assert_eq!(local.pending_scenes, 0);
+    request.priority = AnalysisPriority::Deep;
+    request.max_millis = 1_000;
+    request.retained_bytes = local.retained_bytes + 64 * 1024;
+    let global = session
+        .step_with_backend(1, &request, &stop, &slow, 1)
+        .unwrap();
+    assert_eq!(global.priority, AnalysisPriority::Global);
+    let deep = session
+        .step_with_backend(1, &request, &stop, &slow, 1)
+        .unwrap();
+    assert_eq!(deep.priority, AnalysisPriority::Deep);
+    assert_eq!(session.report(), Some(&fresh));
+}
+
+#[test]
 fn semantic_index_repairs_only_changed_postings_and_matches_fresh_through_barriers() {
     let mut m = manuscript(
         &[

@@ -1255,7 +1255,7 @@ pub(super) fn build_report(
         &mut |f| collector.emit(f),
     )?;
     coverage.push(narrative_coverage);
-    let model_identities = analyze_nli(
+    let (model_identities, _) = analyze_nli(
         m,
         &|index| data[index],
         &chronology,
@@ -1264,6 +1264,7 @@ pub(super) fn build_report(
         evidence_index,
         deep,
         cancelled,
+        &|| false,
         &mut |f| collector.emit(f),
         &mut coverage,
     )?;
@@ -1326,15 +1327,18 @@ fn finish_report(mut report: Report, collector: super::collector::Collector<'_>)
     Ok(report)
 }
 
+/// `baseline` with the model's findings, and whether pairs are left to score because `expired`
+/// turned true on the way.
 pub(super) fn deepen_report<'a>(
     manuscript: &Manuscript,
     data: &dyn Fn(usize) -> semantic::SceneData<'a>,
     baseline: &Report,
     backend: &dyn InferenceBackend,
     cancelled: &dyn Fn() -> bool,
+    expired: &dyn Fn() -> bool,
     model: &mut semantic::ModelCache,
     evidence: &mut semantic::EvidenceIndex,
-) -> Result<Report> {
+) -> Result<(Report, bool)> {
     let seed = || {
         let mut report = baseline.clone();
         let mut collector = super::collector::Collector::new(manuscript);
@@ -1349,7 +1353,7 @@ pub(super) fn deepen_report<'a>(
         .cloned()
         .collect();
     let mut combined = None;
-    let model_identities = analyze_nli(
+    let (model_identities, pending) = analyze_nli(
         manuscript,
         data,
         &baseline.chronology,
@@ -1358,13 +1362,14 @@ pub(super) fn deepen_report<'a>(
         evidence,
         true,
         cancelled,
+        expired,
         &mut |finding| combined.get_or_insert_with(seed).1.emit(finding),
         &mut coverage,
     )?;
     let (mut report, collector) = combined.unwrap_or_else(seed);
     report.coverage = coverage;
     report.model_identities = model_identities;
-    finish_report(report, collector)
+    Ok((finish_report(report, collector)?, pending))
 }
 
 fn analyze_nli<'a>(
@@ -1376,9 +1381,10 @@ fn analyze_nli<'a>(
     evidence_index: &mut semantic::EvidenceIndex,
     deep: bool,
     cancelled: &dyn Fn() -> bool,
+    expired: &dyn Fn() -> bool,
     emit: &mut dyn FnMut(Finding),
     coverage: &mut Vec<Coverage>,
-) -> Result<Vec<ModelIdentity>> {
+) -> Result<(Vec<ModelIdentity>, bool)> {
     let config = &m.configuration;
     let disabled = config.nli == ModelPolicy::Disabled || !config.selected("NL-CONTINUITY-NLI");
     if disabled || !deep {
@@ -1397,11 +1403,12 @@ fn analyze_nli<'a>(
                 .into(),
             ],
         });
-        return Ok(Vec::new());
+        return Ok((Vec::new(), false));
     }
     let mut model_identities = Vec::new();
+    let mut pending = false;
     let limits = &config.limits;
-    let selected = evidence_index.select(m, data, chronology, cancelled)?;
+    let selected = evidence_index.select(m, data, chronology, &|| cancelled() || expired())?;
     let total_pairs = selected.pairs.len() + selected.skipped;
     let mut pairs = selected.pairs.iter().copied().collect::<Vec<_>>();
     pairs.sort_unstable_by_key(|&(prior, current)| (current, prior));
@@ -1418,12 +1425,13 @@ fn analyze_nli<'a>(
         cov.diagnostics
             .push("no_compatible_contradiction_candidates".into());
     } else {
-        let result = cache.infer(backend, m, data, &pairs, cancelled);
+        let result = cache.infer(backend, m, data, &pairs, cancelled, expired);
         if cancelled() {
             return Err(interrupted());
         }
         match result {
             Ok((output, identity)) => {
+                pending = output.len() < pairs.len();
                 model_identities.push(identity);
                 cov.status = Status::Complete;
                 cov.analyzed_units = output.len();
@@ -1481,6 +1489,10 @@ fn analyze_nli<'a>(
                         limits.nli_pairs, limits.nli_sentences_per_scene, limits.model_input_bytes
                     ));
                 }
+                if pending {
+                    cov.status = Status::HeuristicFallback;
+                    cov.diagnostics.push("deep_analysis_pending".into());
+                }
             }
             Err(error) => {
                 cov.status = match error.kind {
@@ -1493,7 +1505,11 @@ fn analyze_nli<'a>(
     }
     // A model with nothing to score has not failed to deliver.
     let nothing_to_score = total_pairs == 0 && cov.status == Status::InsufficientInput;
-    if config.nli == ModelPolicy::Required && cov.status != Status::Complete && !nothing_to_score {
+    if config.nli == ModelPolicy::Required
+        && cov.status != Status::Complete
+        && !nothing_to_score
+        && !pending
+    {
         return Err(Error::AnalysisFailed(format!(
             "required NLI capability incomplete: {}",
             cov.diagnostics.join(", ")
@@ -1511,7 +1527,7 @@ fn analyze_nli<'a>(
             .push("optional_nli_unavailable_or_failed; explicit_state_heuristics_used".into());
     }
     coverage.push(cov);
-    Ok(model_identities)
+    Ok((model_identities, pending))
 }
 
 #[cfg(test)]

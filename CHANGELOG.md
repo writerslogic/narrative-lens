@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ### Changed
 
 - Manuscript analysis runs scenes on several threads, at most one per available core and one per 8 KiB of text. Results, their order and the first error reported are the same as on one thread. The steps of a `ManuscriptSession` do the same, so a novel opens in about a sixth of the time. Targets without threads stay serial.
+- A `ManuscriptSession` publishes model findings as they are ready. A step whose time runs out during model work returns the findings so far as a provisional result, with the pairs checked in the `nli` coverage entry, and the next step goes on from there, if the retained-byte budget has room for the scores. Before, they all came together after the last pair.
 - Analysis with known characters, the first spelling check and the command-line program's start are faster, and the program and the Node addon are smaller. Output is unchanged.
 - The mechanics checks, in manuscript reports and `grammar::check`, report far less that is not a mistake (see `docs/EVALUATION.md`):
   - `NL-GRAMMAR-REPETITION` leaves out runs of three or more, cries and sounds, names, words often doubled for emphasis (`very very`), and words that grammar doubles (`had had`, `came in in the evening`, `gave her her coat`).
