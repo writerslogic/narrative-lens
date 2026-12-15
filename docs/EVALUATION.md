@@ -28,6 +28,20 @@ For a Graph development candidate, run `node scripts/evaluate_graph_projection.m
 
 For interactive latency, pass the same frozen manuscript to `node scripts/benchmark_session.mjs FILE context 1 100` and `node scripts/benchmark_session.mjs FILE session 1 100` on an idle host. The third argument scales the scene set and the fourth sets the edit count. The harness measures submission, first localized result, complete analysis, unchanged queries, active timer intervals and peak process RSS before validation. It compares the final incremental report with fresh analysis. Context completion includes transporting its report. Session completion records availability of the revision’s complete native report.
 
+## Default report on published prose
+
+`node scripts/measure_default_report.mjs NOVEL.txt...` counts the findings of the default configuration, split into chapters, and plants one misspelling in each of up to 20 chapters. Published novels are assumed to be clean, so spelling findings on them are false unless the word is dialect, foreign or invented. Project Gutenberg texts 1342, 98, 768, 2701 and 1260 (about 776,000 words):
+
+| | 0.4.0 | Current |
+| --- | ---: | ---: |
+| All findings | 17,052 | 1,783 |
+| Spelling | 15,857 | 1,476 |
+| Extra spaces | 985 | 132 |
+| Missing beats | 35 | 0 |
+| Planted misspellings found | not measured | 100 of 100 |
+
+These five novels were used to choose the word list. The planted words are common misspellings picked by hand.
+
 ## Raw continuity detection
 
 The frozen task requires two correctly grounded passages and any additional decisive cue. It covers knowledge, possession, and location. The original 177-example Graph-only study had zero proposed pairs. A later public API comparison on 103 excerpts from 45 works had zero true positives, zero false warnings, and 45 misses. Its strongest direct-model arm found 11 of the 45 positives with 50 false warnings. The 90% precision and 50% recall requirements remain unmet. The comparison records category counts, work-cluster intervals, invalid outputs and stage costs. [Original Graph study](../benchmarks/evidence/raw-continuity-original.json) [Public API comparison and reproduction](../benchmarks/raw-continuity/fresh2-README.md)

@@ -350,9 +350,9 @@ pub fn reciprocal_rank_fusion(
 // prose_quality.rs
 // ---------------------------------------------------------------------------
 
-/// Collect prose quality issues from scenes: overlong sentences, passive
-/// voice, adverb clusters, repetitive openers, cliches, floating-head
-/// dialogue, filter words, monotonous rhythm, and purple prose.
+/// Collect prose quality issues from scenes: overlong sentences, adverb
+/// clusters, repetitive openers, floating-head dialogue, monotonous rhythm,
+/// and purple prose.
 #[napi(
     js_name = "collectProseExamples",
     ts_return_type = "import('./contracts/types/standalone.generated').CollectProseExamplesResult"

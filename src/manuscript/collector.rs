@@ -2,6 +2,48 @@ use super::*;
 use std::collections::BTreeMap;
 type Order = (usize, usize, String, String, usize);
 
+pub(super) const SPELLING: &str = "NL-GRAMMAR-SPELLING";
+
+/// Report each unknown word once, at its first occurrence, with the number of uses.
+/// Occurrences in scenes whose spelling findings the author suppressed are merged
+/// separately, so they cannot hide the word in other scenes.
+pub(super) fn merge_spelling<'f>(
+    config: &Configuration,
+    findings: impl IntoIterator<Item = &'f Finding>,
+) -> Vec<Finding> {
+    let suppressed = |scene: &str| {
+        config.suppressions.iter().any(|s| {
+            s.fingerprint.is_none()
+                && s.rule_id.as_ref().is_none_or(|r| r == SPELLING)
+                && s.scene_id.as_ref().is_none_or(|id| id == scene)
+        })
+    };
+    let mut merged = Vec::<Finding>::new();
+    let mut words = BTreeMap::<(String, bool), (usize, usize)>::new();
+    for finding in findings {
+        if finding.rule_id == SPELLING
+            && let Some(evidence) = finding.evidence.first()
+        {
+            let key = (
+                evidence.quote.to_lowercase(),
+                suppressed(&evidence.scene_id),
+            );
+            let (_, uses) = words.entry(key).or_insert((merged.len(), 0));
+            *uses += 1;
+            if *uses > 1 {
+                continue;
+            }
+        }
+        merged.push(finding.clone());
+    }
+    for (index, uses) in words.into_values().filter(|(_, uses)| *uses > 1) {
+        let message = &mut merged[index].message;
+        message.truncate(message.trim_end_matches('.').len());
+        message.push_str(&format!(" ({uses} uses)."));
+    }
+    merged
+}
+
 pub(crate) struct Collector<'a> {
     document: &'a str,
     config: &'a Configuration,

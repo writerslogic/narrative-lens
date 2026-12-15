@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
+### Changed
+
+- Breaking: depend on `bluepencil` 0.5; the type behind `manuscript::BluePencilReadability` changes to that release. Syllables are now counted from the CMU Pronouncing Dictionary before spelling rules, so syllable counts and the readability scores built on them can differ from 0.4.
+- The spelling check accepts words from SCOWL (size 70; American, British and Canadian spellings and common variants) instead of a 50,000-word web frequency table, so ordinary inflected and literary words are no longer reported and common misspellings that the table listed (`recieved`, `definately`) are. Suggestions are dictionary words. Parts of hyphenated compounds and words with dropped letters (`goin’`) are not reported.
+- A manuscript report has one `NL-GRAMMAR-SPELLING` finding per unknown word, at its first use, with the number of uses in the message. Suppressing that finding covers the word; a stored suppression of a later use no longer matches. Session results before the global pass are merged per scene. `compare_reports` treats the finding as persistent when the first use moves to another scene. `grammar::check` still returns every occurrence.
+- `NL-STRUCTURE-MISSING-BEAT` is unassessed, with the coverage diagnostic `scene_purposes_not_supplied`, unless at least one scene has a purpose.
+- `NL-GRAMMAR-WHITESPACE` and `grammar::check` no longer report indentation and trailing spaces.
+
+### Removed
+
+- Breaking: cliché, filter-word and passive-voice checks, which BluePencil reports with fuller rules. `prose_quality::collect_prose_examples` no longer returns `cliche`, `filter_word` or `passive_voice`, `text::detect_show_dont_tell` no longer returns `show_dont_tell_filter_word`, `explain::explain_show_dont_tell` no longer has an entry for it, and `text::passive_regex` and `text::contains_passive` are gone.
+
+### Fixed
+
+- Structure beats in manuscript reports compare scene tension on the matcher's 0 to 1 scale. The 0 to 10 scores were clamped to 1, so scenes scoring above 1 looked equally tense and every beat was reported missing.
+- Manuscript analysis no longer fails with "invalid upstream narrative coordinates" on a scene where a character quotes someone inside a speech. Lookups of quoted speech also handle the nested quotation, and the error names the invalid field.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed
@@ -177,7 +196,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Initial extraction of the craft, structure, and continuity analyzers from Emathy's
   meaning engine into a standalone crate.
 
-[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.5.0
 [0.4.1]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/writerslogic/narrative-lens/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/writerslogic/narrative-lens/compare/v0.2.0...v0.3.0

@@ -395,3 +395,95 @@ fn lexicon_terms_fold_case_for_non_ascii_letters() {
         assert_eq!(r.findings.len(), expected, "{text}");
     }
 }
+
+#[test]
+fn an_unknown_word_is_reported_once_per_manuscript_with_its_uses() {
+    let spelling = "NL-GRAMMAR-SPELLING";
+    let m = book(
+        &[
+            "The bird sang.",
+            "A wyrmlet saw a wyrmlet.",
+            "The qwick wyrmlet slept.",
+        ],
+        &[spelling],
+    );
+    let quotes = |m: &Manuscript| {
+        analyze_manuscript(m)
+            .unwrap()
+            .findings
+            .iter()
+            .map(|f| {
+                (
+                    f.evidence[0].scene_id.clone(),
+                    f.evidence[0].quote.clone(),
+                    f.message.contains("uses"),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let (second, third) = (m.scenes[1].id.clone(), m.scenes[2].id.clone());
+    assert_eq!(
+        quotes(&m),
+        [
+            (second.clone(), "wyrmlet".into(), true),
+            (third.clone(), "qwick".into(), false)
+        ]
+    );
+    let before = analyze_manuscript(&m).unwrap();
+    assert!(before.findings[0].message.ends_with("(3 uses)."));
+
+    // Suppressing the rule in the scene of the first use does not hide later uses.
+    let mut suppressed = m.clone();
+    suppressed.configuration.suppressions = vec![Suppression {
+        rule_id: Some(spelling.into()),
+        scene_id: Some(second),
+        fingerprint: None,
+        reason: "dialect".into(),
+    }];
+    assert_eq!(
+        quotes(&suppressed),
+        [
+            (third.clone(), "qwick".into(), false),
+            (third, "wyrmlet".into(), false)
+        ]
+    );
+
+    // Removing the first use moves the finding; it is not a new problem.
+    let mut edited = m.clone();
+    edited.scenes[1].text = "A bird saw a bird.".into();
+    let diff = compare_reports(&before, &analyze_manuscript(&edited).unwrap());
+    assert!(diff.introduced.is_empty() && diff.resolved.is_empty());
+    assert_eq!(diff.persistent.len(), 2);
+}
+
+#[test]
+fn beats_are_assessed_only_with_purposes_and_tension_stands_out_by_scene() {
+    let rule = "NL-STRUCTURE-MISSING-BEAT";
+    let calm = "The quiet garden lay in the pale morning light and nothing at all stirred there.";
+    let tense = "Run! Blood. Dark! She screamed. \"Help!\" \"Stop!\" Fear. Dread! A shadow lurked. Scream!";
+    let mut texts = vec![calm; 9];
+    texts[8] = tense;
+    let mut m = book(&texts, &[rule]);
+    let report = analyze_manuscript(&m).unwrap();
+    assert!(report.findings.is_empty());
+    let coverage = report
+        .coverage
+        .iter()
+        .find(|c| c.analyzer == "structure")
+        .unwrap();
+    assert_eq!(coverage.status, Status::InsufficientInput);
+    assert_eq!(coverage.diagnostics, ["scene_purposes_not_supplied"]);
+    assert!(try_compare_reports(&report, &report).unwrap().complete);
+
+    m.scenes[4].purpose = "The midpoint reversal".into();
+    let report = analyze_manuscript(&m).unwrap();
+    assert!(report.metrics[8].tension > 1.0 && report.metrics[0].tension > 0.0);
+    let missing = report
+        .findings
+        .iter()
+        .map(|f| f.message.as_str())
+        .collect::<Vec<_>>();
+    assert!(!missing.iter().any(|m| m.contains("Midpoint")), "{missing:?}");
+    assert!(!missing.iter().any(|m| m.contains("Resolution")), "{missing:?}");
+    assert!(missing.iter().any(|m| m.contains("Inciting Incident")), "{missing:?}");
+}

@@ -141,7 +141,7 @@ pub fn explain_white_room(
     super::encode_result(result)
 }
 
-/// Explain a show-don't-tell issue (`narrative_distance`, `filter_word`,
+/// Explain a show-don't-tell issue (`narrative_distance`,
 /// `diluted_action`, or any other issue type) found in `snippet`.
 #[napi(
     js_name = "explainShowDontTell",

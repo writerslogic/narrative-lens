@@ -936,9 +936,11 @@ pub(super) fn build_report(
         nonempty += usize::from(d.local.nonempty);
         sufficient += usize::from(d.metrics.word_count >= config.min_scene_words());
         diagnostics.extend(d.local.diagnostics.iter().cloned());
-        for f in &d.local.findings {
-            collector.emit(f.clone());
-        }
+    }
+    for f in
+        super::collector::merge_spelling(config, data.iter().flat_map(|(d, _)| &d.local.findings))
+    {
+        collector.emit(f);
     }
     for (analyzer, selected, analyzed) in [
         ("grammar", grammar_selected, nonempty),
@@ -966,12 +968,16 @@ pub(super) fn build_report(
         });
     }
     let structure_selected = config.selected("NL-STRUCTURE-MISSING-BEAT");
-    let structure_available = nonempty >= config.thresholds.min_structure_scenes.unwrap_or(3);
+    let enough_scenes = nonempty >= config.thresholds.min_structure_scenes.unwrap_or(3);
     let nonlinear = nonempty > 0
         && m.scenes
             .iter()
             .filter(|s| !s.text.trim().is_empty())
             .all(|s| s.intentions.contains(&Intention::Nonlinear));
+    // Syntax tension alone cannot show that a beat is missing, so without any
+    // author-supplied purpose the rule is unassessed.
+    let purposes_supplied = m.scenes.iter().any(|s| !s.purpose.trim().is_empty());
+    let structure_available = enough_scenes && purposes_supplied;
     let open_ending = m
         .scenes
         .iter()
@@ -980,7 +986,9 @@ pub(super) fn build_report(
     if structure_selected && structure_available && !nonlinear {
         let report = crate::structure::structure::validate_structure(
             &config.structure_template,
-            data.iter().map(|(d, _)| d.metrics.tension).collect(),
+            data.iter()
+                .map(|(d, _)| d.metrics.tension / syntax_tension::MAX_SCORE)
+                .collect(),
             m.scenes.iter().map(|s| s.purpose.clone()).collect(),
         )?;
         for beat in report.missing_beats {
@@ -1000,7 +1008,7 @@ pub(super) fn build_report(
                     "Template {} has no supported match for {beat}.",
                     config.structure_template
                 ),
-                "Supply scene purposes or review whether this template suits the manuscript.",
+                "Name the beat in a scene's purpose, or review whether this template suits the manuscript.",
                 0.8,
                 Scope::Manuscript {
                     scene_ids: m.scenes.iter().map(|s| s.id.clone()).collect(),
@@ -1014,8 +1022,10 @@ pub(super) fn build_report(
             vec!["rule_not_selected".into()]
         } else if nonlinear {
             vec!["author_intends_nonlinear_structure".into()]
-        } else if !structure_available {
+        } else if !enough_scenes {
             vec!["below_minimum_structure_scenes".into()]
+        } else if !purposes_supplied {
+            vec![super::comparison::NO_PURPOSES.into()]
         } else if open_ending {
             vec!["author_intends_open_ending".into()]
         } else {

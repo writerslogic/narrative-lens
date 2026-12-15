@@ -117,44 +117,12 @@ fn quoted_spans(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Candidate passive-voice regex: a `be`-form auxiliary followed by an `-ed`/`-en`
-/// participle or a common irregular one. It over-matches ("is often", "was need"); use
-/// [`contains_passive`] to apply the non-participle stoplist.
-pub fn passive_regex() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)\b(?:was|were|been|being|is|are|am|be)\s+(\w+(?:ed|en)|made|done|found|lost|held|told|kept|sent|built|caught|taught|bought|paid|shown|sold)\b",
-        )
-        .expect("invalid passive regex")
-    })
-}
-
-/// Words ending in `-ed` or `-en` that are not participles.
-const NON_PARTICIPLES: &[&str] = &[
-    "then", "often", "even", "seven", "open", "ten", "women", "children", "men", "when",
-    "eleven", "kitchen", "garden", "golden", "wooden", "need", "indeed", "bed", "red", "hundred",
-    "speed", "seed", "feed", "breed", "weed", "sacred", "naked", "wicked", "beloved", "hen",
-    "ben", "ken", "den", "pen", "yen", "oxen", "linen", "siren", "citizen", "dozen", "heaven",
-];
-
-/// Whether `text` holds a heuristic passive construction: [`passive_regex`] with the
-/// non-participle stoplist applied.
-pub fn contains_passive(text: &str) -> bool {
-    passive_regex().captures_iter(text).any(|c| {
-        c.get(1).is_some_and(|m| {
-            let word = m.as_str().to_lowercase();
-            !NON_PARTICIPLES.contains(&word.as_str())
-        })
-    })
-}
-
 // ---------------------------------------------------------------------------
 // count_syllables
 // ---------------------------------------------------------------------------
 
-/// High-accuracy syllable counter. Uses a static override map for common
-/// English words and handles silent-e patterns and multi-vowel exceptions.
+/// English syllable count from BluePencil: the CMU Pronouncing Dictionary, then
+/// spelling rules. Straight and typographic apostrophes count the same.
 pub fn count_syllables(word: &str) -> usize {
     if word.bytes().any(|b| b.is_ascii_alphabetic())
         || word
@@ -162,7 +130,12 @@ pub fn count_syllables(word: &str) -> usize {
             .flat_map(char::to_lowercase)
             .any(|c| c.is_ascii_alphabetic())
     {
-        bluepencil::text::syllables::count(word)
+        // BluePencil's dictionary spells contractions with a straight apostrophe.
+        if word.contains('\u{2019}') {
+            bluepencil::text::syllables::count(&word.replace('\u{2019}', "'"))
+        } else {
+            bluepencil::text::syllables::count(word)
+        }
     } else {
         0
     }
@@ -611,11 +584,6 @@ fn advanced_patterns() -> &'static [AdvancedPattern] {
                 suggestion: "The narrator is telling the reader what to conclude. Show the evidence and let them draw the conclusion.",
             },
             AdvancedPattern {
-                regex: Regex::new(r"(?i)\b(he|she|they|i)\s+(could|managed\s+to)\s+(see|hear|feel|smell)\b").expect("regex"),
-                ptype: "filter_word",
-                suggestion: "Remove the filter and describe directly what is perceived. 'She could see the flames' -> 'Flames licked the curtains.'",
-            },
-            AdvancedPattern {
                 regex: Regex::new(r"(?i)\b(he|she|they|i)\s+(started|began)\s+to\b").expect("regex"),
                 ptype: "diluted_action",
                 suggestion: "Remove the diluter and use the direct verb. 'She started to run' -> 'She ran.'",
@@ -976,16 +944,6 @@ mod tests {
         let text = "\u{2018}a \u{2018}b \u{2018}c";
         assert_eq!(quoted_spans(text).count(), 0);
         assert_eq!(quoted_spans("\u{201C}runs on to the end").collect::<Vec<_>>(), vec!["runs on to the end"]);
-    }
-
-    #[test]
-    fn passive_detection_applies_the_stoplist_and_irregular_participles() {
-        assert!(contains_passive("The door was closed by the wind."));
-        assert!(contains_passive("The letter was found under the bed."));
-        assert!(contains_passive("It was written long ago."));
-        assert!(!contains_passive("It was often quiet."));
-        assert!(!contains_passive("They were seven men in the kitchen."));
-        assert!(!contains_passive("It is then that she left."));
     }
 
     #[test]
@@ -1377,16 +1335,6 @@ mod tests {
             issues
                 .iter()
                 .any(|i| i.issue_type == "show_dont_tell_editorial")
-        );
-    }
-
-    #[test]
-    fn test_show_dont_tell_advanced_filter_word() {
-        let issues = detect_show_dont_tell("She could see the flames rising.", 0);
-        assert!(
-            issues
-                .iter()
-                .any(|i| i.issue_type == "show_dont_tell_filter_word")
         );
     }
 

@@ -593,10 +593,8 @@ pub(super) fn project(
         out.observations.push(Arc::new(obs));
     };
     // Quoted and embedded assertions are attributed only by the upstream contract.
-    let quotation = |span: [usize; 2]| {
-        let pos = g.dialogue.lines.partition_point(|q| q.span[1] <= span[0]);
-        g.dialogue.lines.get(pos).filter(|q| q.span[0] < span[1])
-    };
+    let quotations = crate::manuscript::upstream::Quotations::new(&g.dialogue.lines);
+    let quotation = |span: [usize; 2]| quotations.find(span);
     for k in &g.knowledge {
         if quotation(k.span).is_some() {
             continue;
