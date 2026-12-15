@@ -7,7 +7,10 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::Arc,
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -224,7 +227,7 @@ impl AnalysisContext {
             self.clear();
             self.document = Some(m.document_id.clone());
         }
-        let mut prepared = Prepared::new(m, self.grammar.as_ref(), self.world.as_ref());
+        let prepared = Prepared::new(m, self.grammar.as_ref(), self.world.as_ref());
         let metadata = prepared.metadata;
         let ids: BTreeSet<_> = m.scenes.iter().map(|s| &s.id).collect();
         if upstream.keys().any(|id| !ids.contains(id)) {
@@ -241,46 +244,49 @@ impl AnalysisContext {
         // Entries are rewritten for `m.configuration` below; an early error must
         // not leave them marked valid for the previous configuration.
         self.configuration = None;
-        let mut data = Vec::with_capacity(m.scenes.len());
-        for scene in &m.scenes {
-            let empty = UpstreamScene::default();
+        let empty = UpstreamScene::default();
+        let entries = &self.entries;
+        let uncached = m
+            .scenes
+            .iter()
+            .filter(|s| !local_valid || entries.get(&s.id).is_none_or(|e| e.text != s.text))
+            .map(|s| s.text.len())
+            .sum();
+        let computed = compute_scenes(m.scenes.len(), uncached, |i| {
+            let scene = &m.scenes[i];
             let evidence = upstream.get(&scene.id).unwrap_or(&empty);
-            let supplied = evidence.narrative.as_ref().map(Arc::downgrade);
-            let measured = upstream::measurement_key(evidence.readability, scene.text.len())?;
-            let old = self
-                .entries
-                .get(&scene.id)
-                .filter(|e| {
-                    e.text == scene.text
-                        && e.measured == measured
-                        && match (&supplied, &e.supplied) {
-                            (Some(a), Some(b)) => a.ptr_eq(b),
-                            (None, None) => true,
-                            _ => false,
-                        }
-                })
-                .map(|e| e.data.clone());
-            if old.is_none()
-                && let Some(g) = &evidence.narrative
-            {
-                upstream::validate_graph(g, &scene.text)?;
-            }
-            let intermediate = prepared.compute_upstream(
-                &m.document_id,
-                &m.configuration,
+            let mut stats = CacheStats::default();
+            let result = compute_scene(
+                &prepared,
+                m,
                 scene,
-                old.as_ref(),
+                entries.get(&scene.id),
                 local_valid,
-                &mut self.stats,
                 evidence,
-            )?;
+                &mut stats,
+            );
+            (result, stats)
+        });
+        let mut data = Vec::with_capacity(m.scenes.len());
+        for (scene, (result, stats)) in m.scenes.iter().zip(computed) {
+            self.stats.reused_scenes += stats.reused_scenes;
+            self.stats.recomputed_scenes += stats.recomputed_scenes;
+            self.stats.recomputed_grammar_scenes += stats.recomputed_grammar_scenes;
+            self.stats.recomputed_metrics_scenes += stats.recomputed_metrics_scenes;
+            self.stats.recomputed_world_scenes += stats.recomputed_world_scenes;
+            let Computed {
+                intermediate,
+                supplied,
+                measured,
+                reused,
+            } = result?;
             let charge = intermediate.retained_bytes()
                 + scene.text.len()
                 + scene.id.len()
                 + size_of::<Entry>()
                 + 256;
             if metadata.saturating_add(charge) <= self.budget {
-                if old.is_some() {
+                if reused {
                     let entry = self
                         .entries
                         .get_mut(&scene.id)
@@ -352,6 +358,116 @@ impl AnalysisContext {
     }
 }
 
+struct Computed {
+    intermediate: Intermediate,
+    supplied: Option<std::sync::Weak<narrative_graph::DocumentAnalysis>>,
+    measured: Option<[u64; 7]>,
+    /// The scene's cache entry still described it, so only its data may have changed.
+    reused: bool,
+}
+
+fn compute_scene(
+    prepared: &Prepared,
+    m: &Manuscript,
+    scene: &Scene,
+    entry: Option<&Entry>,
+    local_valid: bool,
+    evidence: &UpstreamScene,
+    stats: &mut CacheStats,
+) -> Result<Computed> {
+    let supplied = evidence.narrative.as_ref().map(Arc::downgrade);
+    let measured = upstream::measurement_key(evidence.readability, scene.text.len())?;
+    let old = entry
+        .filter(|e| {
+            e.text == scene.text
+                && e.measured == measured
+                && match (&supplied, &e.supplied) {
+                    (Some(a), Some(b)) => a.ptr_eq(b),
+                    (None, None) => true,
+                    _ => false,
+                }
+        })
+        .map(|e| &e.data);
+    if old.is_none()
+        && let Some(g) = &evidence.narrative
+    {
+        upstream::validate_graph(g, &scene.text)?;
+    }
+    let intermediate = prepared.compute_upstream(
+        &m.document_id,
+        &m.configuration,
+        scene,
+        old,
+        local_valid,
+        stats,
+        evidence,
+    )?;
+    Ok(Computed {
+        intermediate,
+        supplied,
+        measured,
+        reused: old.is_some(),
+    })
+}
+
+/// Runs `compute` for scenes `0..count` on the calling thread and as many others as
+/// `uncached` bytes of text keep busy. Returns the outcomes in scene order, up to and
+/// including the first failure.
+fn compute_scenes<T: Send>(
+    count: usize,
+    uncached: usize,
+    compute: impl Fn(usize) -> (Result<T>, CacheStats) + Sync,
+) -> Vec<(Result<T>, CacheStats)> {
+    // A few milliseconds of analysis, well above the cost of starting a thread.
+    const BYTES_PER_THREAD: usize = 8 * 1024;
+    let next = AtomicUsize::new(0);
+    // Scenes are claimed in order, so every scene before a failed one is still computed.
+    let work = || {
+        let mut done = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= count {
+                return done;
+            }
+            let outcome = compute(i);
+            if outcome.0.is_err() {
+                next.store(count, Ordering::Relaxed);
+            }
+            done.push((i, outcome));
+        }
+    };
+    let threads = (uncached / BYTES_PER_THREAD).min(count);
+    let threads = if threads > 1 {
+        threads.min(std::thread::available_parallelism().map_or(1, usize::from))
+    } else {
+        1
+    };
+    if threads == 1 {
+        return work().into_iter().map(|(_, outcome)| outcome).collect();
+    }
+    let mut done = std::thread::scope(|scope| {
+        // Where no thread can be started, the calling thread does all the work.
+        let helpers = (1..threads)
+            .map_while(|_| std::thread::Builder::new().spawn_scoped(scope, work).ok())
+            .collect::<Vec<_>>();
+        let mut done = work();
+        for helper in helpers {
+            match helper.join() {
+                Ok(part) => done.extend(part),
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+        done
+    });
+    done.sort_unstable_by_key(|&(i, _)| i);
+    let end = done
+        .iter()
+        .position(|(_, outcome)| outcome.0.is_err())
+        .map_or(done.len(), |i| i + 1);
+    done.truncate(end);
+    done.into_iter().map(|(_, outcome)| outcome).collect()
+}
+
 pub(super) fn interrupted() -> Error {
     Error::AnalysisFailed("analysis interrupted".into())
 }
@@ -360,9 +476,9 @@ pub(super) struct Prepared {
     grammar: Arc<GrammarDependencies>,
     world: Arc<WorldDependencies>,
     metadata: usize,
-    parser: Option<continuity::Parser>,
+    parser: OnceLock<std::result::Result<continuity::Parser, &'static str>>,
     lexicon: WordMatcher,
-    graph_options: Option<narrative_graph::Options>,
+    graph_options: OnceLock<narrative_graph::Options>,
 }
 impl Prepared {
     pub(super) fn for_manuscript(m: &Manuscript) -> Self {
@@ -438,23 +554,23 @@ impl Prepared {
             grammar,
             world,
             metadata,
-            parser: None,
+            parser: OnceLock::new(),
             lexicon: lexicon(c),
-            graph_options: None,
+            graph_options: OnceLock::new(),
         }
     }
 
     pub(super) fn refresh(&mut self, m: &Manuscript) {
         let mut next = Self::new(m, Some(&self.grammar), Some(&self.world));
         if Arc::ptr_eq(&next.world, &self.world) {
-            next.parser = self.parser.take();
-            next.graph_options = self.graph_options.take();
+            next.parser = std::mem::take(&mut self.parser);
+            next.graph_options = std::mem::take(&mut self.graph_options);
         }
         *self = next;
     }
 
-    fn graph_options(&mut self) -> &narrative_graph::Options {
-        self.graph_options.get_or_insert_with(|| {
+    fn graph_options(&self) -> &narrative_graph::Options {
+        self.graph_options.get_or_init(|| {
             let mut opts = narrative_graph::Options::default();
             for name in &self.world.characters {
                 opts.aliases
@@ -477,16 +593,13 @@ impl Prepared {
         })
     }
 
-    pub(super) fn extract_graph(
-        &mut self,
-        text: &str,
-    ) -> Result<narrative_graph::DocumentAnalysis> {
+    pub(super) fn extract_graph(&self, text: &str) -> Result<narrative_graph::DocumentAnalysis> {
         narrative_graph::analyze_document(graph_input(text), self.graph_options())
             .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))
     }
 
     pub(super) fn compute_upstream(
-        &mut self,
+        &self,
         document: &str,
         config: &Configuration,
         scene: &Scene,
@@ -565,13 +678,14 @@ impl Prepared {
         } else {
             let mut events = Vec::new();
             if self.world.selection.enabled() {
-                if self.parser.is_none() {
-                    self.parser = Some(continuity::Parser::new(
-                        &self.world.characters,
-                        &self.world.corrections,
-                    )?);
-                }
-                events = self.parser.as_ref().expect("world parser").extract_bounded(
+                let parser = self
+                    .parser
+                    .get_or_init(|| {
+                        continuity::Parser::new(&self.world.characters, &self.world.corrections)
+                    })
+                    .as_ref()
+                    .map_err(|&message| Error::InvalidInput(message.into()))?;
+                events = parser.extract_bounded(
                     &scene.text,
                     &sentences,
                     self.world.limit,
@@ -1377,5 +1491,36 @@ mod graph_prefix_tests {
         let multibyte = "é".repeat(limit);
         let cut = graph_prefix(&multibyte, limit);
         assert!(cut.len() <= limit && cut.chars().all(|c| c == 'é'));
+    }
+}
+
+#[cfg(test)]
+mod compute_scenes_tests {
+    use super::*;
+
+    #[test]
+    fn outcomes_keep_scene_order_and_stop_at_the_first_failure() {
+        for uncached in [0, usize::MAX] {
+            for failures in [vec![], vec![0], vec![63], vec![40, 17, 23]] {
+                let outcomes = compute_scenes(64, uncached, |i| {
+                    let stats = CacheStats {
+                        entries: i,
+                        ..Default::default()
+                    };
+                    std::thread::sleep(std::time::Duration::from_micros(64 - i as u64));
+                    let result = if failures.contains(&i) {
+                        Err(interrupted())
+                    } else {
+                        Ok(())
+                    };
+                    (result, stats)
+                });
+                let first = failures.iter().min();
+                assert_eq!(outcomes.len(), first.map_or(64, |f| f + 1));
+                assert!(outcomes.iter().enumerate().all(|(i, o)| o.1.entries == i));
+                let failed = outcomes.iter().position(|o| o.0.is_err());
+                assert_eq!(failed.as_ref(), first);
+            }
+        }
     }
 }

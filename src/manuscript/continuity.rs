@@ -58,7 +58,7 @@ impl Parser {
     pub(crate) fn new(
         characters: &[String],
         corrections: &[crate::continuity::entity::EntityCorrection],
-    ) -> Result<Self> {
+    ) -> std::result::Result<Self, &'static str> {
         let mut names: BTreeMap<String, String> =
             characters.iter().map(|c| (c.clone(), c.clone())).collect();
         for c in corrections {
@@ -88,9 +88,7 @@ impl Parser {
             let pattern = format!(
                 r#"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?P<who>{cp})\s+(?:(?P<verb>was locked in|was trapped in|was in|was at|entered|walked into|escaped from|was released from)\s+(?:the\s+)?(?P<place>[\p{{L}}\p{{N}}][\p{{L}}\p{{N}}\s-]{{0,79}}?)[.!;]|(?:had|has)\s+(?P<eyes>blue|brown|green|gray|grey|hazel|black|amber|violet|red)\s+eyes[.!;])"#
             );
-            Some(Regex::new(&pattern).map_err(|_| {
-                crate::Error::InvalidInput("character matcher exceeds regex limits".into())
-            })?)
+            Some(Regex::new(&pattern).map_err(|_| "character matcher exceeds regex limits")?)
         } else {
             None
         };
@@ -102,7 +100,7 @@ impl Parser {
                 .map(|s| regex::escape(s))
                 .collect::<Vec<_>>()
                 .join("|");
-            Some(Regex::new(&format!(r"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?:{cp})\s+(?:moved|carried|took|picked up|gave|handed)\s+(?:the\s+)?(key|sword|letter|ring|book)\b[^.!;]{{0,256}}[.!;]")).map_err(|_| crate::Error::InvalidInput("transfer matcher exceeds regex limits".into()))?)
+            Some(Regex::new(&format!(r"(?i)^[^\p{{L}}\p{{N}}\x22“‘«]*(?:{cp})\s+(?:moved|carried|took|picked up|gave|handed)\s+(?:the\s+)?(key|sword|letter|ring|book)\b[^.!;]{{0,256}}[.!;]")).map_err(|_| "transfer matcher exceeds regex limits")?)
         };
         Ok(Self {
             aliases,
