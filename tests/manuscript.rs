@@ -1432,3 +1432,27 @@ fn continuity_source_ignores_stale_graphs_of_pending_scenes_after_a_controls_edi
         serde_json::to_value(&fresh.hints).unwrap()
     );
 }
+
+#[test]
+fn sentence_length_is_judged_against_the_rest_of_the_manuscript() {
+    let plain = "The grey bird flew home over the hill. ".repeat(20);
+    let long = format!("The bird flew home {}. ", "and the bird flew home ".repeat(9)).repeat(4);
+    let findings = |texts: &[&str], limit| {
+        let mut m = manuscript(texts, &["NL-PACING-LONG"]);
+        m.configuration.thresholds.max_sentence_words = limit;
+        analyze_manuscript(&m).unwrap().findings
+    };
+
+    let mut texts = vec![plain.as_str(); 8];
+    texts[5] = &long;
+    let standing_out = findings(&texts, None);
+    assert_eq!(standing_out.len(), 1);
+    assert!(matches!(&standing_out[0].scope, Scope::Scene { scene_id } if scene_id == "s5"));
+
+    let typical = findings(&[long.as_str(); 8], None);
+    assert_eq!(typical.len(), 1);
+    assert!(matches!(&typical[0].scope, Scope::Manuscript { scene_ids } if scene_ids.len() == 8));
+
+    assert_eq!(findings(&[long.as_str(); 7], None).len(), 7);
+    assert_eq!(findings(&[long.as_str(); 8], Some(25.0)).len(), 8);
+}

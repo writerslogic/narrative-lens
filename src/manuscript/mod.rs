@@ -14,6 +14,7 @@ pub mod rules;
 pub use reasoning::*;
 mod semantic;
 mod session;
+mod style;
 mod upstream;
 pub use session::*;
 pub use upstream::*;

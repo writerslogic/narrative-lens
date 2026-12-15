@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Manuscript analysis runs scenes on several threads, at most one per available core and one per 8 KiB of text. Results, their order and the first error reported are the same as on one thread. Sessions and targets without threads stay serial.
 - Analysis with known characters, the first spelling check and the command-line program's start are faster, and the program and the Node addon are smaller. Output is unchanged.
 - `NL-GRAMMAR-REPETITION` and `grammar::check` no longer report `had had` and `that that`, which are nearly always correct.
+- `NL-PACING-LONG` and `NL-READABILITY-COMPLEX` judge a scene against the rest of the manuscript: with eight or more adequately long scenes and no author-set limit, a scene is reported when it is over the limit and also stands apart from the others, and one manuscript-wide finding says when most scenes are over it. Sessions report these findings in the global pass. An author-set limit and shorter manuscripts work as before.
 
 ## [0.5.0] - 2026-12-14
 

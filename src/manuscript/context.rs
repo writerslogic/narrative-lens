@@ -974,7 +974,7 @@ fn collect_local(
     Ok(local)
 }
 
-fn finding(
+pub(super) fn finding(
     document_id: &str,
     rule: &str,
     analyzer: &str,
@@ -1051,9 +1051,11 @@ pub(super) fn build_report(
         sufficient += usize::from(d.metrics.word_count >= config.min_scene_words());
         diagnostics.extend(d.local.diagnostics.iter().cloned());
     }
-    for f in
-        super::collector::merge_spelling(config, data.iter().flat_map(|(d, _)| &d.local.findings))
-    {
+    let mut local =
+        super::collector::merge_spelling(config, data.iter().flat_map(|(d, _)| &d.local.findings));
+    let metrics = data.iter().map(|(d, _)| &d.metrics).collect::<Vec<_>>();
+    super::style::judge(&m.document_id, config, &metrics, &mut local);
+    for f in local {
         collector.emit(f);
     }
     for (analyzer, selected, analyzed) in [

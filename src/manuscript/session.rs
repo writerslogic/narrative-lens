@@ -1102,7 +1102,14 @@ impl ManuscriptSession {
                 &self.manuscript.configuration,
                 data.local_findings(),
             ) {
-                collector.emit(f);
+                // Judged against the other scenes, in the global pass.
+                if !super::style::compared(
+                    &self.manuscript.configuration,
+                    &f.rule_id,
+                    self.manuscript.scenes.len(),
+                ) {
+                    collector.emit(f);
+                }
             }
             delta.metrics.push(data.metrics().clone());
             delta
