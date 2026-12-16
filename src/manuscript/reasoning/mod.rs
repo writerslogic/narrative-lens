@@ -4,6 +4,7 @@ mod document;
 mod history;
 mod inference;
 mod order;
+mod propositions;
 mod typed;
 pub(super) use cache::ReasoningCache;
 pub(crate) use document::ContinuityContextInput;
@@ -512,10 +513,15 @@ pub(super) fn project(
     let Some(g) = graph else {
         return Ok(out);
     };
-    if g.knowledge.is_empty() && g.events.is_empty() && g.timeline.is_empty() {
+    if g.knowledge.is_empty()
+        && g.events.is_empty()
+        && g.timeline.is_empty()
+        && g.propositions.is_empty()
+    {
         return Ok(out);
     }
     let offsets = OffsetIndex::new(&scene.text)?;
+    let scopes = propositions::SourceScopes::new(g);
     let mut ordinals = BTreeMap::<[u8; 16], usize>::new();
     let mut oversized = 0;
     let mut push = |role,
@@ -600,7 +606,11 @@ pub(super) fn project(
     let quotations = crate::manuscript::upstream::Quotations::new(&g.dialogue.lines);
     let quotation = |span: [usize; 2]| quotations.find(span);
     for k in &g.knowledge {
-        if quotation(k.span).is_some() {
+        let governing = [k.span[0], k.content[0]];
+        if quotation(k.span).is_some()
+            || scopes.blocks_narration(governing)
+            || scopes.has_linked_content(governing)
+        {
             continue;
         }
         let content = &scene.text[k.content[0]..k.content[1]];
@@ -634,10 +644,23 @@ pub(super) fn project(
         let i = embedded.partition_point(|s| s[0] <= start);
         i > 0 && start < embedded[i - 1][1]
     };
+    let mut predicates = BTreeMap::new();
+    for p in &g.propositions {
+        predicates
+            .entry(p.predicate[0])
+            .and_modify(|p| *p = None)
+            .or_insert(Some(p));
+    }
     for e in &g.events {
+        let p = predicates
+            .get(&e.trigger[0])
+            .copied()
+            .flatten()
+            .filter(|p| p.predicate[1] <= e.span[1]);
         if quotation(e.span).is_some()
             || in_content(e.span[0])
             || !super::upstream::world_event(g, e)
+            || scopes.blocks_occurrence(e.trigger)
         {
             continue;
         }
@@ -655,7 +678,7 @@ pub(super) fn project(
             e.target.as_deref().or(e.location.as_deref()),
             true,
             e.span,
-            Some(e.trigger),
+            Some(p.map_or(e.trigger, |p| p.predicate)),
         );
     }
     for f in &g.timeline {
@@ -672,6 +695,12 @@ pub(super) fn project(
             .then_some(f.speaker.as_deref())
             .flatten();
         if !super::upstream::stated(f, utterance.is_some() || source.is_some()) {
+            continue;
+        }
+        if utterance.map_or_else(
+            || scopes.blocks_narration(c.span),
+            |_| scopes.blocks_testimony(c.span),
+        ) {
             continue;
         }
         let value = !f.ends_state && f.polarity == Polarity::Asserted;
@@ -815,6 +844,7 @@ pub(super) fn project(
         }
     }
     out.omitted += oversized;
+    propositions::project(document, scene, g, &scopes, &offsets, limit, &mut out);
     Ok(out)
 }
 

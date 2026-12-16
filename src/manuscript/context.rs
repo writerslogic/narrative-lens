@@ -650,7 +650,11 @@ impl Prepared {
             })
         };
         let (metrics, narrator, sentences) = if let Some(d) = old {
-            (d.metrics.clone(), d.narrator.clone(), Arc::clone(&d.sentences))
+            (
+                d.metrics.clone(),
+                d.narrator.clone(),
+                Arc::clone(&d.sentences),
+            )
         } else {
             stats.recomputed_metrics_scenes += 1;
             let sentences = crate::substrate::utils::sentence_spans(&scene.text);
@@ -718,27 +722,27 @@ impl Prepared {
             stats.recomputed_scenes += 1;
         }
         let retain_graph = config.chronology
+            || config.selected(reasoning::RULE)
             || (config.nli != ModelPolicy::Disabled && config.selected("NL-CONTINUITY-NLI"));
         let cached_projection = old.filter(|d| world_hit && d.local.narrative_selected);
         let project_graph = config.selected(reasoning::RULE) && cached_projection.is_none();
-        let (graph, graph_bytes, graph_limited) = if upstream.narrative.is_some()
-            || scene.text.trim().is_empty()
-        {
-            (None, 0, false)
-        } else if !retain_graph && !project_graph {
-            (None, 0, cached_projection.is_some_and(|d| d.graph_limited))
-        } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
-            (old.graph.clone(), old.graph_bytes, old.graph_limited)
-        } else {
-            let graph = self.extract_graph(&scene.text)?;
-            let charge = if retain_graph {
-                super::upstream::validate_graph(&graph, &scene.text)?
+        let (graph, graph_bytes, graph_limited) =
+            if upstream.narrative.is_some() || scene.text.trim().is_empty() {
+                (None, 0, false)
+            } else if !retain_graph && !project_graph {
+                (None, 0, cached_projection.is_some_and(|d| d.graph_limited))
+            } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
+                (old.graph.clone(), old.graph_bytes, old.graph_limited)
             } else {
-                0
+                let graph = self.extract_graph(&scene.text)?;
+                let charge = if retain_graph {
+                    super::upstream::validate_graph(&graph, &scene.text)?
+                } else {
+                    0
+                };
+                let limited = scene.text.len() > narrative_graph::error::TEXT_LIMIT;
+                (Some(Arc::new(graph)), charge, limited)
             };
-            let limited = scene.text.len() > narrative_graph::error::TEXT_LIMIT;
-            (Some(Arc::new(graph)), charge, limited)
-        };
         let projected = if !config.selected(reasoning::RULE) {
             Arc::default()
         } else if let Some(prior) = cached_projection {
@@ -1556,7 +1560,10 @@ mod graph_prefix_tests {
         assert_eq!(graph_prefix(&t, limit), "a".repeat(40));
         // A paragraph break at index 0 is not a cut; the last line break is.
         let leading = format!("\n\n{}\n{}", "a".repeat(30), "b".repeat(200));
-        assert_eq!(graph_prefix(&leading, limit), format!("\n\n{}", "a".repeat(30)));
+        assert_eq!(
+            graph_prefix(&leading, limit),
+            format!("\n\n{}", "a".repeat(30))
+        );
         // Leading blank lines with no later break are no cut either.
         let unbroken = format!("\n\n{}", "b".repeat(200));
         assert_eq!(graph_prefix(&unbroken, limit).len(), limit);
@@ -1594,20 +1601,25 @@ mod compute_scenes_tests {
     fn outcomes_keep_scene_order_and_stop_at_the_first_failure() {
         for uncached in [0, usize::MAX] {
             for failures in [vec![], vec![0], vec![63], vec![40, 17, 23]] {
-                let outcomes = compute_scenes(64, uncached, || true, |i| {
-                    let stats = CacheStats {
-                        entries: i,
-                        ..Default::default()
-                    };
-                    std::thread::sleep(std::time::Duration::from_micros(64 - i as u64));
-                    let result = if failures.contains(&i) {
-                        Err(interrupted())
-                    } else {
-                        Ok(())
-                    };
-                    let go_on = result.is_ok();
-                    ((result, stats), go_on)
-                });
+                let outcomes = compute_scenes(
+                    64,
+                    uncached,
+                    || true,
+                    |i| {
+                        let stats = CacheStats {
+                            entries: i,
+                            ..Default::default()
+                        };
+                        std::thread::sleep(std::time::Duration::from_micros(64 - i as u64));
+                        let result = if failures.contains(&i) {
+                            Err(interrupted())
+                        } else {
+                            Ok(())
+                        };
+                        let go_on = result.is_ok();
+                        ((result, stats), go_on)
+                    },
+                );
                 let first = failures.iter().min();
                 assert_eq!(outcomes.len(), first.map_or(64, |f| f + 1));
                 assert!(outcomes.iter().enumerate().all(|(i, o)| o.1.entries == i));

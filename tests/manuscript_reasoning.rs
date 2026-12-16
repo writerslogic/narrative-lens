@@ -511,13 +511,19 @@ fn reader_openings_require_earlier_passages_and_revisions_ignore_coordinate_reba
 
 #[test]
 fn graph_public_output_drives_causal_and_expectation_links_and_clean_controls() {
-    let m = book(&[
+    let mut m = book(&[
         "Alice proposed to Robert.",
         "Robert married Alice.",
         "Alice went to London, so Robert went to Paris.",
-        "Alice told Robert that the key was at the harbor.",
-        "Robert learned that the key was at the harbor.",
+        "Alice told Robert that Alice was ready.",
+        "Robert learned that Alice was ready.",
     ]);
+    for (scene, time) in m.scenes[3..].iter_mut().zip(["01", "02"]) {
+        scene.chronology = Some(Chronology {
+            lane: "story".into(),
+            key: time.into(),
+        });
+    }
     let reports = |m: &Manuscript| {
         let mut inputs = BTreeMap::new();
         for s in &m.scenes {
@@ -819,7 +825,7 @@ fn explicit_scene_boundary_connectives_survive_fresh_and_cached_revision() {
                 scene_id: "s1".into(),
                 start: last,
                 end: last,
-                replacement: " Rain fell.".into(),
+                replacement: " A hush.".into(),
             },
         )
         .unwrap();
@@ -867,7 +873,7 @@ fn explicit_scene_boundary_connectives_survive_fresh_and_cached_revision() {
 
 #[test]
 fn single_component_revision_reuses_independent_evidence_and_obeys_an_immediate_budget() {
-    let m = book(&["The ledger was open."; 64]);
+    let m = book(&["The ledger page."; 64]);
     let mut session = ManuscriptSession::new(m.clone()).unwrap();
     let mut cues = Vec::new();
     for i in 0..64 {
@@ -977,7 +983,7 @@ fn earlier_thematic_agreement_cannot_replace_the_choice_grounding_this_passage()
 
 #[test]
 fn a_shared_action_name_does_not_join_independent_actors_requirements() {
-    let m = book(&["The permit was stamped."; 128]);
+    let m = book(&["A checkpoint permit."; 128]);
     let mut s = ManuscriptSession::new(m.clone()).unwrap();
     let mut observations = Vec::new();
     let set = |s: &mut ManuscriptSession, row: &NarrativeAnnotation| {

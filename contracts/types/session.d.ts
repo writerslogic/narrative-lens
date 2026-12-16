@@ -200,6 +200,27 @@ export interface ContinuityObservationResult {
   projectionMs: number
 }
 
+type ByteSpan = [start: number, end: number]
+
+export interface SceneGraphEvidence {
+  textRevision: number
+  evidenceRevision: number
+  propositions: {
+    kind: string
+    rule: string
+    span: ByteSpan
+    predicate: ByteSpan
+    arguments: { role: string; span: ByteSpan; entity: string | null }[]
+    polarity: string
+    factuality: string
+    modality: string
+    speaker: string | null
+    listener: string | null
+    utterance: ByteSpan | null
+  }[]
+  propositionLinks: { kind: string; from: ByteSpan; to: ByteSpan; cue: ByteSpan }[]
+}
+
 export declare class ManuscriptSession {
   submit(manuscript: Manuscript | string): Promise<number>
   update(revision: number, edit: SessionEdit | string): Promise<AnalysisDelta>
@@ -211,6 +232,7 @@ export declare class ManuscriptSession {
   extractContinuityObservations(revision: number, provider: ContinuityProvider,
     options: Pick<ContinuityOptions, 'model' | 'modelRevision' | 'signal'>): Promise<ContinuityObservationResult>
   sceneObservations(revision: number, sceneId: string): Promise<NarrativeObservation[]>
+  sceneGraphEvidence(revision: number, sceneId: string): Promise<SceneGraphEvidence | null>
   readerThrough(revision: number, sceneId: string): Promise<ReaderSignal[]>
   currentReportJson(): Promise<string>
   currentFindings(): Promise<[revision: number, findings: Finding[]]>

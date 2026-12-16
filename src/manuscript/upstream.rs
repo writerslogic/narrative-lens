@@ -398,6 +398,8 @@ mod tests {
             spoken_spans: vec![span],
             tag_span: None,
             supplied: false,
+            confidence: None,
+            listener_confidence: None,
         }
     }
 

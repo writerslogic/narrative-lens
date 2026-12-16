@@ -192,6 +192,7 @@ class ManuscriptSession {
     })
   }
   sceneObservations(revision, sceneId) { return this.#work(13, revision, JSON.stringify(sceneId)) }
+  sceneGraphEvidence(revision, sceneId) { return this.#work(20, revision, JSON.stringify(sceneId)) }
   readerThrough(revision, sceneId) { return this.#work(14, revision, JSON.stringify(sceneId)) }
   currentReportJson() { return this.#work(5, 0, null, false, true) }
   currentFindings() { return this.#work(4, 0, null) }
