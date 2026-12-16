@@ -7,7 +7,6 @@ license = "AGPL-3.0-only"
 authors = ["WritersLogic, Inc. <david@writerslogic.com>"]
 description = "Local, deterministic prose and narrative-craft analysis -- readability, pacing, voice, foreshadowing, continuity -- extracted from Emathy's meaning engine."
 repository = "https://github.com/writerslogic/narrative-lens"
-homepage = "https://github.com/writerslogic/narrative-lens"
 documentation = "https://docs.rs/narrative-lens"
 readme = "README.md"
 keywords = ["nlp", "text-analysis", "writing", "readability", "narrative"]
