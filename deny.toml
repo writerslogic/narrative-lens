@@ -32,6 +32,9 @@ allow = [
     "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.8
+exceptions = [
+    { name = "narrative-lens", allow = ["AGPL-3.0-only"] },
+]
 
 [bans]
 multiple-versions = "warn"
