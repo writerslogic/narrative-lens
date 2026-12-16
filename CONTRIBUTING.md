@@ -24,9 +24,10 @@ npm ci && npm run build:debug && npm test    # native addon and Node tests
 
 | Check | Command |
 | --- | --- |
-| Rust tests, all feature sets | `cargo test --locked --workspace` plus `--features onnx`, `--features bindings`, `--all-features` |
+| Release candidate | `cargo xtask release-check` locally; CI runs `cargo xtask release-check --full-suite` |
+| Rust tests | CI runs default and all features in the release check |
 | Lint | `cargo clippy --locked --all-targets --all-features -- -D warnings` |
-| Generated contracts are current | `cargo run --locked --features bindings --bin export-contracts -- --check` and `... --bin export-standalone-contracts -- --check` |
+| Generated contracts are current | `cargo run --locked --features bindings --bin export-contracts -- --check` |
 | Strict TypeScript against the bindings | `npm run test:types` |
 | Node examples | `npm run test:examples` |
 | Node output matches the JSON schemas | `npm run test:contracts` |
@@ -69,9 +70,9 @@ flowchart LR
 
 Cutting a release:
 
-1. Bump `version` in `Cargo.toml`, `Cargo.lock`, `package.json`, and `package-lock.json`. Update the `narrative-lens = "X.Y"` snippets in `README.md` and `docs/INTEGRATION.md` and the supported-versions table in `SECURITY.md` (`tests/release_integrity.rs` checks them).
+1. Use `cargo release <next-version> -p narrative-lens`; `release.toml` updates npm metadata, Rust install snippets, and the supported version. Inspect the resulting lockfile and documentation diff.
 2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version and date.
-3. Commit, tag `vX.Y.Z`, and push the tag.
+3. Run `cargo xtask release-check` locally, then commit, tag `vX.Y.Z`, and push the tag. CI owns the full Rust suite.
 4. Publish a GitHub release for the tag: `publish-crate.yml` runs CI and
    `platform-assurance.yml`, then verifies the tag matches `Cargo.toml` and runs
    `cargo publish` (needs the `CARGO_REGISTRY_TOKEN` secret).

@@ -30,6 +30,10 @@ include = [
     "/contracts/types/*.d.ts",
 ]
 
+[workspace]
+members = [".", "benchmarks/document-reasoning/graph-adapter", "tools/xtask"]
+default-members = ["."]
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -103,11 +107,6 @@ module_inception = "allow"
 [[bin]]
 name = "export-contracts"
 path = "src/bin/export_contracts.rs"
-required-features = ["bindings"]
-
-[[bin]]
-name = "export-standalone-contracts"
-path = "src/bin/export_standalone_contracts.rs"
 required-features = ["bindings"]
 
 [[bin]]

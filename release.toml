@@ -1,0 +1,11 @@
+publish = false
+push = false
+tag = false
+pre-release-replacements = [
+    { file = "README.md", search = 'narrative-lens = "[0-9]+\.[0-9]+\.[0-9]+"', replace = 'narrative-lens = "{{version}}"', exactly = 1 },
+    { file = "docs/INTEGRATION.md", search = 'narrative-lens = "[0-9]+\.[0-9]+\.[0-9]+"', replace = 'narrative-lens = "{{version}}"', exactly = 1 },
+    { file = "SECURITY.md", search = '\| [0-9]+\.[0-9]+\.[0-9]+ \| Yes \|', replace = '| {{version}} | Yes |', exactly = 1 },
+    { file = "package.json", search = '(?m)^  "version": "[0-9]+\.[0-9]+\.[0-9]+",', replace = '  "version": "{{version}}",', exactly = 1 },
+    { file = "package-lock.json", search = '(?m)^  "version": "[0-9]+\.[0-9]+\.[0-9]+",', replace = '  "version": "{{version}}",', exactly = 1 },
+    { file = "package-lock.json", search = '("name": "narrative-lens",\n      "version": ")[0-9]+\.[0-9]+\.[0-9]+"', replace = '$1{{version}}"', exactly = 1 },
+]
