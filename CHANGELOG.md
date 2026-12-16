@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+### Added
+
+- Project supported Narrative Graph propositions and their content, state-change, and causal evidence into manuscript reasoning. Quoted or reported claims retain attribution; hypothetical and uncertain claims do not become world facts.
+- Expose retained scene proposition evidence through `ManuscriptSession.sceneGraphEvidence` in Node.
+
+### Changed
+
+- Breaking: use `narrative-graph` 0.7.0; the type behind `manuscript::NarrativeGraphAnalysis` follows its updated public evidence schema.
+- License new releases under AGPL-3.0-only. Separate commercial licenses are available by request at licensing@writerslogic.com. Earlier releases retain their published license.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

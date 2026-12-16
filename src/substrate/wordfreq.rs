@@ -3,7 +3,7 @@
 //! English combines Wikipedia, subtitles (OpenSubtitles 2018, SUBTLEX), news (NewsCrawl 2014,
 //! GlobalVoices), books (Google Books Ngrams 2012, via the Google Books Ngram Viewer), web text
 //! (OSCAR), Twitter and Reddit, as a snapshot through about 2021. The table is CC BY-SA 4.0
-//! while the code stays Apache-2.0; credits are in `THIRD_PARTY_NOTICES`.
+//! independently of the code license; credits are in `THIRD_PARTY_NOTICES`.
 //! Frequency lookups use binary search with zero runtime initialization cost.
 //! Spelling suggestions search a build-time trie of the eligible lexicon.
 

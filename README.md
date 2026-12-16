@@ -79,4 +79,4 @@ The crate includes structure analysis, author supplied narrative ledgers, contin
 - [Evaluation methods and limitations](docs/EVALUATION.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Apache-2.0 · [WritersLogic](https://writerslogic.com)
+[AGPL-3.0-only](LICENSE) · Separate commercial licenses are available by request at [licensing@writerslogic.com](mailto:licensing@writerslogic.com).
