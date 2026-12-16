@@ -283,10 +283,12 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             start = l.span[0];
             bytes += optional(&l.speaker) + optional(&l.listener) + vec_bytes(&l.spoken_spans);
         }
-        let predicates: BTreeSet<_> = g.propositions.iter().map(|p| p.predicate).collect();
+        let mut predicates = BTreeSet::new();
         for p in &g.propositions {
             (span(p.span)
                 && inside(p.span, p.predicate)
+                && p.predicate[0] < p.predicate[1]
+                && predicates.insert(p.predicate)
                 && p.arguments.iter().all(|a| span(a.span))
                 && p.qualifiers.iter().all(|q| span(q.cue))
                 && p.utterance.is_none_or(span))
@@ -465,6 +467,10 @@ mod tests {
         first.predicate = [text.len() + 1, text.len() + 2];
         assert!(validate_graph(&graph, text).is_err());
         graph.propositions[0].predicate = original;
+
+        graph.propositions.push(graph.propositions[0].clone());
+        assert!(validate_graph(&graph, text).is_err());
+        graph.propositions.pop();
 
         graph.locks.push(narrative_graph::LockEvidence {
             state: narrative_graph::LockState::Locked,

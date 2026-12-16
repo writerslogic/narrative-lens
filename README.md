@@ -80,3 +80,4 @@ The crate includes structure analysis, author supplied narrative ledgers, contin
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 [AGPL-3.0-only](LICENSE) · Separate commercial licenses are available by request at [licensing@writerslogic.com](mailto:licensing@writerslogic.com).
+Copyright © 2026 WritersLogic, Inc.

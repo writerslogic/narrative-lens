@@ -369,7 +369,12 @@ pub(super) fn project(
                 .get(&p.predicate)
                 .copied()
                 .flatten()
-                .is_some_and(|child| child.canonical_key(&scene.text).is_none())
+                .is_some_and(|child| {
+                    child.canonical_key(&scene.text).is_none()
+                        && scene.text[child.span[0]..child.span[1]]
+                            .chars()
+                            .any(char::is_control)
+                })
         {
             out.omitted += 1;
             continue;
