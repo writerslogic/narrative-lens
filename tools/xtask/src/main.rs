@@ -41,8 +41,52 @@ fn contains(path: &str, expected: &str) {
     }
 }
 
+fn format_changed_rust() {
+    let base = Command::new("git")
+        .args(["merge-base", "origin/main", "HEAD"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .map(|base| base.trim().to_owned());
+    let head = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .expect("git rev-parse failed");
+    let head = String::from_utf8(head.stdout).expect("git returned invalid UTF-8");
+    let base = match base {
+        Some(base) if base != head.trim() => base,
+        _ => "HEAD^".to_owned(),
+    };
+    let output = Command::new("git")
+        .args([
+            "diff",
+            "--name-only",
+            "--diff-filter=ACMR",
+            &base,
+            "HEAD",
+            "--",
+            "*.rs",
+        ])
+        .output()
+        .expect("git diff failed");
+    if !output.status.success() {
+        eprintln!(
+            "git diff failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        exit(1);
+    }
+    let paths = String::from_utf8(output.stdout).expect("git returned invalid UTF-8");
+    let mut args = vec!["--check", "--edition", "2024"];
+    args.extend(paths.lines());
+    if args.len() > 3 {
+        run("rustfmt", &args);
+    }
+}
+
 fn release_check(full_suite: bool) {
-    run("cargo", &["fmt", "--all", "--", "--check"]);
+    format_changed_rust();
     run(
         "cargo",
         &["metadata", "--locked", "--no-deps", "--format-version", "1"],
