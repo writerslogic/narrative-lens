@@ -11,7 +11,7 @@ use narrative_lens::{
 };
 use std::{fs, path::Path};
 use ts_rs::{Config, TS};
-#[path = "standalone_contracts.rs"]
+#[path = "export_contracts/standalone.rs"]
 mod standalone;
 fn declaration<T: TS>(config: &Config) -> String {
     let declaration = T::decl(config);
