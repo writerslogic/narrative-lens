@@ -1,0 +1,86 @@
+{
+  "purpose": "Local retained-session latency after narrative-graph 0.7.0 integration",
+  "fixture": "benchmarks/fixtures/narrative-graph-0.7.0-latency.json",
+  "fixtureRecipe": "Sixteen scenes cycling tests/fixtures/manuscript-passages.json; each passage repeated three times and prefixed with \u201cBecause Robert died, Alice went to London.\u201d Narrative dependency selected, NLI disabled.",
+  "command": "node scripts/benchmark_session.mjs benchmarks/fixtures/narrative-graph-0.7.0-latency.json session 1 100",
+  "build": "npx --no-install napi build --platform --release --no-js --features node-api -- --locked",
+  "node": "v24.22.1",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Core(TM) Ultra 9 185H",
+  "result": {
+    "mode": "session",
+    "scale": 1,
+    "rounds": 100,
+    "scenes": 16,
+    "initialWords": 1984,
+    "coldMs": 8.182549999999999,
+    "initialSubmitMs": 0.19402600000000092,
+    "submit": {
+      "p50": 0.00409299999999746,
+      "p95": 0.013485000000002856,
+      "p99": 0.02347300000000274
+    },
+    "first": {
+      "p50": 0.4611230000000006,
+      "p95": 0.7875990000000002,
+      "p99": 0.8174929999999989
+    },
+    "completion": {
+      "p50": 0.5855420000000038,
+      "p95": 0.9336950000000002,
+      "p99": 1.068994999999994
+    },
+    "unchanged": {
+      "p50": 0.04907299999999992,
+      "p95": 0.11090099999999836,
+      "p99": 0.14236099999999396
+    },
+    "workUnits": {
+      "p50": 2,
+      "p95": 2,
+      "p99": 2
+    },
+    "evaluated": {
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "timerInterval": {
+      "p50": 0.9872639999999961,
+      "p95": 1.4319679999999977,
+      "p99": 1.5988630000000086
+    },
+    "peakRssBytes": 304578560,
+    "retained": 98726,
+    "findings": 0,
+    "observations": 44,
+    "equivalentToFresh": true
+  },
+  "limitations": "One local latency run on a synthetic fixture and one local pinned story-order evaluation. First result measures localized metrics availability, not time to a useful finding. Authored cause checks verify transport and support, not gold editorial accuracy. No same-host previous-version latency comparison.",
+  "causeCheck": {
+    "observations": 44,
+    "explicitCause": 16,
+    "established": 16,
+    "withExactCue": 16
+  },
+  "storyOrderEvaluation": {
+    "dataset": "Nonlinear Narrative Benchmark development stories, movies_anon at commit 91aebc5b057e02aa5b32403eb58b4c742ab11fbb",
+    "command": "node benchmarks/document-reasoning/evaluate.mjs graph target/document-study/graph/release/lens-research-graph-adapter \"\" \"$LENS_STUDY_NONLINEAR_JSON_DIR\"",
+    "controlsPassed": 4,
+    "counts": {
+      "works": 82,
+      "goldEdges": 1310,
+      "crossSceneBefore": 0,
+      "crossSceneCause": 0,
+      "projectedCause": 0,
+      "truePositive": 0,
+      "acceptedGraphCause": 0,
+      "acceptedGraphTruePositive": 0,
+      "crossSceneStateSupport": 0,
+      "stateSupportGoldOverlap": 0,
+      "storiesWithPredicateAtBothGoldEndpoints": 893
+    },
+    "interpretation": "No explicit cross-scene causal links were extracted in this cohort. The result does not measure the new same-scene causal cue path and does not establish editorial recall."
+  },
+  "causeCheckCommand": "node - <<'JS'\nconst fs = require('node:fs');\nconst api = require('./index.js');\nconst book = JSON.parse(fs.readFileSync('benchmarks/fixtures/narrative-graph-0.7.0-latency.json', 'utf8'));\nconst reading = api.analyzeManuscript(book).narrative;\nconst rows = reading.inferences.filter(row => row.kind === 'dependency' && row.premise !== undefined && reading.observations[row.anchor].premises[row.premise]?.relation === 'explicit_cause');\nconsole.log(JSON.stringify({observations: reading.observations.length, explicitCause: rows.length, established: rows.filter(row => row.status === 'established').length, withExactCue: rows.filter(row => row.connective?.quote === 'Because').length}));\nJS"
+}

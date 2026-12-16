@@ -1099,9 +1099,9 @@ dependencies = [
 
 [[package]]
 name = "narrative-graph"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4fd3cd0b36447e8f64d829fa49edf5593db01852420d608030824ef92ce43fd8"
+checksum = "1058ac9aa0a375e9422987855e9b6e77a672b64287f3a284e228ff91b2458da7"
 dependencies = [
  "anyhow",
  "regex",

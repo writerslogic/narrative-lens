@@ -609,6 +609,103 @@ fn a_marriage_someone_only_dreams_or_supposes_is_not_read_as_narrated() {
 }
 
 #[test]
+fn graph_proposition_cause_has_a_supported_dependency() {
+    let m = book(&["Alice went to London, so Robert went to Paris."]);
+    let reading = analyze_manuscript(&m).unwrap().narrative.unwrap();
+    assert!(reading.inferences.iter().any(|row| {
+        row.kind == InferenceKind::Dependency
+            && row.status == SupportStatus::Established
+            && row.connective.as_ref().is_some_and(|cue| cue.quote == "so")
+            && row.premise.is_some_and(|i| {
+                reading.observations[row.anchor as usize].premises[i as usize].relation
+                    == DependencyKind::ExplicitCause
+            })
+            && !row.support.is_empty()
+    }));
+
+    for text in [
+        "Alice went to London, then Robert went to Paris.",
+        "Alice went to London, if Robert went to Paris.",
+    ] {
+        let reading = analyze_manuscript(&book(&[text]))
+            .unwrap()
+            .narrative
+            .unwrap();
+        assert!(!reading.inferences.iter().any(|row| {
+            row.kind == InferenceKind::Dependency
+                && row.premise.is_some_and(|i| {
+                    reading.observations[row.anchor as usize].premises[i as usize].relation
+                        == DependencyKind::ExplicitCause
+                })
+        }));
+    }
+}
+
+#[test]
+fn prefixed_cause_retains_its_cue_without_inventing_sequence_causation() {
+    let m = book(&["Because Robert died, Alice went to London."]);
+    let reading = analyze_manuscript(&m).unwrap().narrative.unwrap();
+    assert!(reading.inferences.iter().any(|row| {
+        row.kind == InferenceKind::Dependency
+            && row.status == SupportStatus::Established
+            && row
+                .connective
+                .as_ref()
+                .is_some_and(|cue| cue.quote == "Because")
+            && row.premise.is_some_and(|i| {
+                reading.observations[row.anchor as usize].premises[i as usize].relation
+                    == DependencyKind::ExplicitCause
+            })
+    }));
+    assert!(
+        !reading
+            .inferences
+            .iter()
+            .any(|row| row.kind == InferenceKind::TextualCause)
+    );
+}
+
+#[test]
+fn editing_a_causal_cue_retracts_its_dependency_and_matches_fresh_analysis() {
+    let mut session =
+        ManuscriptSession::new(book(&["Because Robert died, Alice went to London."])).unwrap();
+    let before = finish(&mut session);
+    assert!(
+        before
+            .narrative
+            .as_ref()
+            .unwrap()
+            .inferences
+            .iter()
+            .any(|row| row
+                .connective
+                .as_ref()
+                .is_some_and(|cue| cue.quote == "Because"))
+    );
+    session
+        .update(
+            session.revision(),
+            ManuscriptEdit::Text {
+                scene_id: "s0".into(),
+                start: 0,
+                end: 7,
+                replacement: "After".into(),
+            },
+        )
+        .unwrap();
+    let after = finish(&mut session);
+    assert_eq!(after, analyze_manuscript(session.manuscript()).unwrap());
+    let reading = after.narrative.as_ref().unwrap();
+    assert!(!reading.inferences.iter().any(|row| {
+        row.kind == InferenceKind::Dependency
+            && row.premise.is_some_and(|i| {
+                reading.observations[row.anchor as usize].premises[i as usize].relation
+                    == DependencyKind::ExplicitCause
+            })
+    }));
+}
+
+#[test]
 fn insert_rebase_and_supersede_unicode_annotations_atomically() {
     let m = book(&["Her promise."]);
     let c = cue(

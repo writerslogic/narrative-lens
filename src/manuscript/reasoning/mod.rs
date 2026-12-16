@@ -23,7 +23,8 @@ use crate::{
     Error, Result, manuscript::author_source::AuthorSource, substrate::offsets::OffsetIndex,
 };
 use narrative_graph::{
-    DocumentAnalysis, EventKind, Factuality, KnowledgeKind, Polarity, RelationshipState,
+    DocumentAnalysis, EventKind, Factuality, KnowledgeKind, Modality, Polarity,
+    PropositionLinkKind, RelationshipState,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -495,6 +496,7 @@ pub(super) fn annotated(
 #[derive(Clone, Debug, Default)]
 pub(super) struct Projected {
     pub observations: Vec<Arc<NarrativeObservation>>,
+    pub cues: Vec<(String, u8, Evidence)>,
     pub omitted: usize,
     pub bytes: usize,
 }
@@ -633,7 +635,10 @@ pub(super) fn project(
         i > 0 && start < embedded[i - 1][1]
     };
     for e in &g.events {
-        if quotation(e.span).is_some() || in_content(e.span[0]) {
+        if quotation(e.span).is_some()
+            || in_content(e.span[0])
+            || !super::upstream::world_event(g, e)
+        {
             continue;
         }
         let (role, thread) = match e.kind {
@@ -655,7 +660,10 @@ pub(super) fn project(
     }
     for f in &g.timeline {
         let c = &f.candidate;
-        if in_content(c.span[0]) {
+        if in_content(c.span[0])
+            || f.modality != Modality::Actual
+            || !matches!(f.factuality, Factuality::Asserted | Factuality::Reported)
+        {
             continue;
         }
         let utterance = quotation(c.span);
@@ -667,11 +675,14 @@ pub(super) fn project(
             continue;
         }
         let value = !f.ends_state && f.polarity == Polarity::Asserted;
-        if utterance.is_some() || source.is_some() || f.state.is_none() {
+        if utterance.is_some() || f.factuality == Factuality::Reported || f.state.is_none() {
             let (role, speaker, listener) = if let Some(line) = utterance {
                 let Some(speaker) = line.speaker.as_deref() else {
                     continue;
                 };
+                if !super::upstream::supported_identity(line.confidence) {
+                    continue;
+                }
                 if !line
                     .spoken_spans
                     .iter()
@@ -679,11 +690,22 @@ pub(super) fn project(
                 {
                     continue;
                 }
-                (Tell, Some(speaker), line.listener.as_deref())
-            } else if source.is_some() {
-                (Tell, source, None)
-            } else {
+                (
+                    Tell,
+                    Some(speaker),
+                    line.listener
+                        .as_deref()
+                        .filter(|_| super::upstream::supported_identity(line.listener_confidence)),
+                )
+            } else if f.factuality == Factuality::Reported {
+                let Some(speaker) = f.speaker.as_deref() else {
+                    continue;
+                };
+                (Tell, Some(speaker), None)
+            } else if super::upstream::world_fact(f) {
                 (Assertion, None, None)
+            } else {
+                continue;
             };
             if c.subject.len() + c.relation.len() + c.object.len() + 2 > 256 {
                 oversized += 1;
@@ -696,7 +718,9 @@ pub(super) fn project(
                 c.object
             );
             push(role, &claim, speaker, listener, value, c.span, None);
-        } else if let Some(state) = f.state {
+        } else if super::upstream::world_fact(f)
+            && let Some(state) = f.state
+        {
             let thread = match state {
                 RelationshipState::Engaged => "engagement",
                 RelationshipState::Married => "marriage",
@@ -716,6 +740,78 @@ pub(super) fn project(
                 c.span,
                 None,
             );
+        }
+    }
+    let mut propositions = BTreeMap::new();
+    for proposition in &g.propositions {
+        propositions
+            .entry(proposition.predicate)
+            .and_modify(|entry: &mut Option<_>| *entry = None)
+            .or_insert(Some(proposition));
+    }
+    for link in &g.proposition_links {
+        if link.kind != PropositionLinkKind::Cause {
+            continue;
+        }
+        let (Some(from), Some(to)) = (
+            propositions.get(&link.from).copied().flatten(),
+            propositions.get(&link.to).copied().flatten(),
+        ) else {
+            continue;
+        };
+        if [from, to].iter().any(|p| {
+            p.factuality != Factuality::Asserted
+                || p.modality != Modality::Actual
+                || p.polarity != Polarity::Asserted
+                || p.utterance.is_some()
+        }) {
+            continue;
+        }
+        let unique_observation = |anchor: [usize; 2]| {
+            let mut matches = out.observations.iter().enumerate().filter(|(_, o)| {
+                o.source.range.byte_start <= anchor[0]
+                    && anchor[1] <= o.source.range.byte_end
+                    && matches!(o.fact.role, Event | Relationship | Setup)
+            });
+            matches
+                .next()
+                .filter(|_| matches.next().is_none())
+                .map(|(i, _)| i)
+        };
+        let (Some(cause), Some(effect)) =
+            (unique_observation(link.from), unique_observation(link.to))
+        else {
+            continue;
+        };
+        if cause == effect
+            || out.observations[cause].source.range.byte_end
+                > out.observations[effect].source.range.byte_start
+            || out.observations[effect].premises.len() >= MAX_PREMISES
+        {
+            continue;
+        }
+        let premise = NarrativePremise {
+            relation: DependencyKind::ExplicitCause,
+            fact: out.observations[cause].fact.clone(),
+        };
+        if !out.observations[effect].premises.contains(&premise) {
+            let mut cue = evidence(document, scene, &offsets, link.cue);
+            cue.role = EvidenceRole::Context;
+            cue.context = None;
+            let charge = size_of::<NarrativePremise>()
+                + premise.fact.heap_bytes()
+                + size_of::<(String, u8, Evidence)>()
+                + out.observations[effect].id.len()
+                + finding::evidence_heap_bytes(&cue);
+            if out.bytes.saturating_add(charge) > 4 * 1024 * 1024 {
+                out.omitted += 1;
+                continue;
+            }
+            let observation = Arc::make_mut(&mut out.observations[effect]);
+            let index = observation.premises.len() as u8;
+            out.cues.push((observation.id.clone(), index, cue));
+            observation.premises.push(premise);
+            out.bytes += charge;
         }
     }
     out.omitted += oversized;
@@ -844,6 +940,22 @@ pub(super) fn analyze(
         cancel,
         emit,
     )?;
+    if documents.supplied.is_none() {
+        let cues: BTreeMap<_, _> = local
+            .iter()
+            .flat_map(|(data, _)| &data.projected.cues)
+            .map(|(id, premise, cue)| ((id.as_str(), *premise), cue))
+            .collect();
+        for row in &mut reading.inferences {
+            if row.kind == InferenceKind::Dependency
+                && let Some(premise) = row.premise
+                && let Some(observation) = reading.observations.get(row.anchor as usize)
+                && let Some(cue) = cues.get(&(observation.id.as_str(), premise))
+            {
+                row.connective = Some((*cue).clone());
+            }
+        }
+    }
     cache.elapsed = Some(solver_started.elapsed());
     let mut coverage =
         super::Coverage::scenes("narrative", selected, assessed, eligible, m.scenes.len());
@@ -1266,5 +1378,137 @@ mod tests {
         for (input, (text, positive)) in cases {
             assert_eq!(proposition(input), (text.to_string(), positive), "{input}");
         }
+    }
+}
+
+#[cfg(test)]
+mod graph_upgrade_tests {
+    use super::*;
+
+    #[test]
+    fn uncertain_speaker_does_not_become_named_testimony() {
+        let scene = Scene::new("s0", "Alice said, \"Robert is Alice's brother.\"");
+        let mut graph =
+            narrative_graph::analyze_document(&scene.text, &Default::default()).unwrap();
+        assert!(!graph.dialogue.lines.is_empty());
+        for (confidence, expected) in [
+            (None, true),
+            (Some(0.84), false),
+            (Some(0.85), true),
+            (Some(0.86), true),
+        ] {
+            graph.dialogue.lines[0].confidence = confidence;
+            let tell = project("doc", &scene, Some(&graph), 100)
+                .unwrap()
+                .observations
+                .iter()
+                .any(|o| o.fact.role == NarrativeRole::Tell);
+            assert_eq!(tell, expected, "speaker confidence: {confidence:?}");
+        }
+    }
+
+    #[test]
+    fn reported_and_possible_relationships_do_not_become_world_relationships() {
+        let scene = Scene::new("s0", "Robert married Alice.");
+        let mut graph =
+            narrative_graph::analyze_document(&scene.text, &Default::default()).unwrap();
+        assert!(
+            graph
+                .timeline
+                .iter()
+                .any(|f| f.state == Some(RelationshipState::Married))
+        );
+        let roles = |g: &DocumentAnalysis| {
+            project("doc", &scene, Some(g), 100)
+                .unwrap()
+                .observations
+                .iter()
+                .map(|o| o.fact.role)
+                .collect::<Vec<_>>()
+        };
+        assert!(roles(&graph).contains(&NarrativeRole::Relationship));
+
+        for fact in &mut graph.timeline {
+            fact.factuality = Factuality::Embedded;
+        }
+        assert!(!roles(&graph).contains(&NarrativeRole::Relationship));
+        assert!(!roles(&graph).contains(&NarrativeRole::Tell));
+
+        for fact in &mut graph.timeline {
+            fact.factuality = Factuality::Reported;
+            fact.speaker = Some("alice".into());
+        }
+        assert!(roles(&graph).contains(&NarrativeRole::Tell));
+        assert!(!roles(&graph).contains(&NarrativeRole::Relationship));
+
+        for fact in &mut graph.timeline {
+            fact.speaker = None;
+        }
+        assert!(!roles(&graph).contains(&NarrativeRole::Tell));
+
+        for fact in &mut graph.timeline {
+            fact.modality = Modality::Possible;
+            fact.speaker = Some("alice".into());
+        }
+        assert!(!roles(&graph).contains(&NarrativeRole::Tell));
+    }
+
+    #[test]
+    fn embedded_event_does_not_gain_a_world_event_role() {
+        let scene = Scene::new("s0", "Robert died.");
+        let mut graph =
+            narrative_graph::analyze_document(&scene.text, &Default::default()).unwrap();
+        assert!(!graph.events.is_empty());
+        assert!(graph.propositions.iter().any(|p| {
+            p.predicate[0] < graph.events[0].trigger[1]
+                && graph.events[0].trigger[0] < p.predicate[1]
+        }));
+        assert!(
+            project("doc", &scene, Some(&graph), 100)
+                .unwrap()
+                .observations
+                .iter()
+                .any(|o| o.fact.role == NarrativeRole::Event)
+        );
+        for proposition in &mut graph.propositions {
+            proposition.factuality = Factuality::Embedded;
+        }
+        assert!(
+            !project("doc", &scene, Some(&graph), 100)
+                .unwrap()
+                .observations
+                .iter()
+                .any(|o| o.fact.role == NarrativeRole::Event)
+        );
+    }
+
+    #[test]
+    fn explicit_graph_cause_requires_two_supported_actual_observations() {
+        let scene = Scene::new("s0", "Alice went to London, so Robert went to Paris.");
+        let mut graph =
+            narrative_graph::analyze_document(&scene.text, &Default::default()).unwrap();
+        assert!(
+            graph
+                .proposition_links
+                .iter()
+                .any(|l| l.kind == PropositionLinkKind::Cause)
+        );
+        let projected = project("doc", &scene, Some(&graph), 100).unwrap();
+        assert!(projected.observations.iter().any(|o| {
+            o.premises
+                .iter()
+                .any(|p| p.relation == DependencyKind::ExplicitCause)
+        }));
+        assert!(projected.cues.iter().any(|(_, _, cue)| cue.quote == "so"));
+        graph
+            .propositions
+            .iter_mut()
+            .for_each(|p| p.modality = Modality::Possible);
+        let projected = project("doc", &scene, Some(&graph), 100).unwrap();
+        assert!(!projected.observations.iter().any(|o| {
+            o.premises
+                .iter()
+                .any(|p| p.relation == DependencyKind::ExplicitCause)
+        }));
     }
 }

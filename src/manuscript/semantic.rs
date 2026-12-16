@@ -350,6 +350,9 @@ fn observations(
         });
         let quotations = super::upstream::Quotations::new(&graph.dialogue.lines);
         for mention in &graph.mentions {
+            if !super::upstream::supported_identity(mention.confidence) {
+                continue;
+            }
             let pos = local
                 .sentences
                 .partition_point(|&(_, end)| end <= mention.span[0]);
@@ -382,7 +385,7 @@ fn observations(
             }
         }
         for fact in &graph.timeline {
-            if fact.state.is_some() || fact.ends_state || !super::upstream::stated(fact, false) {
+            if fact.state.is_some() || fact.ends_state || !super::upstream::world_fact(fact) {
                 continue;
             }
             let c = &fact.candidate;

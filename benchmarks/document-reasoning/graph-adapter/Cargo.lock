@@ -273,7 +273,7 @@ dependencies = [
 name = "lens-research-graph-adapter"
 version = "0.1.0"
 dependencies = [
- "narrative-graph 0.4.0",
+ "narrative-graph",
  "narrative-lens",
  "serde",
  "serde_json",
@@ -340,26 +340,22 @@ dependencies = [
 
 [[package]]
 name = "narrative-graph"
-version = "0.3.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6721060da833368c8c399df6274bc43564661394fb747b521094af568412e26e"
-
-[[package]]
-name = "narrative-graph"
-version = "0.4.0"
+checksum = "1058ac9aa0a375e9422987855e9b6e77a672b64287f3a284e228ff91b2458da7"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "narrative-lens"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "aho-corasick",
  "bluepencil-core",
  "log",
  "nalgebra",
- "narrative-graph 0.3.1",
+ "narrative-graph",
  "petgraph",
  "regex",
  "serde",
