@@ -289,7 +289,9 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
                 && inside(p.span, p.predicate)
                 && p.predicate[0] < p.predicate[1]
                 && predicates.insert(p.predicate)
-                && p.arguments.iter().all(|a| span(a.span))
+                && p.arguments
+                    .iter()
+                    .all(|a| span(a.span) && a.span[0] < a.span[1])
                 && p.qualifiers.iter().all(|q| span(q.cue))
                 && p.utterance.is_none_or(span))
             .then_some(())
@@ -327,23 +329,33 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             }
         }
         for lock in &g.locks {
-            (span(lock.span) && span(lock.object_span) && span(lock.trigger))
-                .then_some(())
-                .ok_or("locks")?;
+            (span(lock.span)
+                && lock.span[0] < lock.span[1]
+                && span(lock.object_span)
+                && lock.object_span[0] < lock.object_span[1]
+                && inside(lock.span, lock.trigger))
+            .then_some(())
+            .ok_or("locks")?;
             bytes += optional(&lock.actor) + lock.object.capacity();
         }
         for transfer in &g.transfers {
-            (span(transfer.span) && span(transfer.object_span) && span(transfer.trigger))
-                .then_some(())
-                .ok_or("transfers")?;
+            (span(transfer.span)
+                && transfer.span[0] < transfer.span[1]
+                && span(transfer.object_span)
+                && transfer.object_span[0] < transfer.object_span[1]
+                && inside(transfer.span, transfer.trigger))
+            .then_some(())
+            .ok_or("transfers")?;
             bytes += transfer.giver.capacity()
                 + transfer.receiver.capacity()
                 + transfer.object.capacity();
         }
         for attribute in &g.attributes {
-            (span(attribute.span) && span(attribute.value_span))
-                .then_some(())
-                .ok_or("attributes")?;
+            (span(attribute.span)
+                && attribute.span[0] < attribute.span[1]
+                && inside(attribute.span, attribute.value_span))
+            .then_some(())
+            .ok_or("attributes")?;
             bytes += attribute.subject.capacity()
                 + attribute.attribute.capacity()
                 + attribute.value.capacity();
@@ -482,6 +494,8 @@ mod tests {
         });
         assert!(validate_graph(&graph, text).unwrap() > baseline);
         graph.locks[0].trigger = [text.len() + 1, text.len() + 2];
+        assert!(validate_graph(&graph, text).is_err());
+        graph.locks[0].trigger = [6, 8];
         assert!(validate_graph(&graph, text).is_err());
     }
 }
