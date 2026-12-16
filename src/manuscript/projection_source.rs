@@ -69,13 +69,20 @@ impl ContinuitySource {
                 push(
                     "speech",
                     range,
-                    line.speaker.as_deref(),
+                    line.speaker
+                        .as_deref()
+                        .filter(|_| super::upstream::supported_identity(line.confidence)),
                     None,
-                    line.listener.as_deref(),
+                    line.listener
+                        .as_deref()
+                        .filter(|_| super::upstream::supported_identity(line.listener_confidence)),
                 );
             }
         }
         for m in &graph.mentions {
+            if !super::upstream::supported_identity(m.confidence) {
+                continue;
+            }
             push("mention", m.span, Some(&m.id), None, None);
         }
         for k in &graph.knowledge {
@@ -88,6 +95,9 @@ impl ContinuitySource {
             );
         }
         for e in &graph.events {
+            if !super::upstream::world_event(graph, e) {
+                continue;
+            }
             push(
                 "event",
                 e.span,
@@ -97,6 +107,9 @@ impl ContinuitySource {
             );
         }
         for t in &graph.timeline {
+            if !super::upstream::world_fact(t) {
+                continue;
+            }
             let c = &t.candidate;
             push(
                 "relation",
@@ -104,6 +117,53 @@ impl ContinuitySource {
                 Some(&c.subject),
                 Some(&c.relation),
                 Some(&c.object),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn measured_pronoun_hints_require_supported_attribution() {
+        let text = "He left.";
+        let mut graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+        graph.mentions.clear();
+        graph.mentions.push(narrative_graph::CharacterMention {
+            id: "robert".into(),
+            kind: narrative_graph::MentionKind::Pronoun,
+            span: [0, 2],
+            confidence: Some(0.84),
+        });
+        let mut source = ContinuitySource {
+            source: NarrativeEvidenceSource {
+                extraction_id: "test".into(),
+                sha256: String::new(),
+                scenes: vec![],
+            },
+            passages: vec![],
+            hints: vec![],
+            model_input_bytes: 0,
+            pair_limit: 0,
+            omitted_scenes: 0,
+            omitted_hints: 0,
+            graph_runs: 0,
+            graph_ms: 0.0,
+            source_ms: 0.0,
+        };
+        for (confidence, expected) in [(0.84, 0), (0.85, 1), (0.86, 1)] {
+            source.hints.clear();
+            graph.mentions[0].confidence = Some(confidence);
+            source.add_hints(&graph, 0, text);
+            assert_eq!(
+                source
+                    .hints
+                    .iter()
+                    .filter(|hint| hint.kind == "mention")
+                    .count(),
+                expected
             );
         }
     }

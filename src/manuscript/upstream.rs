@@ -1,8 +1,40 @@
 use super::{Error, Intention, Result, Scene, SceneMetrics, TextRange};
 use narrative_graph::{DialogueLine, DocumentAnalysis, FactOccurrence, Factuality, Modality};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub use bluepencil::stats::readability::Readability as BluePencilReadability;
+
+pub(super) fn supported_identity<T: Into<f64>>(confidence: Option<T>) -> bool {
+    confidence.is_none_or(|p| p.into() >= 0.85)
+}
+
+pub(super) fn world_fact(f: &narrative_graph::FactOccurrence) -> bool {
+    f.factuality == narrative_graph::Factuality::Asserted
+        && f.modality == narrative_graph::Modality::Actual
+        && f.speaker.is_none()
+}
+
+pub(super) fn world_event(
+    graph: &DocumentAnalysis,
+    event: &narrative_graph::EventCandidate,
+) -> bool {
+    let mut propositions = graph.propositions.iter().filter(|p| {
+        p.span[0] <= event.span[0]
+            && event.trigger[0] < p.predicate[1]
+            && p.predicate[0] < event.trigger[1]
+    });
+    propositions.next().is_none_or(|first| {
+        std::iter::once(first).chain(propositions).all(|p| {
+            p.factuality == narrative_graph::Factuality::Asserted
+                && p.modality == narrative_graph::Modality::Actual
+                && p.polarity == narrative_graph::Polarity::Asserted
+                && p.speaker.is_none()
+                && p.utterance.is_none()
+        })
+    })
+}
+
 pub use narrative_graph::DocumentAnalysis as NarrativeGraphAnalysis;
 
 #[derive(Debug, Default)]
@@ -164,7 +196,13 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             + vec_bytes(&g.timeline)
             + vec_bytes(&g.events)
             + vec_bytes(&g.knowledge)
-            + vec_bytes(&g.dialogue.lines);
+            + vec_bytes(&g.dialogue.lines)
+            + vec_bytes(&g.dialogue.responses)
+            + vec_bytes(&g.locks)
+            + vec_bytes(&g.transfers)
+            + vec_bytes(&g.attributes)
+            + vec_bytes(&g.propositions)
+            + vec_bytes(&g.proposition_links);
         for c in &g.analysis.candidates {
             bytes += triple(c).ok_or("candidates")?;
         }
@@ -186,7 +224,9 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
                 .sum::<usize>();
         }
         for m in &g.mentions {
-            span(m.span).then_some(()).ok_or("mentions")?;
+            (span(m.span) && m.confidence.is_none_or(|p| (0.0..=1.0).contains(&p)))
+                .then_some(())
+                .ok_or("mentions")?;
             bytes += m.id.capacity();
         }
         for f in &g.timeline {
@@ -202,7 +242,18 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             }) {
                 return Err("timeline");
             }
-            bytes += triple(&f.candidate).ok_or("timeline")? + optional(&f.speaker);
+            bytes += triple(&f.candidate).ok_or("timeline")?;
+            bytes += optional(&f.speaker);
+            if let Some(e) = &f.evidence {
+                (span(e.sentence)
+                    && inside(e.sentence, e.cue)
+                    && inside(e.sentence, e.subject.span)
+                    && inside(e.sentence, e.object.span)
+                    && e.subject.supplied.is_none_or(|p| (0.0..=1.0).contains(&p))
+                    && e.object.supplied.is_none_or(|p| (0.0..=1.0).contains(&p)))
+                .then_some(())
+                .ok_or("timeline")?;
+            }
         }
         for e in &g.events {
             (span(e.span) && inside(e.span, e.trigger) && e.trigger[0] < e.trigger[1])
@@ -222,11 +273,92 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             // are ordered; see [`Quotations`].
             (span(l.span)
                 && l.span[0] >= start
-                && l.spoken_spans.iter().all(|&s| inside(l.span, s)))
+                && l.spoken_spans.iter().all(|&s| inside(l.span, s))
+                && l.tag_span.is_none_or(span)
+                && l.confidence.is_none_or(|p| (0.0..=1.0).contains(&p))
+                && l.listener_confidence
+                    .is_none_or(|p| (0.0..=1.0).contains(&p)))
             .then_some(())
             .ok_or("dialogue")?;
             start = l.span[0];
             bytes += optional(&l.speaker) + optional(&l.listener) + vec_bytes(&l.spoken_spans);
+        }
+        let mut predicates = BTreeSet::new();
+        for p in &g.propositions {
+            (span(p.span)
+                && inside(p.span, p.predicate)
+                && p.predicate[0] < p.predicate[1]
+                && predicates.insert(p.predicate)
+                && p.arguments
+                    .iter()
+                    .all(|a| span(a.span) && a.span[0] < a.span[1])
+                && p.qualifiers.iter().all(|q| span(q.cue))
+                && p.utterance.is_none_or(span))
+            .then_some(())
+            .ok_or("propositions")?;
+            bytes += vec_bytes(&p.arguments)
+                + vec_bytes(&p.qualifiers)
+                + optional(&p.speaker)
+                + optional(&p.listener)
+                + p.arguments
+                    .iter()
+                    .map(|a| optional(&a.entity))
+                    .sum::<usize>();
+        }
+        for link in &g.proposition_links {
+            (span(link.cue)
+                && link.cue[0] < link.cue[1]
+                && link.from != link.to
+                && predicates.contains(&link.from)
+                && predicates.contains(&link.to))
+            .then_some(())
+            .ok_or("proposition_links")?;
+        }
+        for response in &g.dialogue.responses {
+            (span(response.utterance)
+                && span(response.cue)
+                && predicates.contains(&response.antecedent)
+                && response.replacement.is_none_or(|p| predicates.contains(&p)))
+            .then_some(())
+            .ok_or("dialogue_responses")?;
+            if let Some(argument) = &response.argument {
+                span(argument.span)
+                    .then_some(())
+                    .ok_or("dialogue_responses")?;
+                bytes += optional(&argument.entity);
+            }
+        }
+        for lock in &g.locks {
+            (span(lock.span)
+                && lock.span[0] < lock.span[1]
+                && span(lock.object_span)
+                && lock.object_span[0] < lock.object_span[1]
+                && inside(lock.span, lock.trigger))
+            .then_some(())
+            .ok_or("locks")?;
+            bytes += optional(&lock.actor) + lock.object.capacity();
+        }
+        for transfer in &g.transfers {
+            (span(transfer.span)
+                && transfer.span[0] < transfer.span[1]
+                && span(transfer.object_span)
+                && transfer.object_span[0] < transfer.object_span[1]
+                && inside(transfer.span, transfer.trigger))
+            .then_some(())
+            .ok_or("transfers")?;
+            bytes += transfer.giver.capacity()
+                + transfer.receiver.capacity()
+                + transfer.object.capacity();
+        }
+        for attribute in &g.attributes {
+            (span(attribute.span)
+                && attribute.span[0] < attribute.span[1]
+                && inside(attribute.span, attribute.value_span))
+            .then_some(())
+            .ok_or("attributes")?;
+            bytes += attribute.subject.capacity()
+                + attribute.attribute.capacity()
+                + attribute.value.capacity();
         }
         Ok(bytes)
     };
@@ -280,6 +412,8 @@ mod tests {
             spoken_spans: vec![span],
             tag_span: None,
             supplied: false,
+            confidence: None,
+            listener_confidence: None,
         }
     }
 
@@ -324,5 +458,44 @@ mod tests {
         assert_eq!(quotations.find([11, 13]).unwrap().span, [10, 14]);
         assert_eq!(quotations.find([15, 17]).unwrap().span, [8, 30]);
         assert_eq!(quotations.find([19, 20]).unwrap().span, [18, 22]);
+    }
+
+    #[test]
+    fn newer_graph_evidence_is_validated_and_charged() {
+        let text = "Alice went to London, so Robert went to Paris.";
+        let mut graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+        let baseline = validate_graph(&graph, text).unwrap();
+
+        graph.mentions[0].confidence = Some(1.0);
+        assert!(validate_graph(&graph, text).is_ok());
+        graph.mentions[0].confidence = Some(0.99);
+        assert!(validate_graph(&graph, text).is_ok());
+        graph.mentions[0].confidence = Some(1.01);
+        assert!(validate_graph(&graph, text).is_err());
+        graph.mentions[0].confidence = None;
+
+        let first = graph.propositions.first_mut().unwrap();
+        let original = first.predicate;
+        first.predicate = [text.len() + 1, text.len() + 2];
+        assert!(validate_graph(&graph, text).is_err());
+        graph.propositions[0].predicate = original;
+
+        graph.propositions.push(graph.propositions[0].clone());
+        assert!(validate_graph(&graph, text).is_err());
+        graph.propositions.pop();
+
+        graph.locks.push(narrative_graph::LockEvidence {
+            state: narrative_graph::LockState::Locked,
+            actor: Some("alice".into()),
+            object: "door".into(),
+            object_span: [0, 5],
+            span: [0, 5],
+            trigger: [0, 5],
+        });
+        assert!(validate_graph(&graph, text).unwrap() > baseline);
+        graph.locks[0].trigger = [text.len() + 1, text.len() + 2];
+        assert!(validate_graph(&graph, text).is_err());
+        graph.locks[0].trigger = [6, 8];
+        assert!(validate_graph(&graph, text).is_err());
     }
 }

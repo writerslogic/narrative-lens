@@ -15,7 +15,7 @@ Default Rust and Node analysis is local and needs no model, API key, or network 
 
 ```toml
 [dependencies]
-narrative-lens = "0.6"
+narrative-lens = "0.7.0"
 ```
 
 Standalone functions live under `craft`, `structure`, and `continuity`. For coordinated reports, construct `manuscript::Manuscript` and call `manuscript::analyze_manuscript`; reuse `AnalysisContext` for revisions when appropriate. The [Rust manuscript example](../examples/manuscript.rs) demonstrates the facade.

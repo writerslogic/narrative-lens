@@ -28,7 +28,7 @@ The WritersLogic tools have distinct roles: **Narrative Graph extracts** entitie
 
 ```toml
 [dependencies]
-narrative-lens = "0.6"
+narrative-lens = "0.7.0"
 ```
 
 ```sh
@@ -79,4 +79,5 @@ The crate includes structure analysis, author supplied narrative ledgers, contin
 - [Evaluation methods and limitations](docs/EVALUATION.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Apache-2.0 · [WritersLogic](https://writerslogic.com)
+[AGPL-3.0-only](LICENSE) · Separate commercial licenses are available by request at [licensing@writerslogic.com](mailto:licensing@writerslogic.com).
+Copyright © 2026 WritersLogic, Inc.

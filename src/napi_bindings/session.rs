@@ -292,6 +292,28 @@ impl SessionTask {
                 )
             }
             19 => encode(session.continuity_solver_millis(self.expected)),
+            20 => {
+                if session.revision() != self.expected {
+                    return Err(super::reason("manuscript revision has changed"));
+                }
+                let scene = session
+                    .scene(&parse::<String>(&self.payload)?)
+                    .ok_or_else(|| super::reason("unknown scene ID"))?;
+                #[derive(Serialize)]
+                #[serde(rename_all = "camelCase")]
+                struct Evidence<'a> {
+                    text_revision: u32,
+                    evidence_revision: u32,
+                    propositions: &'a [narrative_graph::Proposition],
+                    proposition_links: &'a [narrative_graph::PropositionLink],
+                }
+                encode(scene.upstream.map(|graph| Evidence {
+                    text_revision: scene.version.text_revision,
+                    evidence_revision: scene.version.evidence_revision,
+                    propositions: &graph.propositions,
+                    proposition_links: &graph.proposition_links,
+                }))
+            }
             _ => Err(super::reason("unknown manuscript session operation")),
         }
     }
@@ -313,6 +335,10 @@ fn adapt_graph(
                 ("calibratedConfidence", "calibrated_confidence"),
                 ("endsState", "ends_state"),
                 ("spokenSpans", "spoken_spans"),
+                ("tagSpan", "tag_span"),
+                ("objectSpan", "object_span"),
+                ("valueSpan", "value_span"),
+                ("propositionLinks", "proposition_links"),
             ] {
                 if let Some(value) = fields.remove(from)
                     && fields.insert(to.into(), value).is_some()
@@ -322,7 +348,11 @@ fn adapt_graph(
             }
             for (name, value) in fields {
                 match name.as_str() {
-                    "span" | "content" | "trigger" => adapt_graph_span(value, offsets)?,
+                    "span" | "content" | "trigger" | "predicate" | "from" | "to" | "cue"
+                    | "object_span" | "value_span" => adapt_graph_span(value, offsets)?,
+                    "utterance" | "tag_span" if !value.is_null() => {
+                        adapt_graph_span(value, offsets)?
+                    }
                     "spans" | "spoken_spans" => {
                         let spans = value
                             .as_array_mut()

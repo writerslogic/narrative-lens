@@ -611,18 +611,13 @@ fn legacy_report_population_without_summary_stays_unknown() {
     }
 }
 
-fn major_minor() -> String {
-    let mut parts = env!("CARGO_PKG_VERSION").split('.');
-    format!("{}.{}", parts.next().unwrap(), parts.next().unwrap())
-}
-
 fn read_doc(path: &str) -> String {
     std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
 }
 
 #[test]
 fn docs_name_the_current_release_line() {
-    let want = major_minor();
+    let want = env!("CARGO_PKG_VERSION");
     for path in ["README.md", "docs/INTEGRATION.md"] {
         let doc = read_doc(path);
         let line = doc
@@ -636,7 +631,7 @@ fn docs_name_the_current_release_line() {
         .lines()
         .find(|l| l.starts_with("| 0.") && l.ends_with("| Yes |"))
         .expect("SECURITY.md: no supported row");
-    assert_eq!(row, format!("| {want}.x | Yes |"));
+    assert_eq!(row, format!("| {want} | Yes |"));
 }
 
 fn rust_sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {

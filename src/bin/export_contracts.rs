@@ -11,6 +11,8 @@ use narrative_lens::{
 };
 use std::{fs, path::Path};
 use ts_rs::{Config, TS};
+#[path = "export_contracts/standalone.rs"]
+mod standalone;
 fn declaration<T: TS>(config: &Config) -> String {
     let declaration = T::decl(config);
     let lines = declaration.lines().map(str::trim_end).collect::<Vec<_>>();
@@ -133,4 +135,5 @@ fn main() {
             fs::write(path, contents).unwrap();
         }
     }
+    standalone::export(check);
 }

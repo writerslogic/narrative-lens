@@ -1,9 +1,9 @@
 [package]
 name = "narrative-lens"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.89"
-license = "Apache-2.0"
+license = "AGPL-3.0-only"
 authors = ["WritersLogic, Inc. <david@writerslogic.com>"]
 description = "Local, deterministic prose and narrative-craft analysis -- readability, pacing, voice, foreshadowing, continuity -- extracted from Emathy's meaning engine."
 repository = "https://github.com/writerslogic/narrative-lens"
@@ -30,6 +30,10 @@ include = [
     "/contracts/types/*.d.ts",
 ]
 
+[workspace]
+members = [".", "benchmarks/document-reasoning/graph-adapter", "tools/xtask"]
+default-members = ["."]
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -40,7 +44,7 @@ required-features = ["cli"]
 
 [dependencies]
 bluepencil = { version = "0.5", default-features = false }
-narrative-graph = { version = "0.6", default-features = false }
+narrative-graph = { version = "=0.7.0", default-features = false }
 serde = { version = "1.0", features = ["derive", "rc"] }
 regex = "1.10"
 log = "0.4"
@@ -103,11 +107,6 @@ module_inception = "allow"
 [[bin]]
 name = "export-contracts"
 path = "src/bin/export_contracts.rs"
-required-features = ["bindings"]
-
-[[bin]]
-name = "export-standalone-contracts"
-path = "src/bin/export_standalone_contracts.rs"
 required-features = ["bindings"]
 
 [[bin]]
