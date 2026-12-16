@@ -13,21 +13,21 @@ readme = "README.md"
 keywords = ["nlp", "text-analysis", "writing", "readability", "narrative"]
 categories = ["algorithms", "text-processing"]
 include = [
-    "src/**",
-    "examples/manuscript.rs",
-    "examples/manuscript.mjs",
-    "Cargo.toml",
-    "Cargo.lock",
-    "build.rs",
-    "build_freq_table.rs",
-    "build_spelling.rs",
-    "README.md",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES",
-    "assets/narrative-lens-logo.svg",
-    "docs/*.md",
-    "contracts/*.json",
-    "contracts/types/*.d.ts",
+    "/src/**",
+    "/examples/manuscript.rs",
+    "/examples/manuscript.mjs",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/build.rs",
+    "/build_freq_table.rs",
+    "/build_spelling.rs",
+    "/README.md",
+    "/LICENSE",
+    "/THIRD_PARTY_NOTICES",
+    "/assets/narrative-lens-logo.svg",
+    "/docs/*.md",
+    "/contracts/*.json",
+    "/contracts/types/*.d.ts",
 ]
 
 [lib]
