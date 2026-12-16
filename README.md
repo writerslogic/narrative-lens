@@ -12,7 +12,7 @@ Evidence grounded interpretation of literary structure, continuity, and manuscri
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/narrative-lens)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/narrative-lens)
 [![crates.io](https://img.shields.io/crates/v/narrative-lens.svg)](https://crates.io/crates/narrative-lens)
 [![npm](https://img.shields.io/npm/v/narrative-lens.svg)](https://www.npmjs.com/package/narrative-lens)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/writerslogic/narrative-lens/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](https://github.com/writerslogic/narrative-lens/blob/main/LICENSE)
 
 [Install](#install) • [Use](#use) • [Scope and limits](#scope-and-limits) • [Documentation](#documentation)
 

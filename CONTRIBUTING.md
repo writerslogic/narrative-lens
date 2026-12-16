@@ -24,7 +24,7 @@ npm ci && npm run build:debug && npm test    # native addon and Node tests
 
 | Check | Command |
 | --- | --- |
-| Release candidate | `cargo xtask release-check` locally; CI runs `cargo xtask release-check --full-suite` |
+| Release candidate | CI runs `cargo xtask release-check --full-suite`; use local checks only to diagnose a specific CI failure |
 | Rust tests | CI runs default and all features in the release check |
 | Lint | `cargo clippy --locked --all-targets --all-features -- -D warnings` |
 | Generated contracts are current | `cargo run --locked --features bindings --bin export-contracts -- --check` |
@@ -72,7 +72,7 @@ Cutting a release:
 
 1. Use `cargo release <next-version> -p narrative-lens`; `release.toml` updates npm metadata, Rust install snippets, and the supported version. Inspect the resulting lockfile and documentation diff.
 2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version and date.
-3. Run `cargo xtask release-check` locally, then commit, tag `vX.Y.Z`, and push the tag. CI owns the full Rust suite.
+3. Commit, tag `vX.Y.Z`, and push the tag. CI owns the release check and full Rust suite.
 4. Publish a GitHub release for the tag: `publish-crate.yml` runs CI and
    `platform-assurance.yml`, then verifies the tag matches `Cargo.toml` and runs
    `cargo publish` (needs the `CARGO_REGISTRY_TOKEN` secret).
