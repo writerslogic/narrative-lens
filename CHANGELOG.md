@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 ### Added
 
 - `NL-VOICE-NARRATOR` reports a scene whose narrator differs from the rest of the manuscript: one told by an "I" in a third-person book, or one without an "I" in a first-person book. It needs eight scenes with a clear narrator, reports at most three, and leaves out the first and last scenes, letters, diaries, scripts, and scenes whose "I" is a character's unmarked thought. English only. Breaking: `RuleId` has a new variant, `VoiceNarrator`, and reports have a `voice` coverage entry.
@@ -222,7 +224,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Initial extraction of the craft, structure, and continuity analyzers from Emathy's
   meaning engine into a standalone crate.
 
-[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/writerslogic/narrative-lens/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.5.0
 [0.4.1]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/writerslogic/narrative-lens/compare/v0.3.0...v0.4.0

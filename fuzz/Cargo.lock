@@ -314,7 +314,7 @@ checksum = "4fd3cd0b36447e8f64d829fa49edf5593db01852420d608030824ef92ce43fd8"
 
 [[package]]
 name = "narrative-lens"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "aho-corasick",
  "bluepencil",
