@@ -15,7 +15,7 @@ Default Rust and Node analysis is local and needs no model, API key, or network 
 
 ```toml
 [dependencies]
-narrative-lens = "0.7.0"
+narrative-lens = "0.7.1"
 ```
 
 Standalone functions live under `craft`, `structure`, and `continuity`. For coordinated reports, construct `manuscript::Manuscript` and call `manuscript::analyze_manuscript`; reuse `AnalysisContext` for revisions when appropriate. The [Rust manuscript example](../examples/manuscript.rs) demonstrates the facade.
@@ -54,6 +54,8 @@ Use `setNarrativeEvidence(revision, payload)` for propositions and links extract
 Each `statement` in `statements` has an occurrence ID, a half-open document UTF-8 `span`, a fact, and `semantics.scope`. An optional `trigger` uses the same coordinates and lies within the statement. Each item in `relations` has its own ID and kind, the two statement IDs in `from` and `to`, and the document coordinates of its `cue`. Each span has one original scene owner. A link can connect different scene owners and have its cue in a third scene. For an extraction clause that crosses a scene boundary, use its exact predicate span as the statement anchor. The report maps every observation and cue to half-open scene-local UTF-8 and UTF-16 ranges. [Input and report schema](../contracts/manuscript.schema.json)
 
 An accepted extraction replaces the scene-derived observations for the narrative dependency rule. Scene measurements, other analyzers, and existing annotations retain their entry points. Text changes, scene insertion, removal, or movement, and changes to character identities invalidate the extraction. After reacquiring source versions and extracting the new text, attach the replacement. A stale or invalid replacement leaves the current session intact. Pass `null` to clear the supplied extraction. Use persistent occurrence and relation IDs when their semantic references survive an edit. Rust callers can use `ManuscriptSession::set_narrative_evidence` or `AnalysisContext::analyze_with_document_evidence`.
+
+Rust callers with a whole-document `narrative_graph::DocumentAnalysis` can call `ManuscriptSession::set_graph_document(revision, extraction_id, source_sha256, &graph)`. Analyze the exact scene texts joined in discourse order with two LF bytes and pass the lowercase SHA-256 of those UTF-8 bytes. The method checks that digest, then projects propositions, assertion scope, state changes, dated intervals, and source-cued links through the revision-checked document evidence path. Graph currently limits one extraction to 1 MiB; larger manuscripts need a bounded extraction strategy.
 
 The report's `evidenceSource` identifies the active extraction, even when observations and conclusions are reusable. The `relations` table retains directed endpoints and cue evidence. Inferences cite observations and relations through `proofs` or `counterproofs`. Each entry is a conjunction of required sources with the anchor implicit. Multiple entries give alternative witnesses. [Semantics and evaluation](DOCUMENT_REASONING.md)
 

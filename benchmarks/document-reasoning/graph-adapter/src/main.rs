@@ -148,10 +148,10 @@ fn fact(p: &Proposition, text: &str, scene: &str, id: &str, previous: bool) -> N
 }
 
 fn scope(p: &Proposition) -> AssertionScope {
-    if p.modality != Modality::Actual {
-        AssertionScope::Possible
-    } else if !matches!(p.factuality, Factuality::Asserted | Factuality::Reported) {
+    if !matches!(p.factuality, Factuality::Asserted | Factuality::Reported) {
         AssertionScope::Embedded
+    } else if p.modality != Modality::Actual {
+        AssertionScope::Possible
     } else if p.factuality == Factuality::Reported
         || p.utterance.is_some()
         || p.speaker.is_some()
@@ -163,6 +163,38 @@ fn scope(p: &Proposition) -> AssertionScope {
         }
     } else {
         AssertionScope::Narrated { viewpoint: None }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use narrative_graph::PropositionRule;
+
+    #[test]
+    fn nonfactual_conditions_do_not_become_possible_assertions() {
+        let mut proposition = Proposition {
+            kind: PropositionKind::Action,
+            rule: PropositionRule::Finite,
+            span: [0, 4],
+            predicate: [0, 4],
+            arguments: Vec::new(),
+            qualifiers: Vec::new(),
+            polarity: Polarity::Asserted,
+            factuality: Factuality::Hypothetical,
+            modality: Modality::Conditional,
+            speaker: None,
+            listener: None,
+            utterance: None,
+        };
+        assert_eq!(scope(&proposition), AssertionScope::Embedded);
+        proposition.factuality = Factuality::Asserted;
+        assert_eq!(scope(&proposition), AssertionScope::Possible);
+        proposition.modality = Modality::Actual;
+        assert_eq!(
+            scope(&proposition),
+            AssertionScope::Narrated { viewpoint: None }
+        );
     }
 }
 

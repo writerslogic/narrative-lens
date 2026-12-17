@@ -1,0 +1,616 @@
+use super::{Manuscript, upstream};
+use crate::{Result, manuscript::reasoning::*};
+use narrative_graph::{
+    DocumentAnalysis, Factuality, Modality, Polarity, Proposition, PropositionKind,
+    PropositionLinkKind, SemanticRole,
+};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+fn identifier(value: &str) -> bool {
+    !value.trim().is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
+}
+
+fn identity(parts: &[&str]) -> String {
+    let mut digest = Sha256::new();
+    for part in parts {
+        digest.update((part.len() as u64).to_le_bytes());
+        digest.update(part.as_bytes());
+    }
+    digest.finalize()[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn participant(p: &Proposition, roles: &[SemanticRole]) -> Option<String> {
+    let mut arguments = p.arguments.iter().filter(|a| roles.contains(&a.role));
+    let first = arguments
+        .next()?
+        .entity
+        .as_deref()
+        .filter(|s| identifier(s))?;
+    arguments
+        .all(|a| a.entity.as_deref() == Some(first))
+        .then(|| first.to_owned())
+}
+
+fn fact(p: &Proposition, text: &str, scene: &str, id: &str, previous: bool) -> NarrativeFact {
+    use SemanticRole::*;
+    let state = matches!(
+        p.kind,
+        PropositionKind::State | PropositionKind::StateChange
+    );
+    let holders = if state && p.arguments.iter().any(|a| a.role == Patient) {
+        &[Patient][..]
+    } else {
+        &[Subject, Agent][..]
+    };
+    let actor = participant(p, holders);
+    let key = if state {
+        p.state_key(text, if previous { Source } else { State })
+    } else {
+        p.canonical_key(text)
+    };
+    let thread = key
+        .map(|key| {
+            if state && actor.is_none() {
+                format!("scene/{scene}/{key}")
+            } else {
+                key
+            }
+        })
+        .filter(|key| identifier(key))
+        .unwrap_or_else(|| format!("proposition/{id}"));
+    NarrativeFact {
+        role: if state {
+            NarrativeRole::Assertion
+        } else {
+            NarrativeRole::Event
+        },
+        thread,
+        actor,
+        counterpart: None,
+        value: previous || p.polarity == Polarity::Asserted,
+    }
+}
+
+fn scope(p: &Proposition) -> AssertionScope {
+    if !matches!(p.factuality, Factuality::Asserted | Factuality::Reported) {
+        AssertionScope::Embedded
+    } else if p.modality != Modality::Actual {
+        AssertionScope::Possible
+    } else if p.factuality == Factuality::Reported
+        || p.utterance.is_some()
+        || p.speaker.is_some()
+        || p.listener.is_some()
+    {
+        AssertionScope::Testimony {
+            speaker: p.speaker.clone().filter(|s| identifier(s)),
+            listener: p.listener.clone().filter(|s| identifier(s)),
+        }
+    } else {
+        AssertionScope::Narrated { viewpoint: None }
+    }
+}
+
+fn relation(kind: PropositionLinkKind) -> Option<NarrativeRelationKind> {
+    use PropositionLinkKind::*;
+    Some(match kind {
+        Before => NarrativeRelationKind::Before,
+        Overlap => NarrativeRelationKind::Overlap,
+        Cause => NarrativeRelationKind::Cause,
+        Prerequisite => NarrativeRelationKind::Prerequisite,
+        Condition => NarrativeRelationKind::Condition,
+        Content => NarrativeRelationKind::Content,
+        Purpose => NarrativeRelationKind::Purpose,
+        _ => return None,
+    })
+}
+
+fn date(p: &Proposition, text: &str) -> Option<StoryInterval> {
+    let mut times = p.arguments.iter().filter(|a| a.role == SemanticRole::Time);
+    let arg = times.next()?;
+    if times.next().is_some() {
+        return None;
+    }
+    let raw = text.get(arg.span[0]..arg.span[1])?.trim();
+    let raw = raw
+        .strip_prefix("in ")
+        .or_else(|| raw.strip_prefix("on "))
+        .unwrap_or(raw);
+    let numeric = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    let year = raw.get(..4).filter(|s| numeric(s))?;
+    let (earliest, latest) = match raw.len() {
+        4 => (format!("{year}-01-01/0"), format!("{year}-12-31/1")),
+        10 if raw.as_bytes()[4] == b'-'
+            && raw.as_bytes()[7] == b'-'
+            && raw.get(5..7).is_some_and(numeric)
+            && raw.get(8..10).is_some_and(numeric) =>
+        {
+            (format!("{raw}/0"), format!("{raw}/1"))
+        }
+        _ => return None,
+    };
+    Some(StoryInterval {
+        lane: "story".into(),
+        earliest,
+        latest,
+        valid_through: None,
+        perspective: None,
+    })
+}
+
+pub(super) fn project(
+    manuscript: &Manuscript,
+    source: NarrativeEvidenceSource,
+    graph: &DocumentAnalysis,
+) -> Result<NarrativeDocumentEvidence> {
+    let mut text = String::new();
+    let mut map = Vec::new();
+    for scene in &manuscript.scenes {
+        if !map.is_empty() {
+            text.push_str("\n\n");
+        }
+        let start = text.len();
+        text.push_str(&scene.text);
+        map.push((start, text.len(), scene.id.as_str()));
+    }
+    upstream::validate_graph(graph, &text)?;
+    let owner = |[start, end]: [usize; 2]| {
+        let i = map.partition_point(|&(at, _, _)| at <= start);
+        let &(_, limit, id) = map.get(i.checked_sub(1)?)?;
+        (start < end && end <= limit && text.get(start..end).is_some()).then_some(id)
+    };
+    let mut targets = BTreeMap::<_, Option<[usize; 2]>>::new();
+    for link in graph
+        .proposition_links
+        .iter()
+        .filter(|r| r.kind == PropositionLinkKind::Content)
+    {
+        targets
+            .entry(link.from)
+            .and_modify(|value| {
+                if *value != Some(link.to) {
+                    *value = None;
+                }
+            })
+            .or_insert(Some(link.to));
+    }
+    let propositions: BTreeMap<_, _> = graph
+        .propositions
+        .iter()
+        .map(|p| (p.predicate, p))
+        .collect();
+    let mut anchors = BTreeMap::new();
+    let mut statements = Vec::new();
+    let mut statement_ordinals = BTreeMap::<String, usize>::new();
+    for p in &graph.propositions {
+        let Some(scene) = owner(p.predicate) else {
+            continue;
+        };
+        let span = if owner(p.span) == Some(scene) && p.span[1] - p.span[0] <= 8192 {
+            p.span
+        } else {
+            p.predicate
+        };
+        let hash = identity(&[
+            scene,
+            &text[span[0]..span[1]],
+            &text[p.predicate[0]..p.predicate[1]],
+        ]);
+        let ordinal = statement_ordinals.entry(hash.clone()).or_default();
+        let id = format!("g/{hash}/{}", *ordinal);
+        *ordinal += 1;
+        let mut assertion = scope(p);
+        let mut meaning = fact(p, &text, scene, &id, false);
+        if matches!(assertion, AssertionScope::Narrated { .. })
+            && meaning.value
+            && let Some(child) = targets
+                .get(&p.predicate)
+                .and_then(|a| a.and_then(|a| propositions.get(&a)))
+            && child.modality == Modality::Actual
+            && matches!(
+                child.factuality,
+                Factuality::Embedded | Factuality::Reported
+            )
+            && let Some(child_scene) = owner(child.predicate)
+        {
+            let holder = participant(p, &[SemanticRole::Experiencer]);
+            let attribution = match (p.kind, holder) {
+                (PropositionKind::Belief, Some(holder)) => {
+                    Some(AssertionScope::Believed { holder })
+                }
+                (PropositionKind::Knowledge, Some(holder)) => {
+                    Some(AssertionScope::Known { holder })
+                }
+                (PropositionKind::Communication, _) => {
+                    let speaker = participant(p, &[SemanticRole::Speaker]);
+                    let recipient = participant(p, &[SemanticRole::Recipient]);
+                    let listener = child.listener.clone().filter(|s| identifier(s));
+                    let matched = speaker.is_some()
+                        && child.speaker == speaker
+                        && child.utterance.is_some_and(|[a, b]| {
+                            a <= child.predicate[0] && child.predicate[1] <= b
+                        })
+                        && recipient
+                            .as_ref()
+                            .zip(listener.as_ref())
+                            .is_none_or(|(a, b)| a == b);
+                    (child.factuality == Factuality::Embedded || matched).then_some(
+                        AssertionScope::Testimony {
+                            speaker,
+                            listener: recipient.or(listener),
+                        },
+                    )
+                }
+                _ => None,
+            };
+            if let Some(attribution) = attribution {
+                assertion = attribution;
+                meaning = fact(child, &text, child_scene, &id, false);
+            }
+        }
+        let replaces = (p.kind == PropositionKind::StateChange
+            && p.polarity == Polarity::Asserted
+            && p.state_key(&text, SemanticRole::Source).is_some())
+        .then(|| fact(p, &text, scene, &id, true))
+        .filter(|old| old.thread != meaning.thread);
+        anchors.insert(p.predicate, (id.clone(), scene));
+        statements.push(NarrativeStatement {
+            id,
+            span,
+            trigger: Some(p.predicate),
+            fact: meaning,
+            semantics: StatementSemantics {
+                scope: assertion,
+                replaces,
+            },
+            interval: date(p, &text),
+            premises: Vec::new(),
+        });
+    }
+    let mut relations = Vec::new();
+    let mut relation_ordinals = BTreeMap::<String, usize>::new();
+    for link in &graph.proposition_links {
+        let Some(kind) = relation(link.kind) else {
+            continue;
+        };
+        let (Some((from, _)), Some((to, _))) = (anchors.get(&link.from), anchors.get(&link.to))
+        else {
+            continue;
+        };
+        if owner(link.cue).is_none() || link.cue[1] - link.cue[0] > 8192 || from == to {
+            continue;
+        }
+        let hash = identity(&[
+            from,
+            to,
+            &format!("{kind:?}"),
+            &text[link.cue[0]..link.cue[1]],
+        ]);
+        let ordinal = relation_ordinals.entry(hash.clone()).or_default();
+        relations.push(NarrativeRelationInput {
+            id: format!("g/{hash}/{}", *ordinal),
+            kind,
+            from: from.clone(),
+            to: to.clone(),
+            cue: link.cue,
+        });
+        *ordinal += 1;
+    }
+    Ok(NarrativeDocumentEvidence {
+        source,
+        statements,
+        relations,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::manuscript::{
+        AnalysisContext, AnalysisPriority, AnalysisRequest, Cancellation, ManuscriptEdit,
+        ManuscriptSession, Scene,
+    };
+    use narrative_graph::PropositionLink;
+
+    #[test]
+    fn keeps_cross_scene_link_and_rejects_stale_revision() {
+        let manuscript = Manuscript {
+            document_id: "book".into(),
+            scenes: vec![
+                Scene::new("one", "Nora left."),
+                Scene::new("two", "Bob arrived."),
+            ],
+            known_characters: Vec::new(),
+            configuration: Default::default(),
+        };
+        let text = "Nora left.\n\nBob arrived.";
+        let mut graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+        assert!(graph.propositions.len() >= 2);
+        let first = graph.propositions[0].predicate;
+        let second = graph.propositions[1].predicate;
+        graph.proposition_links.push(PropositionLink {
+            kind: PropositionLinkKind::Before,
+            from: first,
+            to: second,
+            cue: first,
+        });
+        let mut session = ManuscriptSession::new(manuscript).unwrap();
+        let source = NarrativeEvidenceSource {
+            extraction_id: "graph-v1".into(),
+            sha256: NarrativeEvidenceSource::text_digest(session.manuscript()),
+            scenes: session.narrative_source_scenes(session.revision()).unwrap(),
+        };
+        let projected = project(session.manuscript(), source, &graph).unwrap();
+        assert!(
+            projected
+                .statements
+                .iter()
+                .any(|s| s.trigger == Some(first))
+        );
+        assert!(
+            projected
+                .statements
+                .iter()
+                .any(|s| s.trigger == Some(second))
+        );
+        assert!(
+            projected
+                .relations
+                .iter()
+                .any(|r| r.kind == NarrativeRelationKind::Before)
+        );
+        let revision = session.revision();
+        let digest = NarrativeEvidenceSource::text_digest(session.manuscript());
+        assert!(
+            session
+                .set_graph_document(revision, "graph-v1", &"0".repeat(64), &graph)
+                .is_err()
+        );
+        assert_eq!(session.revision(), revision);
+        session
+            .set_graph_document(revision, "graph-v1", &digest, &graph)
+            .unwrap();
+        for _ in 0..8 {
+            let delta = session
+                .step(
+                    session.revision(),
+                    &AnalysisRequest {
+                        max_millis: 30_000,
+                        ..Default::default()
+                    },
+                    &Cancellation::default(),
+                )
+                .unwrap();
+            if delta.priority == AnalysisPriority::Deep {
+                break;
+            }
+        }
+        let report = session.report().unwrap();
+        let fresh = AnalysisContext::default()
+            .analyze_with_document_evidence(
+                session.manuscript(),
+                crate::onnx::backend(),
+                &Default::default(),
+                &[],
+                Some(projected),
+            )
+            .unwrap();
+        assert_eq!(report.narrative, fresh.narrative);
+        assert_eq!(report.findings, fresh.findings);
+        assert!(
+            session
+                .set_graph_document(revision, "graph-v1", &digest, &graph)
+                .is_err()
+        );
+        session
+            .update(
+                session.revision(),
+                ManuscriptEdit::Replace {
+                    scene: Scene::new("one", "Nora waited."),
+                },
+            )
+            .unwrap();
+        assert!(
+            session
+                .set_graph_document(session.revision(), "graph-v1", &digest, &graph)
+                .is_err()
+        );
+        let refreshed_text = "Nora waited.\n\nBob arrived.";
+        let refreshed =
+            narrative_graph::analyze_document(refreshed_text, &Default::default()).unwrap();
+        let refreshed_digest = NarrativeEvidenceSource::text_digest(session.manuscript());
+        session
+            .set_graph_document(
+                session.revision(),
+                "graph-v1",
+                &refreshed_digest,
+                &refreshed,
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn registry_graph_preserves_dated_cross_scene_order() {
+        let manuscript = Manuscript {
+            document_id: "dated".into(),
+            scenes: vec![
+                Scene::new("one", "In 1904 Alice opened the gate."),
+                Scene::new("two", "On 1901-03-04 Robert inspected the gate."),
+            ],
+            known_characters: Vec::new(),
+            configuration: Default::default(),
+        };
+        let text = "In 1904 Alice opened the gate.\n\nOn 1901-03-04 Robert inspected the gate.";
+        let graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+        let mut session = ManuscriptSession::new(manuscript).unwrap();
+        let digest = NarrativeEvidenceSource::text_digest(session.manuscript());
+        session
+            .set_graph_document(session.revision(), "registry-graph", &digest, &graph)
+            .unwrap();
+        for _ in 0..8 {
+            let delta = session
+                .step(
+                    session.revision(),
+                    &AnalysisRequest {
+                        max_millis: 30_000,
+                        ..Default::default()
+                    },
+                    &Cancellation::default(),
+                )
+                .unwrap();
+            if delta.priority == AnalysisPriority::Deep {
+                break;
+            }
+        }
+        let reading = session.report().unwrap().narrative.as_ref().unwrap();
+        assert!(reading.relations.iter().any(|relation| {
+            relation.kind == NarrativeRelationKind::Before
+                && reading.observations[relation.from as usize].source.scene_id == "two"
+                && reading.observations[relation.to as usize].source.scene_id == "one"
+        }));
+        assert!(reading.inferences.iter().any(|inference| {
+            inference.kind == InferenceKind::TemporalSequence
+                && inference.status == SupportStatus::Established
+        }));
+    }
+
+    #[test]
+    fn registry_graph_preserves_modal_and_transition_controls() {
+        let analyze = |id: &str, scenes: Vec<Scene>| {
+            let manuscript = Manuscript {
+                document_id: id.into(),
+                scenes,
+                known_characters: Vec::new(),
+                configuration: Default::default(),
+            };
+            let text = manuscript
+                .scenes
+                .iter()
+                .map(|scene| scene.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            let graph = narrative_graph::analyze_document(&text, &Default::default()).unwrap();
+            let mut session = ManuscriptSession::new(manuscript).unwrap();
+            let digest = NarrativeEvidenceSource::text_digest(session.manuscript());
+            session
+                .set_graph_document(session.revision(), "registry-graph", &digest, &graph)
+                .unwrap();
+            for _ in 0..8 {
+                if session
+                    .step(
+                        session.revision(),
+                        &AnalysisRequest {
+                            max_millis: 30_000,
+                            ..Default::default()
+                        },
+                        &Cancellation::default(),
+                    )
+                    .unwrap()
+                    .priority
+                    == AnalysisPriority::Deep
+                {
+                    break;
+                }
+            }
+            session.report().unwrap().narrative.clone().unwrap()
+        };
+        let modal_text = "The alarm rang.\n\nTwo hours earlier, Nora might have closed the hatch.";
+        for scenes in [
+            vec![Scene::new("all", modal_text)],
+            vec![
+                Scene::new("alarm", "The alarm rang."),
+                Scene::new(
+                    "hatch",
+                    "Two hours earlier, Nora might have closed the hatch.",
+                ),
+            ],
+        ] {
+            let reading = analyze("modal", scenes);
+            let relation = reading
+                .relations
+                .iter()
+                .find(|r| r.kind == NarrativeRelationKind::Before)
+                .unwrap();
+            assert!(matches!(
+                reading.observations[relation.from as usize]
+                    .semantics
+                    .as_ref()
+                    .unwrap()
+                    .scope,
+                AssertionScope::Possible
+            ));
+            assert!(reading.inferences.iter().any(|row| {
+                row.kind == InferenceKind::TemporalSequence
+                    && row.relation.is_some()
+                    && row.status == SupportStatus::Unresolved
+            }));
+        }
+        for (year, status, support) in [
+            ("1990", SupportStatus::Established, true),
+            ("1992", SupportStatus::Unresolved, false),
+        ] {
+            let reading = analyze(
+                year,
+                vec![
+                    Scene::new("change", "Nora changed from quiet to restless in 1991."),
+                    Scene::new("state", format!("Nora was quiet in {year}.")),
+                ],
+            );
+            let row = reading
+                .inferences
+                .iter()
+                .find(|row| row.kind == InferenceKind::StateChange)
+                .unwrap();
+            assert_eq!(row.status, status);
+            assert_eq!(
+                row.support
+                    .iter()
+                    .any(|&index| reading.observations[index as usize].source.scene_id == "state"),
+                support
+            );
+        }
+    }
+
+    #[test]
+    fn unrelated_scene_insertion_preserves_occurrence_identity() {
+        let original = Manuscript {
+            document_id: "book".into(),
+            scenes: vec![Scene::new("one", "Nora left.")],
+            known_characters: Vec::new(),
+            configuration: Default::default(),
+        };
+        let changed = Manuscript {
+            scenes: vec![
+                Scene::new("prefix", "Rain fell."),
+                original.scenes[0].clone(),
+            ],
+            ..original.clone()
+        };
+        let project_ids = |manuscript: &Manuscript, text: &str| {
+            let session = ManuscriptSession::new(manuscript.clone()).unwrap();
+            let graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+            let evidence = project(
+                manuscript,
+                NarrativeEvidenceSource {
+                    extraction_id: "graph-v1".into(),
+                    sha256: NarrativeEvidenceSource::text_digest(manuscript),
+                    scenes: session.narrative_source_scenes(session.revision()).unwrap(),
+                },
+                &graph,
+            )
+            .unwrap();
+            evidence
+                .statements
+                .into_iter()
+                .filter(|statement| text[statement.span[0]..statement.span[1]].contains("Nora"))
+                .map(|statement| statement.id)
+                .collect::<Vec<_>>()
+        };
+        let before = project_ids(&original, "Nora left.");
+        assert!(!before.is_empty());
+        assert_eq!(before, project_ids(&changed, "Rain fell.\n\nNora left."));
+    }
+}
