@@ -8,6 +8,7 @@ mod continuity;
 mod dependencies;
 mod feedback;
 pub mod finding;
+mod graph_document;
 mod projection_source;
 mod reasoning;
 pub mod rules;

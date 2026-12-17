@@ -774,6 +774,24 @@ impl ManuscriptSession {
         self.replace_document_evidence(expected, evidence, None, Vec::new())
     }
 
+    /// Attach a whole-document Narrative Graph analysis to the current revision.
+    pub fn set_graph_document(
+        &mut self,
+        expected: u32,
+        extraction_id: &str,
+        source_sha256: &str,
+        graph: &narrative_graph::DocumentAnalysis,
+    ) -> Result<AnalysisDelta> {
+        let source = reasoning::NarrativeEvidenceSource {
+            extraction_id: extraction_id.into(),
+            sha256: source_sha256.into(),
+            scenes: self.narrative_source_scenes(expected)?,
+        };
+        source.validate_text(&self.manuscript)?;
+        let evidence = graph_document::project(&self.manuscript, source, graph)?;
+        self.set_narrative_evidence(expected, Some(evidence))
+    }
+
     /// Install a semantic projection as additional evidence alongside scene Graph observations.
     pub fn set_continuity_evidence(
         &mut self,
