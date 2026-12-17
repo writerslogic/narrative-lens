@@ -711,7 +711,10 @@ impl ManuscriptSession {
                 break;
             }
             // Pending scenes were extracted under earlier controls; extract afresh.
-            let data = slot.data.as_ref().filter(|_| !self.pending.contains(&index));
+            let data = slot
+                .data
+                .as_ref()
+                .filter(|_| !self.pending.contains(&index));
             let spans_from_source;
             let spans = if let Some(data) = data {
                 &data.sentences

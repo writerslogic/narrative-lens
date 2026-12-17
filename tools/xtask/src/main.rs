@@ -78,9 +78,15 @@ fn format_changed_rust() {
         exit(1);
     }
     let paths = String::from_utf8(output.stdout).expect("git returned invalid UTF-8");
-    let mut args = vec!["--check", "--edition", "2024"];
+    let mut args = vec![
+        "--check",
+        "--edition",
+        "2024",
+        "--config",
+        "skip_children=true",
+    ];
     args.extend(paths.lines());
-    if args.len() > 3 {
+    if args.len() > 5 {
         run("rustfmt", &args);
     }
 }
