@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-16
+
+### Added
+
+- Rust sessions can attach a whole-document Narrative Graph analysis with `ManuscriptSession::set_graph_document`, preserving source-cued links, assertion scope, dated intervals, and state transitions across scenes.
+
+### Changed
+
+- Use the published `narrative-graph` 0.7.2 extraction and evidence APIs.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
