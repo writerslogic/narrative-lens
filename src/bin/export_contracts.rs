@@ -45,6 +45,7 @@ fn main() {
         EntityCorrection,
         CorrectionAction,
         Chronology,
+        ParsedWord,
         Scene,
         Manuscript,
         TextRange,

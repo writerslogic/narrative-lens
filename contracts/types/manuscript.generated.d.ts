@@ -78,6 +78,23 @@ export type Chronology = {
  * for numeric order.
  */
 key: string, lane: string, };
+export type ParsedWord = {
+/**
+ * UTF-8 byte range in the scene text of the token that spells the word.
+ */
+span: [number, number], lemma: string,
+/**
+ * Universal part-of-speech tag.
+ */
+upos: string,
+/**
+ * UD `FEATS`, such as `Number=Sing|Person=1`, or `_`.
+ */
+feats: string,
+/**
+ * Index of the governor among the scene's words; none for a sentence's root.
+ */
+head: number | null, deprel: string, };
 export type Scene = { id: string, text: string, chronology: Chronology | null, chronologyLane: string | null, intentions: Array<Intention>, purpose: string,
 /**
  * Name of the scene's viewpoint character, as the author recorded it. Entity corrections
