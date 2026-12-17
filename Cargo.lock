@@ -1109,9 +1109,9 @@ dependencies = [
 
 [[package]]
 name = "narrative-graph"
-version = "0.7.2"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4cb9e75338e855059aa6473fb653f74f493f2666ae0d7db08eec21a61a5e1e24"
+checksum = "bb374da6f4efe4fb32e4860e282f34fde1ce2e29048617d5c8d49e45c449d1e5"
 dependencies = [
  "anyhow",
  "regex",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "narrative-lens"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "aho-corasick",
  "bluepencil",

@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-16
+
+### Changed
+
+- Update the pinned Narrative Graph dependency to 0.7.3. Its new names-and-dialogue-only extraction mode is available through Narrative Graph; Lens continues to use the full document analysis for manuscript reasoning.
+
 ## [0.7.1] - 2026-12-16
 
 ### Added
