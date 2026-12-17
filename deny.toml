@@ -35,6 +35,7 @@ confidence-threshold = 0.8
 exceptions = [
     { name = "narrative-lens", allow = ["AGPL-3.0-only"] },
     { name = "narrative-graph", allow = ["AGPL-3.0-only"] },
+    { name = "bluepencil", allow = ["AGPL-3.0-only"] },
 ]
 
 [bans]
