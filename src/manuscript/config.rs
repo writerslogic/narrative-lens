@@ -112,6 +112,9 @@ pub struct Configuration {
     pub nli: ModelPolicy,
     /// Caller changes this when replacing an injected model/backend.
     pub model_revision: String,
+    /// The prose's language as a BCP 47 tag, such as `en`, `es` or `pt-BR`. Rules that read English
+    /// words or rely on English extraction are not assessed in other languages.
+    pub language: String,
 }
 impl Default for Configuration {
     fn default() -> Self {
@@ -129,6 +132,7 @@ impl Default for Configuration {
             chronology: false,
             nli: ModelPolicy::Disabled,
             model_revision: String::new(),
+            language: "en".into(),
         }
     }
 }
@@ -167,6 +171,7 @@ impl Configuration {
         if self.entity_corrections.len() > 4096
             || self.suppressions.len() > 4096
             || self.model_revision.len() > 256
+            || self.language.len() > 64
         {
             return Err(Error::InvalidInput(
                 "configuration exceeds collection/string limits".into(),
@@ -211,14 +216,28 @@ impl Configuration {
                 validate_id(id)?;
             }
         }
-        if self.nli == ModelPolicy::Required && !self.selected("NL-CONTINUITY-NLI") {
+        let primary = self.language.split(['-', '_']).next().unwrap_or_default();
+        if !(2..=3).contains(&primary.len()) || !primary.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return Err(Error::InvalidInput(
+                "language must be a BCP 47 tag, such as en, es or pt-BR".into(),
+            ));
+        }
+        if self.nli == ModelPolicy::Required && !self.chosen("NL-CONTINUITY-NLI") {
             return Err(Error::InvalidInput(
                 "required NLI conflicts with unselected NLI rule".into(),
             ));
         }
         Ok(())
     }
+    /// Whether the rule is chosen and can be assessed in the manuscript's language.
     pub fn selected(&self, rule: &str) -> bool {
+        self.chosen(rule)
+            && rule
+                .parse::<RuleId>()
+                .is_ok_and(|id| id.supports(&self.language))
+    }
+    /// Whether the author chose the rule, whatever the language.
+    pub fn chosen(&self, rule: &str) -> bool {
         self.rules.as_ref().is_none_or(|r| r.contains(rule))
     }
     pub fn max_grade(&self) -> f64 {

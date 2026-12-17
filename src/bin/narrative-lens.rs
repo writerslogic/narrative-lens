@@ -27,6 +27,7 @@ Input and author controls:
   --coreference               Include per-scene mention links in the JSON report
   --model-root DIR            Local model root for coreference or selected NLI (requires onnx)
   --model-profile FILE        Pinned model manifest; pair with --model-root
+  --parser-model FILE         Narrative Graph parser for prose not in English (requires ud)
 
 Reports and revision checks:
   --format terminal|json|sarif Output format (default: terminal)
@@ -65,6 +66,7 @@ struct Args {
     coreference: bool,
     model_root: Option<String>,
     model_profile: Option<String>,
+    parser_model: Option<String>,
 }
 fn severity(value: &str) -> Result<Severity, String> {
     serde_json::from_value(Value::String(value.into()))
@@ -138,6 +140,7 @@ fn parse() -> Result<Option<Args>, String> {
                 | "--document-id"
                 | "--model-root"
                 | "--model-profile"
+                | "--parser-model"
         ) {
             return Err(format!("unknown option {option}; use --help"));
         }
@@ -157,6 +160,7 @@ fn parse() -> Result<Option<Args>, String> {
             "--baseline" => a.baseline = Some(value),
             "--model-root" => a.model_root = Some(value),
             "--model-profile" => a.model_profile = Some(value),
+            "--parser-model" => a.parser_model = Some(value),
             "--characters" => {
                 a.characters = Some(value.split(',').map(|s| s.trim().to_owned()).collect())
             }
@@ -202,6 +206,9 @@ fn parse() -> Result<Option<Args>, String> {
     }
     if a.model_root.is_some() && !cfg!(feature = "onnx") {
         return Err("model options require a CLI built with the onnx feature".into());
+    }
+    if a.parser_model.is_some() && !cfg!(feature = "ud") {
+        return Err("--parser-model requires a CLI built with the ud feature".into());
     }
     Ok(Some(a))
 }
@@ -808,8 +815,9 @@ fn run(a: Args) -> Result<u8, String> {
         }
         return Ok(0);
     }
-    let (manuscript, sources) = inputs(&a)?;
+    let (mut manuscript, sources) = inputs(&a)?;
     load_cli_model(&a, &manuscript.configuration)?;
+    parse_cli_scenes(&a, &mut manuscript)?;
     let report = analyze_manuscript(&manuscript).map_err(|e| e.to_string())?;
     report
         .validate_against(&manuscript)
@@ -923,6 +931,29 @@ fn finish(written: io::Result<()>, code: u8, incomplete: bool) -> Result<u8, Str
     }
 }
 
+/// Parses the scenes with `--parser-model` for the rules that read grammar outside English.
+#[cfg_attr(not(feature = "ud"), allow(unused_variables))]
+fn parse_cli_scenes(args: &Args, manuscript: &mut Manuscript) -> Result<(), String> {
+    let Some(path) = &args.parser_model else {
+        return Ok(());
+    };
+    #[cfg(feature = "ud")]
+    {
+        let bytes = read_bounded(Path::new(path), 1 << 30)?;
+        let model = narrative_graph::ud::UdModel::from_bytes(&bytes)
+            .map_err(|_| "--parser-model is not a Narrative Graph parser model")?;
+        let mut parser = narrative_lens::manuscript::SceneParser::new(model);
+        let language = &manuscript.configuration.language;
+        if !parser.reads(language) {
+            return Err(format!(
+                "--parser-model reads `{}`, but the manuscript language is `{language}`",
+                parser.language()
+            ));
+        }
+        parser.fill(manuscript);
+    }
+    Ok(())
+}
 fn load_cli_model(args: &Args, configuration: &Configuration) -> Result<(), String> {
     let (Some(directory), Some(profile)) = (&args.model_root, &args.model_profile) else {
         return Ok(());

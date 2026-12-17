@@ -32,7 +32,7 @@ pub fn check(text: &str) -> Vec<GrammarFinding> {
 }
 
 pub(crate) fn check_bounded(text: &str, limit: usize) -> (Vec<GrammarFinding>, bool) {
-    check_selected(text, limit, &Selection::default())
+    check_selected(text, limit, &Selection::default(), None)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,10 +52,13 @@ impl Default for Selection {
         }
     }
 }
+/// `parse`, the scene's Universal Dependencies words, replaces the English word lists for repeated
+/// words in another language.
 pub(crate) fn check_selected(
     text: &str,
     limit: usize,
     selection: &Selection,
+    parse: Option<&[crate::manuscript::ParsedWord]>,
 ) -> (Vec<GrammarFinding>, bool) {
     if !(selection.repetition || selection.spelling || selection.whitespace) {
         return (Vec::new(), false);
@@ -78,7 +81,7 @@ pub(crate) fn check_selected(
 
     if selection.repetition {
         for at in 1..words.len() {
-            if is_doubling_slip(text, &words, at) {
+            if is_doubling_slip(text, &words, at, parse) {
                 let word = &words[at];
                 candidates.push(Candidate {
                     kind: FindingKind::Repetition,
@@ -302,7 +305,12 @@ const DOUBLED_ON_PURPOSE: &[&str] = &[
 
 /// Whether the word at `at` was typed twice by mistake. Fiction doubles words for emphasis and
 /// for sound, and grammar doubles others, so the pair must be unlikely on both counts.
-fn is_doubling_slip(text: &str, words: &[WordSpan<'_>], at: usize) -> bool {
+fn is_doubling_slip(
+    text: &str,
+    words: &[WordSpan<'_>],
+    at: usize,
+    parse: Option<&[crate::manuscript::ParsedWord]>,
+) -> bool {
     let (first, second) = (&words[at - 1], &words[at]);
     if !first.word.eq_ignore_ascii_case(second.word)
         || !separator_is_only_space(text, first.end, second.start)
@@ -313,8 +321,9 @@ fn is_doubling_slip(text: &str, words: &[WordSpan<'_>], at: usize) -> bool {
     }
     let word = second.word.to_lowercase();
     let word = word.as_str();
-    if DOUBLED_ON_PURPOSE.contains(&word)
-        || word.len() >= 3
+    if parse.is_none() && DOUBLED_ON_PURPOSE.contains(&word)
+        || parse.is_none()
+            && word.len() >= 3
             && word.bytes().all(|b| b.is_ascii_alphabetic())
             && !crate::substrate::dictionary::contains(word)
     {
@@ -336,6 +345,9 @@ fn is_doubling_slip(text: &str, words: &[WordSpan<'_>], at: usize) -> bool {
     if starts_clause && !after.is_some_and(char::is_alphanumeric) || hyphen(before) || hyphen(after)
     {
         return false;
+    }
+    if let Some(parse) = parse {
+        return same_role(parse, first, second);
     }
     let previous = previous
         .filter(|_| !starts_clause)
@@ -362,6 +374,43 @@ fn is_doubling_slip(text: &str, words: &[WordSpan<'_>], at: usize) -> bool {
                 && !previous.ends_with("ever")
         }
         _ => true,
+    }
+}
+
+/// Whether the parse gives two copies of a word the same part of speech, relation and head, as in
+/// "el el perro", or hangs one on the other; the articles in "von den den Garten umgebenden
+/// Feldern" have different heads.
+/// Only function words are judged: content words are doubled for emphasis ("appena appena",
+/// "casi casi"), and personal pronouns double as subject and object ("nous nous sommes"). A word
+/// the parse does not cover is not judged.
+fn same_role(
+    parse: &[crate::manuscript::ParsedWord],
+    first: &WordSpan<'_>,
+    second: &WordSpan<'_>,
+) -> bool {
+    let at = |span: &WordSpan<'_>| {
+        let index = parse.partition_point(|w| w.span[1] <= span.start);
+        parse
+            .get(index)
+            .filter(|w| w.span[0] < span.end)
+            .map(|w| (index, w))
+    };
+    let relation = |deprel: &str| deprel.split(':').next().unwrap_or("").to_owned();
+    match (at(first), at(second)) {
+        (Some((ia, a)), Some((ib, b))) => {
+            let function = match b.upos.as_str() {
+                "DET" | "ADP" | "CCONJ" | "SCONJ" | "AUX" | "PART" => true,
+                "PRON" => b.feature("PronType") != Some("Prs"),
+                _ => false,
+            };
+            // Same head, or one copy hung on the other.
+            function
+                && (a.head == b.head || a.head == Some(ib) || b.head == Some(ia))
+                && a.upos == b.upos
+                && relation(&a.deprel) == relation(&b.deprel)
+                && !matches!(relation(&b.deprel).as_str(), "fixed" | "flat" | "compound")
+        }
+        _ => false,
     }
 }
 
@@ -657,6 +706,69 @@ mod tests {
             let repeated = found.iter().filter(|f| f.kind == FindingKind::Repetition);
             assert_eq!(repeated.count(), expected, "{text}");
         }
+    }
+
+    /// Repetitions found in `words`, each (form, UPOS, FEATS, head, relation), joined by spaces.
+    fn repeated_parsed(words: &[(&str, &str, &str, Option<usize>, &str)]) -> usize {
+        let mut text = String::new();
+        let mut parse = Vec::new();
+        for &(form, upos, feats, head, deprel) in words {
+            if !text.is_empty() && upos != "PUNCT" {
+                text.push(' ');
+            }
+            let start = text.len();
+            text.push_str(form);
+            parse.push(crate::manuscript::ParsedWord {
+                span: [start, text.len()],
+                lemma: String::new(),
+                upos: upos.into(),
+                feats: feats.into(),
+                head,
+                deprel: deprel.into(),
+            });
+        }
+        check_selected(&text, 100, &Selection::default(), Some(&parse))
+            .0
+            .iter()
+            .filter(|f| f.kind == FindingKind::Repetition)
+            .count()
+    }
+
+    #[test]
+    fn outside_english_only_a_function_word_doubled_in_the_same_role_is_a_repetition() {
+        let sentence = |second: (
+            &'static str,
+            &'static str,
+            &'static str,
+            Option<usize>,
+            &'static str,
+        )| {
+            repeated_parsed(&[
+                ("Vio", "VERB", "VerbForm=Fin", None, "root"),
+                ("el", "DET", "_", Some(3), "det"),
+                second,
+                ("perro", "NOUN", "_", Some(0), "obj"),
+                (".", "PUNCT", "_", Some(0), "punct"),
+            ])
+        };
+        assert_eq!(sentence(("el", "DET", "_", Some(3), "det")), 1);
+        // "von den den Garten umgebenden Feldern": each article has its own noun.
+        assert_eq!(sentence(("el", "DET", "_", Some(0), "det")), 0);
+        // The parser hangs the second copy on the first.
+        assert_eq!(sentence(("el", "DET", "_", Some(1), "det")), 1);
+        // A word the author doubles for emphasis, and a subject before its reflexive object.
+        let emphasis = [
+            ("Venne", "VERB", "VerbForm=Fin", None, "root"),
+            ("piano", "ADV", "_", Some(0), "advmod"),
+            ("piano", "ADV", "_", Some(0), "advmod"),
+        ];
+        assert_eq!(repeated_parsed(&emphasis), 0);
+        let reflexive = [
+            ("nous", "PRON", "Person=1|PronType=Prs", Some(2), "nsubj"),
+            ("nous", "PRON", "Person=1|PronType=Prs", Some(2), "nsubj"),
+            ("levons", "VERB", "VerbForm=Fin", None, "root"),
+        ];
+        assert_eq!(repeated_parsed(&reflexive), 0);
     }
 
     fn repeated(text: &str) -> usize {

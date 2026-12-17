@@ -15,7 +15,7 @@ Default Rust and Node analysis is local and needs no model, API key, or network 
 
 ```toml
 [dependencies]
-narrative-lens = "0.7.3"
+narrative-lens = "0.8.0"
 ```
 
 Standalone functions live under `craft`, `structure`, and `continuity`. For coordinated reports, construct `manuscript::Manuscript` and call `manuscript::analyze_manuscript`; reuse `AnalysisContext` for revisions when appropriate. The [Rust manuscript example](../examples/manuscript.rs) demonstrates the facade.
@@ -34,6 +34,10 @@ const report = await analyzeManuscriptAsync({
 ```
 
 The package exports CommonJS and ESM entry points and includes four native addon targets. Async facade calls run analysis on libuv workers; JSON conversion and result materialization still use the event loop. See the [Node manuscript example](../examples/manuscript.mjs).
+
+## Language
+
+Set `configuration.language` to the prose's BCP 47 tag, such as `es` or `pt-BR`; it defaults to `en`. Narrative Graph reads English, Spanish, Portuguese, Italian, German, French and Chinese and falls back to its English reader for other languages. Outside English only `NL-GRAMMAR-WHITESPACE`, `NL-PROSE-LEXICON` and `NL-PACING-LONG` are assessed, and `NL-PACING-LONG` is not assessed in scripts written without spaces between words. `NL-VOICE-NARRATOR` and `NL-GRAMMAR-REPETITION` are also assessed in German, French, Spanish, Italian and Portuguese from each scene's parse: set `scene.words` to its Universal Dependencies words, each with `span` (the UTF-8 byte range of the token that spells it, in order), `upos`, `feats`, `deprel`, `head` (the index of its governor among the scene's words, absent for a root) and `lemma`. Narrative Graph's `ud` feature produces them (`UdModel::parse`), and Lens can run it: with the `ud` feature, `SceneParser::new(model).fill(&mut manuscript)` parses each scene without words in the model's language and reuses the parse of a scene whose text has not changed since its last call; the CLI takes `--parser-model FILE`, and Node's `ManuscriptContext` takes `loadParser(path)`. Models (`.ngud`, one per language) are not bundled. Scenes without words are left out of both rules, with the coverage reason `scenes_without_a_parse`. A `ManuscriptSession` text edit drops the scene's words, since they describe the old text; send the new parse with a `Replace` edit. Chosen rules the language leaves out are listed in a `language` coverage entry with the reason `language_not_supported`.
 
 ## Continuous manuscript analysis
 

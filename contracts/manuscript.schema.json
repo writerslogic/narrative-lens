@@ -247,6 +247,11 @@
         "$ref": "#/$defs/Genre",
         "default": "General"
       },
+      "language": {
+        "default": "en",
+        "description": "The prose's language as a BCP 47 tag, such as `en`, `es` or `pt-BR`. Rules that read English\nwords or rely on English extraction are not assessed in other languages.",
+        "type": "string"
+      },
       "lexicon": {
         "default": [],
         "description": "Replacement list of whole-word editorial terms; empty by default.",
@@ -401,6 +406,11 @@
           "genre": {
             "$ref": "#/$defs/Genre",
             "default": "General"
+          },
+          "language": {
+            "default": "en",
+            "description": "The prose's language as a BCP 47 tag, such as `en`, `es` or `pt-BR`. Rules that read English\nwords or rely on English extraction are not assessed in other languages.",
+            "type": "string"
           },
           "lexicon": {
             "default": [],
@@ -573,6 +583,55 @@
           }
         ]
       },
+      "ParsedWord": {
+        "additionalProperties": false,
+        "description": "A syntactic word of a scene's parse.",
+        "properties": {
+          "deprel": {
+            "type": "string"
+          },
+          "feats": {
+            "default": "",
+            "description": "UD `FEATS`, such as `Number=Sing|Person=1`, or `_`.",
+            "type": "string"
+          },
+          "head": {
+            "default": null,
+            "description": "Index of the governor among the scene's words; none for a sentence's root.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lemma": {
+            "default": "",
+            "type": "string"
+          },
+          "span": {
+            "description": "UTF-8 byte range in the scene text of the token that spells the word.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "upos": {
+            "description": "Universal part-of-speech tag.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span",
+          "upos",
+          "deprel"
+        ],
+        "type": "object"
+      },
       "Scene": {
         "additionalProperties": false,
         "properties": {
@@ -618,6 +677,14 @@
               "string",
               "null"
             ]
+          },
+          "words": {
+            "default": [],
+            "description": "The scene's Universal Dependencies parse, as Narrative Graph's `ud::UdModel::parse` gives it.\nRules that read grammar outside English abstain without it.",
+            "items": {
+              "$ref": "#/$defs/ParsedWord"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -724,6 +791,7 @@
           "dictionary": [],
           "entityCorrections": [],
           "genre": "General",
+          "language": "en",
           "lexicon": [],
           "limits": {
             "maxFindings": 10000,
@@ -1509,6 +1577,11 @@
           "genre": {
             "$ref": "#/$defs/Genre",
             "default": "General"
+          },
+          "language": {
+            "default": "en",
+            "description": "The prose's language as a BCP 47 tag, such as `en`, `es` or `pt-BR`. Rules that read English\nwords or rely on English extraction are not assessed in other languages.",
+            "type": "string"
           },
           "lexicon": {
             "default": [],

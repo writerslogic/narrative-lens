@@ -5,6 +5,9 @@ use std::sync::{Arc, Mutex};
 
 struct ContextState {
     context: Option<AnalysisContext>,
+    /// Its own lock, so that analyses wait for a parse in progress rather than skip the parser.
+    #[cfg(feature = "ud")]
+    parser: Arc<Mutex<Option<manuscript::SceneParser>>>,
     stats: CacheStats,
     epoch: u64,
     budget: usize,
@@ -21,6 +24,28 @@ fn run(input: &Manuscript, cell: Option<&ContextCell>) -> napi::Result<Report> {
     let Some(cell) = cell else {
         return manuscript::analyze_manuscript(input).map_err(super::reason);
     };
+    #[cfg(feature = "ud")]
+    let parsed = {
+        let parser = Arc::clone(
+            &cell
+                .lock()
+                .map_err(|_| super::reason("analysis context lock failed"))?
+                .parser,
+        );
+        let mut parser = parser
+            .lock()
+            .map_err(|_| super::reason("parser lock failed"))?;
+        parser
+            .as_mut()
+            .filter(|p| p.reads(&input.configuration.language))
+            .map(|p| {
+                let mut m = input.clone();
+                p.fill(&mut m);
+                m
+            })
+    };
+    #[cfg(feature = "ud")]
+    let input = parsed.as_ref().unwrap_or(input);
     let (cached, epoch) = {
         let mut state = cell
             .lock()
@@ -89,6 +114,8 @@ impl ManuscriptContext {
             context: Arc::new(Mutex::new(ContextState {
                 stats: context.stats(),
                 context: Some(context),
+                #[cfg(feature = "ud")]
+                parser: Arc::default(),
                 epoch: 0,
                 budget,
             })),
@@ -110,6 +137,39 @@ impl ManuscriptContext {
             input: decode(input)?,
             context: Some(Arc::clone(&self.context)),
         }))
+    }
+    /// Reads a Narrative Graph parser model. Scenes without `words` in a manuscript in its language
+    /// are then parsed before analysis, and a scene whose text is unchanged is not parsed again.
+    /// Returns the model's language.
+    #[cfg(feature = "ud")]
+    #[napi]
+    pub fn load_parser(&self, path: String) -> napi::Result<String> {
+        if path.trim().is_empty() || path.len() > 4096 || path.contains('\0') {
+            return Err(super::reason("invalid parser model path"));
+        }
+        let path = std::path::Path::new(&path);
+        let size = std::fs::metadata(path)
+            .map_err(|_| super::reason("cannot read parser model"))?
+            .len();
+        if size > 1 << 30 {
+            return Err(super::reason("parser model is too large"));
+        }
+        let bytes = std::fs::read(path).map_err(|_| super::reason("cannot read parser model"))?;
+        let model = narrative_graph::ud::UdModel::from_bytes(&bytes)
+            .map_err(|_| super::reason("not a Narrative Graph parser model"))?;
+        let parser = manuscript::SceneParser::new(model);
+        let language = parser.language().to_owned();
+        let slot = Arc::clone(
+            &self
+                .context
+                .lock()
+                .map_err(|_| super::reason("analysis context lock failed"))?
+                .parser,
+        );
+        *slot
+            .lock()
+            .map_err(|_| super::reason("parser lock failed"))? = Some(parser);
+        Ok(language)
     }
     #[napi(ts_return_type = "import('./contracts/types/manuscript').CacheStats")]
     pub fn stats(&self) -> napi::Result<serde_json::Value> {

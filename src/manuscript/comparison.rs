@@ -62,6 +62,7 @@ impl Coverage {
                         | "lexicon_empty"
                         | "rule_not_selected_or_lexicon_empty"
                         | "model_analysis_disabled_or_rule_not_selected"
+                        | super::context::LANGUAGE_NOT_SUPPORTED
                 ) || reason.starts_with("author_intends")
             })
     }

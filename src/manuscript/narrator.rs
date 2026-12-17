@@ -12,6 +12,8 @@ use crate::craft::narration::Person;
 pub(super) const RULE: &str = "NL-VOICE-NARRATOR";
 /// Coverage reason for a manuscript too short, or too mixed, to have a usual narrator.
 pub(super) const TOO_FEW: &str = "too_few_scenes_with_a_clear_narrator";
+/// Coverage reason for scenes in a language other than English that came without a parse.
+pub(super) const UNPARSED: &str = "scenes_without_a_parse";
 
 /// Scenes with a likely narrator needed before one of them can be judged against the others.
 const MIN_SCENES: usize = 8;

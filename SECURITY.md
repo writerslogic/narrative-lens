@@ -20,8 +20,8 @@ acknowledge reports within 5 business days.
 
 | Version | Supported |
 | --- | --- |
-| 0.7.3 | Yes |
-| < 0.7.3 | No |
+| 0.8.0 | Yes |
+| < 0.8.0 | No |
 
 Only the latest published release receives security fixes.
 

@@ -73,8 +73,8 @@ macro_rules! registry {
 
 registry! {
     GrammarRepetition => ("NL-GRAMMAR-REPETITION", "Repeated word",
-        "Word typed twice in a row with only whitespace between; runs of three or more, cries, and words often doubled for emphasis or by grammar, such as `very very` and `had had`, are not reported.", "grammar", Warning, ExactPattern,
-        "A literal repetition can be intentional; author controls can suppress it."),
+        "Word typed twice in a row with only whitespace between; runs of three or more, cries, and words often doubled for emphasis or by grammar, such as `very very` and `had had`, are not reported. In German, French, Spanish, Italian and Portuguese only function words that each scene's parse gives the same tag and relation, with the same head or one copy attached to the other, are reported.", "grammar", Warning, ExactPattern,
+        "A literal repetition can be intentional; author controls can suppress it. Outside English a doubled content word is not reported, and a scene without a parse is not checked."),
     GrammarWhitespace => ("NL-GRAMMAR-WHITESPACE", "Extra spaces",
         "Consecutive ASCII spaces within a line of prose; indentation, trailing spaces, columns, ornaments, and double spaces after sentences where that is the scene's habit are not reported.", "grammar", Info, ExactPattern,
         "Spacing conventions and author formatting can be intentional."),
@@ -97,7 +97,7 @@ registry! {
     VoiceNarrator => ("NL-VOICE-NARRATOR", "Change of narrator",
         "A scene told by an \"I\" who speaks of its recorded viewpoint character as someone else, or one of at most three scenes told in the first person where the character's other scenes, or the manuscript, are told in the third, or the reverse. The comparison needs five such scenes of the character or eight of the manuscript, and leaves out the first and last scenes, letters and diaries.",
         "voice", Suggestion, TemplateHeuristic,
-        "English pronouns outside quoted speech; a change of narrator is often deliberate, and a first-person narrator can stay out of sight for a scene."),
+        "Pronouns outside quoted speech: English words, or in German, French, Spanish, Italian and Portuguese the person of pronouns and of verbs without a subject in each scene's parse; a change of narrator is often deliberate, and a first-person narrator can stay out of sight for a scene."),
     ProseLexicon => ("NL-PROSE-LEXICON", "Author editorial term",
         "Whole-word occurrence in the author-configured editorial lexicon.",
         "prose", Suggestion, AuthorLexicon,
@@ -126,6 +126,28 @@ registry! {
         "Optional local NLI model flags a sentence pair; score is an uncalibrated model probability.",
         "nli", Warning, ModelProbability,
         "Candidate retrieval is bounded; supplied model probabilities do not establish contradiction truth or calibration."),
+}
+
+impl RuleId {
+    /// Whether the rule can assess prose in `language`, a BCP 47 tag. Rules that read English words,
+    /// English extraction or an English model serve English only; sentence length means nothing in
+    /// scripts written without spaces between words.
+    pub fn supports(self, language: &str) -> bool {
+        let primary = language.split(['-', '_']).next().unwrap_or(language);
+        let is = |code: &str| primary.eq_ignore_ascii_case(code);
+        if is("en") {
+            return true;
+        }
+        match self {
+            Self::GrammarWhitespace | Self::ProseLexicon => true,
+            // Read from the scene's parse; see `docs/EVALUATION.md` for the languages measured.
+            Self::VoiceNarrator | Self::GrammarRepetition => {
+                ["de", "es", "fr", "it", "pt"].into_iter().any(is)
+            }
+            Self::PacingLong => !["zh", "ja", "th", "lo", "km", "my"].into_iter().any(is),
+            _ => false,
+        }
+    }
 }
 
 pub fn rule_definitions() -> Vec<RuleDefinition> {

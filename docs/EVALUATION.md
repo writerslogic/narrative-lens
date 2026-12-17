@@ -63,6 +63,18 @@ Stricter rules also miss more real mistakes. The earlier rules reported all of t
 
 Doubled words that are often correct account for most of the misses: `in in`, `that that`, `had had`, and `it it`, `you you` and `her her` in most positions.
 
+Outside English the rule reads each scene's parse and reports only a function word (article, preposition, conjunction, auxiliary, particle or non-personal pronoun) doubled with the same tag and relation, and the same head or one copy hung on the other, which leaves out stammers of content words, emphatic doublings such as Italian `piano piano`, and `nous nous`. It was scored on the 2,550 pieces of the 88 novels used for the narrator rule (see below) (`cargo run --release --example repetition_languages`), and on a copy of each piece with one word, chosen at random, typed twice (`plant_repetitions.py`). The same books showed that a same-head check was needed (`von den den Garten` is correct), so these figures are not from unseen text.
+
+| Language | Reports on the books as written | Real doublings among them | Planted function words found |
+|---|---:|---:|---:|
+| German | 2 | 1 | 155 of 254 (61%) |
+| Spanish | 2 | 2 | 249 of 305 (82%) |
+| French | 3 | 1 | 126 of 284 (44%) |
+| Italian | 9 | 5 | 146 of 173 (84%) |
+| Portuguese | 12 | 12 | 133 of 199 (67%) |
+
+The seven wrong reports are two different words spelled alike (`der der Sohn`, a relative pronoun and an article), a character's stammer reported twice, Italian `su su` twice, `mio mio` and `Quello che fu fu`. Four of the Portuguese reports come from the errata tables of three books, which list misprints. The figures are from the second release of the models; with the first, the rule made 19 real and 7 wrong reports and found 833 of 1,218 planted words (68%) against 809 of 1,215 (67%) now. Most misses in German and Portuguese are planted copies that the parse tags differently from the word they double.
+
 ## Raw continuity detection
 
 The frozen task requires two correctly grounded passages and any additional decisive cue. It covers knowledge, possession, and location. The original 177-example Graph-only study had zero proposed pairs. A later public API comparison on 103 excerpts from 45 works had zero true positives, zero false warnings, and 45 misses. Its strongest direct-model arm found 11 of the 45 positives with 50 false warnings. The 90% precision and 50% recall requirements remain unmet. The comparison records category counts, work-cluster intervals, invalid outputs and stage costs. [Original Graph study](../benchmarks/evidence/raw-continuity-original.json) [Public API comparison and reproduction](../benchmarks/raw-continuity/fresh2-README.md)
@@ -101,6 +113,20 @@ The last 31 novels had one wrong report, *A Portrait of the Artist as a Young Ma
 On 31 modern books (1,440 chapters) the rule made no report, and one when they were cut into 2,890 pieces of about 1,500 words. It found fewer planted scenes there: 107 of 255 chapters (42%) and 169 of 315 pieces (54%). It stays silent in books that mix in diaries, transcripts or letters, or that leave speech unmarked.
 
 A further 77 books, mostly modern and all unseen, came without usable chapter breaks and were cut into pieces. The rule as it then stood made four reports in 3,699 pieces of about 1,500 words and five in 1,814 of about 3,000. One was a diary. Four came from one third-person novel that prints its characters' thoughts unmarked (as in "She shut the door. I have to call him."), and one from verse. An "I" whose verbs are mostly in the present, beside a "he" or "she" who acts in the past, is now taken for a character's thought. That leaves two reports at each size: the diary, and three scenes whose first-person narrator goes unmentioned. Planted scenes found went from 287 to 278 of 580 (48%) in the shorter pieces and from 274 to 290 of 490 (59%) in the longer. Speeches after a speaker's name, as in a script or transcript, are no longer read as narration either. The limits for the thought check were chosen with these books included, so the later figures are not from unseen text.
+
+Outside English the rule reads each scene's Universal Dependencies parse (`Scene.words`) with Narrative Graph's speech spans. It was scored on 88 Project Gutenberg novels whose narrator is known, cut into 2,550 pieces of about 3,000 words and parsed by Narrative Graph's `ud` models (`benchmarks/narrator-languages`; `cargo run --release --example narrator_languages`). Gutenberg's double hyphens were set as em dashes. Planting worked as above: one piece from the middle of a book of the other kind, placed in the middle of each book.
+
+| Language | Books (first/third person) | Reports on the books as written | Third-person pieces found in first-person books | First-person pieces found in third-person books |
+|---|---|---|---|---|
+| German | 7/12 | 0 | 5 of 7 | 6 of 12 |
+| Spanish | 9/11 | 1, a diary inside *La Regenta* | 3 of 9 | 8 of 11 |
+| French | 9/11 | 0 | 4 of 9 | 8 of 11 |
+| Portuguese | 6/9 | 0 | 1 of 6 | 6 of 9 |
+| Italian | 5/9 | 0 | 0 of 5 | 4 of 9 |
+
+The figures are from the second release of the models (version 2 of the format). With the first, the rule found one more first-person piece in Spanish and none of the Portuguese third-person pieces, and reported a deliberate memoir chapter in Italian. The rule is assessed in all five languages because it made no wrong report on any of them; in Italian it finds only a first-person scene among third-person ones.
+
+The scores came after three faults found on these books were fixed: speech after a colon or a line-ending dash was read as narration, and imperfect and conditional verbs, which Spanish and Portuguese spell alike for "I" and "he", counted as an "I". The books were also used to choose that fix, so the figures are not from unseen text. Italian and Portuguese find fewer planted pieces because their taggers mark some adjectives and gerunds as first-person verbs, and these Portuguese books use the old spelling. A parse error makes a scene unclear rather than reported.
 
 With `Scene.viewpoint` recorded, the same rule was scored as follows:
 

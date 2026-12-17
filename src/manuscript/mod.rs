@@ -14,6 +14,10 @@ mod reasoning;
 pub mod rules;
 pub use reasoning::*;
 mod narrator;
+#[cfg(feature = "ud")]
+mod parse;
+#[cfg(feature = "ud")]
+pub use parse::SceneParser;
 mod semantic;
 mod session;
 mod style;
@@ -73,6 +77,58 @@ pub struct Scene {
     /// assigned to this name count as other names for the character.
     #[serde(default)]
     pub viewpoint: Option<String>,
+    /// The scene's Universal Dependencies parse, as Narrative Graph's `ud::UdModel::parse` gives it.
+    /// Rules that read grammar outside English abstain without it.
+    #[serde(default)]
+    pub words: Vec<ParsedWord>,
+}
+/// A syntactic word of a scene's parse.
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ParsedWord {
+    /// UTF-8 byte range in the scene text of the token that spells the word.
+    pub span: [usize; 2],
+    #[serde(default)]
+    pub lemma: String,
+    /// Universal part-of-speech tag.
+    pub upos: String,
+    /// UD `FEATS`, such as `Number=Sing|Person=1`, or `_`.
+    #[serde(default)]
+    pub feats: String,
+    /// Index of the governor among the scene's words; none for a sentence's root.
+    #[serde(default)]
+    pub head: Option<usize>,
+    pub deprel: String,
+}
+impl ParsedWord {
+    /// The value of a UD feature, such as `Person`.
+    pub(crate) fn feature(&self, name: &str) -> Option<&str> {
+        self.feats.split('|').find_map(|pair| {
+            pair.split_once('=')
+                .filter(|(key, _)| *key == name)
+                .map(|(_, value)| value)
+        })
+    }
+}
+/// Whether `words` can be the parse of `text`: spans in order and inside it, governors among the
+/// words, fields within their limits, and no more words than bytes.
+pub(crate) fn words_fit(text: &str, words: &[ParsedWord]) -> bool {
+    let mut previous = 0;
+    words.len() <= text.len()
+        && words.iter().all(|word| {
+            let [start, end] = word.span;
+            let fits = start >= previous
+                && start < end
+                && text.get(start..end).is_some()
+                && word.head.is_none_or(|h| h < words.len())
+                && word.upos.len() <= 16
+                && word.deprel.len() <= 32
+                && word.feats.len() <= 256
+                && word.lemma.len() <= 256;
+            previous = start;
+            fits
+        })
 }
 impl Scene {
     pub(crate) fn validate(&self) -> Result<()> {
@@ -88,6 +144,11 @@ impl Scene {
         }
         if let Some(lane) = &scene.chronology_lane {
             config::validate_id(lane)?;
+        }
+        if !words_fit(&scene.text, &scene.words) {
+            return Err(Error::InvalidInput(
+                "scene words must have ordered spans in the text and governors among them".into(),
+            ));
         }
         if let Some(name) = &scene.viewpoint {
             config::validate_name(name)?;
@@ -118,6 +179,7 @@ impl Scene {
             intentions: Vec::new(),
             purpose: String::new(),
             viewpoint: None,
+            words: Vec::new(),
         }
     }
     #[deprecated(

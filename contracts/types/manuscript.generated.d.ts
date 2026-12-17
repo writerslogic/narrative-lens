@@ -53,7 +53,12 @@ rules: Array<RuleId> | null, suppressions: Array<Suppression>, minimumSeverity: 
 /**
  * Caller changes this when replacing an injected model/backend.
  */
-modelRevision: string, };
+modelRevision: string,
+/**
+ * The prose's language as a BCP 47 tag, such as `en`, `es` or `pt-BR`. Rules that read English
+ * words or rely on English extraction are not assessed in other languages.
+ */
+language: string, };
 export type Suppression = { ruleId: RuleId | null, sceneId: string | null, fingerprint: string | null, reason: string, };
 export type Genre = "Literary" | "Thriller" | "Mystery" | "Romance" | "Fantasy" | "SciFi" | "Horror" | "HistoricalFiction" | "YoungAdult" | "ChildrensBook" | "General";
 export type EntityCorrection = {
@@ -78,7 +83,12 @@ export type Scene = { id: string, text: string, chronology: Chronology | null, c
  * Name of the scene's viewpoint character, as the author recorded it. Entity corrections
  * assigned to this name count as other names for the character.
  */
-viewpoint: string | null, };
+viewpoint: string | null,
+/**
+ * The scene's Universal Dependencies parse, as Narrative Graph's `ud::UdModel::parse` gives it.
+ * Rules that read grammar outside English abstain without it.
+ */
+words: Array<ParsedWord>, };
 export type Manuscript = { documentId: string, scenes: Array<Scene>, knownCharacters: Array<string>, configuration: Configuration, };
 export type TextRange = { byteStart: number, byteEnd: number, utf16Start: number, utf16End: number, };
 export type EvidenceContext = { before: string, after: string, };

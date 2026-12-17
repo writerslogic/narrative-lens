@@ -11,6 +11,12 @@ export declare class ManuscriptContext {
   constructor(maxCacheBytes?: number | undefined | null)
   analyze(manuscript: import('./contracts/types/manuscript').Manuscript): import('./contracts/types/manuscript').Report
   analyzeAsync(manuscript: import('./contracts/types/manuscript').Manuscript): Promise<import('./contracts/types/manuscript').Report>
+  /**
+   * Reads a Narrative Graph parser model. Scenes without `words` in a manuscript in its language
+   * are then parsed before analysis, and a scene whose text is unchanged is not parsed again.
+   * Returns the model's language.
+   */
+  loadParser(path: string): string
   stats(): import('./contracts/types/manuscript').CacheStats
   clear(): void
 }

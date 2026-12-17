@@ -1,0 +1,22 @@
+{
+  "fr": {
+    "first": {"4791": "Verne, Voyage au centre de la Terre", "5097": "Verne, Vingt mille lieues sous les mers", "5781": "Alain-Fournier, Le Grand Meaulnes", "13861": "Constant, Adolphe", "33808": "Fromentin, Dominique", "17983": "Prévost, Manon Lescaut", "62787": "Sand, Mauprat", "13765": "Leroux, Le Mystère de la chambre jaune", "18427": "Loti, Mon frère Yves"},
+    "third": {"14155": "Flaubert, Madame Bovary", "798": "Stendhal, Le Rouge et le Noir", "5711": "Zola, Germinal", "11049": "Balzac, Eugénie Grandet", "17457": "Maupassant, Une vie", "19657": "Hugo, Notre-Dame de Paris", "800": "Verne, Le Tour du monde en quatre-vingts jours", "6497": "Zola, L'Assommoir", "4785": "Loti, Pêcheur d'Islande", "8560": "Zola, Le Docteur Pascal", "7461": "Zola, Thérèse Raquin"}
+  },
+  "es": {
+    "first": {"320": "Lazarillo de Tormes", "16961": "Pérez Galdós, Trafalgar", "67155": "Pérez Galdós, La corte de Carlos IV", "55563": "Pérez Galdós, El amigo Manso", "63412": "Pérez Galdós, Lo prohibido", "14311": "Pérez Galdós, Bailén", "67415": "Pérez Galdós, Gerona", "24127": "Pereda, Peñas arriba", "31013": "Palacio Valdés, La hermana San Sulpicio"},
+    "third": {"17340": "Pérez Galdós, Marianela", "21831": "Pérez Galdós, Misericordia", "17073": "Alas, La Regenta", "18005": "Pardo Bazán, Los pazos de Ulloa", "58059": "Pardo Bazán, La madre naturaleza", "14944": "Blasco Ibáñez, La barraca", "57781": "Blasco Ibáñez, Cañas y barro", "16484": "Valera, Juanita la Larga", "26983": "Blasco Ibáñez, Sangre y arena", "49388": "Pereda, Sotileza", "32364": "Palacio Valdés, Marta y María"}
+  },
+  "it": {
+    "first": {"22642": "D'Annunzio, L'innocente", "42513": "D'Annunzio, Le vergini delle rocce", "47786": "Aleramo, Una donna", "60292": "Neera, Una giovinezza del secolo XIX", "61885": "De Amicis, Ricordi d'infanzia e di scuola"},
+    "third": {"45334": "Manzoni, I promessi sposi", "52484": "Collodi, Pinocchio", "42673": "D'Annunzio, Forse che sì forse che no", "46999": "Serao, Suor Giovanna della Croce", "42316": "Serao, La conquista di Roma", "43226": "Deledda, Dopo il divorzio", "25180": "Salgari, La favorita del Mahdi", "64062": "Salgari, Le aquile della steppa", "73336": "Salgari, La città dell'oro"}
+  },
+  "pt": {
+    "first": {"55752": "Machado de Assis, Dom Casmurro", "54829": "Machado de Assis, Memórias póstumas de Brás Cubas", "17515": "Eça de Queirós, A relíquia", "18220": "Eça de Queirós, A cidade e as serras", "16384": "Eça de Queirós, O mandarim", "68541": "Pompeia, O Ateneu"},
+    "third": {"42942": "Eça de Queirós, O primo Basílio", "40409": "Eça de Queirós, Os Maias", "31971": "Eça de Queirós, O crime do padre Amaro", "55682": "Machado de Assis, Quincas Borba", "67162": "Machado de Assis, Helena", "67740": "Alencar, Iracema", "69187": "Azevedo, O cortiço", "29120": "Dinis, A morgadinha dos canaviais", "68635": "Taunay, Inocência"}
+  },
+  "de": {
+    "first": {"35312": "Eichendorff, Aus dem Leben eines Taugenichts", "41051": "Hesse, Peter Camenzind", "41907": "Hesse, Demian", "8126": "Stifter, Der Nachsommer", "31538": "Chamisso, Peter Schlemihls wundersame Geschichte", "61266": "Hesse, Gertrud", "46411": "Raabe, Die Chronik der Sperlingsgasse"},
+    "third": {"5323": "Fontane, Effi Briest", "46184": "Fontane, Frau Jenny Treibel", "53628": "Fontane, Der Stechlin", "69327": "Kafka, Der Prozess", "22367": "Kafka, Die Verwandlung", "49908": "Hesse, Unterm Rad", "2499": "Hesse, Siddhartha", "34811": "Mann, Buddenbrooks", "35328": "Mann, Königliche Hoheit", "38126": "H. Mann, Der Untertan", "34717": "Musil, Die Verwirrungen des Zöglings Törleß", "2403": "Goethe, Die Wahlverwandtschaften"}
+  }
+}

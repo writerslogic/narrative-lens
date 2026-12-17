@@ -487,6 +487,8 @@ impl ManuscriptSession {
                 check_length(self.text_bytes - text.len(), len)?;
                 self.text_bytes = self.text_bytes - text.len() + len;
                 text.replace_range(span.byte_start..span.byte_end, &replacement);
+                // The parse described the old text; the scene goes unparsed until a new one comes.
+                self.manuscript.scenes[i].words.clear();
                 invalidate_document = true;
                 if self.annotations.contains_key(&scene_id) {
                     self.rebase_annotations(

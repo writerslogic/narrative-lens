@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
+### Added
+
+- `configuration.language` takes the prose's BCP 47 tag, such as `es` or `pt-BR`; the default is `en`. Narrative Graph reads the manuscript with its reader for that language. Rules that read English words, English extraction or an English model are not assessed in another language. `RuleId::supports` tells which rules a language allows.
+- `Scene.words` carries a scene's Universal Dependencies parse. In German, French, Spanish, Italian and Portuguese, `NL-VOICE-NARRATOR` reads the person of pronouns, and of verbs without a subject where the language drops subjects. `NL-GRAMMAR-REPETITION` reports only function words that the parse gives the same tag and relation, with the same head or one copy attached to the other. A scene without a parse is reported in coverage as `scenes_without_a_parse`.
+- The `ud` feature adds `SceneParser`, which parses scenes that lack `words` with a Narrative Graph model from the `Writerslogic/narrative-graph-ud` Hugging Face repository. The CLI takes `--parser-model FILE`, and the Node package's `ManuscriptContext.loadParser(path)` loads one. Models are not bundled.
+
+### Changed
+
+- `Scene` has a new public field, `words`, and `Configuration` a new public field, `language`.
+- A `ManuscriptSession` text edit drops the scene's parse, and a scene's cached readings are keyed by language and parse, so the same text is read again in another language.
+- Readability keeps decomposed accents, the Devanagari virama and nukta, and the joiners inside Persian words within a word.
+- Require Narrative Graph 0.7.4 and BluePencil 0.7.
+
 ## [0.7.3] - 2026-12-17
 
 ### Changed

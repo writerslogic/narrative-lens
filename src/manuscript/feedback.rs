@@ -538,9 +538,7 @@ fn editorial_guidance(rule: RuleId) -> (&'static str, Option<&'static str>) {
         ),
         GrammarRepetition => (
             "A word typed twice makes the reader stop, and is usually a slip.",
-            Some(
-                "Remove one of the two words, unless the repetition is meant.",
-            ),
+            Some("Remove one of the two words, unless the repetition is meant."),
         ),
         GrammarSpelling => (
             "An unfamiliar spelling can make the reader pause or search for a meaning.",

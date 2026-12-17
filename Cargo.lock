@@ -121,9 +121,9 @@ dependencies = [
 
 [[package]]
 name = "bluepencil"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0894256ead6d495e9ec15f99047e31cfe2e90807f85a7420e1082105213ff29"
+checksum = "32e0498c7fd26bf0565be85ff53df88e38babaa5d675db7fb1d6a45dd172ff13"
 dependencies = [
  "foldhash 0.2.0",
  "schemars",
@@ -1110,9 +1110,9 @@ dependencies = [
 
 [[package]]
 name = "narrative-graph"
-version = "0.7.3"
+version = "0.7.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb374da6f4efe4fb32e4860e282f34fde1ce2e29048617d5c8d49e45c449d1e5"
+checksum = "4b2010389de48680b17a097f3eb00bfe4c20d0545ab10b6a6c8e333e420a0ca6"
 dependencies = [
  "anyhow",
  "regex",
@@ -1126,7 +1126,7 @@ dependencies = [
 
 [[package]]
 name = "narrative-lens"
-version = "0.7.3"
+version = "0.8.0"
 dependencies = [
  "aho-corasick",
  "bluepencil",

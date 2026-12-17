@@ -1,12 +1,13 @@
 //! Who tells a scene: an "I", or someone outside it. Reads the pronouns of the narration only.
 //!
 //! Every character says "I", so speech is skipped, including speech that runs over several
-//! paragraphs. English only: text in another language gets no answer.
+//! paragraphs. Other languages are read from a Universal Dependencies parse: [`read_parsed`].
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::narration::{Person, follows_subject, is_function_word, is_past_verb, may_precede_verb};
+use crate::manuscript::ParsedWord;
 
 /// Pronouns of one part of a scene's narration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -312,9 +313,20 @@ fn labelled(paragraph: &str) -> bool {
 /// Labelled speeches a scene needs before they are read as such.
 const MIN_LABELLED: usize = 3;
 
-/// Calls `word` with each word of the narration in `text`.
-fn narration_words<'a>(text: &'a str, mut word: impl FnMut(&'a str)) -> bool {
-    let marks = marks(text);
+/// Whether `[start, end)` overlaps one of `spans`, which are sorted and do not overlap.
+fn overlaps(spans: &[[usize; 2]], start: usize, end: usize) -> bool {
+    let after = spans.partition_point(|span| span[0] < end);
+    after > 0 && spans[after - 1][1] > start
+}
+
+/// Calls `word` with each word of the narration in `text`. Without `speech`, the byte ranges of
+/// the speech, quotation marks are read as English sets them.
+fn narration_words<'a>(
+    text: &'a str,
+    speech: Option<&[[usize; 2]]>,
+    mut word: impl FnMut(&'a str),
+) -> bool {
+    let marks = speech.is_none().then(|| marks(text));
     let mut document = false;
     let script = paragraphs(text)
         .filter(|p| labelled(p.trim_start()))
@@ -323,9 +335,13 @@ fn narration_words<'a>(text: &'a str, mut word: impl FnMut(&'a str)) -> bool {
     for paragraph in paragraphs(text) {
         let lead = paragraph.trim_start();
         document |= document_line(lead);
-        if marks == Marks::Dash && lead.starts_with(DASHES) || script && labelled(lead) {
+        if marks == Some(Marks::Dash) && lead.starts_with(DASHES) || script && labelled(lead) {
             continue;
         }
+        let offset = paragraph.as_ptr() as usize - text.as_ptr() as usize;
+        let spoken = |from: usize, to: usize| {
+            speech.is_some_and(|spans| overlaps(spans, offset + from, offset + to))
+        };
         // An open quotation ends with its paragraph; the next one opens its own.
         let mut quoted = false;
         let mut before = ' ';
@@ -356,18 +372,19 @@ fn narration_words<'a>(text: &'a str, mut word: impl FnMut(&'a str)) -> bool {
                 start.get_or_insert(at);
             } else if let Some(from) = start.take()
                 && !quoted
+                && !spoken(from, at)
             {
                 word(&paragraph[from..at]);
             }
             match (marks, c) {
-                (Marks::Double, '\u{201c}' | '\u{201e}' | '\u{ab}') => quoted = true,
-                (Marks::Double, '\u{201d}' | '\u{bb}') => quoted = false,
-                (Marks::Double, '"') => quoted = !quoted,
-                (Marks::Single, '\u{2018}') => quoted = true,
-                (Marks::Single, '\'') if !quoted => {
+                (Some(Marks::Double), '\u{201c}' | '\u{201e}' | '\u{ab}') => quoted = true,
+                (Some(Marks::Double), '\u{201d}' | '\u{bb}') => quoted = false,
+                (Some(Marks::Double), '"') => quoted = !quoted,
+                (Some(Marks::Single), '\u{2018}') => quoted = true,
+                (Some(Marks::Single), '\'') if !quoted => {
                     quoted = !before.is_alphanumeric() && next.is_alphanumeric();
                 }
-                (Marks::Single, '\'' | '\u{2019}') if !apostrophe => {
+                (Some(Marks::Single), '\'' | '\u{2019}') if !apostrophe => {
                     // After a letter it may be a dropped one or a possessive: "runnin' late".
                     quoted &= before.is_alphanumeric();
                 }
@@ -377,6 +394,7 @@ fn narration_words<'a>(text: &'a str, mut word: impl FnMut(&'a str)) -> bool {
         }
         if let Some(from) = start
             && !quoted
+            && !spoken(from, paragraph.len())
         {
             word(&paragraph[from..]);
         }
@@ -485,7 +503,7 @@ fn thinks(i: Tenses, others: Tenses) -> bool {
 /// `docs/EVALUATION.md`.
 pub(crate) fn read(text: &str) -> Narrator {
     let mut words = Vec::new();
-    let document = narration_words(text, |w| words.push(w));
+    let document = narration_words(text, None, |w| words.push(w));
     let mut parts = [Pronouns::default(); PARTS];
     let (mut first, mut third) = (None, None);
     let mut i = Tenses::default();
@@ -510,6 +528,19 @@ pub(crate) fn read(text: &str) -> Narrator {
         };
         seen.get_or_insert(word.as_ptr() as usize - text.as_ptr() as usize);
     }
+    let named = named(text, &words);
+    decide(named, document, parts, [first, third], [i, acts])
+}
+
+/// The narrator that a scene's counts show; `seen` holds the offsets of the first first-person
+/// and third-person words, and `tenses` the verbs after "I" and after "he" or "she".
+fn decide(
+    named: Arc<[Named]>,
+    document: bool,
+    parts: [Pronouns; PARTS],
+    [first, third]: [Option<usize>; 2],
+    [i, acts]: [Tenses; 2],
+) -> Narrator {
     let all = parts
         .iter()
         .copied()
@@ -549,14 +580,207 @@ pub(crate) fn read(text: &str) -> Narrator {
             _ => third,
         }
         .unwrap_or(0),
-        named: named(text, &words),
+        named,
     }
+}
+
+/// [`read`] for prose in another language, from the scene's Universal Dependencies parse and the
+/// byte ranges of its `speech`, sorted. Personal pronouns count as English ones do. Where the
+/// language drops its subjects (`pro_drop`), a finite verb with no subject of its own counts as the
+/// pronoun it implies: Spanish "salí" as "I left". Only words of the narration count.
+pub(crate) fn read_parsed(
+    text: &str,
+    parse: &[ParsedWord],
+    speech: &[[usize; 2]],
+    pro_drop: bool,
+) -> Narrator {
+    let mut words = Vec::new();
+    let document = narration_words(text, Some(speech), |w| words.push(w));
+    let narration: Vec<[usize; 2]> = words
+        .iter()
+        .map(|w| {
+            let start = w.as_ptr() as usize - text.as_ptr() as usize;
+            [start, start + w.len()]
+        })
+        .collect();
+    let narrated = |w: &ParsedWord| overlaps(&narration, w.span[0], w.span[1]);
+    let clause = Clauses::new(parse);
+    let mut parts = [Pronouns::default(); PARTS];
+    let (mut first, mut third) = (None, None);
+    let (mut i, mut acts) = (Tenses::default(), Tenses::default());
+    let counted: Vec<usize> = (0..parse.len())
+        .filter(|&index| parse[index].upos != "PUNCT" && narrated(&parse[index]))
+        .collect();
+    let size = counted.len().div_ceil(PARTS).max(1);
+    for (at, &index) in counted.iter().enumerate() {
+        let w = &parse[index];
+        let part = &mut parts[at / size];
+        part.words += 1;
+        let pronoun = w.upos == "PRON" && w.feature("PronType") == Some("Prs");
+        let subject = if pronoun {
+            w.deprel.starts_with("nsubj").then_some(w.head).flatten()
+        } else if pro_drop {
+            clause.dropped(index)
+        } else {
+            None
+        };
+        if !pronoun && subject.is_none() {
+            continue;
+        }
+        let tenses = match (w.feature("Person"), w.feature("Number")) {
+            (Some("1"), Some("Plur")) => {
+                part.plural += 1;
+                continue;
+            }
+            (Some("1"), _) => {
+                part.singular += 1;
+                part.subject += usize::from(subject.is_some());
+                first.get_or_insert(w.span[0]);
+                &mut i
+            }
+            (Some("3"), _) => {
+                part.third += 1;
+                third.get_or_insert(w.span[0]);
+                &mut acts
+            }
+            _ => continue,
+        };
+        match subject.and_then(|c| clause.tense(c)) {
+            Some("Past" | "Imp" | "Pqp") => tenses.past += 1,
+            Some("Pres") => tenses.present += 1,
+            _ => {}
+        }
+    }
+    decide(
+        named_parsed(text, parse, narrated),
+        document,
+        parts,
+        [first, third],
+        [i, acts],
+    )
+}
+
+/// The clauses of a parse: each word's subjects and the finite verb that carries its person.
+struct Clauses<'a> {
+    parse: &'a [ParsedWord],
+    has_subject: Vec<bool>,
+    /// The finite auxiliary or copula of each word, if it has one.
+    finite_child: Vec<Option<usize>>,
+}
+
+impl<'a> Clauses<'a> {
+    fn new(parse: &'a [ParsedWord]) -> Self {
+        let mut has_subject = vec![false; parse.len()];
+        let mut finite_child = vec![None; parse.len()];
+        for (index, w) in parse.iter().enumerate() {
+            let Some(head) = w.head else { continue };
+            if ["nsubj", "csubj", "expl:subj"]
+                .iter()
+                .any(|r| w.deprel.starts_with(r))
+            {
+                has_subject[head] = true;
+            }
+            if Self::auxiliary(w) && w.feature("VerbForm") == Some("Fin") {
+                finite_child[head].get_or_insert(index);
+            }
+        }
+        Self {
+            parse,
+            has_subject,
+            finite_child,
+        }
+    }
+
+    fn auxiliary(w: &ParsedWord) -> bool {
+        w.deprel.starts_with("aux") || w.deprel == "cop"
+    }
+
+    /// The finite word that carries the person of `clause`.
+    fn finite(&self, clause: usize) -> Option<&ParsedWord> {
+        let w = &self.parse[clause];
+        if w.feature("VerbForm") == Some("Fin") {
+            Some(w)
+        } else {
+            self.finite_child[clause].map(|c| &self.parse[c])
+        }
+    }
+
+    fn tense(&self, clause: usize) -> Option<&str> {
+        self.parse[clause]
+            .feature("Tense")
+            .or_else(|| self.finite(clause)?.feature("Tense"))
+    }
+
+    /// The clause of `index` when it is a finite verb whose subject the language left out. A verb
+    /// joined to one before it shares that verb's subject, and an order has none. Only the forms
+    /// that show their person count: Spanish and Portuguese spell "I" and "he" alike in the
+    /// imperfect, the conditional and the subjunctive ("estaba", "estaria").
+    fn dropped(&self, index: usize) -> Option<usize> {
+        let w = &self.parse[index];
+        if !matches!(w.upos.as_str(), "VERB" | "AUX")
+            || w.feature("VerbForm") != Some("Fin")
+            || matches!(w.feature("Mood"), Some("Imp" | "Cnd" | "Sub"))
+            || matches!(w.feature("Tense"), Some("Imp" | "Pqp"))
+        {
+            return None;
+        }
+        let clause = if Self::auxiliary(w) { w.head? } else { index };
+        if self.has_subject[clause] {
+            return None;
+        }
+        let c = &self.parse[clause];
+        // A word that a clause uses as a noun or a modifier was mistaken for a verb.
+        let relation = c.deprel.split(':').next().unwrap_or("");
+        if !matches!(
+            relation,
+            "root" | "conj" | "parataxis" | "ccomp" | "advcl" | "acl" | "csubj" | "list"
+        ) {
+            return None;
+        }
+        let shared = c.deprel.starts_with("conj")
+            && c.head
+                .and_then(|h| self.finite(h))
+                .is_some_and(|f| f.feature("Person") == w.feature("Person"));
+        (!shared).then_some(clause)
+    }
+}
+
+/// Proper names the narration makes the subject of a verb, from the parse.
+fn named_parsed(
+    text: &str,
+    parse: &[ParsedWord],
+    narrated: impl Fn(&ParsedWord) -> bool,
+) -> Arc<[Named]> {
+    let mut found = BTreeMap::<String, (usize, usize)>::new();
+    for (index, w) in parse.iter().enumerate() {
+        if w.upos != "PROPN" || !w.deprel.starts_with("nsubj") || !narrated(w) {
+            continue;
+        }
+        let mut parts: Vec<&ParsedWord> = std::iter::once(w)
+            .chain(
+                parse
+                    .iter()
+                    .filter(|c| c.head == Some(index) && c.deprel.starts_with("flat")),
+            )
+            .collect();
+        parts.sort_by_key(|p| p.span);
+        let name = parts
+            .iter()
+            .map(|p| &text[p.span[0]..p.span[1]])
+            .collect::<Vec<_>>()
+            .join(" ");
+        found.entry(name).or_insert((0, w.span[0])).0 += 1;
+    }
+    found
+        .into_iter()
+        .map(|(name, (count, first))| Named { name, count, first })
+        .collect()
 }
 
 /// The person of a passage of any length: its narration's own pronouns, however few.
 pub(crate) fn person(text: &str) -> Option<Person> {
     let mut all = Pronouns::default();
-    narration_words(text, |w| {
+    narration_words(text, None, |w| {
         all.count(w);
     });
     if all.subject > 0 && all.singular * 100 >= all.words {
@@ -709,5 +933,113 @@ mod tests {
             FIRST.repeat(12).replace(" and ", "\nand ")
         );
         assert_eq!(read(&speech).leans, None);
+    }
+
+    /// `sentence` repeated `times` as one paragraph each, with its parse: words given as
+    /// (form, UPOS, FEATS, head within the sentence, relation).
+    fn parsed(
+        sentence: &[(&str, &str, &str, Option<usize>, &str)],
+        times: usize,
+    ) -> (String, Vec<ParsedWord>) {
+        let (mut text, mut words) = (String::new(), Vec::new());
+        for _ in 0..times {
+            let base = words.len();
+            for &(form, upos, feats, head, deprel) in sentence {
+                if !text.is_empty() && !text.ends_with('\n') && upos != "PUNCT" {
+                    text.push(' ');
+                }
+                let start = text.len();
+                text.push_str(form);
+                words.push(ParsedWord {
+                    span: [start, text.len()],
+                    lemma: String::new(),
+                    upos: upos.into(),
+                    feats: feats.into(),
+                    head: head.map(|h| base + h),
+                    deprel: deprel.into(),
+                });
+            }
+            text.push('\n');
+        }
+        (text, words)
+    }
+
+    const FIN1: &str = "Mood=Ind|Number=Sing|Person=1|Tense=Past|VerbForm=Fin";
+    const FIN3: &str = "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin";
+
+    /// "Salí de casa y miré el cielo.", with a verb form for each person.
+    fn left(feats: &str) -> Vec<(&str, &str, &str, Option<usize>, &str)> {
+        vec![
+            ("Salí", "VERB", feats, None, "root"),
+            ("de", "ADP", "_", Some(2), "case"),
+            ("casa", "NOUN", "Gender=Fem|Number=Sing", Some(0), "obl"),
+            ("y", "CCONJ", "_", Some(4), "cc"),
+            ("vi", "VERB", feats, Some(0), "conj"),
+            ("a", "ADP", "_", Some(6), "case"),
+            ("Marta", "PROPN", "_", Some(4), "obj"),
+            ("y", "CCONJ", "_", Some(9), "cc"),
+            (
+                "ella",
+                "PRON",
+                "Number=Sing|Person=3|PronType=Prs",
+                Some(9),
+                "nsubj",
+            ),
+            ("calló", "VERB", FIN3, Some(0), "conj"),
+            (".", "PUNCT", "_", Some(0), "punct"),
+        ]
+    }
+
+    #[test]
+    fn a_verb_without_its_subject_shows_the_narrator_where_the_language_drops_it() {
+        let (text, words) = parsed(&left(FIN1), 40);
+        let first = read_parsed(&text, &words, &[], true);
+        assert_eq!(
+            (first.leans, first.clear),
+            (Some(Person::First), Some(Person::First))
+        );
+        // French and German always write the subject: such a verb is an order or a slip.
+        assert_eq!(
+            read_parsed(&text, &words, &[], false).leans,
+            Some(Person::Third)
+        );
+        // The same "I" inside speech is a character's.
+        let speech: Vec<[usize; 2]> = words
+            .iter()
+            .filter(|w| w.deprel == "root")
+            .map(|w| [w.span[0], w.span[0] + 10])
+            .collect();
+        assert_ne!(
+            read_parsed(&text, &words, &speech, true).leans,
+            Some(Person::First)
+        );
+        let (text, words) = parsed(&left(FIN3), 60);
+        let third = read_parsed(&text, &words, &[], true);
+        assert_eq!(
+            (third.leans, third.clear),
+            (Some(Person::Third), Some(Person::Third))
+        );
+    }
+
+    #[test]
+    fn forms_that_hide_their_person_and_words_taken_for_verbs_show_no_narrator() {
+        // Spanish "estaba" is "I was" and "she was".
+        let imperfect = FIN1.replace("Tense=Past", "Tense=Imp");
+        let (text, words) = parsed(&left(&imperfect), 60);
+        assert_ne!(
+            read_parsed(&text, &words, &[], true).leans,
+            Some(Person::First)
+        );
+        // An adjective the tagger took for a first-person verb modifies a noun.
+        let mut sentence = left(FIN3);
+        sentence.insert(3, ("taciturno", "VERB", FIN1, Some(2), "amod"));
+        for word in &mut sentence[4..] {
+            word.3 = word.3.map(|h| if h >= 3 { h + 1 } else { h });
+        }
+        let (text, words) = parsed(&sentence, 60);
+        assert_eq!(
+            read_parsed(&text, &words, &[], true).clear,
+            Some(Person::Third)
+        );
     }
 }

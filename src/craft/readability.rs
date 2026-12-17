@@ -196,7 +196,15 @@ fn dale_chall_label(score: f64) -> &'static str {
 
 /// Extract words from text (sequences of alphabetic + apostrophe characters).
 fn word_slices(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| !c.is_alphabetic() && !matches!(c, '\'' | '‘' | '’'))
+    // Decomposed accents, the Devanagari virama and nukta, and the joiners inside Persian words are
+    // part of a word, though not alphabetic.
+    let inside = |c: char| {
+        matches!(
+            c,
+            '\'' | '‘' | '’' | '\u{093C}' | '\u{094D}' | '\u{200C}' | '\u{200D}'
+        ) || ('\u{0300}'..='\u{036F}').contains(&c)
+    };
+    text.split(move |c: char| !c.is_alphabetic() && !inside(c))
         .map(|word| word.trim_matches(['\'', '‘', '’']))
         .filter(|w| !w.is_empty() && w.chars().any(char::is_alphabetic))
 }
@@ -457,6 +465,15 @@ pub(crate) fn scene_grade(text: &str, sentences: usize) -> (usize, f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn marks_and_joiners_inside_a_word_do_not_split_it() {
+        // Devanagari with a virama, Persian with a ZWNJ, and a decomposed é.
+        assert_eq!(
+            scene_grade("प्रस्तावना می\u{200C}روم cafe\u{301} au lait", 1).0,
+            5
+        );
+    }
 
     // -- ReadabilityResult tests --
 

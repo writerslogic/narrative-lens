@@ -20,6 +20,8 @@ struct GrammarDependencies {
 }
 #[derive(Debug, Clone, PartialEq)]
 struct WorldDependencies {
+    /// The reader Narrative Graph extracts with; English for a language it has none for.
+    language: narrative_graph::Language,
     characters: Vec<String>,
     corrections: Vec<crate::continuity::entity::EntityCorrection>,
     limit: usize,
@@ -119,6 +121,8 @@ impl Intermediate {
 struct Entry {
     supplied: Option<std::sync::Weak<narrative_graph::DocumentAnalysis>>,
     measured: Option<[u64; 7]>,
+    /// [`reading_key`] of the scene.
+    reading: u64,
     text: String,
     data: Intermediate,
     charge: usize,
@@ -285,6 +289,7 @@ impl AnalysisContext {
                 intermediate,
                 supplied,
                 measured,
+                reading,
                 reused,
             } = result?;
             let charge = intermediate.retained_bytes()
@@ -306,6 +311,7 @@ impl AnalysisContext {
                         Entry {
                             supplied,
                             measured,
+                            reading,
                             text: scene.text.clone(),
                             data: intermediate.clone(),
                             charge,
@@ -369,8 +375,41 @@ struct Computed {
     intermediate: Intermediate,
     supplied: Option<std::sync::Weak<narrative_graph::DocumentAnalysis>>,
     measured: Option<[u64; 7]>,
+    reading: u64,
     /// The scene's cache entry still described it, so only its data may have changed.
     reused: bool,
+}
+
+/// The primary subtag of a BCP 47 tag, lowercased by the caller's comparison.
+pub(super) fn primary_language(tag: &str) -> &str {
+    tag.split(['-', '_']).next().unwrap_or(tag)
+}
+
+/// Languages that leave out a subject pronoun the verb already shows.
+const PRO_DROP: [&str; 3] = ["es", "it", "pt"];
+
+/// Whether rules that read grammar take it from each scene's parse: prose not in English.
+fn needs_parse(config: &Configuration) -> bool {
+    !primary_language(&config.language).eq_ignore_ascii_case("en")
+}
+
+/// Whether the scene is read from its parse.
+fn reads_parse(config: &Configuration, scene: &Scene) -> bool {
+    !scene.words.is_empty() && needs_parse(config)
+}
+
+/// A digest of what the scene's narrator and repeated words are read from: its language and,
+/// outside English, its parse. The same text is read again in another language or a new parse.
+fn reading_key(config: &Configuration, scene: &Scene) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    primary_language(&config.language)
+        .to_ascii_lowercase()
+        .hash(&mut hasher);
+    if reads_parse(config, scene) {
+        scene.words.hash(&mut hasher);
+    }
+    hasher.finish()
 }
 
 fn compute_scene(
@@ -384,10 +423,12 @@ fn compute_scene(
 ) -> Result<Computed> {
     let supplied = evidence.narrative.as_ref().map(Arc::downgrade);
     let measured = upstream::measurement_key(evidence.readability, scene.text.len())?;
+    let reading = reading_key(&m.configuration, scene);
     let old = entry
         .filter(|e| {
             e.text == scene.text
                 && e.measured == measured
+                && e.reading == reading
                 && match (&supplied, &e.supplied) {
                     (Some(a), Some(b)) => a.ptr_eq(b),
                     (None, None) => true,
@@ -413,6 +454,7 @@ fn compute_scene(
         intermediate,
         supplied,
         measured,
+        reading,
         reused: old.is_some(),
     })
 }
@@ -513,6 +555,7 @@ impl Prepared {
             limit: c.limits.scene_candidates,
         };
         let world = WorldDependencies {
+            language: narrative_graph::Language::from_tag(&c.language).unwrap_or_default(),
             characters: m.known_characters.clone(),
             corrections: c.entity_corrections.clone(),
             limit: c.limits.scene_candidates.saturating_mul(2),
@@ -581,7 +624,10 @@ impl Prepared {
 
     fn graph_options(&self) -> &narrative_graph::Options {
         self.graph_options.get_or_init(|| {
-            let mut opts = narrative_graph::Options::default();
+            let mut opts = narrative_graph::Options {
+                language: self.world.language,
+                ..Default::default()
+            };
             for name in &self.world.characters {
                 opts.aliases
                     .insert(name.clone(), name.to_lowercase().replace(' ', "_"));
@@ -601,6 +647,25 @@ impl Prepared {
             }
             opts
         })
+    }
+
+    /// Who narrates `scene`. Prose in another language is read from its parse and goes unread
+    /// without one, or when Narrative Graph cannot find its speech.
+    fn narrator(&self, config: &Configuration, scene: &Scene) -> crate::craft::narrator::Narrator {
+        let language = primary_language(&config.language);
+        if language.eq_ignore_ascii_case("en") {
+            return crate::craft::narrator::read(&scene.text);
+        }
+        if !reads_parse(config, scene) {
+            return Default::default();
+        }
+        let Ok(mut speech) = narrative_graph::speech_spans(&scene.text, self.graph_options())
+        else {
+            return Default::default();
+        };
+        speech.sort_unstable();
+        let pro_drop = PRO_DROP.iter().any(|l| language.eq_ignore_ascii_case(l));
+        crate::craft::narrator::read_parsed(&scene.text, &scene.words, &speech, pro_drop)
     }
 
     pub(super) fn extract_graph(&self, text: &str) -> Result<narrative_graph::DocumentAnalysis> {
@@ -639,8 +704,11 @@ impl Prepared {
             let mut selection = self.grammar.selection.clone();
             selection.repetition &= intentions & 1 == 0;
             selection.spelling &= intentions & 2 == 0;
+            // Repeated words in another language are judged from the parse.
+            selection.repetition &= !needs_parse(config) || reads_parse(config, scene);
+            let parse = reads_parse(config, scene).then_some(scene.words.as_slice());
             let (findings, limited) =
-                grammar::check_selected(&scene.text, self.grammar.limit, &selection);
+                grammar::check_selected(&scene.text, self.grammar.limit, &selection, parse);
             stats.recomputed_grammar_scenes += 1;
             Arc::new(GrammarData {
                 dependencies: Arc::clone(&self.grammar),
@@ -684,7 +752,7 @@ impl Prepared {
                     ),
                     tension: syntax_tension::analyze_scene_text(&scene.text).score,
                 },
-                crate::craft::narrator::read(&scene.text),
+                self.narrator(config, scene),
                 Arc::new(sentences),
             )
         };
@@ -1039,6 +1107,9 @@ fn sample_evidence(document: &str, scene: &Scene, d: &Intermediate) -> Vec<Evide
         .into_iter()
         .collect()
 }
+/// The coverage diagnostic of the chosen rules the manuscript's language leaves unassessed.
+pub(super) const LANGUAGE_NOT_SUPPORTED: &str = "language_not_supported";
+
 pub(super) fn build_report(
     m: &Manuscript,
     data: &[semantic::SceneData<'_>],
@@ -1056,6 +1127,24 @@ pub(super) fn build_report(
     let mut collector = super::collector::Collector::new(m);
     let mut diagnostics = Vec::new();
     let mut coverage = Vec::new();
+    let unassessed: Vec<String> = RuleId::ALL
+        .iter()
+        .filter(|rule| rule.definition().facade_available && config.chosen(rule.as_str()))
+        .filter(|rule| !rule.supports(&config.language))
+        .map(|rule| rule.as_str().into())
+        .collect();
+    if !unassessed.is_empty() {
+        coverage.push(Coverage {
+            analyzer: "language".into(),
+            status: Status::Unavailable,
+            total_units: unassessed.len(),
+            analyzed_units: 0,
+            unit: "rules".into(),
+            diagnostics: std::iter::once(LANGUAGE_NOT_SUPPORTED.into())
+                .chain(unassessed)
+                .collect(),
+        });
+    }
     let grammar_selected = grammar_selected(config);
     let mut nonempty = 0;
     let mut sufficient = 0;
@@ -1091,6 +1180,14 @@ pub(super) fn build_report(
     for f in local {
         collector.emit(f);
     }
+    let unparsed = if needs_parse(config) {
+        m.scenes
+            .iter()
+            .filter(|s| !s.text.trim().is_empty() && s.words.is_empty())
+            .count()
+    } else {
+        0
+    };
     for (analyzer, selected, analyzed) in [
         ("grammar", grammar_selected, nonempty),
         (
@@ -1112,7 +1209,14 @@ pub(super) fn build_report(
                 vec!["below_minimum_scene_words".into()]
             } else {
                 Vec::new()
-            },
+            }
+            .into_iter()
+            // Repeated words go unjudged in scenes without a parse; the other checks still run.
+            .chain(
+                (analyzer == "grammar" && unparsed > 0 && config.selected("NL-GRAMMAR-REPETITION"))
+                    .then(|| super::narrator::UNPARSED.into()),
+            )
+            .collect(),
             ..Coverage::scenes(analyzer, selected, analyzed, nonempty, m.scenes.len())
         });
     }
@@ -1120,15 +1224,22 @@ pub(super) fn build_report(
     coverage.push(Coverage {
         diagnostics: if !narrator_selected {
             vec!["rule_not_selected".into()]
-        } else if !narrators_judged {
-            vec![super::narrator::TOO_FEW.into()]
         } else {
-            Vec::new()
+            (!narrators_judged)
+                .then_some(super::narrator::TOO_FEW)
+                .into_iter()
+                .chain((unparsed > 0).then_some(super::narrator::UNPARSED))
+                .map(Into::into)
+                .collect()
         },
         ..Coverage::scenes(
             "voice",
             narrator_selected,
-            if narrators_judged { nonempty } else { 0 },
+            if narrators_judged {
+                nonempty.saturating_sub(unparsed)
+            } else {
+                0
+            },
             nonempty,
             m.scenes.len(),
         )
@@ -1576,6 +1687,27 @@ mod graph_prefix_tests {
 #[cfg(test)]
 mod compute_scenes_tests {
     use super::*;
+
+    #[test]
+    fn narrative_graph_reads_in_the_manuscript_language() {
+        let mut m = Manuscript {
+            document_id: "book".into(),
+            scenes: vec![Scene::new("s0", "Elena llegó.")],
+            known_characters: Vec::new(),
+            configuration: Configuration::default(),
+        };
+        for (tag, language) in [
+            ("en", narrative_graph::Language::English),
+            ("es-MX", narrative_graph::Language::Spanish),
+            ("zh-Hant", narrative_graph::Language::Chinese),
+            ("fr-CA", narrative_graph::Language::French),
+            ("nl", narrative_graph::Language::English),
+        ] {
+            m.configuration.language = tag.into();
+            let prepared = Prepared::for_manuscript(&m);
+            assert_eq!(prepared.graph_options().language, language, "{tag}");
+        }
+    }
 
     #[test]
     fn scenes_finished_before_a_stop_have_no_gaps() {

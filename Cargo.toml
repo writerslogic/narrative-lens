@@ -1,6 +1,6 @@
 [package]
 name = "narrative-lens"
-version = "0.7.3"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.89"
 license = "AGPL-3.0-only"
@@ -42,8 +42,8 @@ path = "src/bin/narrative-lens.rs"
 required-features = ["cli"]
 
 [dependencies]
-bluepencil = { version = "^0.6", default-features = false }
-narrative-graph = { version = "=0.7.3", default-features = false }
+bluepencil = { version = "^0.7", default-features = false }
+narrative-graph = { version = "=0.7.4", default-features = false }
 serde = { version = "1.0", features = ["derive", "rc"] }
 regex = "1.10"
 log = "0.4"
@@ -66,7 +66,7 @@ napi-build = { version = "2.2", optional = true }
 default = []
 cli = ["dep:serde_json"]
 # Node.js bindings via napi; excluded from default Rust builds.
-node-api = ["napi", "napi-derive", "dep:napi-build", "dep:serde_json", "narrative-graph/serde"]
+node-api = ["napi", "napi-derive", "dep:napi-build", "dep:serde_json", "narrative-graph/serde", "ud"]
 # TypeScript declaration and JSON-schema generation; not needed at runtime.
 bindings = ["ts-rs", "schemars", "dep:serde_json"]
 # Local ONNX-model-backed analysis: SBERT sentence embeddings (theme/genre/
@@ -74,6 +74,9 @@ bindings = ["ts-rs", "schemars", "dep:serde_json"]
 # (contradiction detection). Bring your own model -- no download, no bundled
 # weights. See docs/ARCHITECTURE.md.
 onnx = ["dep:tokenizers", "dep:ort", "dep:tract-onnx", "dep:getrandom04", "dep:serde_json", "narrative-graph/model"]
+# Parsing scenes with a Narrative Graph Universal Dependencies model, for the rules that read
+# grammar outside English. Bring your own model; see docs/INTEGRATION.md.
+ud = ["narrative-graph/ud"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokenizers = { version = "0.23", default-features = false, features = ["onig"], optional = true }

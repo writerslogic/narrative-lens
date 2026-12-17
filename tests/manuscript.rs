@@ -1814,3 +1814,163 @@ fn a_session_step_over_many_scenes_publishes_what_single_steps_do() {
     assert!(partial.2 && (1..24).contains(&partial.0.len()));
     assert_eq!(partial, run(1, whole.3 / 2));
 }
+#[test]
+fn rules_without_support_for_the_language_are_reported_unassessed() {
+    let mut m = manuscript(
+        &[
+            "Zoë had blue eyes. The key was on the desk.",
+            "Zoë had brown eyes. The key was on the shelf.",
+        ],
+        &["NL-CONTINUITY-ATTRIBUTE", "NL-CONTINUITY-OBJECT"],
+    );
+    m.configuration.language = "en-GB".into();
+    assert_eq!(analyze_manuscript(&m).unwrap().findings.len(), 2);
+    m.configuration.language = "pt-BR".into();
+    let report = analyze_manuscript(&m).unwrap();
+    assert!(report.findings.is_empty());
+    let language = report
+        .coverage
+        .iter()
+        .find(|c| c.analyzer == "language")
+        .unwrap();
+    assert_eq!(
+        language.diagnostics,
+        [
+            "language_not_supported",
+            "NL-CONTINUITY-ATTRIBUTE",
+            "NL-CONTINUITY-OBJECT"
+        ]
+    );
+    m.configuration.language = "p".into();
+    assert!(analyze_manuscript(&m).is_err());
+
+    // Doubled words are French grammar; doubled spaces are not.
+    let mut m = manuscript(
+        &["Nous nous sommes levés  tôt."],
+        &["NL-GRAMMAR-REPETITION", "NL-GRAMMAR-WHITESPACE"],
+    );
+    let rules = |m: &Manuscript| -> Vec<String> {
+        let report = analyze_manuscript(m).unwrap();
+        report.findings.iter().map(|f| f.rule_id.clone()).collect()
+    };
+    assert_eq!(
+        rules(&m),
+        ["NL-GRAMMAR-REPETITION", "NL-GRAMMAR-WHITESPACE"]
+    );
+    m.configuration.language = "fr".into();
+    assert_eq!(rules(&m), ["NL-GRAMMAR-WHITESPACE"]);
+}
+
+/// "Salí de casa y vi a Marta y ella calló." `times` over, parsed with `person` for its first verbs.
+fn parsed_scene(id: &str, person: &str, times: usize) -> Scene {
+    let fin = format!("Mood=Ind|Number=Sing|Person={person}|Tense=Past|VerbForm=Fin");
+    let sentence: [(&str, &str, &str, Option<usize>, &str); 11] = [
+        ("Salí", "VERB", &fin, None, "root"),
+        ("de", "ADP", "_", Some(2), "case"),
+        ("casa", "NOUN", "_", Some(0), "obl"),
+        ("y", "CCONJ", "_", Some(4), "cc"),
+        ("vi", "VERB", &fin, Some(0), "conj"),
+        ("a", "ADP", "_", Some(6), "case"),
+        ("Marta", "PROPN", "_", Some(4), "obj"),
+        ("y", "CCONJ", "_", Some(9), "cc"),
+        (
+            "ella",
+            "PRON",
+            "Number=Sing|Person=3|PronType=Prs",
+            Some(9),
+            "nsubj",
+        ),
+        (
+            "calló",
+            "VERB",
+            "Mood=Ind|Person=3|Tense=Past|VerbForm=Fin",
+            Some(0),
+            "conj",
+        ),
+        (".", "PUNCT", "_", Some(0), "punct"),
+    ];
+    let (mut text, mut words) = (String::new(), Vec::new());
+    for _ in 0..times {
+        let base = words.len();
+        for (form, upos, feats, head, deprel) in sentence {
+            if !text.is_empty() && !text.ends_with('\n') && upos != "PUNCT" {
+                text.push(' ');
+            }
+            let start = text.len();
+            text.push_str(form);
+            words.push(ParsedWord {
+                span: [start, text.len()],
+                lemma: String::new(),
+                upos: upos.into(),
+                feats: feats.into(),
+                head: head.map(|h| base + h),
+                deprel: deprel.into(),
+            });
+        }
+        text.push('\n');
+    }
+    let mut scene = Scene::new(id, text);
+    scene.words = words;
+    scene
+}
+
+#[test]
+fn a_parsed_narrator_is_read_again_for_a_new_language_or_parse_and_a_missing_parse_is_reported() {
+    let rule = "NL-VOICE-NARRATOR";
+    let mut m = Manuscript {
+        document_id: "libro".into(),
+        scenes: (0..9)
+            .map(|i| parsed_scene(&format!("s{i}"), if i == 4 { "1" } else { "3" }, 70))
+            .collect(),
+        known_characters: Vec::new(),
+        configuration: Configuration {
+            language: "es".into(),
+            rules: Some([rule.into()].into()),
+            ..Configuration::default()
+        },
+    };
+    let mut context = AnalysisContext::new(1 << 24).unwrap();
+    let reported = |report: &Report| report.findings.iter().filter(|f| f.rule_id == rule).count();
+    // The same text read as English first.
+    m.configuration.language = "en".into();
+    context.analyze(&m).unwrap();
+    m.configuration.language = "es".into();
+    let first = context.analyze(&m).unwrap();
+    assert_eq!(first, analyze_manuscript(&m).unwrap());
+    assert_eq!(reported(&first), 1);
+    // The same text, parsed again.
+    m.scenes[4] = parsed_scene("s4", "3", 70);
+    let again = context.analyze(&m).unwrap();
+    assert_eq!(again, analyze_manuscript(&m).unwrap());
+    assert_eq!(reported(&again), 0);
+    m.scenes[2].words.clear();
+    let report = analyze_manuscript(&m).unwrap();
+    let voice = report
+        .coverage
+        .iter()
+        .find(|c| c.analyzer == "voice")
+        .unwrap();
+    assert_eq!(voice.diagnostics, ["scenes_without_a_parse"]);
+    assert_eq!(voice.analyzed_units, 8);
+    m.configuration.rules = Some(["NL-GRAMMAR-REPETITION".into()].into());
+    let report = analyze_manuscript(&m).unwrap();
+    let grammar = report
+        .coverage
+        .iter()
+        .find(|c| c.analyzer == "grammar")
+        .unwrap();
+    assert_eq!(grammar.diagnostics, ["scenes_without_a_parse"]);
+    // A text edit leaves the scene without the parse of its old text.
+    m.configuration.rules = Some([rule.into()].into());
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    let edit = ManuscriptEdit::Text {
+        scene_id: "s4".into(),
+        start: 0,
+        end: 4,
+        replacement: String::new(),
+    };
+    session.update(session.revision(), edit).unwrap();
+    m.scenes[4].text.replace_range(..5, "");
+    m.scenes[4].words.clear();
+    assert_eq!(finish(&mut session), &analyze_manuscript(&m).unwrap());
+}
