@@ -1592,7 +1592,11 @@ fn continuity_source_ignores_stale_graphs_of_pending_scenes_after_a_controls_edi
 #[test]
 fn sentence_length_is_judged_against_the_rest_of_the_manuscript() {
     let plain = "The grey bird flew home over the hill. ".repeat(20);
-    let long = format!("The bird flew home {}. ", "and the bird flew home ".repeat(9)).repeat(4);
+    let long = format!(
+        "The bird flew home {}. ",
+        "and the bird flew home ".repeat(9)
+    )
+    .repeat(4);
     let findings = |texts: &[&str], limit| {
         let mut m = manuscript(texts, &["NL-PACING-LONG"]);
         m.configuration.thresholds.max_sentence_words = limit;
@@ -1616,7 +1620,11 @@ fn sentence_length_is_judged_against_the_rest_of_the_manuscript() {
 #[test]
 fn findings_judged_against_the_manuscript_wait_for_the_global_pass() {
     let plain = "The grey bird flew home over the hill. ".repeat(20);
-    let long = format!("The bird flew home {}. ", "and the bird flew home ".repeat(9)).repeat(4);
+    let long = format!(
+        "The bird flew home {}. ",
+        "and the bird flew home ".repeat(9)
+    )
+    .repeat(4);
     let mut texts = vec![plain.as_str(); 8];
     texts[5] = &long;
     let mut session = ManuscriptSession::new(manuscript(&texts, &["NL-PACING-LONG"])).unwrap();
@@ -1676,7 +1684,11 @@ fn a_change_of_narrator_is_coverage_aware_and_waits_for_the_global_pass() {
     let (first, third) = (TOLD_BY_I.repeat(25), TOLD_OF_HER.repeat(25));
     let voice = |texts: &[&str], rule| {
         let report = analyze_manuscript(&manuscript(texts, &[rule])).unwrap();
-        report.coverage.into_iter().find(|c| c.analyzer == "voice").unwrap()
+        report
+            .coverage
+            .into_iter()
+            .find(|c| c.analyzer == "voice")
+            .unwrap()
     };
     let rule = "NL-VOICE-NARRATOR";
     assert_eq!(voice(&[third.as_str(); 8], rule).status, Status::Complete);
@@ -1717,7 +1729,12 @@ fn a_recorded_viewpoint_character_is_checked_against_the_narration() {
         report
             .findings
             .iter()
-            .map(|f| (f.evidence[0].scene_id.clone(), f.evidence[0].quote.trim().to_owned()))
+            .map(|f| {
+                (
+                    f.evidence[0].scene_id.clone(),
+                    f.evidence[0].quote.trim().to_owned(),
+                )
+            })
             .collect::<Vec<_>>()
     };
     let hall = "Mara crossed the hall.".to_owned();
@@ -1725,9 +1742,14 @@ fn a_recorded_viewpoint_character_is_checked_against_the_narration() {
     // Another name for the character counts as the character.
     m.configuration.entity_corrections = vec![EntityCorrection {
         surface: "Mara".into(),
-        action: CorrectionAction::Assign { canonical: "Tom".into() },
+        action: CorrectionAction::Assign {
+            canonical: "Tom".into(),
+        },
     }];
-    assert_eq!(found(&m), [("s1".into(), hall.clone()), ("s2".into(), hall)]);
+    assert_eq!(
+        found(&m),
+        [("s1".into(), hall.clone()), ("s2".into(), hall)]
+    );
     m.scenes[0].viewpoint = Some(" ".into());
     assert!(analyze_manuscript(&m).is_err());
 }
@@ -1735,7 +1757,9 @@ fn a_recorded_viewpoint_character_is_checked_against_the_narration() {
 #[test]
 fn a_scene_is_judged_against_its_viewpoint_characters_other_scenes() {
     let first = TOLD_BY_I.repeat(25);
-    let third = TOLD_OF_HER.replace("She crossed", "Mara crossed").repeat(25);
+    let third = TOLD_OF_HER
+        .replace("She crossed", "Mara crossed")
+        .repeat(25);
     let unnamed = TOLD_OF_HER.repeat(25);
     // Mara tells her scenes and Tom's are told about him, turn by turn.
     let found = |odd: &str, recorded: bool| {
@@ -1746,7 +1770,11 @@ fn a_scene_is_judged_against_its_viewpoint_characters_other_scenes() {
             scene.viewpoint = Some(["Mara", "Tom"][i % 2].into());
         }
         let report = analyze_manuscript(&m).unwrap();
-        report.findings.into_iter().map(|f| f.evidence[0].scene_id.clone()).collect::<Vec<_>>()
+        report
+            .findings
+            .into_iter()
+            .map(|f| f.evidence[0].scene_id.clone())
+            .collect::<Vec<_>>()
     };
     assert!(found(&first, true).is_empty());
     assert_eq!(found(&third, true), ["s4"]);
@@ -1759,13 +1787,16 @@ fn a_scene_is_judged_against_its_viewpoint_characters_other_scenes() {
 fn recording_a_viewpoint_character_updates_a_session() {
     let first = TOLD_BY_I.repeat(8);
     let scene = format!("{first}Mara crossed the hall. Then Mara laughed. ");
-    let mut session = ManuscriptSession::new(manuscript(&[&first, &scene], &["NL-VOICE-NARRATOR"])).unwrap();
+    let mut session =
+        ManuscriptSession::new(manuscript(&[&first, &scene], &["NL-VOICE-NARRATOR"])).unwrap();
     finish(&mut session);
     assert_eq!(session.findings().count(), 0);
     for (viewpoint, count) in [(Some("Mara"), 1), (Some("Tom"), 0), (None, 0)] {
         let mut scene = Scene::new("s1", scene.clone());
         scene.viewpoint = viewpoint.map(Into::into);
-        session.update(session.revision(), ManuscriptEdit::Replace { scene }).unwrap();
+        session
+            .update(session.revision(), ManuscriptEdit::Replace { scene })
+            .unwrap();
         finish(&mut session);
         assert_eq!(session.findings().count(), count, "{viewpoint:?}");
     }
@@ -1791,9 +1822,7 @@ fn a_session_step_over_many_scenes_publishes_what_single_steps_do() {
         };
         let (mut scenes, mut published) = (Vec::new(), Vec::new());
         loop {
-            let delta = session
-                .step(1, &request, &Cancellation::default())
-                .unwrap();
+            let delta = session.step(1, &request, &Cancellation::default()).unwrap();
             let full = delta
                 .diagnostics
                 .iter()
