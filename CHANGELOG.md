@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-17
+
+### Changed
+
+- Require BluePencil 0.6 and lock 0.6.1. The type behind `manuscript::BluePencilReadability` follows that release.
+
 ## [0.7.2] - 2026-12-16
 
 ### Changed
