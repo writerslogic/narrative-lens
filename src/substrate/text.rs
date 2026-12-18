@@ -973,14 +973,20 @@ mod tests {
     fn quoted_spans_cover_more_pairs_and_skip_apostrophes() {
         let text = "\u{00AB}one\u{00BB} \u{201E}two\u{201C} \u{300C}three\u{300D} \u{2018}don\u{2019}t go\u{2019} \"four\"";
         let spans: Vec<&str> = quoted_spans(text).collect();
-        assert_eq!(spans, vec!["one", "two", "three", "don\u{2019}t go", "four"]);
+        assert_eq!(
+            spans,
+            vec!["one", "two", "three", "don\u{2019}t go", "four"]
+        );
     }
 
     #[test]
     fn unclosed_single_quote_opener_is_skipped_without_rescanning() {
         let text = "\u{2018}a \u{2018}b \u{2018}c";
         assert_eq!(quoted_spans(text).count(), 0);
-        assert_eq!(quoted_spans("\u{201C}runs on to the end").collect::<Vec<_>>(), vec!["runs on to the end"]);
+        assert_eq!(
+            quoted_spans("\u{201C}runs on to the end").collect::<Vec<_>>(),
+            vec!["runs on to the end"]
+        );
     }
 
     #[test]
@@ -988,7 +994,10 @@ mod tests {
         let stop = std::collections::HashSet::new();
         // Two accented letters are four bytes but only two characters.
         assert!(content_tokens("\u{00E9}\u{00E9} ab", &stop).is_empty());
-        assert_eq!(content_tokens("\u{00E9}t\u{00E9}", &stop), vec!["\u{00E9}t\u{00E9}"]);
+        assert_eq!(
+            content_tokens("\u{00E9}t\u{00E9}", &stop),
+            vec!["\u{00E9}t\u{00E9}"]
+        );
         assert!(content_tokens("\u{96EA}\u{5C71}", &stop).is_empty());
     }
 
@@ -998,7 +1007,10 @@ mod tests {
         let tail = "The Lantern swayed, the lantern flickered, and the lantern died. ";
         let text = format!("{filler}{tail}");
         let issues = detect_word_echoes(&text, 0);
-        let echo = issues.iter().find(|i| i.suggestion.contains("'lantern'")).expect("tail echo");
+        let echo = issues
+            .iter()
+            .find(|i| i.suggestion.contains("'lantern'"))
+            .expect("tail echo");
         assert!(echo.snippet.contains("Lantern swayed"), "{}", echo.snippet);
     }
 
