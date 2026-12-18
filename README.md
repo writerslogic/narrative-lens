@@ -5,8 +5,6 @@ Evidence grounded interpretation of literary structure, continuity, and manuscri
 
 <br clear="left"/>
 
-<div align="center">
-
 [![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/narrative-lens/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/narrative-lens/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/writerslogic/narrative-lens/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/writerslogic/narrative-lens/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/narrative-lens)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/narrative-lens)
@@ -15,8 +13,6 @@ Evidence grounded interpretation of literary structure, continuity, and manuscri
 [![License](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](https://github.com/writerslogic/narrative-lens/blob/main/LICENSE)
 
 [Install](#install) • [Use](#use) • [Scope and limits](#scope-and-limits) • [Documentation](#documentation)
-
-</div>
 
 ---
 
