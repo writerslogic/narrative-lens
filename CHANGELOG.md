@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-18
+
+### Added
+
+- `substrate::text::stopwords_for(language)` returns the stopwords for a Narrative Graph `Language`: the English list from `stopwords`, plus new Spanish and Chinese lists. Other languages get an empty set.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added

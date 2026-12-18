@@ -432,6 +432,31 @@ pub fn stopwords() -> &'static std::collections::HashSet<&'static str> {
     })
 }
 
+/// Common words that a word count or term ranking leaves out, for prose in `language`. English,
+/// Spanish and Chinese have lists; any other language gets an empty set. English is
+/// [`stopwords`]. Words are lowercase, with accents kept.
+pub fn stopwords_for(
+    language: narrative_graph::Language,
+) -> &'static std::collections::HashSet<&'static str> {
+    static SPANISH: OnceLock<std::collections::HashSet<&'static str>> = OnceLock::new();
+    static CHINESE: OnceLock<std::collections::HashSet<&'static str>> = OnceLock::new();
+    static NONE: OnceLock<std::collections::HashSet<&'static str>> = OnceLock::new();
+    match language {
+        narrative_graph::Language::English => stopwords(),
+        narrative_graph::Language::Spanish => SPANISH.get_or_init(|| {
+            include_str!("stopwords_es.txt")
+                .split_whitespace()
+                .collect()
+        }),
+        narrative_graph::Language::Chinese => CHINESE.get_or_init(|| {
+            include_str!("stopwords_zh.txt")
+                .split_whitespace()
+                .collect()
+        }),
+        _ => NONE.get_or_init(std::collections::HashSet::new),
+    }
+}
+
 /// At least three characters. Word segmentation yields one token per ideograph, so
 /// content tokens deliberately contain no CJK text: a lone ideograph is as often a
 /// particle as a word and no segmenter is available to tell them apart.
@@ -930,6 +955,18 @@ pub fn byte_to_utf16_offset(s: &str, byte_offset: usize) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stopwords_for_covers_english_spanish_and_chinese_only() {
+        use narrative_graph::Language;
+        assert!(std::ptr::eq(stopwords_for(Language::English), stopwords()));
+        let spanish = stopwords_for(Language::Spanish);
+        assert!(spanish.contains("de") && spanish.contains("más"));
+        assert!(!spanish.contains("casa"));
+        let chinese = stopwords_for(Language::Chinese);
+        assert!(chinese.contains("的") && chinese.contains("我们"));
+        assert!(stopwords_for(Language::German).is_empty());
+    }
+
     use super::*;
 
     #[test]
