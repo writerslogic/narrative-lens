@@ -432,28 +432,34 @@ pub fn stopwords() -> &'static std::collections::HashSet<&'static str> {
     })
 }
 
-/// Common words that a word count or term ranking leaves out, for prose in `language`. English,
-/// Spanish and Chinese have lists; any other language gets an empty set. English is
-/// [`stopwords`]. Words are lowercase, with accents kept.
+/// Common words that a word count or term ranking leaves out, for prose in `language`: English,
+/// Chinese, Spanish, Portuguese, Italian, German and French. A language without a list gets an
+/// empty set. English is [`stopwords`]. Words are lowercase with accents kept; Chinese has both
+/// simplified and traditional forms.
 pub fn stopwords_for(
     language: narrative_graph::Language,
 ) -> &'static std::collections::HashSet<&'static str> {
-    static SPANISH: OnceLock<std::collections::HashSet<&'static str>> = OnceLock::new();
-    static CHINESE: OnceLock<std::collections::HashSet<&'static str>> = OnceLock::new();
-    static NONE: OnceLock<std::collections::HashSet<&'static str>> = OnceLock::new();
+    use narrative_graph::Language;
+    type Set = std::collections::HashSet<&'static str>;
+    fn list(cell: &'static OnceLock<Set>, words: &'static str) -> &'static Set {
+        cell.get_or_init(|| words.split_whitespace().collect())
+    }
+    static CHINESE: OnceLock<Set> = OnceLock::new();
+    static SPANISH: OnceLock<Set> = OnceLock::new();
+    static PORTUGUESE: OnceLock<Set> = OnceLock::new();
+    static ITALIAN: OnceLock<Set> = OnceLock::new();
+    static GERMAN: OnceLock<Set> = OnceLock::new();
+    static FRENCH: OnceLock<Set> = OnceLock::new();
+    static NONE: OnceLock<Set> = OnceLock::new();
     match language {
-        narrative_graph::Language::English => stopwords(),
-        narrative_graph::Language::Spanish => SPANISH.get_or_init(|| {
-            include_str!("stopwords_es.txt")
-                .split_whitespace()
-                .collect()
-        }),
-        narrative_graph::Language::Chinese => CHINESE.get_or_init(|| {
-            include_str!("stopwords_zh.txt")
-                .split_whitespace()
-                .collect()
-        }),
-        _ => NONE.get_or_init(std::collections::HashSet::new),
+        Language::English => stopwords(),
+        Language::Chinese => list(&CHINESE, include_str!("stopwords_zh.txt")),
+        Language::Spanish => list(&SPANISH, include_str!("stopwords_es.txt")),
+        Language::Portuguese => list(&PORTUGUESE, include_str!("stopwords_pt.txt")),
+        Language::Italian => list(&ITALIAN, include_str!("stopwords_it.txt")),
+        Language::German => list(&GERMAN, include_str!("stopwords_de.txt")),
+        Language::French => list(&FRENCH, include_str!("stopwords_fr.txt")),
+        _ => NONE.get_or_init(Set::new),
     }
 }
 
@@ -956,15 +962,27 @@ pub fn byte_to_utf16_offset(s: &str, byte_offset: usize) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn stopwords_for_covers_english_spanish_and_chinese_only() {
+    fn stopwords_for_has_a_list_for_every_language_graph_reads() {
         use narrative_graph::Language;
         assert!(std::ptr::eq(stopwords_for(Language::English), stopwords()));
-        let spanish = stopwords_for(Language::Spanish);
-        assert!(spanish.contains("de") && spanish.contains("más"));
-        assert!(!spanish.contains("casa"));
-        let chinese = stopwords_for(Language::Chinese);
-        assert!(chinese.contains("的") && chinese.contains("我们"));
-        assert!(stopwords_for(Language::German).is_empty());
+        let cases = [
+            (Language::Spanish, "él", "casa"),
+            (Language::Chinese, "我们", "房子"),
+            (Language::Chinese, "我們", "房子"),
+            (Language::Portuguese, "você", "casa"),
+            (Language::Italian, "perché", "casa"),
+            (Language::German, "würde", "haus"),
+            (Language::French, "être", "maison"),
+        ];
+        for (language, stop, content) in cases {
+            let words = stopwords_for(language);
+            assert!(words.contains(stop), "{language:?} lacks {stop}");
+            assert!(!words.contains(content), "{language:?} lists {content}");
+            assert!(
+                words.iter().all(|w| *w == w.to_lowercase()),
+                "{language:?} has uppercase"
+            );
+        }
     }
 
     use super::*;
