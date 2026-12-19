@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
+### Changed
+
+- Require Narrative Graph 0.8.1 and BluePencil 0.8. Narrative Graph 0.8 adds part-of-speech tagging
+  (`pos` feature); BluePencil 0.8 reads English with it. Lens output is unchanged.
+
 ## [0.8.2] - 2026-12-18
 
 ### Added
