@@ -375,7 +375,10 @@ fn temporal_or_causal(
         relations: vec![n],
     };
     let (kind, label, mut result) = match r.kind {
-        Content | Purpose | During | Alternative | Correspondence | Exclusive => return None,
+        Content | Purpose | During | Alternative | Correspondence | Exclusive | Enables
+        | Prevents => {
+            return None;
+        }
         Before => {
             let judgment = order.direct(n, r).map_or_else(
                 || Judgment::new(Unresolved),

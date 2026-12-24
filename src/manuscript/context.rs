@@ -622,7 +622,7 @@ impl Prepared {
         *self = next;
     }
 
-    fn graph_options(&self) -> &narrative_graph::Options {
+    pub(super) fn graph_options(&self) -> &narrative_graph::Options {
         self.graph_options.get_or_init(|| {
             let mut opts = narrative_graph::Options {
                 language: self.world.language,
@@ -668,7 +668,10 @@ impl Prepared {
         crate::craft::narrator::read_parsed(&scene.text, &scene.words, &speech, pro_drop)
     }
 
-    pub(super) fn extract_graph(&self, text: &str) -> Result<narrative_graph::DocumentAnalysis> {
+    pub(super) fn analyze_graph_document(
+        &self,
+        text: &str,
+    ) -> Result<narrative_graph::DocumentAnalysis> {
         narrative_graph::analyze_document(graph_input(text), self.graph_options())
             .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))
     }
@@ -802,7 +805,7 @@ impl Prepared {
             } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
                 (old.graph.clone(), old.graph_bytes, old.graph_limited)
             } else {
-                let graph = self.extract_graph(&scene.text)?;
+                let graph = self.analyze_graph_document(&scene.text)?;
                 let charge = if retain_graph {
                     super::upstream::validate_graph(&graph, &scene.text)?
                 } else {

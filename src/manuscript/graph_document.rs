@@ -2,7 +2,7 @@ use super::{Manuscript, upstream};
 use crate::{Result, manuscript::reasoning::*};
 use narrative_graph::{
     DocumentAnalysis, Factuality, Modality, Polarity, Proposition, PropositionKind,
-    PropositionLinkKind, SemanticRole,
+    PropositionLinkKind, SemanticRole, VoiceEvidence, VoiceMode, VoiceResolution, VoiceRoleKind,
 };
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -75,11 +75,94 @@ fn fact(p: &Proposition, text: &str, scene: &str, id: &str, previous: bool) -> N
     }
 }
 
-fn scope(p: &Proposition) -> AssertionScope {
+struct RepresentedContent<'a> {
+    entries: Vec<([usize; 2], usize, &'a VoiceEvidence)>,
+}
+
+impl<'a> RepresentedContent<'a> {
+    fn new(voices: &'a [VoiceEvidence]) -> Self {
+        let mut entries: Vec<_> = voices
+            .iter()
+            .filter(|voice| {
+                matches!(
+                    voice.mode,
+                    VoiceMode::DirectThought
+                        | VoiceMode::DirectWriting
+                        | VoiceMode::ReadAloud
+                        | VoiceMode::Inscription
+                )
+            })
+            .flat_map(|voice| voice.content.iter().map(move |&span| (span, 0, voice)))
+            .collect();
+        entries.sort_unstable_by_key(|entry| entry.0);
+        let mut end = 0;
+        for (span, prefix, _) in &mut entries {
+            end = end.max(span[1]);
+            *prefix = end;
+        }
+        Self { entries }
+    }
+
+    fn at(&self, [start, end]: [usize; 2]) -> Option<&'a VoiceEvidence> {
+        let first = self.entries.partition_point(|entry| entry.1 < end);
+        let mut nearest = None;
+        let mut width = usize::MAX;
+        for &(span, _, voice) in self.entries[first..]
+            .iter()
+            .take_while(|entry| entry.0[0] <= start)
+        {
+            if span[1] < end {
+                continue;
+            }
+            let size = span[1] - span[0];
+            if size < width {
+                nearest = Some(voice);
+                width = size;
+            } else if size == width && nearest.is_some_and(|other| !std::ptr::eq(other, voice)) {
+                nearest = None;
+            }
+        }
+        nearest
+    }
+}
+
+fn scope(p: &Proposition, voice: Option<&VoiceEvidence>) -> AssertionScope {
     if !matches!(p.factuality, Factuality::Asserted | Factuality::Reported) {
         AssertionScope::Embedded
     } else if p.modality != Modality::Actual {
         AssertionScope::Possible
+    } else if let Some(voice) = voice.filter(|voice| {
+        voice
+            .content
+            .iter()
+            .any(|&[start, end]| start <= p.predicate[0] && p.predicate[1] <= end)
+    }) {
+        let identity = |kind| {
+            let mut roles = voice.roles.iter().filter(|role| role.kind == kind);
+            let role = roles.next()?;
+            if roles.next().is_some() {
+                return None;
+            }
+            match &role.resolution {
+                VoiceResolution::Known { characters } => match characters.as_slice() {
+                    [person] if identifier(person) => Some(person.clone()),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        match voice.mode {
+            VoiceMode::DirectSpeech => AssertionScope::Testimony {
+                speaker: identity(VoiceRoleKind::Animator),
+                listener: identity(VoiceRoleKind::LiveAddressee),
+            },
+            VoiceMode::DirectThought | VoiceMode::IndirectThought => {
+                identity(VoiceRoleKind::Thinker).map_or(AssertionScope::Embedded, |holder| {
+                    AssertionScope::Believed { holder }
+                })
+            }
+            _ => AssertionScope::Embedded,
+        }
     } else if p.factuality == Factuality::Reported
         || p.utterance.is_some()
         || p.speaker.is_some()
@@ -100,6 +183,8 @@ fn relation(kind: PropositionLinkKind) -> Option<NarrativeRelationKind> {
         Before => NarrativeRelationKind::Before,
         Overlap => NarrativeRelationKind::Overlap,
         Cause => NarrativeRelationKind::Cause,
+        Enables => NarrativeRelationKind::Enables,
+        Prevents => NarrativeRelationKind::Prevents,
         Prerequisite => NarrativeRelationKind::Prerequisite,
         Condition => NarrativeRelationKind::Condition,
         Content => NarrativeRelationKind::Content,
@@ -183,6 +268,14 @@ pub(super) fn project(
         .map(|p| (p.predicate, p))
         .collect();
     let mut anchors = BTreeMap::new();
+    let mut voices = BTreeMap::new();
+    for voice in &graph.story.voices {
+        voices
+            .entry(voice.span)
+            .and_modify(|entry| *entry = None)
+            .or_insert(Some(voice));
+    }
+    let represented = RepresentedContent::new(&graph.story.voices);
     let mut statements = Vec::new();
     let mut statement_ordinals = BTreeMap::<String, usize>::new();
     for p in &graph.propositions {
@@ -202,7 +295,11 @@ pub(super) fn project(
         let ordinal = statement_ordinals.entry(hash.clone()).or_default();
         let id = format!("g/{hash}/{}", *ordinal);
         *ordinal += 1;
-        let mut assertion = scope(p);
+        let voice = p
+            .utterance
+            .and_then(|span| voices.get(&span).copied().flatten())
+            .or_else(|| represented.at(p.predicate));
+        let mut assertion = scope(p, voice);
         let mut meaning = fact(p, &text, scene, &id, false);
         if matches!(assertion, AssertionScope::Narrated { .. })
             && meaning.value
@@ -316,6 +413,79 @@ mod tests {
     use narrative_graph::PropositionLink;
 
     #[test]
+    fn represented_content_keeps_thought_and_embedded_text_out_of_testimony() {
+        for (text, expected) in [
+            (
+                "Mara thought, “The bridge is closed.”",
+                AssertionScope::Believed {
+                    holder: "mara".into(),
+                },
+            ),
+            (
+                "Mara wrote, “The bridge is closed.”",
+                AssertionScope::Embedded,
+            ),
+            (
+                "Mara read aloud, “The bridge is closed.”",
+                AssertionScope::Embedded,
+            ),
+            (
+                "Mara met Inez. “Inez, the bridge is closed,” Mara said.",
+                AssertionScope::Testimony {
+                    speaker: Some("mara".into()),
+                    listener: Some("inez".into()),
+                },
+            ),
+        ] {
+            let graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+            let start = text.find("closed").unwrap();
+            let manuscript = Manuscript {
+                document_id: "book".into(),
+                scenes: vec![Scene::new("scene", text)],
+                known_characters: Vec::new(),
+                configuration: Default::default(),
+            };
+            let source = NarrativeEvidenceSource {
+                extraction_id: "graph".into(),
+                sha256: String::new(),
+                scenes: Vec::new(),
+            };
+            let evidence = project(&manuscript, source, &graph).unwrap();
+            let statement = evidence
+                .statements
+                .iter()
+                .find(|item| item.trigger == Some([start, start + 6]))
+                .unwrap();
+            assert_eq!(statement.semantics.scope, expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn scene_graph_feedback_is_revision_bound() {
+        let text = "Mara met Inez. “Wait.”";
+        let manuscript = Manuscript {
+            document_id: "book".into(),
+            scenes: vec![Scene::new("test", text)],
+            known_characters: vec![],
+            configuration: Default::default(),
+        };
+        let mut session = ManuscriptSession::new(manuscript).unwrap();
+        let version = session.scene("test").unwrap().version;
+        let revision = session.revision();
+        let feedback = narrative_graph::Context::default();
+        assert!(
+            session
+                .set_graph_feedback(revision, "test", version.text_revision + 1, &feedback)
+                .is_err()
+        );
+        assert!(session.scene("test").unwrap().upstream.is_none());
+        session
+            .set_graph_feedback(revision, "test", version.text_revision, &feedback)
+            .unwrap();
+        assert!(session.scene("test").unwrap().upstream.is_some());
+    }
+
+    #[test]
     fn keeps_cross_scene_link_and_rejects_stale_revision() {
         let manuscript = Manuscript {
             document_id: "book".into(),
@@ -331,12 +501,22 @@ mod tests {
         assert!(graph.propositions.len() >= 2);
         let first = graph.propositions[0].predicate;
         let second = graph.propositions[1].predicate;
-        graph.proposition_links.push(PropositionLink {
-            kind: PropositionLinkKind::Before,
-            from: first,
-            to: second,
-            cue: first,
-        });
+        let expected = [
+            (PropositionLinkKind::Before, NarrativeRelationKind::Before),
+            (PropositionLinkKind::Enables, NarrativeRelationKind::Enables),
+            (
+                PropositionLinkKind::Prevents,
+                NarrativeRelationKind::Prevents,
+            ),
+        ];
+        for (graph_kind, _) in expected {
+            graph.proposition_links.push(PropositionLink {
+                kind: graph_kind,
+                from: first,
+                to: second,
+                cue: first,
+            });
+        }
         let mut session = ManuscriptSession::new(manuscript).unwrap();
         let source = NarrativeEvidenceSource {
             extraction_id: "graph-v1".into(),
@@ -356,12 +536,32 @@ mod tests {
                 .iter()
                 .any(|s| s.trigger == Some(second))
         );
-        assert!(
-            projected
+        for (_, kind) in expected {
+            let matching = projected
                 .relations
                 .iter()
-                .any(|r| r.kind == NarrativeRelationKind::Before)
-        );
+                .find(|row| row.kind == kind)
+                .unwrap();
+            assert_eq!(matching.cue, first);
+            assert_eq!(
+                matching.from,
+                projected
+                    .statements
+                    .iter()
+                    .find(|s| s.trigger == Some(first))
+                    .unwrap()
+                    .id
+            );
+            assert_eq!(
+                matching.to,
+                projected
+                    .statements
+                    .iter()
+                    .find(|s| s.trigger == Some(second))
+                    .unwrap()
+                    .id
+            );
+        }
         let revision = session.revision();
         let digest = NarrativeEvidenceSource::text_digest(session.manuscript());
         assert!(

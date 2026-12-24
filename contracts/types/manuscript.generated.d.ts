@@ -147,7 +147,7 @@ export type NarrativeEvidenceSource = { extractionId: string,
  */
 sha256: string, scenes: Array<NarrativeSourceScene>, };
 export type NarrativeStatement = { id: string, span: [number, number], trigger: [number, number] | null, fact: NarrativeFact, semantics: StatementSemantics, interval: StoryInterval | null, premises: Array<NarrativePremise>, };
-export type NarrativeRelationKind = "before" | "overlap" | "cause" | "prerequisite" | "condition" | "content" | "purpose" | "during" | "alternative" | "correspondence" | "exclusive";
+export type NarrativeRelationKind = "before" | "overlap" | "cause" | "enables" | "prevents" | "prerequisite" | "condition" | "content" | "purpose" | "during" | "alternative" | "correspondence" | "exclusive";
 export type NarrativeRelationInput = { id: string, kind: NarrativeRelationKind, from: string, to: string, cue: [number, number], };
 export type NarrativeDocumentEvidence = { source: NarrativeEvidenceSource, statements: Array<NarrativeStatement>, relations: Array<NarrativeRelationInput>, };
 export type NarrativeRelation = { id: string, kind: NarrativeRelationKind, from: number, to: number, cue: Evidence, };

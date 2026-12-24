@@ -87,6 +87,10 @@ pub struct TransitionEvidence<'a> {
 }
 
 impl<'a> NarrativeScene<'a> {
+    pub fn voice_evidence(&self) -> &'a [narrative_graph::VoiceEvidence] {
+        self.upstream.map_or(&[], |graph| &graph.story.voices)
+    }
+
     pub fn explicit_transitions(&self) -> impl Iterator<Item = TransitionEvidence<'_>> {
         use super::continuity::EventKind;
         self.events
@@ -202,7 +206,9 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
             + vec_bytes(&g.transfers)
             + vec_bytes(&g.attributes)
             + vec_bytes(&g.propositions)
-            + vec_bytes(&g.proposition_links);
+            + vec_bytes(&g.proposition_links)
+            + g.story.retained_bytes();
+        g.story.spans().all(span).then_some(()).ok_or("story")?;
         for c in &g.analysis.candidates {
             bytes += triple(c).ok_or("candidates")?;
         }
@@ -496,6 +502,19 @@ mod tests {
         graph.locks[0].trigger = [text.len() + 1, text.len() + 2];
         assert!(validate_graph(&graph, text).is_err());
         graph.locks[0].trigger = [6, 8];
+        assert!(validate_graph(&graph, text).is_err());
+        graph.locks.clear();
+
+        graph.story.voices.push(narrative_graph::VoiceEvidence {
+            span: [0, 5],
+            mode: narrative_graph::VoiceMode::DirectThought,
+            content: vec![[0, 5]],
+            reporting: None,
+            artifact: None,
+            roles: Vec::new(),
+        });
+        assert!(validate_graph(&graph, text).unwrap() > baseline);
+        graph.story.voices[0].content[0] = [0, text.len() + 1];
         assert!(validate_graph(&graph, text).is_err());
     }
 }
