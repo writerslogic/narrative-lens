@@ -298,7 +298,8 @@ fn derive_bounded(
             Exclusive => {
                 exclusivities.entry((r.from, r.to)).or_insert(i as u32);
             }
-            Before | Overlap | Cause | Prerequisite | Condition | Content | Purpose => {}
+            Before | Overlap | Cause | Enables | Prevents | Prerequisite | Condition | Content
+            | Purpose => {}
         }
     }
     let mut assessment = Assessment::default();

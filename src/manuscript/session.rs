@@ -738,7 +738,7 @@ impl ManuscriptSession {
                     graph
                 } else {
                     let graph_started = Instant::now();
-                    extracted = prepared.extract_graph(&scene.text)?;
+                    extracted = prepared.analyze_graph_document(&scene.text)?;
                     upstream::validate_graph(&extracted, &scene.text)?;
                     out.graph_runs += 1;
                     out.graph_ms += graph_started.elapsed().as_secs_f64() * 1000.0;
@@ -877,6 +877,38 @@ impl ManuscriptSession {
         for slot in &mut self.slots {
             slot.version.evidence_revision = revision;
         }
+    }
+
+    /// Reanalyze one exact scene with external Graph evidence, keeping its mechanical measurements.
+    pub fn set_graph_feedback(
+        &mut self,
+        expected: u32,
+        id: &str,
+        text_revision: u32,
+        feedback: &narrative_graph::Context,
+    ) -> Result<AnalysisDelta> {
+        self.next_revision(expected)?;
+        let i = self.position(id)?;
+        let slot = &self.slots[i];
+        if slot.version.text_revision != text_revision {
+            return Err(invalid("upstream source revision has changed"));
+        }
+        let prepared = Prepared::for_manuscript(&self.manuscript);
+        let graph = narrative_graph::analyze_document_in(
+            &self.manuscript.scenes[i].text,
+            prepared.graph_options(),
+            feedback,
+        )
+        .map_err(|error| Error::AnalysisFailed(error.to_string()))?;
+        self.set_upstream(
+            expected,
+            id,
+            text_revision,
+            UpstreamScene {
+                narrative: Some(Arc::new(graph)),
+                readability: slot.upstream.readability,
+            },
+        )
     }
 
     pub fn set_upstream(

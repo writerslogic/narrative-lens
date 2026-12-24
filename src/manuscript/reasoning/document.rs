@@ -220,6 +220,8 @@ pub enum NarrativeRelationKind {
     Before,
     Overlap,
     Cause,
+    Enables,
+    Prevents,
     Prerequisite,
     Condition,
     Content,

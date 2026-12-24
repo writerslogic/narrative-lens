@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
+### Added
+
+- Narrative scene readers can inspect the upstream voice evidence. The
+  whole-document projection uses it to distinguish testimony, thought and
+  embedded writing, and preserves the supported speaker and live listener.
+
+### Changed
+
+- Require Narrative Graph 0.9.1 and BluePencil 0.9.0.
+
 ## [0.9.0] - 2026-12-18
 
 ### Changed
