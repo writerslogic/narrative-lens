@@ -91,7 +91,10 @@ fn find_name(text: &str, name: &str) -> Option<usize> {
             matched += got.len_utf8();
         }
         let end = start + matched;
-        let bounded = text[..start].chars().next_back().is_none_or(|c| !is_word(c))
+        let bounded = text[..start]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !is_word(c))
             && text[end..].chars().next().is_none_or(|c| !is_word(c));
         (bounded && !crate::substrate::utils::lowercase_common_word_hit(name, &text[start..end]))
             .then_some(start)
@@ -581,7 +584,7 @@ fn analyze_causality_inner(
     let total_events = events.len();
 
     // --- Phase 6: Scoring ---
-    let causal_density = (total_events > 0).then(|| links.len() as f64 / total_events as f64);
+    let causal_density = crate::substrate::utils::count_ratio(links.len(), total_events);
 
     let events_with_cause = linked_effects
         .iter()
@@ -590,7 +593,7 @@ fn analyze_causality_inner(
     // Scene 0 events don't need a cause
     let scene0_events = events.iter().filter(|e| e.scene == 0).count();
     let need_cause = total_events.saturating_sub(scene0_events);
-    let plot_coherence = (need_cause > 0).then(|| events_with_cause as f64 / need_cause as f64);
+    let plot_coherence = crate::substrate::utils::count_ratio(events_with_cause, need_cause);
 
     let longest_chain = longest_path_dag(&graph);
 
@@ -982,7 +985,11 @@ mod tests {
 
         // Bob's discovery (event 1) has no established cause from scene 1.
         assert_eq!(result.events[1].event_type, CausalEventType::Discovery);
-        assert!(result.links.iter().all(|l| l.effect != 1), "{:?}", result.links);
+        assert!(
+            result.links.iter().all(|l| l.effect != 1),
+            "{:?}",
+            result.links
+        );
         assert_eq!(result.plot_coherence, Some(0.5));
     }
 

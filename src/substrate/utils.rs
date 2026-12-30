@@ -168,7 +168,14 @@ pub fn sentence_spans(text: &str) -> Vec<(usize, usize)> {
         while let Some(&(next, closing)) = chars.peek() {
             if !matches!(
                 closing,
-                '\"' | '\'' | '\u{2019}' | '\u{201d}' | ')' | ']' | '\u{300D}' | '\u{300F}' | '\u{FF09}'
+                '\"' | '\''
+                    | '\u{2019}'
+                    | '\u{201d}'
+                    | ')'
+                    | ']'
+                    | '\u{300D}'
+                    | '\u{300F}'
+                    | '\u{FF09}'
             ) {
                 break;
             }
@@ -416,6 +423,23 @@ pub fn normalize(v: f64, lo: f64, hi: f64) -> f64 {
     ((v - lo) / (hi - lo)).clamp(0.0, 1.0)
 }
 
+pub(crate) fn count_ratio(count: usize, total: usize) -> Option<f64> {
+    if total == 0 {
+        return None;
+    }
+    Some(count as f64 / total as f64)
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnalysisAvailability {
+    Complete,
+    Partial,
+    #[default]
+    Unavailable,
+}
+
 // ===========================================================================
 // Tests
 // ===========================================================================
@@ -579,7 +603,10 @@ mod tests {
     #[test]
     fn test_sentence_spans_keep_a_speech_tag_with_its_quote() {
         let text = "\"Where is she?\" he asked. \"Gone!\" she said. \"Stay.\" Then he left.";
-        let spans: Vec<&str> = sentence_spans(text).iter().map(|&(a, b)| &text[a..b]).collect();
+        let spans: Vec<&str> = sentence_spans(text)
+            .iter()
+            .map(|&(a, b)| &text[a..b])
+            .collect();
         assert_eq!(
             spans,
             vec![
@@ -594,7 +621,10 @@ mod tests {
     #[test]
     fn test_sentence_spans_initials_and_parenthesised_abbreviations() {
         let text = "J. R. Ward wrote it. (Mr. Hale agreed.) I left. I. Then home.";
-        let spans: Vec<&str> = sentence_spans(text).iter().map(|&(a, b)| &text[a..b]).collect();
+        let spans: Vec<&str> = sentence_spans(text)
+            .iter()
+            .map(|&(a, b)| &text[a..b])
+            .collect();
         assert_eq!(spans[0], "J. R. Ward wrote it.");
         assert_eq!(spans[1], "(Mr. Hale agreed.)");
         assert_eq!(spans[2], "I left.");
@@ -604,7 +634,13 @@ mod tests {
     fn test_sentence_spans_split_unspaced_and_non_latin_terminators() {
         let text = "\u{4ECA}\u{65E5}\u{306F}\u{96E8}\u{3067}\u{3059}\u{3002}\u{660E}\u{65E5}\u{306F}\u{6674}\u{308C}\u{307E}\u{3059}\u{3002}";
         assert_eq!(sentence_spans(text).len(), 2);
-        assert_eq!(sentence_spans("\u{0645}\u{0627}\u{0630}\u{0627}\u{061F} \u{0646}\u{0639}\u{0645}\u{06D4}").len(), 2);
+        assert_eq!(
+            sentence_spans(
+                "\u{0645}\u{0627}\u{0630}\u{0627}\u{061F} \u{0646}\u{0639}\u{0645}\u{06D4}"
+            )
+            .len(),
+            2
+        );
     }
 
     #[test]
@@ -704,14 +740,4 @@ mod tests {
     fn test_classify_descending_unsorted_panics_in_debug() {
         let _ = classify_descending(0.5, &[(0.4, "medium"), (0.7, "high")], "low");
     }
-}
-
-#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AnalysisAvailability {
-    Complete,
-    Partial,
-    #[default]
-    Unavailable,
 }
