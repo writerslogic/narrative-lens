@@ -123,7 +123,12 @@ pub fn evaluate(corpus: &Corpus, predict: impl Fn(&Case) -> f64) -> BTreeMap<Str
                 bin.mean_confidence += score;
                 bin.observed_positive_rate += f64::from(*expected);
             }
-            let ratio = |a: usize, b: usize| (b > 0).then(|| a as f64 / b as f64);
+            let ratio = |a: usize, b: usize| {
+                if b == 0 {
+                    return None;
+                }
+                Some(a as f64 / b as f64)
+            };
             m.precision = ratio(m.true_positives, m.true_positives + m.false_positives);
             m.recall = ratio(m.true_positives, m.true_positives + m.false_negatives);
             m.false_positive_rate = ratio(m.false_positives, m.false_positives + m.true_negatives);
