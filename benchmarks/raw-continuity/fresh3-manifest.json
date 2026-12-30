@@ -1,0 +1,487 @@
+{
+  "taskVersion": 1,
+  "domain": "Controlled continuity edits to a third, independently authored set of English public-domain fiction",
+  "included": [
+    {
+      "id": "prose-02074502edc2b9147408288a",
+      "cluster": "gutenberg-969",
+      "sha256": "bc2f9d12d6332cb95547cc63b1113fa0b905bc9ca19a28a9c1c59589f27975b4"
+    },
+    {
+      "id": "prose-0793d5b41e665348eace8c1e",
+      "cluster": "gutenberg-3155",
+      "sha256": "1aa60b88598233081f246d8b4c83bdc558a6503abcfb5ccd025a9ac3c5c3c7a1"
+    },
+    {
+      "id": "prose-0aa183a4996e7cbf7dda11c5",
+      "cluster": "gutenberg-2097",
+      "sha256": "caa209776f27e20c52cb7bbdddffeee552ff20150bb2c37200f23836b4add893"
+    },
+    {
+      "id": "prose-0aa51436d50c07fc104e19c5",
+      "cluster": "gutenberg-3797",
+      "sha256": "6236670847d86a4f764d62bd0feb57002fe68ed50b2b8724803366e883d4c52e"
+    },
+    {
+      "id": "prose-0dc29769dc209486f63d8c9f",
+      "cluster": "gutenberg-2021",
+      "sha256": "2b6806683146644b5fff585728ea67a82a12290d4c9e6cfdf52728384f8cfbdc"
+    },
+    {
+      "id": "prose-1469beed817fa3dc6caa16bb",
+      "cluster": "gutenberg-2021",
+      "sha256": "b0b3d917e0622e6c785ae48612c1db2a9fed70568e87d68aa73ef9fb831feee1"
+    },
+    {
+      "id": "prose-164c55d5b7268d963d941998",
+      "cluster": "gutenberg-599",
+      "sha256": "2b935652cf976b10c57f87922dc80edf0a6e3f678044ad4b37f99f0bbf7e7c25"
+    },
+    {
+      "id": "prose-186f16ceefbca7933713ccd4",
+      "cluster": "gutenberg-140",
+      "sha256": "eadd3e1168ea74a65eae3bb4446a0813a35e79432b32c380324aab592be1591d"
+    },
+    {
+      "id": "prose-19aa22a636a3065b2d4d0781",
+      "cluster": "gutenberg-599",
+      "sha256": "f9e18e47c5f0ad2a080368d2f1711b974eee9830e26e82309ad8f5533dfabd87"
+    },
+    {
+      "id": "prose-26ba11b3d8fc1bdf557fc008",
+      "cluster": "gutenberg-394",
+      "sha256": "60da83274e7af02bea16fc8d184663bf36b9b95ba5d57160ad8a825ff92a533c"
+    },
+    {
+      "id": "prose-2a53912e90570885ee03b8e6",
+      "cluster": "gutenberg-696",
+      "sha256": "f10901f810220a5102f1e9447a2452c4a01f5db3c3189cdca432a28f4cd56895"
+    },
+    {
+      "id": "prose-2aac515d96e3239b92d7a7c2",
+      "cluster": "gutenberg-1695",
+      "sha256": "ac32a0fd0b857433928f38ea2a8945e975233660942b603c54c2813a6ca72ad4"
+    },
+    {
+      "id": "prose-2e1f2463c111d5679e4dc9b1",
+      "cluster": "gutenberg-1399",
+      "sha256": "c4fe6a73c3b43b2c8e2a1b5b53f39b0c6c21d3eacf8b17de47736e744e2cb6a0"
+    },
+    {
+      "id": "prose-2e42377b9414a5014a015d6f",
+      "cluster": "gutenberg-208",
+      "sha256": "37fb91cbff5b1493455369319caf34d97407907c3854ac057a6785e244e0bcae"
+    },
+    {
+      "id": "prose-31030edc9b32b6684d92e0ad",
+      "cluster": "gutenberg-2701",
+      "sha256": "7d7061864fbedaf7962d42ed4facb46392a6f357e6e971d85694559a3983adc7"
+    },
+    {
+      "id": "prose-329707713cc9bef3559f31a9",
+      "cluster": "gutenberg-145",
+      "sha256": "2aef3a441df963da88c04838efaaa4df3cd5ca2462991de44cd19f6b3e2e092b"
+    },
+    {
+      "id": "prose-329f387cda5b7edd55b2e326",
+      "cluster": "gutenberg-786",
+      "sha256": "b80bca0298bb8171c2e2009639f632ab50c0ea3ece1da0bdf02b67dc7c95aa20"
+    },
+    {
+      "id": "prose-3c835cfb3b0b51a45a5acaef",
+      "cluster": "gutenberg-910",
+      "sha256": "c1a53e24df89555eb187acf181ba86805647a9c974f01403cb6ca63388be5965"
+    },
+    {
+      "id": "prose-3e12d3af8675beb5c62e54f0",
+      "cluster": "gutenberg-76",
+      "sha256": "1567f8b49f6626b363c849ea397923735b144e9d6709bb63b958e9197bb3ef4c"
+    },
+    {
+      "id": "prose-3eef46dadd4fd2abe2e1efe5",
+      "cluster": "gutenberg-84",
+      "sha256": "ef331f39de5446dc51e20fc50ddf2db88622c7a387956158b41f73aade6831d1"
+    },
+    {
+      "id": "prose-3f8609bb816dd4ed3211b54b",
+      "cluster": "gutenberg-308",
+      "sha256": "19173def2bfdc0531546b5c18d480f67836e8622bd8ff18cd3709633b4e557e7"
+    },
+    {
+      "id": "prose-42c5b56355c9ba356d342f14",
+      "cluster": "gutenberg-217",
+      "sha256": "4dbddd1a30eef58f1af5028e7f7f2db2026f252a35a8649de0fc9003633d8171"
+    },
+    {
+      "id": "prose-4386f11e0dbbaf4e5180b62e",
+      "cluster": "gutenberg-696",
+      "sha256": "6b200c67ef294c8578812e759409db98900ea157aa25634cb2bb7ae9cf1d4c52"
+    },
+    {
+      "id": "prose-44dfc617ec5b6c26611d292f",
+      "cluster": "gutenberg-1399",
+      "sha256": "a37bce1959b4baf1182f30318182a3e0a39d56a5bf73018bc5dc67fac242fa84"
+    },
+    {
+      "id": "prose-4884b0db3004009849088e92",
+      "cluster": "gutenberg-140",
+      "sha256": "43cdb541f7f26f88398c00b6cabba0fb71109cea683cc08b23a9894fec9a50cc"
+    },
+    {
+      "id": "prose-4b1a2a7ecda0b1904444c635",
+      "cluster": "gutenberg-145",
+      "sha256": "ebd89b9086b630432ffdceb1cc03db628bd414c7348d9f9b31fe5a7e3287d280"
+    },
+    {
+      "id": "prose-4c9478af894f9cca42248bab",
+      "cluster": "gutenberg-289",
+      "sha256": "110bfb237fd8592212fabc81806b07a8e8d90ed997675402975b1d1142e79fa4"
+    },
+    {
+      "id": "prose-4fc7119f4e3bebc8f8db3916",
+      "cluster": "gutenberg-233",
+      "sha256": "33763a0d97f8c3dcd51835d18fafb6f850374dec8c6aab078ef60cb6f49a5ed0"
+    },
+    {
+      "id": "prose-51e1be22d37873d486bf5e75",
+      "cluster": "gutenberg-217",
+      "sha256": "9c3cb06369060c65ea5e3dc397856dec8902e0b1983dc8c407d86d3faab3203d"
+    },
+    {
+      "id": "prose-5361b56d99bf8a94df2ca6dc",
+      "cluster": "gutenberg-289",
+      "sha256": "272c3da34f23321ba6a18d08a02800fdc00f063b3a10fe02c0ff2f969bd0affa"
+    },
+    {
+      "id": "prose-542cab8c4a341351da692e1a",
+      "cluster": "gutenberg-2554",
+      "sha256": "74cc91cc7313c93a1195c1f28caba105119ed645b25ff2353b8f0fc7b6b42db4"
+    },
+    {
+      "id": "prose-55f398b64bbcbf95b0e00e97",
+      "cluster": "gutenberg-969",
+      "sha256": "17fbafe1a40e7d894aee6c64d040d84cb70f64f4ec348477afa82c51f44563d2"
+    },
+    {
+      "id": "prose-56b5804ba3ed13725b982755",
+      "cluster": "gutenberg-786",
+      "sha256": "c628b08aa5ab0bbce1d2d2d74efa29a4bdc3c60dcc94aaee76ddada083940415"
+    },
+    {
+      "id": "prose-58efe076ff5f011ceb752abd",
+      "cluster": "gutenberg-233",
+      "sha256": "1ae848eb320b5795107b55e2a3ac29b2604f29829acb392819574b22e715bf8e"
+    },
+    {
+      "id": "prose-597814bc9f9953c2fda2a88d",
+      "cluster": "gutenberg-2775",
+      "sha256": "28bfa36c38671bdeac42e1db5b9639ffc0f156e4e55891a99985387630b81cbe"
+    },
+    {
+      "id": "prose-599d08f0ef71d3bf16b9cef9",
+      "cluster": "gutenberg-33",
+      "sha256": "0edc5758cadb6f607ffd0c27f622dcf8e5618e92af8950f3d5f39d2bb621f7f6"
+    },
+    {
+      "id": "prose-5cc7184ff105aef3bc5601e4",
+      "cluster": "gutenberg-144",
+      "sha256": "80b725fcb60acadf2ee0e05c9ff95a9968d5b388c7cff9e6254806f70d01e059"
+    },
+    {
+      "id": "prose-62b717d7403e055162a8ab2a",
+      "cluster": "gutenberg-289",
+      "sha256": "126e6b27e98b170aebc7d74344cbb5a87f7ba7c01b87fd26628f193d2e19fac6"
+    },
+    {
+      "id": "prose-657c1f6ad46a7c904160853f",
+      "cluster": "gutenberg-2554",
+      "sha256": "5b754e68f1a541685d28e9e70d0b5f47950a231d416d23cb7c219859b780c843"
+    },
+    {
+      "id": "prose-68bb2306a5a2f67428322eca",
+      "cluster": "gutenberg-33",
+      "sha256": "952a20da8fb9bca7f771b4c83b0e9e0c91e291d0f7c323a5491cd350edb3d5ee"
+    },
+    {
+      "id": "prose-6a2eaf0e19f508ea5d35d151",
+      "cluster": "gutenberg-2226",
+      "sha256": "0b7adf04ea908f3343ad47701953c291044b08219af0e8d1a56913980cd5e893"
+    },
+    {
+      "id": "prose-6ba84da744466381173f2c36",
+      "cluster": "gutenberg-2775",
+      "sha256": "8fc33866c613261e5c63321790a340d8574fa343f833aa41190775cb628fa506"
+    },
+    {
+      "id": "prose-6c702a44ddbb1efe676a5cef",
+      "cluster": "gutenberg-3797",
+      "sha256": "fbfe701e0cfbdf18d0c7ea0dd497dab6b190f60658dd12a5f150d1e975802dee"
+    },
+    {
+      "id": "prose-73d933ba91bf6a8aa91b281f",
+      "cluster": "gutenberg-1695",
+      "sha256": "fe4b34b633e0bdf01e512e80bedcbe88d7c75219ecc26a6cd2fbe203924d006c"
+    },
+    {
+      "id": "prose-752966956fd4900b597ee225",
+      "cluster": "gutenberg-3155",
+      "sha256": "2e6084dc16b77e0bf0dfce8f14643f72d20cb5265490ba44422ecea0a2be5e00"
+    },
+    {
+      "id": "prose-757093b407f3f0f8f4f07446",
+      "cluster": "gutenberg-242",
+      "sha256": "6bd88f064c92b722457ef64b5321842a2511aa3921981cc93cc36d601cd39bec"
+    },
+    {
+      "id": "prose-758ab4b4d7a755b8fd224f88",
+      "cluster": "gutenberg-30723",
+      "sha256": "a2a2d8aa2a1f615141072354a7424ebbeba374ff25678a4f1f93a08b42dd3cf6"
+    },
+    {
+      "id": "prose-7734858c9e8dc229142697e0",
+      "cluster": "gutenberg-145",
+      "sha256": "ccf3a5207f0b81d2da344cbfb7649e2ca2ad1589d73ef8d92dbf59e07806e153"
+    },
+    {
+      "id": "prose-7920863cc296717ac630660f",
+      "cluster": "gutenberg-76",
+      "sha256": "ea3d29e9587b2732c9ac773e4d900cd35e544e693db7ab762e4285e70da26958"
+    },
+    {
+      "id": "prose-79d6cbe134a989d9240499a6",
+      "cluster": "gutenberg-543",
+      "sha256": "1e6d919ea7d027b5a9e83b65af3fb2be3cb2ffc419b3e33d33b0a73d611ff17d"
+    },
+    {
+      "id": "prose-7f0485908c84a51ae301821d",
+      "cluster": "gutenberg-910",
+      "sha256": "792a00b8e9e625ed94ef2f015e2bdb89164eed6251bf913f462a57b508778b95"
+    },
+    {
+      "id": "prose-7f4f4b15c3575b9384b7c402",
+      "cluster": "gutenberg-140",
+      "sha256": "d032b12fb3fa7241a1e6dae6f784a5c315a60ddfc390508491a0f4fc5f2abbaa"
+    },
+    {
+      "id": "prose-7f94313353c475e935b2ccb3",
+      "cluster": "gutenberg-30723",
+      "sha256": "f757d2bad0f945d0fcc8e4107fc52d4f63b34b50b50c96ac10813f470824a942"
+    },
+    {
+      "id": "prose-80d1dcdbea25f6f0895796de",
+      "cluster": "gutenberg-2701",
+      "sha256": "e7fcd77a72430e2683da5f1a2b589c20cea97214649a2ca9eb0545fa782c45ae"
+    },
+    {
+      "id": "prose-818a0d6ce4a50d3dd9e40c16",
+      "cluster": "gutenberg-84",
+      "sha256": "3c845afa9e7fc8ad3511df3719adeaef9fbb5e8f1bab27142bc7b2ea0509229c"
+    },
+    {
+      "id": "prose-824c30d768adda964b3a7fc1",
+      "cluster": "gutenberg-110",
+      "sha256": "792bace7fbd5c568567825847c72fda2a2def899dcc326ecf132091a5306c5e0"
+    },
+    {
+      "id": "prose-82683484ab23aee49b1d7bb6",
+      "cluster": "gutenberg-2948",
+      "sha256": "534019594f7600e110ca7e7d1776668b211b9cc30f7f76e8a648b74c7538b9e9"
+    },
+    {
+      "id": "prose-8b36478af6fc1d4edb4069de",
+      "cluster": "gutenberg-82",
+      "sha256": "7a79e6e9e39d24eaeef29e179611148243ee1e621456d6a9d7d938070a862874"
+    },
+    {
+      "id": "prose-911e93baf56b809692751c13",
+      "cluster": "gutenberg-2097",
+      "sha256": "04a146f747a292dd51a923bd8d40d3b6099b4f2b22f7fc8d3e8aee2b02e83252"
+    },
+    {
+      "id": "prose-9182318c520c71215483d3f8",
+      "cluster": "gutenberg-233",
+      "sha256": "ac12e42e10fb35e99f0bac5b9d6dac0aeae4ae85b5f84decace0b7faa5e36cbc"
+    },
+    {
+      "id": "prose-927cd66603bd7169a038ab6b",
+      "cluster": "gutenberg-2226",
+      "sha256": "9037a24dd0b193f535af1d5aa364f7ce3c66c4025017b736592524c0d42b2fbd"
+    },
+    {
+      "id": "prose-9abee816d35fbad588a94e72",
+      "cluster": "gutenberg-2775",
+      "sha256": "d46a95b3109265dbe269b1302760085afe9ddf9881a86c609f69ff7df3966ab1"
+    },
+    {
+      "id": "prose-9b107375051d905e5917e094",
+      "cluster": "gutenberg-3608",
+      "sha256": "5ed50309915c0b1ff9106560949edddb8ff4077cfa111f4af9f121d68c068ae1"
+    },
+    {
+      "id": "prose-9bfc2243b7d4e22e770643b7",
+      "cluster": "gutenberg-208",
+      "sha256": "d723838f943a7b898bbafbe0ff912ef818969eb8fb310a35432692aef6fe6be7"
+    },
+    {
+      "id": "prose-9c9a886546a0a40931c7e584",
+      "cluster": "gutenberg-208",
+      "sha256": "b90e4cc03dd47c63bf495a002f04b3b89e356dbc7eac0ed245e5130d3990b27b"
+    },
+    {
+      "id": "prose-9cc1dd764368206d06ad361e",
+      "cluster": "gutenberg-2097",
+      "sha256": "220cc35ee0ea911049b7297722277f4ffba9b860865fcb4cdc011c77ec9652ca"
+    },
+    {
+      "id": "prose-9f5cf6126133c56d91b7b0b2",
+      "cluster": "gutenberg-3608",
+      "sha256": "1faba374576f672434b067fff4eb326967968de0c888f2846dd684810c2d5b8b"
+    },
+    {
+      "id": "prose-a47c1e13078217cc2585b43d",
+      "cluster": "gutenberg-969",
+      "sha256": "5a36b895e42ff21dfa794e1c642f148d50de885746d6b4674239bb7b1f28dd2e"
+    },
+    {
+      "id": "prose-a4d03f9ac6a260251aad63fd",
+      "cluster": "gutenberg-2948",
+      "sha256": "8bceb6012d39ef7c192c8f7bd9ae86f144c386a27891764da0f9f99495636b5b"
+    },
+    {
+      "id": "prose-a931dc71f8368ba884eab4a8",
+      "cluster": "gutenberg-543",
+      "sha256": "4e587c6d794e17efb1c000defc4219eb71300bca0bcaaaf7666eee36af7d928d"
+    },
+    {
+      "id": "prose-aa69ef1953e5db1bd83ba527",
+      "cluster": "gutenberg-2701",
+      "sha256": "af06a84c9923ebe476a071e64b9e6e851ad92a2ea46b1fda76024095ccbd60a8"
+    },
+    {
+      "id": "prose-abcfae186aeea58f113b9dea",
+      "cluster": "gutenberg-110",
+      "sha256": "59e252ef037ee5fe613745f9d1760d6bfc1c96f8ecb712edd5b6ebc430f8490f"
+    },
+    {
+      "id": "prose-b3aadd136208d3080f60b41f",
+      "cluster": "gutenberg-33",
+      "sha256": "94fadb5a3010e037575315eeecf44305246e51674648668a1d0501fc44f30b04"
+    },
+    {
+      "id": "prose-b642fc06eadaec4b5d4791d7",
+      "cluster": "gutenberg-619",
+      "sha256": "cdd0f029b62c7c09f45e5f20698f518537dc94b3936d8a1c419b663ce8055a8a"
+    },
+    {
+      "id": "prose-b9c280aa2fef52b409aa4a11",
+      "cluster": "gutenberg-940",
+      "sha256": "5da8e1289797022d716cf4958a319e700b0df061732557a09e9cfe3d97e94723"
+    },
+    {
+      "id": "prose-badab982c4291eb84fb76325",
+      "cluster": "gutenberg-144",
+      "sha256": "f0e6109417b920705436fed7c771bd62b9c51ddb1a40288990dc2d4190287dfd"
+    },
+    {
+      "id": "prose-bd9b8a715be3aa002d379ddf",
+      "cluster": "gutenberg-394",
+      "sha256": "9569462251ad263458cf617808f7e7db02327d817ef1a8ca5812eb396e66aa98"
+    },
+    {
+      "id": "prose-c2250c511a0eac2058598a58",
+      "cluster": "gutenberg-217",
+      "sha256": "c83f004266f3e5cfcf29492cc166e876634087be6b8bf8d69f609e06d90c0d05"
+    },
+    {
+      "id": "prose-c6262fb224ec05a2ec5422c7",
+      "cluster": "gutenberg-242",
+      "sha256": "adb01a990b70cd2c14b2a4b4ed46162c7c1cd1f217f48a0bcdec2537ade9b896"
+    },
+    {
+      "id": "prose-c7fc452a0abe0a364122279b",
+      "cluster": "gutenberg-1399",
+      "sha256": "abc685aad0a5b5832eda4d7069eb2ab1e8f2d9edbcb57e207b204ad6d82c799c"
+    },
+    {
+      "id": "prose-cf566fe1380725de18bd0f50",
+      "cluster": "gutenberg-940",
+      "sha256": "c9cee7501e7df6e73e58487eb4c046b2f13ed489135ccb5cc897a1db771e7b8a"
+    },
+    {
+      "id": "prose-d0c8b4501e8f0ef5df8062bf",
+      "cluster": "gutenberg-619",
+      "sha256": "f43cfe81fd1c86e577c704678d670f9c9d1685972c259e4f63b2831cfae5b87f"
+    },
+    {
+      "id": "prose-dbbfb02c0dc82b5a053a1874",
+      "cluster": "gutenberg-2226",
+      "sha256": "29165df10ba8553ba79df9cc2444e3452817e531e2f5485ee891b0b163f36e4d"
+    },
+    {
+      "id": "prose-dd9c112af2a770c599625bf3",
+      "cluster": "gutenberg-82",
+      "sha256": "f8493597cc93c27a9ac90c4f6d5cb4a5c80598c2a28258f996097b9b03fd04ec"
+    },
+    {
+      "id": "prose-e048a5cbf28171ab11a86f7f",
+      "cluster": "gutenberg-308",
+      "sha256": "cd3364801d7de6f45610532cca12fe054cb424fa3701ea2cf6e923e4f837e33a"
+    },
+    {
+      "id": "prose-e4cb8cfe618ba024f318fb10",
+      "cluster": "gutenberg-144",
+      "sha256": "552554a46eade6546ab26a69bcf06cc62d9a9784e87feccfc8ac795f041f73a2"
+    },
+    {
+      "id": "prose-e4cf0b5904459db3118d9bf3",
+      "cluster": "gutenberg-110",
+      "sha256": "81507e1c535e63c1b73a9c8561652c35ba6886a518202878d19221740e1410b8"
+    },
+    {
+      "id": "prose-e4ff3eb6f3f715b83692cc8a",
+      "cluster": "gutenberg-30723",
+      "sha256": "e4d65baef8df62f3325ffd4f23dd6dd20231c81b2828d5ed32d3f754c83b70da"
+    },
+    {
+      "id": "prose-e93156a752739b69f14d2d6e",
+      "cluster": "gutenberg-1695",
+      "sha256": "2221c9c38c229b320bdcdabd233c2dfc8301ea1f9988740a9956ff262045edf5"
+    },
+    {
+      "id": "prose-ee703e0ca379d3522eaefc09",
+      "cluster": "gutenberg-619",
+      "sha256": "b89399841dd650f34a8908c30ab39ae6610380286d3851d2cc9506a114b7fba8"
+    },
+    {
+      "id": "prose-f284e83d4d6b44ae73dd4c2d",
+      "cluster": "gutenberg-3608",
+      "sha256": "4025a0da6d788245ef979d45ed1b85febdc7ebb09146ec997d41e9050ae9dce1"
+    },
+    {
+      "id": "prose-f72094d9096a31809ca28056",
+      "cluster": "gutenberg-2021",
+      "sha256": "a13631ffa96abd3e424ef95b486bd475b119f4197cbd79cc5cd2dd3ad0335f16"
+    },
+    {
+      "id": "prose-fb61edb6df87ca8dbef48ccd",
+      "cluster": "gutenberg-308",
+      "sha256": "0df10f03e1c0fdba9e243ae978ee5f0530e60cbf826595f31f756836ae541b19"
+    },
+    {
+      "id": "prose-fc9ddadb1dae62927a1b5bc7",
+      "cluster": "gutenberg-2554",
+      "sha256": "0e7020e46a076737813cf56f429a880b6a51360210986a52034ba771e9ddfebb"
+    },
+    {
+      "id": "prose-fccf89bf4b858ac86eac7977",
+      "cluster": "gutenberg-76",
+      "sha256": "13969aa29f28c7bbc2bf9fed158a832863bb1b7cd5ccd394961989ede5c03184"
+    },
+    {
+      "id": "prose-fd1990b2af7a7613cd0089df",
+      "cluster": "gutenberg-543",
+      "sha256": "ef0f1351957674fc3f485346ebf16d698574922d8c9b77efa61a55fc46241987"
+    }
+  ],
+  "excluded": []
+}

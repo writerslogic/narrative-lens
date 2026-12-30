@@ -111,3 +111,18 @@ The public enclosure example recovered a first-person inside/outside conflict fr
 NAPI_RS_NATIVE_LIBRARY_PATH="$CANDIDATE_ADDON" \
   node benchmarks/raw-continuity/enclosure-replay.mjs "$RECORDED_ENCLOSURE_JSONL" "$PRIOR_INDEX_MJS"
 ```
+
+## Screened strategy (December 2026)
+
+`fresh2-split.json` divides the fresh2 works before any screened run: works whose cases the developer had read are in development, and eight further works per category, chosen by hash, are held out (23 positives, 53 excerpts). Screening used qwen3:4b-instruct (Q4_K_M) on a local Ollama server. Tuning used only the development split. The held-out split was run once; the thresholds below rescore that run.
+
+| Split | Threshold | Findings | Correct pair and category | False on controls | Precision | Recall | With `additional` passages |
+|---|---|---|---|---|---|---|---|
+| Development (22 positives) | −7 | 14 | 12 | 0 | 0.86 | 0.55 | P 0.57, R 0.36 |
+| Development | −5 | 7 | 7 | 0 | 1.00 | 0.32 | P 0.71, R 0.23 |
+| Held out (23 positives) | −7 | 21 | 7 | 6 | 0.33 | 0.30 | P 0.14, R 0.13 |
+| Held out | −5 | 5 | 4 | 0 | 0.80 | 0.17 | P 0.40, R 0.09 |
+
+The held-out run used −7, the default at the time. Its precision did not carry over from development, so the default became −5. That choice was made after seeing the held-out result, so the held-out row at −5 is not an independent estimate. Two held-out excerpts (one positive) failed on a nested quotation and count as no finding; the failure is fixed and the split was not run again. The previous paired strategy found none of the 45 positives.
+
+With that result recorded, both halves of fresh2 are development material from 14 December 2026. Later accuracy claims need a packet that no developer has read.

@@ -145,9 +145,15 @@ class ManuscriptSession {
   }
   async analyzeContinuity(revision, provider, options) {
     const { project, projectObservations } = require('./semantic-projection.cjs')
+    const { screen } = require('./semantic-screening.cjs')
     const pairs = options?.witnessPairs
     const strategy = options?.strategy ?? (provider === undefined ? 'graph' : 'paired')
-    if (!['paired', 'observations', 'graph'].includes(strategy)) throw new TypeError('Invalid continuity strategy')
+    if (!['paired', 'observations', 'graph', 'screened'].includes(strategy)) throw new TypeError('Invalid continuity strategy')
+    const threshold = options?.threshold
+    if (threshold !== undefined && (strategy !== 'screened' || !Number.isFinite(threshold) || Math.abs(threshold) > 12)) {
+      throw new TypeError('Invalid continuity threshold')
+    }
+    if (strategy === 'screened' && pairs !== undefined) throw new TypeError('Screened continuity does not accept witness pairs')
     if (pairs !== undefined && (!Array.isArray(pairs) || pairs.length > 128 ||
         pairs.some(p => !Number.isInteger(p?.a) || !Number.isInteger(p?.b) || p.a < 1 || p.a >= p.b || p.b > 8192))) {
       throw new TypeError('Invalid continuity witness locations')
@@ -158,9 +164,11 @@ class ManuscriptSession {
       options = { signal: options?.signal, witnessPairs: pairs }
     }
     return this.#withContinuitySource(revision, provider, options, async (source, signal, model, cache) => {
-      const { evidence, trace, contexts } = strategy === 'observations'
-        ? await projectObservations(source, provider, model, signal, cache, pairs)
-        : await project(source, provider, model, signal, pairs, cache, local)
+      const { evidence, trace, contexts } = strategy === 'screened'
+        ? await screen(source, provider, model, signal, cache, threshold)
+        : strategy === 'observations'
+          ? await projectObservations(source, provider, model, signal, cache, pairs)
+          : await project(source, provider, model, signal, pairs, cache, local)
       signal.throwIfAborted()
       const projected = await this.#work(18, revision, contexts?.length ? { evidence, contexts } : evidence,
         false, false, undefined, signal)

@@ -36,6 +36,7 @@
     "index.mjs",
     "index.d.ts",
     "semantic-projection.cjs",
+    "semantic-screening.cjs",
     "contracts/types/manuscript.d.ts",
     "contracts/types/manuscript.generated.d.ts",
     "contracts/types/session.d.ts",
