@@ -283,11 +283,21 @@ pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> 
                 && l.tag_span.is_none_or(span)
                 && l.confidence.is_none_or(|p| (0.0..=1.0).contains(&p))
                 && l.listener_confidence
-                    .is_none_or(|p| (0.0..=1.0).contains(&p)))
+                    .is_none_or(|p| (0.0..=1.0).contains(&p))
+                && l.possible_speakers
+                    .iter()
+                    .all(|p| (0.0..=1.0).contains(&p.confidence)))
             .then_some(())
             .ok_or("dialogue")?;
             start = l.span[0];
-            bytes += optional(&l.speaker) + optional(&l.listener) + vec_bytes(&l.spoken_spans);
+            bytes += optional(&l.speaker)
+                + optional(&l.listener)
+                + vec_bytes(&l.spoken_spans)
+                + vec_bytes(&l.possible_speakers)
+                + l.possible_speakers
+                    .iter()
+                    .map(|p| p.speaker.capacity())
+                    .sum::<usize>();
         }
         let mut predicates = BTreeSet::new();
         for p in &g.propositions {
@@ -420,6 +430,7 @@ mod tests {
             supplied: false,
             confidence: None,
             listener_confidence: None,
+            possible_speakers: Vec::new(),
         }
     }
 
@@ -515,6 +526,18 @@ mod tests {
         });
         assert!(validate_graph(&graph, text).unwrap() > baseline);
         graph.story.voices[0].content[0] = [0, text.len() + 1];
+        assert!(validate_graph(&graph, text).is_err());
+        graph.story.voices.clear();
+
+        let mut open = line([0, 5]);
+        open.possible_speakers
+            .push(narrative_graph::PossibleSpeaker {
+                speaker: "mara".into(),
+                confidence: 0.4,
+            });
+        graph.dialogue.lines = vec![open];
+        assert!(validate_graph(&graph, text).unwrap() > baseline);
+        graph.dialogue.lines[0].possible_speakers[0].confidence = f32::NAN;
         assert!(validate_graph(&graph, text).is_err());
     }
 }

@@ -279,14 +279,9 @@ fn named_characters(
         let before = sentence[..hit.start()].chars().next_back();
         let after = sentence[hit.end()..].chars().next();
         if before.is_none_or(|ch| !is_word(ch)) && after.is_none_or(|ch| !is_word(ch)) {
-            found.extend(
-                identities
-                    .matches(hit.as_str())
-                    .iter()
-                    .filter(|&i| {
-                        !crate::substrate::utils::lowercase_common_word_hit(cast[i], hit.as_str())
-                    }),
-            );
+            found.extend(identities.matches(hit.as_str()).iter().filter(|&i| {
+                !crate::substrate::utils::lowercase_common_word_hit(cast[i], hit.as_str())
+            }));
             cursor = hit.end();
         } else {
             cursor = hit.start()
@@ -482,7 +477,10 @@ pub fn track_epistemics_checked(
     }
     let unspaced = scenes
         .iter()
-        .filter(|text| text.chars().any(crate::substrate::utils::is_unspaced_script))
+        .filter(|text| {
+            text.chars()
+                .any(crate::substrate::utils::is_unspaced_script)
+        })
         .count();
     if unspaced > 0 {
         result.diagnostics.push(format!(
@@ -490,7 +488,7 @@ pub fn track_epistemics_checked(
         ));
     }
     result.candidate_scene_coverage =
-        (!scenes.is_empty()).then(|| candidate_scenes as f64 / scenes.len() as f64);
+        crate::substrate::utils::count_ratio(candidate_scenes, scenes.len());
     result.epistemic_insights.push(format!("{} lexical candidate occurrences across {} of {} scenes; review or annotate them before drawing epistemic conclusions.", result.candidates.len(), candidate_scenes, scenes.len()));
     Ok(result)
 }

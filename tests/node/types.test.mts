@@ -219,3 +219,13 @@ void revisionSession.update(1, {
 type ContinuityTypes = [ContinuityEndpoint, ContinuityGrounding, ContinuityObservation, ContinuityTrace, ContinuityWitness];
 const continuity: (...args: [Parameters<typeof analyzeManuscriptContinuity>[0], ContinuityProvider, ContinuityOptions]) => Promise<ContinuityResult> = analyzeManuscriptContinuity;
 const observations: (...args: Parameters<typeof extractContinuityObservations>) => Promise<ContinuityObservationResult> = extractContinuityObservations;
+
+const candidateSet = revisionSession.continuityCandidates(3);
+const cuts = revisionSession.previewEdit(3, { kind: 'remove', sceneId: 'archive' });
+const choices = revisionSession.decisions(3);
+const graphOnly = revisionSession.analyzeContinuity(3);
+const previewRevision: Promise<number> = cuts.then(p => p.revision);
+const firstDecision: Promise<number | undefined> = choices.then(rows => rows[0]?.decision);
+void [candidateSet, previewRevision, firstDecision, graphOnly];
+// @ts-expect-error A preview accepts a scene cut or move.
+revisionSession.previewEdit(3, { kind: 'controls' });

@@ -1,5 +1,5 @@
 import type { Configuration, Manuscript, Report, Scene } from './manuscript'
-import type { AnalysisDelta, AnalysisRequest, EditorialRequest, EditorialReview, FeedbackInput, FeedbackSnapshot, Finding, ManuscriptEdit,
+import type { DecisionExplanation, RevisionPreview, AnalysisDelta, AnalysisRequest, EditorialRequest, EditorialReview, FeedbackInput, FeedbackSnapshot, Finding, ManuscriptEdit,
   NarrativeAnnotation, NarrativeDocumentEvidence, NarrativeFact, NarrativeInference, NarrativePremise, NarrativeSourceScene, NarrativeStatement, StatementSemantics, StoryInterval, NarrativeObservation, ReaderSignal, RecordedFeedback, RevisionComparison } from './manuscript.generated'
 
 export type FactInput = Pick<NarrativeFact, 'role' | 'thread'> & Partial<Omit<NarrativeFact, 'role' | 'thread'>>
@@ -71,6 +71,8 @@ export interface ContinuityOptions {
   witnessPairs?: { a: number; b: number }[]
 }
 
+export type GraphContinuityOptions = Pick<ContinuityOptions, 'signal' | 'witnessPairs'> & { strategy: 'graph' }
+
 export interface ContinuityWitness {
   passage: number
   sceneId: string
@@ -104,7 +106,7 @@ export interface ContinuityEndpoint {
   applicableTime?: ContinuityWitness | null
   unresolvedTime?: ContinuityWitness | null
   predicate?: ContinuityWitness
-  meaningBasis?: 'explicit_mental_state'
+  meaningBasis?: 'explicit_mental_state' | 'graph_assertion'
   activityCue?: ContinuityWitness
   movement?: ContinuityGrounding['movement']
   locationReference?: ContinuityWitness
@@ -134,7 +136,7 @@ export interface ContinuityTrace {
   passages: { sceneId: string; lane: string | null; chronology: string | null; span: [number, number]; text: string }[]
   observations: ContinuityObservation[]
   pairs: { a: number; b: number; outcome: string; domain?: 'presence' | 'custody' | 'access';
-    retrievalBasis?: 'locative_reference' | 'physical_custody';
+    retrievalBasis?: 'locative_reference' | 'physical_custody' | 'graph_reference';
     interpretations?: { a: ContinuityEndpoint | null; b: ContinuityEndpoint | null; raw: unknown;
       grounding: { a: ContinuityGrounding; b: ContinuityGrounding } }[]; links?: unknown[];
     assumptions?: unknown; alternatives?: string[]; admitted?: { statements: string[]; relations: string[] };
@@ -228,9 +230,18 @@ export declare class ManuscriptSession {
   setUpstream(revision: number, evidence: UpstreamEvidence | string): Promise<AnalysisDelta>
   setNarrativeEvidence(revision: number, evidence: DocumentEvidenceInput | NarrativeDocumentEvidence | null | string): Promise<AnalysisDelta>
   narrativeSourceScenes(revision: number): Promise<(NarrativeSourceScene & { textRevision: number })[]>
+  continuityCandidates(revision: number, options?: { signal?: AbortSignal }): Promise<Pick<ContinuityTrace,
+    'observations' | 'passages' | 'filters' | 'omittedScenes' | 'omittedHints' | 'graphRuns' | 'graphMs' | 'sourceMs'> & {
+      revision: number; retrieval: NonNullable<ContinuityTrace['retrieval']>
+      pairs: Omit<ContinuityTrace['pairs'][number], 'outcome'>[]
+    }>
+  analyzeContinuity(revision: number, provider?: undefined,
+    options?: GraphContinuityOptions): Promise<ContinuityResult>
   analyzeContinuity(revision: number, provider: ContinuityProvider, options: ContinuityOptions): Promise<ContinuityResult>
   extractContinuityObservations(revision: number, provider: ContinuityProvider,
     options: Pick<ContinuityOptions, 'model' | 'modelRevision' | 'signal'>): Promise<ContinuityObservationResult>
+  decisions(revision: number): Promise<DecisionExplanation[]>
+  previewEdit(revision: number, edit: Extract<SessionEdit, { kind: 'remove' | 'move' }>, evidence?: DocumentEvidenceInput | NarrativeDocumentEvidence): Promise<RevisionPreview>
   sceneObservations(revision: number, sceneId: string): Promise<NarrativeObservation[]>
   sceneGraphEvidence(revision: number, sceneId: string): Promise<SceneGraphEvidence | null>
   readerThrough(revision: number, sceneId: string): Promise<ReaderSignal[]>
@@ -247,6 +258,8 @@ export declare class ManuscriptSession {
   cancel(): void
 }
 
+export declare function analyzeManuscriptContinuity(manuscript: Manuscript, provider?: undefined,
+  options?: GraphContinuityOptions): Promise<ContinuityResult>
 export declare function analyzeManuscriptContinuity(manuscript: Manuscript, provider: ContinuityProvider,
   options: ContinuityOptions): Promise<ContinuityResult>
 

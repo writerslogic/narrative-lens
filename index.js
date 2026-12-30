@@ -93,10 +93,10 @@ class ManuscriptSession {
   setUpstream(revision, evidence) { return this.#work(3, revision, evidence, true) }
   setNarrativeEvidence(revision, evidence) { return this.#work(15, revision, evidence, true) }
   narrativeSourceScenes(revision) { return this.#work(16, revision, null) }
-  async #withContinuitySource(revision, provider, options, run) {
+  async #withContinuitySource(revision, provider, options, run, local = false) {
     const model = options?.model
-    if (typeof provider !== 'function' || typeof model !== 'string' ||
-        !model.trim() || model.length > 256) throw new TypeError('Continuity requires a completion provider and a model ID')
+    if (!local && (typeof provider !== 'function' || typeof model !== 'string' ||
+        !model.trim() || model.length > 256)) throw new TypeError('Continuity requires a completion provider and a model ID')
     const modelRevision = options.modelRevision
     if (modelRevision !== undefined && (typeof modelRevision !== 'string' ||
         !modelRevision.trim() || modelRevision.length > 256)) throw new TypeError('Invalid continuity model revision')
@@ -116,6 +116,7 @@ class ManuscriptSession {
       signal.throwIfAborted()
       const source = await this.#work(17, revision, null, false, false, undefined, signal)
       signal.throwIfAborted()
+      if (local) return await run(source, signal)
       if (modelRevision === undefined) this.#completionCache = undefined
       else if (this.#completionCache?.provider !== provider || this.#completionCache?.model !== model ||
           this.#completionCache?.modelRevision !== modelRevision) {
@@ -135,19 +136,31 @@ class ManuscriptSession {
       return { revision, ...observations }
     })
   }
+  continuityCandidates(revision, { signal } = {}) {
+    const { retrieve } = require('./semantic-projection.cjs')
+    return this.#withContinuitySource(revision, undefined, { signal }, (source, signal) => {
+      const { trace } = retrieve(source, signal)
+      return { revision, ...trace }
+    }, true)
+  }
   async analyzeContinuity(revision, provider, options) {
     const { project, projectObservations } = require('./semantic-projection.cjs')
     const pairs = options?.witnessPairs
-    const strategy = options?.strategy ?? 'paired'
-    if (strategy !== 'paired' && strategy !== 'observations') throw new TypeError('Invalid continuity strategy')
+    const strategy = options?.strategy ?? (provider === undefined ? 'graph' : 'paired')
+    if (!['paired', 'observations', 'graph'].includes(strategy)) throw new TypeError('Invalid continuity strategy')
     if (pairs !== undefined && (!Array.isArray(pairs) || pairs.length > 128 ||
         pairs.some(p => !Number.isInteger(p?.a) || !Number.isInteger(p?.b) || p.a < 1 || p.a >= p.b || p.b > 8192))) {
       throw new TypeError('Invalid continuity witness locations')
     }
+    const local = strategy === 'graph'
+    if (local) {
+      if (provider !== undefined) throw new TypeError('The graph strategy runs locally without a provider')
+      options = { signal: options?.signal, witnessPairs: pairs }
+    }
     return this.#withContinuitySource(revision, provider, options, async (source, signal, model, cache) => {
       const { evidence, trace, contexts } = strategy === 'observations'
         ? await projectObservations(source, provider, model, signal, cache, pairs)
-        : await project(source, provider, model, signal, pairs, cache)
+        : await project(source, provider, model, signal, pairs, cache, local)
       signal.throwIfAborted()
       const projected = await this.#work(18, revision, contexts?.length ? { evidence, contexts } : evidence,
         false, false, undefined, signal)
@@ -189,8 +202,10 @@ class ManuscriptSession {
       trace.retainedBytes = analyzed?.retainedBytes ?? projected.retainedBytes
       trace.modelCacheBytes = cache?.bytes ?? 0
       return { revision: current, report, projectionDelta: projected, analysisDelta: analyzed, trace }
-    })
+    }, local)
   }
+  decisions(revision) { return this.#work(21, revision, null) }
+  previewEdit(revision, edit, evidence) { return this.#work(22, revision, { edit, evidence }) }
   sceneObservations(revision, sceneId) { return this.#work(13, revision, JSON.stringify(sceneId)) }
   sceneGraphEvidence(revision, sceneId) { return this.#work(20, revision, JSON.stringify(sceneId)) }
   readerThrough(revision, sceneId) { return this.#work(14, revision, JSON.stringify(sceneId)) }
@@ -210,7 +225,7 @@ class ManuscriptSession {
   cancel() {
     this.#continuity?.abort()
     this.#queue = this.#queue.filter(job => {
-      if (![2, 17, 18].includes(job.kind)) return true
+      if (![2, 17, 18, 22].includes(job.kind)) return true
       this.#bytes -= job.bytes
       if (job.kind === 2) job.resolve({ revision: job.expected, assessment: 'superseded' })
       else job.reject(new DOMException('The continuity analysis was superseded', 'AbortError'))

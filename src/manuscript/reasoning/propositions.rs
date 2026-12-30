@@ -1,4 +1,5 @@
 use super::*;
+use crate::manuscript::graph_document::{StateHolders, holder_role};
 use narrative_graph::{
     Factuality, Modality, Proposition, PropositionKind, PropositionLinkKind, SemanticRole,
 };
@@ -32,7 +33,8 @@ impl Spans {
     }
 }
 
-pub(super) struct SourceScopes<'a> {
+pub(in crate::manuscript) struct SourceScopes<'a> {
+    holders: StateHolders<'a>,
     non_narrated: Spans,
     non_occurrence: Spans,
     non_testimony: Spans,
@@ -41,7 +43,10 @@ pub(super) struct SourceScopes<'a> {
 }
 
 impl<'a> SourceScopes<'a> {
-    pub(super) fn new(graph: &'a DocumentAnalysis) -> Self {
+    pub(in crate::manuscript) fn new(
+        graph: &'a DocumentAnalysis,
+        corrections: &'a [crate::continuity::entity::EntityCorrection],
+    ) -> Self {
         let anchors: BTreeMap<_, _> = graph
             .propositions
             .iter()
@@ -112,6 +117,7 @@ impl<'a> SourceScopes<'a> {
             }
         }
         Self {
+            holders: StateHolders::new(graph, corrections),
             non_narrated: Spans::new(non_narrated),
             non_occurrence: Spans::new(non_occurrence),
             non_testimony: Spans::new(non_testimony),
@@ -120,7 +126,7 @@ impl<'a> SourceScopes<'a> {
         }
     }
 
-    pub(super) fn blocks_narration(&self, span: [usize; 2]) -> bool {
+    pub(in crate::manuscript) fn blocks_narration(&self, span: [usize; 2]) -> bool {
         self.non_narrated.overlaps(span)
     }
 
@@ -152,14 +158,9 @@ fn state_identity(
     scene: &Scene,
     read_key: impl FnOnce(&Proposition, &str) -> Option<String>,
 ) -> Option<String> {
-    use SemanticRole::{Agent, Patient, Source, State, Subject};
+    use SemanticRole::{Agent, Patient, Subject};
     let has = |role| p.arguments.iter().any(|a| a.role == role);
-    let holder_role =
-        if p.kind == PropositionKind::StateChange && has(Source) && has(State) && has(Patient) {
-            Patient
-        } else {
-            Subject
-        };
+    let holder_role = holder_role(p);
     let mut holders = p.arguments.iter().filter(|a| a.role == holder_role);
     let holder = holders.next()?;
     if holders.next().is_some() {
@@ -199,9 +200,10 @@ fn state_fact(
 }
 
 fn content_role(kind: PropositionKind) -> Option<(NarrativeRole, SemanticRole)> {
-    use NarrativeRole::{Belief, Intention, Knowledge, Tell};
-    use SemanticRole::{Experiencer, Speaker};
+    use NarrativeRole::{Belief, Decision, Intention, Knowledge, Tell};
+    use SemanticRole::{Agent, Experiencer, Speaker};
     match kind {
+        PropositionKind::Resolution => Some((Decision, Agent)),
         PropositionKind::Communication => Some((Tell, Speaker)),
         PropositionKind::Knowledge => Some((Knowledge, Experiencer)),
         PropositionKind::Belief => Some((Belief, Experiencer)),
@@ -211,7 +213,7 @@ fn content_role(kind: PropositionKind) -> Option<(NarrativeRole, SemanticRole)> 
 }
 
 fn content_fact(p: &Proposition, child: &Proposition, scene: &Scene) -> Option<NarrativeFact> {
-    use NarrativeRole::{Intention, Tell};
+    use NarrativeRole::{Decision, Intention, Tell};
     use SemanticRole::*;
     let (role, holder) = content_role(p.kind)?;
     let actor = participant(p, &[holder])?;
@@ -243,7 +245,7 @@ fn content_fact(p: &Proposition, child: &Proposition, scene: &Scene) -> Option<N
         return None;
     }
     if child.modality != Modality::Actual
-        && !(role == Intention && child.modality == Modality::Intended)
+        && !(matches!(role, Intention | Decision) && child.modality == Modality::Intended)
     {
         return None;
     }
@@ -278,9 +280,11 @@ fn content_fact(p: &Proposition, child: &Proposition, scene: &Scene) -> Option<N
     })
 }
 
-fn evidence_clock(scene: &Scene) -> StoryInterval {
+fn evidence_clock(scene: &Scene, p: &Proposition) -> StoryInterval {
     let (lane, key, perspective) = if let Some(time) = &scene.chronology {
         (time.lane.clone(), time.key.clone(), None)
+    } else if let Some(date) = crate::manuscript::graph_document::date(p, &scene.text) {
+        return date;
     } else {
         // The shared bounds express unplaced evidence without ordering its passages.
         (
@@ -300,25 +304,26 @@ fn evidence_clock(scene: &Scene) -> StoryInterval {
 
 struct ProjectedPredicate {
     observation: NarrativeObservation,
-    state: Option<NarrativeObservation>,
+    states: Vec<NarrativeObservation>,
 }
 
 impl ProjectedPredicate {
     fn heap_bytes(&self) -> usize {
         self.observation.heap_bytes()
             + self
-                .state
-                .as_ref()
-                .map_or(0, NarrativeObservation::heap_bytes)
+                .states
+                .iter()
+                .map(NarrativeObservation::heap_bytes)
+                .sum::<usize>()
     }
 
     fn state_fact(&self) -> Option<&NarrativeFact> {
-        let fact = &self.state.as_ref().unwrap_or(&self.observation).fact;
+        let fact = &self.states.first().unwrap_or(&self.observation).fact;
         (fact.role == NarrativeRole::Assertion).then_some(fact)
     }
 
     fn set_interval(&mut self, interval: Option<StoryInterval>) {
-        if let Some(state) = &mut self.state {
+        for state in &mut self.states {
             state.interval.clone_from(&interval);
         }
         self.observation.interval = interval;
@@ -355,7 +360,7 @@ pub(super) fn project(
                 .copied()
                 .flatten()
                 .and_then(|child| {
-                    let fact = content_fact(p, child, scene)?;
+                    let fact = content_fact(p, &scopes.holders.bind(child, &scene.text), scene)?;
                     let span = [p.span[0].min(child.span[0]), p.span[1].max(child.span[1])];
                     Some((fact, span))
                 })
@@ -415,6 +420,7 @@ pub(super) fn project(
             out.omitted += 1;
             continue;
         }
+        let p = &*scopes.holders.bind(p, &scene.text);
         let observed_state = if p.kind == PropositionKind::State {
             state_fact(p, scene, SemanticRole::State, value)
         } else {
@@ -434,9 +440,16 @@ pub(super) fn project(
         } else {
             (None, None)
         };
+        let ended = prior
+            .as_ref()
+            .filter(|old| result.as_ref().is_some_and(|new| new.thread != old.thread))
+            .map(|old| NarrativeFact {
+                value: false,
+                ..old.clone()
+            });
         let interval =
             (claim.is_some() || observed_state.is_some() || prior.is_some() || result.is_some())
-                .then(|| evidence_clock(scene));
+                .then(|| evidence_clock(scene, p));
         let observation = NarrativeObservation {
             id: format!("graph/predicate/{anchor}"),
             origin: ObservationOrigin::NarrativeGraph,
@@ -491,9 +504,12 @@ pub(super) fn project(
         remaining -= charge;
         out.bytes += charge;
         count += 1;
-        let state = result.and_then(|fact| {
+        let mut states = Vec::new();
+        let state_count = usize::from(result.is_some()) + usize::from(ended.is_some());
+        for (suffix, fact) in [("state", result), ("withdrawn", ended)] {
+            let Some(fact) = fact else { continue };
             let state = NarrativeObservation {
-                id: format!("{}/state", observation.id),
+                id: format!("{}/{suffix}", observation.id),
                 origin: observation.origin,
                 trigger: observation.trigger.clone(),
                 reader_visible: observation.reader_visible,
@@ -505,15 +521,21 @@ pub(super) fn project(
             };
             let charge = state.heap_bytes();
             if count == limit || charge > remaining {
-                out.omitted += 1;
-                return None;
+                out.omitted += state_count - states.len();
+                break;
             }
             count += 1;
             remaining -= charge;
             out.bytes += charge;
-            Some(state)
-        });
-        projected.insert(p.predicate, ProjectedPredicate { observation, state });
+            states.push(state);
+        }
+        projected.insert(
+            p.predicate,
+            ProjectedPredicate {
+                observation,
+                states,
+            },
+        );
     }
 
     let mut before = BTreeMap::<_, BTreeSet<_>>::new();
@@ -584,13 +606,16 @@ pub(super) fn project(
     for ((a, b), relations) in supported {
         let from = &projected[&a].observation;
         let to = &projected[&b].observation;
-        let state_time = from.interval.is_some() || to.interval.is_some();
         let same_passage = from.source.range.byte_start < to.source.range.byte_end
             && to.source.range.byte_start < from.source.range.byte_end;
         if uses[&a] != 1
             || uses[&b] != 1
             || relations.len() > 1
-            || state_time && (scene.chronology.is_some() || same_passage)
+            || [from, to].iter().any(|o| {
+                o.interval
+                    .as_ref()
+                    .is_some_and(|t| same_passage || t.perspective.is_none())
+            })
         {
             continue;
         }
@@ -642,7 +667,7 @@ pub(super) fn project(
     out.observations.extend(
         projected
             .into_values()
-            .flat_map(|p| std::iter::once(p.observation).chain(p.state))
+            .flat_map(|p| std::iter::once(p.observation).chain(p.states))
             .map(Arc::new),
     );
 }

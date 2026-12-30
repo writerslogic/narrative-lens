@@ -857,8 +857,15 @@ pub(super) fn derive(
         if role == Decision {
             let goal = history.prior((Intention, p, a, None), v, i);
             if goal.status(omitted) == Established {
-                inf.push(output(InferenceKind::Trajectory,i,Plausible,goal.support,vec![],
-                    format!("{} acts on the previously stated objective “{p}”. The objective is a supported motive.",actor(o))));
+                let objective = &obs[goal.support[0] as usize].source.quote;
+                inf.push(output(
+                    InferenceKind::Trajectory,
+                    i,
+                    Plausible,
+                    goal.support,
+                    vec![],
+                    format!("{} makes a choice consistent with the earlier objective in “{objective}”. The objective is a possible motive.", actor(o)),
+                ));
             }
         }
         let expectation_key = (p, pair(a, b));
@@ -1070,6 +1077,14 @@ fn emit_roots(
                 DependencyKind::Prerequisite | DependencyKind::ExplicitCause
             )
         {
+            // A transition can introduce its own prior state on first mention.
+            if r.status == SupportStatus::Unsupported
+                && o.origin == ObservationOrigin::NarrativeGraph
+                && premise.relation == DependencyKind::Prerequisite
+                && premise.fact.role == NarrativeRole::Assertion
+            {
+                continue;
+            }
             gaps.entry((
                 &premise.fact,
                 r.conflict.first().copied(),

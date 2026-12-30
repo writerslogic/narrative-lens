@@ -106,6 +106,44 @@ impl ContinuitySource {
                 e.location.as_deref(),
             );
         }
+        let scopes = reasoning::SourceScopes::new(graph, &[]);
+        for p in &graph.propositions {
+            use narrative_graph::{Polarity, PropositionKind as Kind, SemanticRole as Role};
+            if scopes.blocks_narration(p.predicate) {
+                continue;
+            }
+            let (role, subject, argument) = match p.kind {
+                Kind::State => ("presence", Role::Subject, Role::Location),
+                Kind::Knowledge => ("access", Role::Experiencer, Role::Content),
+                Kind::Action => ("custody", Role::Agent, Role::Theme),
+                _ => continue,
+            };
+            let mut subjects = p.arguments.iter().filter(|a| a.role == subject);
+            let Some(owner) = subjects.next().filter(|_| subjects.next().is_none()) else {
+                continue;
+            };
+            let Some(actor) = super::graph_document::participant(p, &[subject]) else {
+                continue;
+            };
+            let mut objects = p
+                .arguments
+                .iter()
+                .filter(|a| a.role == argument && a.span[0] >= p.predicate[1]);
+            let Some(object) = objects.next().filter(|_| objects.next().is_none()) else {
+                continue;
+            };
+            let Some(quote) = text
+                .get(object.span[0]..object.span[1])
+                .filter(|s| s.len() <= 256)
+            else {
+                continue;
+            };
+            let predicate = match p.polarity {
+                Polarity::Asserted => "holds",
+                Polarity::Denied => "denies",
+            };
+            push(role, owner.span, Some(&actor), Some(predicate), Some(quote));
+        }
         for t in &graph.timeline {
             if !super::upstream::world_fact(t) {
                 continue;

@@ -186,6 +186,16 @@ export type InferenceImpact = { anchor: string, kind: InferenceKind, premise: nu
  * Previous observation on the affected explanation path.
  */
 via: string | null, };
+export type DecisionExplanation = { decision: number,
+/**
+ * Prior reader-visible statement of the same character's objective, in discourse order.
+ */
+disclosedGoal: number | null, grounds: Array<number>, sources: Array<number>, questions: Array<string>, truncated: boolean, };
+export type RevisionPreview = { revision: number, impacts: Array<InferenceImpact>,
+/**
+ * Map surviving anchors to passages where a missing premise or affected consequence needs review.
+ */
+repairScenes: { [key in string]: string }, suggestions: { [key in string]: string }, requiresExtraction: boolean, reasoningLimited: boolean, };
 export type ReportSummary = { totalFindings: number, suppressedFindings: number, returnedFindings: number, omittedFindings: number, omittedSuppressed: number, severityCounts: { [key in Severity]?: number }, };
 export type Report = { summary: ReportSummary, schemaVersion: string, configuration: Configuration | null, modelIdentities: Array<ModelIdentity>, documentId: string,
 /**

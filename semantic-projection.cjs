@@ -102,6 +102,7 @@ const values = new Set(endpoint.properties.value.enum)
 const pronoun = /^(?:he|she|they|it|i|we|you|him|her|them|his|hers|its|their|one)$/u
 const wordCharacter = /[\p{L}\p{M}\p{N}]/u
 const domains = { knowledge: 'access', possession: 'custody', location: 'presence' }
+const graphDomains = new Set(Object.values(domains))
 const clockExpressions = {
   simultaneity: /\b(?:same (?:moment|instant|time|night|day|hour)|while|as soon as|at (?:\d{1,2}:\d\d|noon|midnight|dawn|sunset)|during|throughout|simultaneously)\b/iu,
   continuation: /\b(?:still|remain\p{L}*|continu\p{L}*|throughout|until|never|always|all (?:the|day|night|along)|from then on|stayed)\b/iu,
@@ -114,7 +115,7 @@ const temporalShift = /\b(?:earlier|later|meanwhile|previously|the following|the
 const aliasMarker = /\b(?:also (?:called|named|known as)|alias|nicknamed|went by|formerly known as|whose (?:real )?name (?:is|was))\b/iu
 const spatialSeparation = /\b(?:[1-9]\d*|one|two|three|four|five|six|seven|eight|nine|ten|several|many)\s+(?:kilomet(?:er|re)s?|miles?)\s+(?:away )?from\s+([^.!?;,:]+)/iu
 const sourcePunctuation = value => value.replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"').replace(/\u00a0/gu, ' ')
-const firstPersonLead = /^\s*(?:at (?:noon|midnight|dawn|dusk|sunrise|sunset|\d{1,2}:\d\d|(?:the|that) same (?:moment|instant|time))(?: on (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))?,\s*)?$/iu
+const assertionLead = /^\s*(?:at (?:noon|midnight|dawn|dusk|sunrise|sunset|\d{1,2}:\d\d|(?:the|that) same (?:moment|instant|time))(?: on (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))?,\s*)?$/iu
 const repeatedInterval = /^(?:at|during|on|throughout)\s+(?:every one of|each of|all of|each|every|all)\s+(?:those|these)\s+[\p{L}]+$/iu
 const eventMomentLead = /^at (?:the|that) (?:very |exact )?(?:instant|moment)(?: that| when)?\s+\p{L}[^,.!?;]{2,100}$/iu
 const stativePlacement = /^\s+(?:is|are|was|were|stood|stands|lay|sat|remained|remains|stayed|stays)\s+(?:still\s+)?(?:(not)\s+)?(at|in|inside|on|outside|near|beside|under)\s+/diu
@@ -229,7 +230,7 @@ function groundedEndpoint(record, scope, subject, assignment, hints, grounding, 
   const value = key(assignmentLabel(record.role, assignment.quote))
   if (!actor || !value) return reject('empty_argument')
   if (Buffer.byteLength(actor) > 150 || Buffer.byteLength(value) > argumentBytes) return reject('argument_budget')
-  const entities = hints.filter(h => h.kind === 'mention' && intersects(h.span, subject.span)).map(h => h.actor)
+  const entities = [...new Set(hints.filter(h => h.kind === 'mention' && h.actor && intersects(h.span, subject.span)).map(h => h.actor))]
   const start = movement ? scope.span[0] : Math.min(scope.span[0], subject.span[0], assignment.span[0])
   const end = movement ? scope.span[1] : Math.max(scope.span[1], subject.span[1], assignment.span[1])
   if (end - start > 2048) return reject('witness_span_budget')
@@ -335,7 +336,7 @@ function sameNarratingSubject(a, b, cue, passages) {
     const text = Buffer.from(passage.text)
     const lead = text.subarray(0, r.subject.span[0] - passage.span[0]).toString()
     const tail = text.subarray(r.assignment.span[1] - passage.span[0]).toString()
-    return firstPersonLead.test(lead) && /^\s*[.!?]?\s*$/u.test(tail)
+    return assertionLead.test(lead) && /^\s*[.!?]?\s*$/u.test(tail)
   })
 }
 
@@ -410,7 +411,7 @@ function verify(pair, data, a, b, passages, hints, lo, hi, event) {
   if (data.authorityA !== 'narration' || data.authorityB !== 'narration' || [a, b].some(entry => embeddedInRecollection(entry, passages))) {
     return unresolved('non_world_or_ambiguous_authority')
   }
-  const graphIdentity = a.entities.some(id => b.entities.includes(id))
+  const graphIdentity = sharedEntity(a, b)
   const conflictingGraphIdentities = a.entities.length > 0 && b.entities.length > 0 && !graphIdentity
   const explicitIdentity = identityCue && a.actor !== b.actor && !pronoun.test(a.actor) && !pronoun.test(b.actor) &&
     statedAlias(identityCue, a.actor, b.actor)
@@ -422,6 +423,7 @@ function verify(pair, data, a, b, passages, hints, lo, hi, event) {
   const firstPerson = sameNarratingSubject(a, b, identityCue, passages) || Boolean(moment && identityCue &&
     [a, b].some(r => intersects(identityCue.span, r.subject.span)) && narratingMover(a, b, passages))
   if (data.identity !== 'same' || !identityCue ||
+      !(explicitIdentity || intersects(identityCue.span, a.subject.span) || intersects(identityCue.span, b.subject.span)) ||
       !(a.actor === b.actor && !pronoun.test(a.actor) && !conflictingGraphIdentities ||
         graphIdentity || explicitIdentity || firstPerson && !conflictingGraphIdentities)) {
     return unresolved('unsupported_identity')
@@ -453,6 +455,7 @@ function verify(pair, data, a, b, passages, hints, lo, hi, event) {
   assumptions.alignment = alignment
   if (alignment !== data.alignment) assumptions.modelAlignment = data.alignment
   if (!alignmentCue || !['same', 'exclusive'].includes(alignment) ||
+      alignment === 'same' && a.value === b.value && ![a, b].some(r => intersects(alignmentCue.span, r.source.span) || intersects(alignmentCue.span, r.assignment.span)) ||
       alignment === 'exclusive' && (a.value === b.value || a.role === 'access') ||
       alignment === 'same' && a.value !== b.value &&
         !cueSupportsAssignment(alignmentCue, a, b)) {
@@ -551,6 +554,11 @@ function statedAlias(cue, a, b) {
   const [first, second] = phrases.sort((left, right) => left.at - right.at)
   return first.at >= 0 && first.at + first.length < second.at &&
     aliasMarker.test(plain.slice(first.at + first.length, second.at + 1))
+}
+
+function admit(item, a, b, check, statements, relations) {
+  item.admitted = lower(item, a, b, check, statements, relations)
+  item.outcome = 'admitted'
 }
 
 function lower(pair, a, b, check, statements, relations) {
@@ -1303,11 +1311,107 @@ function completionLink(a, b, passages) {
     interference: 'none', interferenceCue: null, basis: 'verified_movement_and_enclosure' }
 }
 
+function graphEndpoint(hint, passages, passage, hints) {
+  const line = passages[passage - 1]
+  const leading = (statedInstant.exec(line.text) ?? sameInstant.exec(line.text))?.[1]
+  if (!leading || !assertionLead.test(leading + ', ') ||
+      !hint.actor || !hint.argument || !clearNarration(line, passages[passage - 2], {})) return null
+  const time = witness({ passage, quote: leading }, passages, passage, passage)
+  const actor = witness({ passage, quote: hint.quote }, passages, passage, passage, hint.span)
+  const object = witness({ passage, quote: hint.argument }, passages, passage, passage)
+  if (!time || !actor || !object || pronoun.test(key(actor.quote)) || pronoun.test(key(object.quote)) ||
+      actor.span[1] >= object.span[0] || key(actor.quote) !== key(hint.actor)) return null
+  const bytes = Buffer.from(line.text)
+  const between = (start, end) => bytes.subarray(start - line.span[0], end - line.span[0]).toString()
+  if (!/^,\s*$/u.test(between(time.span[1], actor.span[0])) ||
+      !/^[.\s]*$/u.test(between(object.span[1], line.span[1]))) return null
+  const verb = between(actor.span[1], object.span[0]).trim()
+  if (!['holds', 'denies'].includes(hint.predicate)) return null
+  const asserted = hint.predicate === 'holds'
+  const role = hint.kind
+  if (/[\p{Cc}]/u.test(object.quote) || /\b(?:not|never|before|after|because|during|while|except|until|unless|without|than|but|or|and)\b/iu.test(object.quote)) return null
+  if (!/^(?:[\p{Lu}][\p{L}’-]*)(?: [\p{Lu}][\p{L}’-]*){0,2}$/u.test(actor.quote) ||
+      /\b(?:he|she|we|it|they|me|him|her|his|hers|them|its|there|here)\b/iu.test(object.quote)) return null
+  if (role === 'presence') {
+    if (!(asserted ? /^(?:was|is|were|are)$/iu : /^(?:was|is|were|are) not$/iu).test(verb)) return null
+    if (!/^(?:in|inside|at|on)\s+/iu.test(object.quote)) return null
+  } else if (role === 'access') {
+    if (!(asserted ? /^(?:knew|knows)$/iu : /^(?:did|does) not know$/iu).test(verb)) return null
+  } else if (role === 'custody') {
+    if (!(asserted ? /^(?:held|holds)$/iu : /^(?:did|does) not hold$/iu).test(verb)) return null
+  } else return null
+  if (/\b(?:only|one|any|either|both|everyone|some|another|different|each|every|nothing|other|that|who|which|they|his|her|their|my|our|your|it|this|those|these|here|there)\b|[,;:“”"‘’]/iu.test(object.quote)) return null
+  const record = { role, authority: 'narration', phase: 'asserted_state', value: asserted ? 'present' : 'absent' }
+  const scope = witness({ passage, quote: between(actor.span[0], object.span[1]) }, passages, passage, passage, undefined, clauseQuote.maxLength)
+  const subject = role === 'custody' ? object : actor
+  const assignment = role === 'custody' ? actor : object
+  const state = groundedEndpoint(record, scope, subject, assignment, hints, {}, clauseQuote.maxLength)
+  if (!state || state.authority !== 'narration' || state.effect !== (asserted ? 'holds' : 'denies') ||
+      role === 'presence' && !state.stateCue) return null
+  return { ...state, applicableTime: time, meaningBasis: 'graph_assertion' }
+}
+
+function graphPairs(source, signal, trace, statements, relations, reject, witnessPairs) {
+  const { hints, passages } = source
+  const frames = hints.filter(h => graphDomains.has(h.kind) && h.actor).sort((a, b) => a.span[0] - b.span[0])
+  let next = 0
+  let previous
+  for (const [i, line] of passages.entries()) {
+    signal.throwIfAborted()
+    if (trace.pairs.length >= source.pairLimit) break
+    const from = next
+    while (frames[next] && frames[next].span[0] < line.span[1]) next += 1
+    const eligible = statedInstant.test(line.text) || previous && sameInstant.test(line.text)
+    const current = next === from + 1 && frames[from].span[0] >= line.span[0] && eligible ?
+      graphEndpoint(frames[from], passages, i + 1, hints) : null
+    const a = previous, b = current
+    previous = current
+    if (!a || !b || a.role !== b.role || a.actor !== b.actor || a.value !== b.value || a.effect === b.effect ||
+        a.assignment.quote !== b.assignment.quote || a.subject.quote !== b.subject.quote ||
+        a.source.sceneId !== b.source.sceneId || !statedInstant.test(passages[i - 1].text) || !sameInstant.test(line.text) ||
+        witnessPairs && !witnessPairs.some(p => p.a === i && p.b === i + 1)) continue
+    const item = { a: i, b: i + 1, domain: a.role, retrievalBasis: 'graph_reference',
+      interpretations: [{ a, b, raw: null, grounding: { a: {}, b: {} } }] }
+    trace.pairs.push(item)
+    const link = simultaneousOpposition(a, b, passages, i, i + 1)
+    if (!link) {
+      reject('unsupported_temporal_coverage', item)
+      continue
+    }
+    const check = verify(item, link, a, b, passages, hints, i, i + 1)
+    if (check.reason) reject(check.reason, item)
+    else {
+      item.assumptions = check.assumptions
+      item.assumptions.linkBasis = link.basis
+      admit(item, a, b, check, statements, relations)
+    }
+  }
+}
+
+function simultaneousOpposition(a, b, passages, lo, hi) {
+  if (b.role !== a.role || a.value !== b.value || !sameEntity(a, b) ||
+      a.effect === b.effect || a.source.passage + 1 !== b.source.passage ||
+      a.source.sceneId !== b.source.sceneId || !sameInstant.test(passages[b.source.passage - 1].text)) return null
+  for (const state of [a, b]) {
+    if (state.meaningBasis === 'graph_assertion') continue
+    if (state.role !== 'presence' || !state.predicate || state.unresolvedTime || state.authority !== 'narration' ||
+        state.source.span[0] !== state.subject.span[0] || state.source.span[1] !== state.assignment.span[1] ||
+        explicitPlacementAssertion({ state, timeCue: state.applicableTime, grounding: {} }, passages)?.time !== 'applies') return null
+  }
+  const clock = sharedInstant(a, b, passages, lo, hi)
+  if (!clock) return null
+  return { identity: 'same', identityCue: a.subject, alignment: 'same', alignmentCue: b.assignment,
+    authorityA: a.authority, authorityB: b.authority, meaningA: 'supported', meaningB: 'supported',
+    timing: 'same_instant', clock: 'simultaneity', clockCue: clock,
+    interference: 'none', interferenceCue: null, basis: 'explicit_simultaneous_opposition' }
+}
+
 async function checkLinks(source, grounded, lo, hi, provider, model, signal, trace, statements, relations, reject, cache,
   history = [], contexts) {
   const { passages, hints } = source
   const candidates = grounded.map(entry => ({ ...entry,
-    inferred: completionLink(entry.a, entry.b, passages) ?? explicitRecurrenceLink(entry.a, entry.b, passages, lo) }))
+    inferred: simultaneousOpposition(entry.a, entry.b, passages, lo, hi) ??
+      completionLink(entry.a, entry.b, passages) ?? explicitRecurrenceLink(entry.a, entry.b, passages, lo) }))
   const forModel = candidates.filter(entry => !entry.inferred)
     .map(({ number, a, b }) => ({ pair: number, a: summarize(a), b: summarize(b) }))
   const text = passages.slice(lo - 1, hi).map((p, i) => `${lo + i} ${p.text}`).join('\n')
@@ -1372,8 +1476,7 @@ async function checkLinks(source, grounded, lo, hi, provider, model, signal, tra
         reject('intervening_change_requires_resolution', item)
         continue
       }
-      item.admitted = lower(item, a, b, check, statements, relations)
-      item.outcome = 'admitted'
+      admit(item, a, b, check, statements, relations)
       const evidence = check.assumptions.completionEvent ?? check.assumptions.recurringEvent
       if (contexts && evidence) {
         item.context = [{ kind: 'temporal_reference', evidence }]
@@ -1387,9 +1490,12 @@ async function checkLinks(source, grounded, lo, hi, provider, model, signal, tra
   }
 }
 
+function sharedEntity(a, b) {
+  return a.entities.length === 1 && b.entities.length === 1 && a.entities[0] === b.entities[0]
+}
+
 function sameEntity(a, b) {
-  const shared = a.entities.some(id => b.entities.includes(id))
-  return shared || a.actor === b.actor && !pronoun.test(a.actor) && (!a.entities.length || !b.entities.length)
+  return sharedEntity(a, b) || a.actor === b.actor && !pronoun.test(a.actor) && (!a.entities.length || !b.entities.length)
 }
 
 function candidateScore(a, b) {
@@ -1397,7 +1503,8 @@ function candidateScore(a, b) {
       prerequisite(a) && prerequisite(b)) return null
   const opposite = affirmed(a.effect) !== affirmed(b.effect)
   const sameState = a.value === b.value
-  const sameActor = a.actor === b.actor || a.entities.some(actor => b.entities.includes(actor))
+  const sameActor = sameEntity(a, b)
+  if (a.actor === b.actor && !sameActor && a.entities.length && b.entities.length) return null
   if (sameState && !opposite || !sameActor && !sameState || a.role === 'access' && !opposite) return null
   return 4 * Number(sameActor) + 3 * Number(sameState) + 2 * Number(opposite) -
     Math.log2(1 + Math.abs(a.source.passage - b.source.passage)) / 4
@@ -1460,23 +1567,63 @@ const RETRIEVAL_PAIRS_PER_WINDOW = 8
 const RETRIEVAL_TRACE_LIMIT = 256
 
 function retrievalPassages(source) {
-  const mentions = source.hints.filter(h => h.kind === 'mention' && h.actor).sort((a, b) => a.span[0] - b.span[0])
+  const hints = source.hints.toSorted((a, b) => a.span[0] - b.span[0])
   let at = 0
   return source.passages.map((p, i) => {
-    while (mentions[at] && mentions[at].span[0] < p.span[0]) at += 1
+    while (hints[at] && hints[at].span[0] < p.span[0]) at += 1
     const entities = new Set()
-    while (mentions[at] && mentions[at].span[0] < p.span[1]) {
-      if (mentions[at].span[1] <= p.span[1]) entities.add(mentions[at].actor)
-      at += 1
+    const references = new Set()
+    while (hints[at] && hints[at].span[0] < p.span[1]) {
+      const h = hints[at++]
+      if (h.span[1] > p.span[1]) continue
+      if (h.actor && h.kind === 'mention') entities.add(h.actor)
+      if (h.kind === 'mention' || h.kind === 'speech') continue
+      if (h.actor && graphDomains.has(h.kind)) references.add(h.kind + '/actor/' + h.actor)
+      const argument = key(h.argument ?? '')
+      if (argument && !pronoun.test(argument)) references.add(h.kind + '/' + argument)
+      if (h.actor && h.predicate && h.kind === 'event') references.add('event/' + h.actor + '/' + h.predicate)
+      if (h.kind === 'knowledge' && h.actor) references.add('access/actor/' + h.actor)
     }
     const tokens = p.text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
     const terms = new Set(tokens.filter(t => t.length > 2 && !retrievalStopWords.has(t)).map(t => t.replace(/(?:s|ed|ing)$/u, '')))
     const [contact] = custodyFrame(p.text, i + 1)
     const itemTerms = contact ? key(contact.subject).split(' ').filter(word => word.length > 2 && !retrievalStopWords.has(word)) : []
-    return { entities, terms, words: new Set(tokens), itemTerms, size: tokens.length, anchor: Number(applicabilityCue.test(p.text)),
+    return { entities, references, terms, words: new Set(tokens), itemTerms, size: tokens.length, anchor: Number(applicabilityCue.test(p.text)),
       clock: temporalAcquisitionCue.test(p.text), locative: locativeAcquisitionCue.test(p.text),
       absentHere: locativeAbsence.test(p.text), scene: p.sceneId }
   })
+}
+
+function graphNeighbors(indexed, lo, hi) {
+  const recent = new Map()
+  const neighbors = new Map()
+  for (let i = lo; i <= hi; i += 1) {
+    const passage = indexed[i - 1]
+    for (const reference of passage.references) {
+      const previous = recent.get(reference) ?? []
+      for (const earlier of previous) {
+        const candidates = neighbors.get(earlier) ?? new Set()
+        candidates.add(i)
+        neighbors.set(earlier, candidates)
+      }
+      if (previous.length === 4) previous.shift()
+      previous.push(i)
+      recent.set(reference, previous)
+    }
+  }
+  return neighbors
+}
+
+function graphProposals(indexed, lo, hi, capacity, seen) {
+  const proposals = []
+  for (const [a, neighbors] of graphNeighbors(indexed, lo, hi)) {
+    for (const b of neighbors) {
+      if (!indexed[a - 1].anchor && !indexed[b - 1].anchor || seen.has(a + '/' + b)) continue
+      proposals.push({ a, b, retrievalBasis: 'graph_reference' })
+      if (proposals.length === capacity) return proposals
+    }
+  }
+  return proposals
 }
 
 function relevantPairs(indexed, lo, hi, capacity, exclude) {
@@ -1485,40 +1632,53 @@ function relevantPairs(indexed, lo, hi, capacity, exclude) {
     for (const term of p.terms) frequency.set(term, (frequency.get(term) ?? 0) + 1)
   }
   const pairs = []
+  const neighbors = graphNeighbors(indexed, lo, hi)
   for (let a = lo; a < hi; a += 1) {
     const left = indexed[a - 1]
     const last = Math.min(hi, a + RETRIEVAL_DISTANCE)
-    if (last < hi) exclude('retrieval_distance', a, last + 1, hi)
-    for (let b = a + 1; b <= last; b += 1) {
+    const linked = neighbors.get(a)
+    const scorePair = b => {
       const right = indexed[b - 1]
-      if (left.size < 4 || right.size < 4) {
+      const graph = linked?.has(b) ?? false
+      if (!graph && (left.size < 4 || right.size < 4)) {
         exclude('retrieval_short_passage', a, b)
-        continue
+        return
       }
       const anchors = left.anchor + right.anchor
-      const shared = [...left.entities].filter(id => right.entities.has(id)).length
+      let shared = 0
+      for (const actor of left.entities) if (right.entities.has(actor)) shared += 1
       let lexical = 0
       for (const term of left.terms) if (right.terms.has(term)) lexical += 1 / Math.sqrt(frequency.get(term))
       const distance = b - a
       const localRecurrence = distance <= 2 && lexical >= 1
       const timedRecurrence = distance <= 3 && lexical > 0 && (left.clock || right.clock)
-      if (!anchors && (!shared || lexical < 1.2) && !localRecurrence && !timedRecurrence) {
+      if (!graph && !anchors && (!shared || lexical < 1.2) && !localRecurrence && !timedRecurrence) {
         exclude('retrieval_no_context', a, b)
-        continue
+        return
       }
-      const score = lexical + shared + anchors * 0.6 - Math.log2(distance) * 0.4 +
+      const graphBoost = graph && shared > 0 && anchors > 0 ? 1 : 0
+      const score = lexical + shared + graphBoost + anchors * 0.6 - Math.log2(distance) * 0.4 +
         Number(localRecurrence) * 0.5 + Number(timedRecurrence) * 1.25
       const local = distance <= 3 && left.scene === right.scene
       const reference = local && left.locative && right.locative && lexical > 0
       const contact = local && (left.absentHere && right.itemTerms.some(word => left.words.has(word)) ||
         right.absentHere && left.itemTerms.some(word => right.words.has(word)))
-      const retrievalBasis = contact ? 'physical_custody' : reference ? 'locative_reference' : null
+      const retrievalBasis = contact ? 'physical_custody' : reference ? 'locative_reference' : graph ? 'graph_reference' : null
       pairs.push({ a, b, score, ...(retrievalBasis ? { retrievalBasis } : {}) })
     }
+    for (let b = a + 1; b <= last; b += 1) scorePair(b)
+    let skipped = last + 1
+    for (const b of linked ?? []) {
+      if (b <= last) continue
+      if (skipped < b) exclude('retrieval_distance', a, skipped, b - 1)
+      scorePair(b)
+      skipped = b + 1
+    }
+    if (skipped <= hi) exclude('retrieval_distance', a, skipped, hi)
   }
   pairs.sort((a, b) => b.score - a.score)
   const grounded = pairs.findIndex(pair => pair.retrievalBasis === 'physical_custody')
-  const reference = grounded < 0 ? pairs.findIndex(pair => pair.retrievalBasis) : grounded
+  const reference = grounded < 0 ? pairs.findIndex(pair => pair.retrievalBasis === 'locative_reference') : grounded
   if (capacity > 1 && reference >= capacity) pairs.splice(capacity - 1, 0, ...pairs.splice(reference, 1))
   return pairs
 }
@@ -1556,8 +1716,7 @@ function unexaminedClauses(passages, pairs, readings, filters) {
   return clauses
 }
 
-async function projectObservations(source, provider, model, signal, cache, witnessPairs) {
-  const started = performance.now()
+function retrieve(source, signal, witnessPairs) {
   const { passages, hints } = source
   const trace = { passages, observations: hints, pairs: [], filters: {},
     graphRuns: source.graphRuns, graphMs: source.graphMs, sourceMs: source.sourceMs,
@@ -1611,6 +1770,13 @@ async function projectObservations(source, provider, model, signal, cache, witne
       reject('witness_outside_context', item)
     }
   }
+  return { batches, focus, trace, reject }
+}
+
+async function projectObservations(source, provider, model, signal, cache, witnessPairs) {
+  const started = performance.now()
+  const { passages } = source
+  const { batches, focus, trace, reject } = retrieve(source, signal, witnessPairs)
   const extraction = await readObservations(source, provider, model, signal, cache, focus)
   trace.models = extraction.models
   trace.stateReadings = extraction.readings
@@ -1681,7 +1847,7 @@ async function projectObservations(source, provider, model, signal, cache, witne
   return { evidence: { source: source.source, statements, relations }, trace, contexts }
 }
 
-async function project(source, provider, model, signal, witnessPairs, cache) {
+async function project(source, provider, model, signal, witnessPairs, cache, graphOnly = false) {
   const { passages, hints } = source
   const statements = []
   const relations = []
@@ -1694,7 +1860,9 @@ async function project(source, provider, model, signal, witnessPairs, cache) {
   }
   const started = performance.now()
   const seen = new Set()
-  const ranges = windows(source)
+  const ranges = graphOnly ? [] : windows(source)
+  if (graphOnly) graphPairs(source, signal, trace, statements, relations, reject, witnessPairs)
+  let indexed
   for (const [lo, hi] of ranges) {
     signal.throwIfAborted()
     const text = passages.slice(lo - 1, hi).map((p, i) => `${lo + i} ${p.text}`).join('\n')
@@ -1704,11 +1872,19 @@ async function project(source, provider, model, signal, witnessPairs, cache) {
     const candidates = witnessPairs ? witnessPairs.filter(p => p.a >= lo && p.b <= hi) :
       (await complete(provider, model, 'propose', text, signal, trace, source.modelInputBytes, cache))?.map(r =>
         ({ a: r?.claim, b: r?.opposition, domain: domains[r?.category] }))
+    if (candidates && !witnessPairs && candidates.length < PAIRS_PER_WINDOW && seen.size < source.pairLimit) {
+      indexed ??= retrievalPassages(source)
+      for (const row of graphProposals(indexed, lo, hi, PAIRS_PER_WINDOW, seen)) {
+        if (candidates.length >= PAIRS_PER_WINDOW) break
+        if (!candidates.some(p => p.a === row.a && p.b === row.b || p.a === row.b && p.b === row.a)) candidates.push(row)
+      }
+    }
     const proposed = []
     for (const raw of candidates ?? []) {
       const valid = Number.isInteger(raw?.a) && Number.isInteger(raw?.b)
       const item = { a: valid ? Math.min(raw.a, raw.b) : 0, b: valid ? Math.max(raw.a, raw.b) : 0 }
-      if (Object.values(domains).includes(raw?.domain)) item.domain = raw.domain
+      if (raw?.retrievalBasis) item.retrievalBasis = raw.retrievalBasis
+      if (graphDomains.has(raw?.domain)) item.domain = raw.domain
       trace.pairs.push(item)
       if (!Number.isInteger(item.a) || !Number.isInteger(item.b) || item.a < lo || item.b > hi || item.a === item.b) {
         reject('invalid_pair', item)
@@ -1750,7 +1926,7 @@ async function project(source, provider, model, signal, witnessPairs, cache) {
     })
     if (grounded.length) await checkLinks(source, grounded, lo, hi, provider, model, signal, trace, statements, relations, reject, cache)
   }
-  if (witnessPairs) {
+  if (witnessPairs && !graphOnly) {
     for (const pair of witnessPairs.filter(p => !ranges.some(([lo, hi]) => p.a >= lo && p.b <= hi))) {
       const item = { ...pair }
       trace.pairs.push(item)
@@ -1762,7 +1938,7 @@ async function project(source, provider, model, signal, witnessPairs, cache) {
   trace.admitted = { statements, relations }
   trace.outcome = trace.pairs.some(p => p.admitted) ? 'admitted' :
     trace.models.some(m => m.invalid) && !seen.size ? 'invalid_model_output' :
-    !seen.size ? hints.length ? 'no_eligible_pairs' : 'no_observations' :
+    !seen.size && !trace.pairs.length ? hints.length ? 'no_eligible_pairs' : 'no_observations' :
     trace.pairs.every(p => ['interpretation_failed', 'no_link_interpretation'].includes(p.outcome)) ? 'interpretation_failed' :
       'unsupported_assumptions'
   return { evidence: { source: source.source, statements, relations }, trace }
@@ -1776,4 +1952,4 @@ function summarize({ source, subject, assignment, role, effect, authority, appli
     ...(movement ? { movement } : {}), ...(locationReference ? { locationReference } : {}) }
 }
 
-module.exports = { project, projectObservations, extractObservations }
+module.exports = { project, projectObservations, extractObservations, retrieve }

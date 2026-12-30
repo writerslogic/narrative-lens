@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { analyzeManuscriptContinuity } from '../../index.mjs';
+import { analyzeManuscriptContinuity, ManuscriptSession } from '../../index.mjs';
 import { digest, joined, load } from './corpus.mjs';
 import { ask, sourceLines } from './learned.mjs';
 import { localModelTimeout, studyProvider } from './study-provider.mjs';
@@ -12,12 +12,17 @@ const { positionals, values } = parseArgs({ allowPositionals: true, options: {
   direct: { type: 'boolean' }, strategy: { type: 'string' }, completions: { type: 'string' },
 } });
 const [endpoint, corpus, output] = positionals;
-assert.ok(endpoint && corpus && output && values.model,
-  'Pass PORT|horde CORPUS OUTPUT --model MODEL_ID [--manifest FILE|--id ID]');
+assert.ok(endpoint && corpus && output && (['graph', 'retrieval'].includes(endpoint) || values.model),
+  'Pass graph|retrieval|PORT|horde CORPUS OUTPUT --model MODEL_ID [--manifest FILE|--id ID]');
+const localGraph = ['graph', 'retrieval'].includes(endpoint);
+if (localGraph) {
+  assert.ok(!values.model && !values.direct && !values.completions && !values.strategy && !values.witnesses)
+  values.model = 'registry-' + endpoint;
+}
 const anonymous = ['horde', 'horde-text'].includes(endpoint);
 const port = Number(endpoint);
 const jobs = Number(values.jobs);
-assert.ok(anonymous ? values.model === 'Qwen/Qwen3.8-Flash-Next' : Number.isInteger(port) && port > 1023 && port < 65536);
+assert.ok(localGraph || (anonymous ? values.model === 'Qwen/Qwen3.8-Flash-Next' : Number.isInteger(port) && port > 1023 && port < 65536));
 assert.ok(Number.isInteger(jobs) && jobs >= 1 && jobs <= (anonymous ? 2 : 8));
 const manifest = values.manifest && JSON.parse(readFileSync(values.manifest)).included;
 const selected = new Set(manifest?.map(row => row.id) ?? values.id);
@@ -33,7 +38,7 @@ const sources = (values.direct ? ['./learned.mjs', './corpus.mjs', './public-pre
   ['../../semantic-projection.cjs', '../../index.js', './public-predict.mjs', './study-provider.mjs']).map(path => readFileSync(new URL(path, import.meta.url)));
 sources.push(Buffer.from(endpoint), Buffer.from(addonSha256 ?? ''), Buffer.from(values.strategy ?? ''),
   values.witnesses ? readFileSync(values.witnesses) : Buffer.alloc(0));
-if (!anonymous) sources.push(Buffer.from(String(localModelTimeout())));
+if (!anonymous && !localGraph) sources.push(Buffer.from(String(localModelTimeout())));
 const revision = digest(Buffer.concat(sources));
 const current = new Map(existsSync(output) ? readFileSync(output, 'utf8').trim().split('\n').filter(Boolean).map(line => {
   const row = JSON.parse(line);
@@ -46,7 +51,7 @@ const input = load(corpus).filter(w => !selected.size || selected.has(w.id));
 if (selected.size) assert.equal(input.length, selected.size);
 if (anonymous) assert.ok(input.every(w => /^(?:flawed_fictions_(?:long_)?\d+|contradoc_[\w-]+|prose-[0-9a-f]{24})$/.test(w.id)),
   'Anonymous remote model calls are for the published study corpora only');
-const provider = studyProvider(endpoint, values.model);
+const provider = localGraph ? undefined : studyProvider(endpoint, values.model);
 
 const pending = input.values();
 await Promise.all(Array.from({ length: jobs }, async () => {
@@ -64,7 +69,17 @@ await Promise.all(Array.from({ length: jobs }, async () => {
         ...prediction }) + '\n');
       continue;
     }
-    const options = { model: values.model, strategy: values.strategy };
+    if (endpoint === 'retrieval') {
+      const session = new ManuscriptSession();
+      const begin = performance.now();
+      const expected = await session.submit({ documentId: work.id, scenes: work.scenes });
+      const trace = await session.continuityCandidates(expected);
+      trace.outcome = 'retrieval_only';
+      appendFileSync(output, JSON.stringify({ id: work.id, sha256, model: values.model, mode: 'retrieval',
+        revision, addonSha256, totalMs: performance.now() - begin, trace }) + '\n');
+      continue;
+    }
+    const options = localGraph ? { strategy: 'graph' } : { model: values.model, strategy: values.strategy };
     if (oracle) {
       const locations = oracle.get(work.id);
       assert.ok(locations);

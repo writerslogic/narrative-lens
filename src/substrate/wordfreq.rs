@@ -125,6 +125,14 @@ impl SpellingIndex {
 /// frequency, then lexical order. The query is lowercased, like `zipf_frequency`, and
 /// candidates retain its first character.
 pub fn spelling_suggestions(word: &str, limit: usize) -> Vec<String> {
+    filtered_spelling_suggestions(word, limit, |_, _| true)
+}
+
+pub(crate) fn filtered_spelling_suggestions(
+    word: &str,
+    limit: usize,
+    accept: impl Fn(&str, f32) -> bool,
+) -> Vec<String> {
     if limit == 0 || word.is_empty() {
         return Vec::new();
     }
@@ -163,6 +171,7 @@ pub fn spelling_suggestions(word: &str, limit: usize) -> Vec<String> {
         1,
         &mut candidates,
     );
+    candidates.retain(|&(i, _)| accept(freq_word(i), FREQ_VALUES[i]));
     candidates.sort_by(|&(a, da), &(b, db)| {
         da.cmp(&db)
             .then_with(|| FREQ_VALUES[b].total_cmp(&FREQ_VALUES[a]))

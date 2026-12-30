@@ -236,10 +236,10 @@ fn patterns<'a>(characters: &[&'a str]) -> Result<Vec<(&'a str, Regex)>> {
                 "(?i){}",
                 crate::substrate::utils::whole_name_pattern(name)
             ))
-                .map(|pattern| (name, pattern))
-                .map_err(|_| {
-                    Error::InvalidInput("coreference name regex exceeds runtime limits".into())
-                })
+            .map(|pattern| (name, pattern))
+            .map_err(|_| {
+                Error::InvalidInput("coreference name regex exceeds runtime limits".into())
+            })
         })
         .collect()
 }
@@ -627,7 +627,10 @@ impl CoreferenceResolver {
         Ok(finish_genders(counts, &groups))
     }
     /// Co-occurrence hints are heuristic pronoun categories, not verified gender.
-#[deprecated(since = "0.4.0", note = "returns an empty map on invalid input; use build_character_gender_map_checked")]
+    #[deprecated(
+        since = "0.4.0",
+        note = "returns an empty map on invalid input; use build_character_gender_map_checked"
+    )]
     pub fn build_character_gender_map(
         &self,
         scenes: &[&str],
@@ -895,7 +898,7 @@ impl CoreferenceResolver {
             .filter(|mention| mention.resolved_to.is_some())
             .count();
         let resolution_coverage =
-            (pronoun_count > 0).then(|| resolved_pronoun_count as f64 / pronoun_count as f64);
+            crate::substrate::utils::count_ratio(resolved_pronoun_count, pronoun_count);
         let mut mentions = name_mentions;
         mentions.extend(pronouns);
         mentions.sort_by_key(|mention| mention.start);
@@ -989,7 +992,7 @@ fn model_coreference(
         .filter(|mention| mention.is_pronoun && mention.resolved_to.is_some())
         .count();
     let resolution_coverage =
-        (pronoun_count > 0).then(|| resolved_pronoun_count as f64 / pronoun_count as f64);
+        crate::substrate::utils::count_ratio(resolved_pronoun_count, pronoun_count);
     let mut character_mentions: HashMap<String, usize> =
         characters.iter().map(|&name| (name.into(), 0)).collect();
     for mention in &mentions {

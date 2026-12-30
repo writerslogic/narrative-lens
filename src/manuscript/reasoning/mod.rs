@@ -5,6 +5,7 @@ mod history;
 mod inference;
 mod order;
 mod propositions;
+pub(super) use propositions::SourceScopes;
 mod typed;
 pub(super) use cache::ReasoningCache;
 pub(crate) use document::ContinuityContextInput;
@@ -15,9 +16,11 @@ pub use document::{
 };
 pub(super) use document::{DocumentProjections, prepare_projection};
 pub(super) use document::{ProjectedDocument, prepare_document};
+mod decisions;
 mod revision;
-pub(super) use revision::compare;
+pub use decisions::DecisionExplanation;
 pub use revision::{InferenceChange, InferenceImpact};
+pub(super) use revision::{compare, grounded};
 
 use super::{Evidence, EvidenceRole, Manuscript, Scene, TextRange, config::validate_id, finding};
 use crate::{
@@ -507,6 +510,7 @@ pub(super) fn project(
     scene: &Scene,
     graph: Option<&DocumentAnalysis>,
     limit: usize,
+    corrections: &[crate::continuity::entity::EntityCorrection],
 ) -> Result<Projected> {
     use NarrativeRole::*;
     let mut out = Projected::default();
@@ -521,7 +525,7 @@ pub(super) fn project(
         return Ok(out);
     }
     let offsets = OffsetIndex::new(&scene.text)?;
-    let scopes = propositions::SourceScopes::new(g);
+    let scopes = propositions::SourceScopes::new(g, corrections);
     let mut ordinals = BTreeMap::<[u8; 16], usize>::new();
     let mut oversized = 0;
     let mut push = |role,
@@ -1416,6 +1420,177 @@ mod graph_upgrade_tests {
     use super::*;
 
     #[test]
+    fn a_state_holder_needs_unambiguous_mention_evidence_at_the_argument_span() {
+        use narrative_graph::{CharacterMention, MentionKind, SemanticRole};
+        let first = Scene::new("first", "Nora was quiet.");
+        let last = Scene::new("last", "She changed from quiet to restless.");
+        let initial = narrative_graph::analyze_document(&first.text, &Default::default()).unwrap();
+        let observed = project("doc", &first, Some(&initial), 100, &[]).unwrap();
+        let mut graph = narrative_graph::analyze_document(&last.text, &Default::default()).unwrap();
+        let mention = CharacterMention {
+            span: [0, 3],
+            id: "nora".into(),
+            kind: MentionKind::Pronoun,
+            confidence: Some(0.95),
+        };
+        let matches = |graph: &DocumentAnalysis| {
+            let projected = project("doc", &last, Some(graph), 100, &[]).unwrap();
+            projected
+                .observations
+                .iter()
+                .flat_map(|o| &o.premises)
+                .any(|need| need.fact == observed.observations[0].fact)
+        };
+        assert!(!matches(&graph));
+        graph.mentions.push(mention.clone());
+        assert!(matches(&graph));
+        graph.mentions.push(CharacterMention {
+            id: "jane".into(),
+            ..mention.clone()
+        });
+        assert!(!matches(&graph));
+        graph.mentions.pop();
+        let subject = graph.propositions[0]
+            .arguments
+            .iter_mut()
+            .find(|a| a.role == SemanticRole::Subject)
+            .unwrap();
+        subject.entity = Some("nora".into());
+        for (confidence, supported) in [(0.849, false), (0.85, true), (0.851, true)] {
+            graph.mentions[0].confidence = Some(confidence);
+            assert_eq!(matches(&graph), supported);
+        }
+    }
+
+    #[test]
+    fn explicit_state_replacement_withdraws_the_old_value_until_restored() {
+        use crate::manuscript::AnalysisContext;
+        use SupportStatus::*;
+
+        let mut manuscript = Manuscript {
+            document_id: "restoration".into(),
+            scenes: vec![
+                Scene::new("before", "Nora was quiet in 1990."),
+                Scene::new("turn", "Nora changed from quiet to restless in 1991."),
+                Scene::new("return", "Nora changed from restless to quiet in 1992."),
+                Scene::new("later", "Nora changed from quiet to angry in 1993."),
+            ],
+            known_characters: vec![],
+            configuration: Default::default(),
+        };
+        let mut context = AnalysisContext::default();
+        for (text, expected, witness) in [
+            (
+                "Nora changed from restless to quiet in 1992.",
+                Established,
+                "return",
+            ),
+            ("Rain fell.", Contradicted, "turn"),
+            (
+                "Nora changed from restless to quiet in 1992.",
+                Established,
+                "return",
+            ),
+        ] {
+            manuscript.scenes[2].text = text.into();
+            let reading = context.analyze(&manuscript).unwrap().narrative.unwrap();
+            let row = reading
+                .inferences
+                .iter()
+                .find(|r| {
+                    r.kind == InferenceKind::Dependency
+                        && reading.observations[r.anchor as usize].source.scene_id == "later"
+                })
+                .unwrap();
+            assert_eq!(row.status, expected);
+            let evidence = if expected == Established {
+                &row.support
+            } else {
+                &row.conflict
+            };
+            assert_eq!(evidence.len(), 1);
+            assert_eq!(
+                reading.observations[evidence[0] as usize].source.scene_id,
+                witness
+            );
+        }
+    }
+
+    #[test]
+    fn dated_states_follow_story_time_across_scenes_and_edits() {
+        use crate::manuscript::AnalysisContext;
+        use SupportStatus::*;
+
+        let mut m = Manuscript {
+            document_id: "flashback".into(),
+            scenes: vec![
+                Scene::new("change", "Nora changed from quiet to restless in 1991."),
+                Scene::new("prior", "Nora was quiet in 1990."),
+            ],
+            known_characters: vec![],
+            configuration: Default::default(),
+        };
+        let mut context = AnalysisContext::default();
+        for (text, expected) in [
+            ("In 1990, Nora was quiet.", Established),
+            ("Nora was quiet in 1990.", Established),
+            ("Nora was quiet in 1991.", Unknown),
+            ("Nora was quiet in 1992.", Unsupported),
+            ("Nora was not quiet in 1990.", Contradicted),
+            ("Nora was quiet.", Unknown),
+            ("Robin was quiet in 1990.", Unsupported),
+            ("Nora was quiet in 1990.", Established),
+        ] {
+            m.scenes[1].text = text.into();
+            let reading = context.analyze(&m).unwrap().narrative.unwrap();
+            let dependency = reading
+                .inferences
+                .iter()
+                .find(|r| r.kind == InferenceKind::Dependency)
+                .unwrap();
+            assert_eq!(dependency.status, expected, "{text}");
+            assert_eq!(
+                dependency.support.len(),
+                usize::from(expected == Established)
+            );
+            if expected == Established {
+                assert_eq!(
+                    reading.observations[dependency.support[0] as usize]
+                        .source
+                        .scene_id,
+                    "prior"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_change_with_only_a_patient_uses_the_same_state_as_a_subject() {
+        use narrative_graph::{PropositionKind, SemanticRole};
+        let scene = Scene::new("change", "Nora changed from quiet to restless.");
+        let mut graph =
+            narrative_graph::analyze_document(&scene.text, &Default::default()).unwrap();
+        let change = graph
+            .propositions
+            .iter_mut()
+            .find(|p| p.kind == PropositionKind::StateChange)
+            .unwrap();
+        let holder = change
+            .arguments
+            .iter_mut()
+            .find(|a| a.role == SemanticRole::Subject)
+            .unwrap();
+        holder.role = SemanticRole::Patient;
+        let initial = Scene::new("start", "Nora was quiet.");
+        let before = narrative_graph::analyze_document(&initial.text, &Default::default()).unwrap();
+        let source = project("doc", &initial, Some(&before), 100, &[]).unwrap();
+        let transition = project("doc", &scene, Some(&graph), 100, &[]).unwrap();
+        let prior = &transition.observations[0].premises[0].fact;
+        assert_eq!(prior, &source.observations[0].fact);
+        assert_ne!(prior.thread, transition.observations[1].fact.thread);
+    }
+
+    #[test]
     fn uncertain_speaker_does_not_become_named_testimony() {
         let scene = Scene::new("s0", "Alice said, \"Robert is Alice's brother.\"");
         let mut graph =
@@ -1428,7 +1603,7 @@ mod graph_upgrade_tests {
             (Some(0.86), true),
         ] {
             graph.dialogue.lines[0].confidence = confidence;
-            let tell = project("doc", &scene, Some(&graph), 100)
+            let tell = project("doc", &scene, Some(&graph), 100, &[])
                 .unwrap()
                 .observations
                 .iter()
@@ -1449,7 +1624,7 @@ mod graph_upgrade_tests {
                 .any(|f| f.state == Some(RelationshipState::Married))
         );
         let roles = |g: &DocumentAnalysis| {
-            project("doc", &scene, Some(g), 100)
+            project("doc", &scene, Some(g), 100, &[])
                 .unwrap()
                 .observations
                 .iter()
@@ -1494,7 +1669,7 @@ mod graph_upgrade_tests {
                 && graph.events[0].trigger[0] < p.predicate[1]
         }));
         assert!(
-            project("doc", &scene, Some(&graph), 100)
+            project("doc", &scene, Some(&graph), 100, &[])
                 .unwrap()
                 .observations
                 .iter()
@@ -1504,7 +1679,7 @@ mod graph_upgrade_tests {
             proposition.factuality = Factuality::Embedded;
         }
         assert!(
-            !project("doc", &scene, Some(&graph), 100)
+            !project("doc", &scene, Some(&graph), 100, &[])
                 .unwrap()
                 .observations
                 .iter()
@@ -1523,7 +1698,7 @@ mod graph_upgrade_tests {
                 .iter()
                 .any(|l| l.kind == PropositionLinkKind::Cause)
         );
-        let projected = project("doc", &scene, Some(&graph), 100).unwrap();
+        let projected = project("doc", &scene, Some(&graph), 100, &[]).unwrap();
         assert!(projected.observations.iter().any(|o| {
             o.premises
                 .iter()
@@ -1534,7 +1709,7 @@ mod graph_upgrade_tests {
             .propositions
             .iter_mut()
             .for_each(|p| p.modality = Modality::Possible);
-        let projected = project("doc", &scene, Some(&graph), 100).unwrap();
+        let projected = project("doc", &scene, Some(&graph), 100, &[]).unwrap();
         assert!(!projected.observations.iter().any(|o| {
             o.premises
                 .iter()
