@@ -546,6 +546,7 @@ impl Prepared {
             selection: grammar::Selection {
                 repetition: c.selected("NL-GRAMMAR-REPETITION")
                     && Severity::Warning >= c.minimum_severity,
+                common_typos_only: c.rules.is_none() && c.selected("NL-GRAMMAR-SPELLING"),
                 spelling: c.selected("NL-GRAMMAR-SPELLING")
                     && Severity::Suggestion >= c.minimum_severity,
                 whitespace: c.selected("NL-GRAMMAR-WHITESPACE")
@@ -629,16 +630,13 @@ impl Prepared {
                 ..Default::default()
             };
             for name in &self.world.characters {
-                opts.aliases
-                    .insert(name.clone(), name.to_lowercase().replace(' ', "_"));
+                opts.aliases.insert(name.clone(), graph_entity_id(name));
             }
             for c in &self.world.corrections {
                 match &c.action {
                     crate::continuity::entity::CorrectionAction::Assign { canonical } => {
-                        opts.aliases.insert(
-                            c.surface.clone(),
-                            canonical.to_lowercase().replace(' ', "_"),
-                        );
+                        opts.aliases
+                            .insert(c.surface.clone(), graph_entity_id(canonical));
                     }
                     crate::continuity::entity::CorrectionAction::Reject => {
                         opts.aliases.remove(&c.surface);
@@ -659,10 +657,13 @@ impl Prepared {
         if !reads_parse(config, scene) {
             return Default::default();
         }
-        let Ok(mut speech) = narrative_graph::speech_spans(&scene.text, self.graph_options())
-        else {
-            return Default::default();
-        };
+        let mut speech = Vec::new();
+        for (offset, chunk) in super::graph_chunks::chunks(&scene.text) {
+            let Ok(spans) = narrative_graph::speech_spans(chunk, self.graph_options()) else {
+                return Default::default();
+            };
+            speech.extend(spans.into_iter().map(|span| span.map(|at| at + offset)));
+        }
         speech.sort_unstable();
         let pro_drop = PRO_DROP.iter().any(|l| language.eq_ignore_ascii_case(l));
         crate::craft::narrator::read_parsed(&scene.text, &scene.words, &speech, pro_drop)
@@ -672,8 +673,7 @@ impl Prepared {
         &self,
         text: &str,
     ) -> Result<narrative_graph::DocumentAnalysis> {
-        narrative_graph::analyze_document(graph_input(text), self.graph_options())
-            .map_err(|_| Error::AnalysisFailed("narrative-graph extraction failed".into()))
+        super::extract_graph(text, self.graph_options())
     }
 
     pub(super) fn compute_upstream(
@@ -824,6 +824,7 @@ impl Prepared {
                 scene,
                 upstream.narrative.as_deref().or(graph.as_deref()),
                 config.limits.scene_candidates,
+                &config.entity_corrections,
             )?)
         };
         static NEXT_EVIDENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -856,30 +857,8 @@ impl Prepared {
         Ok(intermediate)
     }
 }
-/// The part of a scene Narrative Graph analyses: the whole text, or when it
-/// exceeds `limit` bytes its longest prefix ending at a paragraph boundary
-/// (else a line, else a character boundary) after some prose. Offsets in the result are valid in
-/// `text`.
-fn graph_prefix(text: &str, limit: usize) -> &str {
-    if text.len() <= limit {
-        return text;
-    }
-    let mut end = limit;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    let head = &text[..end];
-    let after_prose = |i: &usize| !head[..*i].trim().is_empty();
-    let cut = head
-        .rfind("\n\n")
-        .filter(after_prose)
-        .or_else(|| head.rfind('\n').filter(after_prose))
-        .unwrap_or(end);
-    &text[..cut]
-}
-
-fn graph_input(text: &str) -> &str {
-    graph_prefix(text, narrative_graph::error::TEXT_LIMIT)
+pub(super) fn graph_entity_id(name: &str) -> String {
+    name.to_lowercase().replace(' ', "_")
 }
 
 fn lexicon(config: &Configuration) -> WordMatcher {
@@ -950,7 +929,7 @@ fn collect_local(
         local.diagnostics.push(Diagnostic {
             code: "graph_text_limit".into(),
             message: format!(
-                "Scene text exceeds {} bytes; Narrative Graph analysed the leading paragraphs only.",
+                "Scene text exceeds {} bytes; Narrative Graph analysed the scene in separate sections. References across section boundaries may be missed.",
                 narrative_graph::error::TEXT_LIMIT
             ),
             scene_ids: vec![scene.id.clone()],
@@ -1654,37 +1633,6 @@ fn analyze_nli<'a>(
     }
     coverage.push(cov);
     Ok((model_identities, pending))
-}
-
-#[cfg(test)]
-mod graph_prefix_tests {
-    use super::graph_prefix;
-
-    #[test]
-    fn graph_prefix_around_the_limit() {
-        let limit = 64;
-        let para = |n: usize| format!("{}\n\n{}", "a".repeat(n), "b".repeat(200));
-        for len in [limit - 1, limit] {
-            let t = "x".repeat(len);
-            assert_eq!(graph_prefix(&t, limit), t);
-        }
-        let over = "x".repeat(limit + 1);
-        assert_eq!(graph_prefix(&over, limit).len(), limit);
-        let t = para(40);
-        assert_eq!(graph_prefix(&t, limit), "a".repeat(40));
-        // A paragraph break at index 0 is not a cut; the last line break is.
-        let leading = format!("\n\n{}\n{}", "a".repeat(30), "b".repeat(200));
-        assert_eq!(
-            graph_prefix(&leading, limit),
-            format!("\n\n{}", "a".repeat(30))
-        );
-        // Leading blank lines with no later break are no cut either.
-        let unbroken = format!("\n\n{}", "b".repeat(200));
-        assert_eq!(graph_prefix(&unbroken, limit).len(), limit);
-        let multibyte = "é".repeat(limit);
-        let cut = graph_prefix(&multibyte, limit);
-        assert!(cut.len() <= limit && cut.chars().all(|c| c == 'é'));
-    }
 }
 
 #[cfg(test)]

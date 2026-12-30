@@ -17,7 +17,7 @@ export async function attach(session, revision, scenes, data, extractionId = 'ev
   return (await session.setNarrativeEvidence(revision, { source, statements: data.statements, relations: data.relations })).revision;
 }
 
-export async function drain(session, revision) {
+export async function drain(session, revision, { requireNarrative = true } = {}) {
   const started = performance.now();
   let evaluated = 0, work = 0;
   for (let i = 0; i < 64; i++) {
@@ -30,7 +30,7 @@ export async function drain(session, revision) {
       const ms = performance.now() - started;
       const [current, report] = await session.currentReport();
       assert.equal(current, revision);
-      assert.ok(report?.narrative);
+      assert.ok(report && (!requireNarrative || report.narrative));
       return { report, evaluated, work, retainedBytes: delta.retainedBytes, ms };
     }
   }

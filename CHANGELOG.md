@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-30
+
+### Added
+
+- Inspect candidate passage pairs and check direct, simultaneous conflicts in
+  location, possession and knowledge locally, without a completion provider.
+- Trace character decisions to earlier goals, supporting passages and missing
+  premises. Preview scene removals and moves before applying them, including
+  alternative support and downstream passages that may need revision.
+- Prepare blinded editorial reviews and score independent ratings against
+  required passages, missed issues and controls.
+
+### Changed
+
+- Breaking: require Narrative Graph 0.11.0 and BluePencil 0.10.0. The type behind
+  `manuscript::NarrativeGraphAnalysis` changes to that release, and speaker attribution and
+  character IDs can differ from 0.9.1. Speakers that Narrative Graph only guesses at are not
+  used as evidence.
+- Analyze long scenes in chunks while preserving scene-relative evidence spans.
+
+### Fixed
+
+- Track both the new state and the withdrawal of the prior state after an
+  explicit change. A first mention of an activity ending can establish its
+  prior state without a missing-setup warning.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added
@@ -298,7 +324,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Initial extraction of the craft, structure, and continuity analyzers from Emathy's
   meaning engine into a standalone crate.
 
-[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/writerslogic/narrative-lens/compare/v0.10.0...v0.11.0
 [0.6.0]: https://github.com/writerslogic/narrative-lens/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.5.0
 [0.4.1]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.4.1

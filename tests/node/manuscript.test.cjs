@@ -471,6 +471,17 @@ test('embedded Content uses Graph canonical keys while retaining identity, polar
   assert.ok(separated.inferences.every(r => r.kind !== 'knowledge_source'));
 });
 
+test('a first state transition can introduce its prior state without a missing setup warning', async () => {
+  const { analyzeManuscriptContinuity } = require('../../index.js');
+  const { report } = await analyzeManuscriptContinuity({
+    documentId: 'opening',
+    scenes: [{ id: 'one', text: 'The rooks stopped cawing in the golden sky.' }],
+    configuration: { rules: ['NL-NARRATIVE-DEPENDENCY'] },
+  });
+  assert.ok(report.narrative.inferences.some(i => i.kind === 'dependency' && i.status === 'unsupported'));
+  assert.deepEqual(report.findings, []);
+});
+
 test('named Graph state changes establish only the stated result or termination with an independent prior', async () => {
   const source = (id, time, clause, predicate, kind, args, stance) => ({
     id, time, text: clause + '.',
@@ -501,7 +512,11 @@ test('named Graph state changes establish only the stated result or termination 
   assert.match(state('change').fact.thread, /@mara.*calm/);
   assert.equal(state('ended').fact.value, false);
   assert.equal(state('ended').fact.thread, state('change').fact.thread);
-  assert.equal(obs.filter(o => o.source.sceneId === 'change' && o.fact.role === 'assertion').length, 1);
+  const changes = obs.filter(o => o.source.sceneId === 'change' && o.fact.role === 'assertion')
+  assert.deepEqual(changes.map(o => [o.fact.thread, o.fact.value]), [
+    [state('change').fact.thread, true],
+    [state('base').fact.thread, false],
+  ])
   assert.equal(dependency('change').status, 'established');
   assert.deepEqual(dependency('change').support.map(i => obs[i].source.sceneId), ['base']);
   assert.deepEqual(dependency('ended').support.map(i => obs[i].source.sceneId), ['change']);

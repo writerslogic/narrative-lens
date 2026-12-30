@@ -89,6 +89,8 @@ fn main() {
         ReaderSignal,
         InferenceChange,
         InferenceImpact,
+        DecisionExplanation,
+        RevisionPreview,
         ReportSummary,
         Report,
         MatchKind,

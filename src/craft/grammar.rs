@@ -2,7 +2,7 @@
 //! it reports high-confidence mechanical issues and unknown lowercase words, while
 //! leaving names, invented language, dialect, and stylistic choices alone.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +39,7 @@ pub(crate) fn check_bounded(text: &str, limit: usize) -> (Vec<GrammarFinding>, b
 pub(crate) struct Selection {
     pub repetition: bool,
     pub spelling: bool,
+    pub common_typos_only: bool,
     pub whitespace: bool,
     pub dictionary: std::sync::Arc<std::collections::BTreeSet<String>>,
 }
@@ -47,6 +48,7 @@ impl Default for Selection {
         Self {
             repetition: true,
             spelling: true,
+            common_typos_only: false,
             whitespace: true,
             dictionary: Default::default(),
         }
@@ -106,9 +108,16 @@ pub(crate) fn check_selected(
             if span.word.len() < 3 || !span.word.bytes().all(|b| b.is_ascii_lowercase()) {
                 continue;
             }
+            if selection.common_typos_only
+                && (in_other_language(&words, at)
+                    || has_stem(span.word, "est", 2)
+                    || has_stem(span.word, "eth", 2))
+            {
+                continue;
+            }
             if !selection.dictionary.contains(span.word)
                 && !is_word_fragment(text, span, span.word)
-                && !is_formed_regularly(span.word)
+                && (selection.common_typos_only || !is_formed_regularly(span.word))
                 && !dialect.as_ref().is_some_and(|d| d.covers(at, span))
             {
                 candidates.push(Candidate {
@@ -158,14 +167,24 @@ pub(crate) fn check_selected(
     }
 
     candidates.sort_by_key(|c| (c.start, c.end));
+    let local = std::cell::OnceCell::new();
     let mut corrections = HashMap::<(&str, bool), Vec<String>>::new();
     let mut findings = Vec::new();
     for c in candidates {
         let replacements = match c.misspelled {
             Some((word, crowded)) => {
-                let words = corrections
-                    .entry((word, crowded))
-                    .or_insert_with(|| likely_corrections(word, crowded));
+                let words = corrections.entry((word, crowded)).or_insert_with(|| {
+                    let used = selection.common_typos_only.then(|| {
+                        local.get_or_init(|| {
+                            words
+                                .iter()
+                                .map(|s| s.word)
+                                .filter(|w| (3..=24).contains(&w.len()))
+                                .collect()
+                        })
+                    });
+                    likely_corrections(word, crowded, used)
+                });
                 // An unknown word that resembles no other is a coinage or a foreign word.
                 if words.is_empty() {
                     continue;
@@ -443,6 +462,25 @@ fn in_unknown_passage(unknown: &[(usize, &WordSpan<'_>)], nth: usize, at: usize)
     others.any(|other| Some(other) != first)
 }
 
+// A lone function word such as “die” can also be English.
+fn in_other_language(words: &[WordSpan<'_>], at: usize) -> bool {
+    use crate::substrate::text::{stopwords, stopwords_for};
+    use narrative_graph::Language::{French, German, Italian, Portuguese, Spanish};
+
+    let nearby = &words[at.saturating_sub(4)..(at + 5).min(words.len())];
+    [French, German, Italian, Portuguese, Spanish]
+        .into_iter()
+        .any(|language| {
+            let list = stopwords_for(language);
+            let mut cues = nearby
+                .iter()
+                .map(|s| s.word)
+                .filter(|w| !stopwords().contains(*w) && list.contains(*w));
+            cues.next()
+                .is_some_and(|first| cues.any(|other| other != first))
+        })
+}
+
 /// Words that mark dialect and that no slip produces: letters dropped on purpose (`lookin’`,
 /// `th’`, `’ere`, `o’my`) and listed dialect words.
 struct Dialect<'t> {
@@ -578,47 +616,162 @@ fn is_formed_regularly(word: &str) -> bool {
         })
 }
 
-/// Whether one letter added, dropped or changed, or two swapped, turn one word into the other.
-fn is_one_slip(a: &str, b: &str) -> bool {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Edit {
+    Transposition,
+    RepeatedLetter,
+    Single,
+    Multiple,
+}
+
+fn edit(a: &str, b: &str) -> Edit {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     let start = a.iter().zip(b).take_while(|(a, b)| a == b).count();
-    let (a, b) = (&a[start..], &b[start..]);
-    let end = a
+    let (left, right) = (&a[start..], &b[start..]);
+    let end = left
         .iter()
         .rev()
-        .zip(b.iter().rev())
+        .zip(right.iter().rev())
         .take_while(|(a, b)| a == b)
         .count();
-    match (&a[..a.len() - end], &b[..b.len() - end]) {
-        ([a, b], [c, d]) => a == d && b == c,
-        (a, b) => a.len() <= 1 && b.len() <= 1,
+    match (&left[..left.len() - end], &right[..right.len() - end]) {
+        ([a, b], [c, d]) if a == d && b == c => Edit::Transposition,
+        ([c], []) | ([], [c]) if start > 0 && a[start - 1] == *c => Edit::RepeatedLetter,
+        (a, b) if a.len() <= 1 && b.len() <= 1 => Edit::Single,
+        _ => Edit::Multiple,
     }
+}
+
+// The frequency trie omits uncommon words. A unique dictionary match for
+// a swap or doubled key is useful even for a specialised word.
+fn distinctive_slip(word: &str, used: &HashSet<&str>) -> Option<String> {
+    let mut letters = word.as_bytes().to_vec();
+    let mut best = None;
+    for at in 1..word.len() {
+        let c = letters[at - 1];
+        let doubled = c == letters[at];
+        if doubled {
+            if at > 1 && letters[at - 2] == c {
+                continue;
+            }
+            letters.remove(at);
+        } else {
+            letters.swap(at - 1, at);
+        }
+        if let Ok(candidate) = std::str::from_utf8(&letters)
+            && (used.contains(candidate) || word.len() >= 7 && at > 1 && at + 1 < word.len())
+            && crate::substrate::dictionary::contains(candidate)
+        {
+            if best.is_some() {
+                return None;
+            }
+            best = Some(candidate.to_string());
+        }
+        if doubled {
+            letters.insert(at, c);
+        } else {
+            letters.swap(at - 1, at);
+        }
+    }
+    best
 }
 
 /// The words `word` may have been meant for, or none when it is more likely a word of its own.
 /// Among other unknown words (`crowded`) it is taken for a foreign or dialect word, unless it is
 /// long enough for its likeness to a listed word to be no accident.
-fn likely_corrections(word: &str, crowded: bool) -> Vec<String> {
+fn likely_corrections(word: &str, crowded: bool, local: Option<&HashSet<&str>>) -> Vec<String> {
     const SUFFIXES: &[&str] = &[
         "ing", "ings", "er", "ers", "ed", "es", "est", "able", "ment", "ments", "ful", "fuls", "y",
     ];
-    let common = |part: &str| {
-        crate::substrate::dictionary::contains(part)
-            && crate::substrate::wordfreq::zipf_frequency(part) >= 3.0
+    use crate::substrate::wordfreq::{filtered_spelling_suggestions, zipf_frequency};
+    let common = |part: &str, minimum| {
+        crate::substrate::dictionary::contains(part) && zipf_frequency(part) >= minimum
     };
-    if crowded && word.len() <= CROWDED_LEN {
+    // Productive endings are common in fiction. Still catch a missing
+    // doubled consonant in an inflection such as "begining".
+    let inflected = local.is_some()
+        && ["s", "ed", "ing", "y"]
+            .iter()
+            .any(|ending| has_stem(word, ending, 4));
+    // An exact swapped pair or a doubled letter can identify a word of the
+    // scene even when it is too rare to be in the frequency trie.
+    if let Some(used) = local
+        && (4..=24).contains(&word.len())
+        && !crowded
+        && !inflected
+        && let Some(repair) = distinctive_slip(word, used)
+    {
+        return vec![repair];
+    }
+    if (local.is_some() && is_formed_regularly(word)) || (crowded && word.len() <= CROWDED_LEN) {
         return Vec::new();
     }
-    let corrections = crate::substrate::wordfreq::spelling_suggestions(word, 3);
+    let observed = local.map_or(0.0, |_| zipf_frequency(word));
+    // A frequent unlisted form can be two very common words run together ("a lot").
+    if !crowded && word.len() <= 12 && observed >= 3.5 {
+        for at in 1..word.len() {
+            let (first, last) = word.split_at(at);
+            if (first == "a" || common(first, 5.0)) && common(last, 5.0) {
+                return vec![format!("{first} {last}")];
+            }
+        }
+    }
+    // A swap or doubled key is more distinctive than a short word with
+    // one different letter. Two Zipf points give a hundredfold frequency gap.
+    let mut corrections = filtered_spelling_suggestions(word, 3, |candidate, frequency| {
+        let Some(used) = local else { return true };
+        if word.ends_with("in") && candidate.strip_suffix('g') == Some(word) {
+            return false;
+        }
+        let change = edit(word, candidate);
+        if inflected && !matches!(change, Edit::Transposition | Edit::RepeatedLetter) {
+            return false;
+        }
+        let attested = used.contains(candidate);
+        let minimum = match change {
+            Edit::Transposition | Edit::RepeatedLetter if word.len() >= 5 => 3.0,
+            Edit::Single if crowded => 5.0,
+            Edit::Single if attested => 3.0,
+            Edit::Single if word.len() <= 4 && candidate.len() <= word.len() => return false,
+            Edit::Single if candidate.starts_with(word) || word.starts_with(candidate) => 5.0,
+            Edit::Multiple
+                if word.len() < 8
+                    || !candidate.starts_with(&word[..2])
+                    || (!attested && word.as_bytes().last() != candidate.as_bytes().last()) =>
+            {
+                return false;
+            }
+            _ => 4.0,
+        };
+        let gap = match change {
+            Edit::Transposition | Edit::RepeatedLetter => 1.0,
+            _ => 2.0,
+        };
+        frequency >= minimum && frequency >= observed + gap
+    });
+    // The suggestion trie searches only the branch for the first letter.
+    if local.is_some() && word.len() <= 24 && word.as_bytes()[0] != word.as_bytes()[1] {
+        let mut flipped = String::with_capacity(word.len());
+        flipped.push(char::from(word.as_bytes()[1]));
+        flipped.push(char::from(word.as_bytes()[0]));
+        flipped.push_str(&word[2..]);
+        if common(&flipped, 4.0_f32.max(observed + 1.0)) {
+            corrections.insert(0, flipped);
+            corrections.truncate(3);
+        }
+    }
+    if let Some(used) = local {
+        corrections.sort_by_key(|w| !used.contains(w.as_str()));
+    }
     // Two letters away, a short word resembles many others, and a compound or a regular form is
     // likelier than a mistake.
-    let one_slip = corrections.iter().any(|c| is_one_slip(word, c));
+    let one_slip = corrections.iter().any(|c| edit(word, c) != Edit::Multiple);
     if !one_slip
         && (crowded
             || word.len() <= 5
             || SUFFIXES.iter().any(|suffix| has_stem(word, suffix, 4))
             || (4..word.len().saturating_sub(3))
-                .any(|at| common(&word[..at]) && common(&word[at..])))
+                .any(|at| common(&word[..at], 3.0) && common(&word[at..], 3.0)))
     {
         return Vec::new();
     }

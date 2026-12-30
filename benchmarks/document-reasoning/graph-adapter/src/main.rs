@@ -218,7 +218,7 @@ fn project(scenes: &[Scene]) -> Result<Projection, Box<dyn std::error::Error>> {
         let &(_, end, id) = map.get(i.checked_sub(1)?)?;
         (a < b && b <= end && text.get(a..b).is_some()).then_some(id)
     };
-    let graph = narrative_graph::analyze_document(&text, &Options::default())?;
+    let graph = narrative_lens::manuscript::extract_graph(&text, &Options::default())?;
     let mut targets: BTreeMap<_, Option<[usize; 2]>> = BTreeMap::new();
     for link in graph
         .proposition_links

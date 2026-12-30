@@ -36,7 +36,7 @@ struct Component {
     bytes: usize,
 }
 
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub(crate) struct ReasoningCache {
     components: BTreeMap<String, Arc<Component>>,
     pub(super) budget: usize,

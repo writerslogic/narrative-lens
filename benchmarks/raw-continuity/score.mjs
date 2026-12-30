@@ -264,7 +264,7 @@ if (values.compare) {
     : notes.items.map(x => ({ id: x.id, cluster: x.cluster ?? x.id }));
   const byId = new Map(works.map(work => [work.id, work]));
   const revisions = values.predictions && modelRows(values.predictions);
-  const traced = ['public', 'witness'].includes(values.mode);
+  const traced = ['public', 'witness', 'retrieval'].includes(values.mode);
   const ablation = values['projection-ablation'];
   assert.ok(!ablation || traced && ['identity', 'no_alignment', 'no_time'].includes(ablation));
   const addonSha256 = traced && !values.incumbent
@@ -291,7 +291,7 @@ if (values.compare) {
     const model = revisions?.get(id);
     if (revisions) {
       assert.equal(model?.sha256, source, id);
-      invalid += Number(model.result === null || model.trace?.models.some(m => m.invalid) === true);
+      invalid += Number(model.result === null || model.trace?.models?.some(m => m.invalid) === true);
     }
     let findings;
     let diagnostics;
@@ -323,6 +323,12 @@ if (values.compare) {
         times.push(result.ms);
         submissions.push(result.submitMs);
         retained.push(result.retainedBytes);
+      } else if (values.mode === 'retrieval') {
+        assert.equal(model.trace.outcome, 'retrieval_only');
+        const passage = n => model.trace.passages[n - 1]?.text;
+        const proposed = model.trace.pairs.some(p => witnessPair(passage(p.a), passage(p.b), gold));
+        rows.push({ id, category: gold.category, pairs: model.trace.pairs.length, proposed });
+        continue;
       } else {
         findings = publicFindings(model);
         limited += Number(model.trace.outcome === 'solver_incomplete');
@@ -364,6 +370,13 @@ if (values.compare) {
     rows.push({ id, cluster, category: gold.category, ...scored, diagnostics, findings: accepted });
   }
   const totals = counts(rows);
+  if (values.mode === 'retrieval') {
+    const selected = rows.filter(row => kinds.has(row.category));
+    console.log(JSON.stringify({ mode: values.mode, manuscripts: rows.length, issues: selected.length,
+      proposed: selected.filter(row => row.proposed).length,
+      pairs: rows.reduce((n, row) => n + row.pairs, 0), rows }, null, 2));
+    process.exit(0);
+  }
   console.log(JSON.stringify({
     taskVersion: task.version, mode: (values.incumbent ? 'frozen_' : '') + values.mode + (ablation ? '/' + ablation : ''),
     ...totals, invalid, limited, falseWarningWorks: rows.filter(r => r.fp).length,

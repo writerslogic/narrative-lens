@@ -1070,3 +1070,105 @@ test('an action from memory requires the same grounded knowledge the text rules 
   assert.match(result.trace.findings[0].message, /The action requires/)
   assert.ok(result.trace.admitted.statements.some(s => s.premises.some(p => p.fact.role === 'access')))
 })
+
+test('graph references recover distant pairs when the proposer omits them', async () => {
+  const passages = ['Leona crossed the bridge at noon.', ...Array(13).fill('The wind rattled the shutters.'),
+    'Leona had never crossed the bridge.']
+  const book = { documentId: 'remote', scenes: [{ id: 'road', text: passages.join(' ') }] }
+  const session = new ManuscriptSession()
+  const base = await session.submit(book)
+  const shortlist = await session.continuityCandidates(base)
+  assert.ok(shortlist.pairs.some(p => p.a === 1 && p.b === 15))
+  assert.ok(shortlist.pairs.every(p => Number.isFinite(p.score)))
+  assert.ok(shortlist.pairs.length <= 8)
+  const stop = AbortSignal.abort()
+  await assert.rejects(session.continuityCandidates(base, { signal: stop }), { name: 'AbortError' })
+  assert.equal(shortlist.revision, base)
+  assert.deepEqual(await session.currentReport(), [base, null])
+  await assert.rejects(session.continuityCandidates(base + 1))
+  for (const strategy of ['paired', 'observations']) {
+    const result = await analyzeManuscriptContinuity(book, async request => {
+      const stage = request.response_format.json_schema.name
+      if (stage === 'lens_propose') return completion({ findings: [] })
+      if (stage === 'lens_observe') return completion({ readings: [] })
+      return completion({ observations: [] })
+    }, { ...options, strategy })
+    const pair = result.trace.pairs.find(p => p.a === 1 && p.b === 15)
+    assert.equal(pair?.retrievalBasis, 'graph_reference', JSON.stringify(result.trace.observations.slice(0, 8)))
+    assert.equal(result.trace.findings.length, 0)
+  }
+})
+
+test('opposite explicit placements share a verified instant only in the same story context', async () => {
+  for (const [time, expected] of [['At the same moment', 1], ['A year later', 0]]) {
+    const lines = ['Inez was in the archive', 'Inez was not in the archive']
+    const book = { documentId: 'explicit-instant', scenes: [
+      { id: 'one', text: `At noon, ${lines[0]}. ${time}, ${lines[1]}.` },
+    ], configuration: { rules: ['NL-NARRATIVE-DEPENDENCY'] } }
+    const result = await analyzeManuscriptContinuity(book, async request => {
+      switch (request.response_format.json_schema.name) {
+        case 'lens_observations': return completion({ observations: lines.map((source, i) => ({
+          role: 'presence', passage: i + 1, source, predicate: i ? 'was not in' : 'was in', occupant: 'Inez',
+          place: 'the archive', time: ref(i + 1, i ? time : 'At noon'),
+        })) })
+        case 'lens_support': return completion({ support: ['holds', 'denies'].map((effect, i) => ({
+          observation: i + 1, effect, authority: 'narration', time: 'applies',
+        })) })
+        case 'lens_link': return completion({ links: [] })
+        default: throw new Error('Unexpected stage')
+      }
+    }, { ...options, strategy: 'observations' })
+    assert.equal(result.trace.findings.length, expected, JSON.stringify(result.trace.filters))
+    if (expected) assert.equal(result.trace.models.some(row => row.stage === 'link'), false)
+  }
+})
+
+test('local Graph analysis verifies both witnesses for access, custody and presence without completions', async () => {
+  const scene = { id: 'case', text: [
+    'At noon, Inez was in the archive. At the same instant, Inez was not in the archive.',
+    'At noon, Anna knew the code. At the same instant, Anna did not know the code.',
+    'At noon, Anna held the key. At the same instant, Anna did not hold the key.',
+  ].join(' ') }
+  const book = { documentId: 'claims', scenes: [scene], configuration: { rules: ['NL-NARRATIVE-DEPENDENCY'] } }
+  const result = await analyzeManuscriptContinuity(book)
+  const { trace } = result
+  assert.deepEqual(trace.models, [])
+  assert.deepEqual(trace.pairs.map(p => p.domain), ['presence', 'access', 'custody'])
+  assert.equal(trace.findings.length, 3)
+  for (const finding of trace.findings) {
+    const cites = finding.evidence.filter(e => e.role !== 'context')
+    assert.ok(cites.some(e => e.role === 'primary') && cites.some(e => e.role === 'conflict'))
+    for (const { range, quote } of cites) {
+      assert.equal(Buffer.from(scene.text).subarray(range.byteStart, range.byteEnd).toString(), quote)
+      assert.equal(scene.text.slice(range.utf16Start, range.utf16End), quote)
+    }
+  }
+  const diagnostic = await analyzeManuscriptContinuity(book, undefined, { strategy: 'graph', witnessPairs: [{ a: 3, b: 4 }] })
+  assert.equal(diagnostic.trace.findings.length, 1)
+  assert.equal(diagnostic.trace.pairs[0].domain, 'access')
+})
+
+test('local continuity abstains on ambiguous world, entity, and temporal alignment', async () => {
+  const claim = 'At noon, Anna held the key.'
+  const opposition = 'At the same instant, Anna did not hold the key.'
+  for (const second of [
+    'At noon, Anna did not hold the key.',
+    'At the same instant, Anna did not hold the brass key.',
+    'At the same instant, John did not hold the key.',
+    'At the same instant, Anna did not hold another key.',
+    'At the same instant, Anna did not hold the key in her left hand.',
+    'At the same instant, Anna might not hold the key.',
+    'At the same instant, Anna handed over the key.',
+    '“At the same instant, Anna did not hold the key.”',
+    'In her dream, Anna did not hold the key.',
+    'At the same instant, Anna did not hold the key, according to the warden.',
+    'At the same instant, Anna did not hold the key?',
+    'The clock struck one. ' + opposition,
+  ]) {
+    const { trace } = await analyzeManuscriptContinuity({ documentId: 'controls', scenes: [{ id: 's', text: claim + ' ' + second }] })
+    assert.deepEqual(trace.admitted.statements, [], second)
+    assert.equal(trace.findings.length, 0, second)
+  }
+  const split = await analyzeManuscriptContinuity({ documentId: 'viewpoints', scenes: [{ id: 'a', text: claim }, { id: 'b', text: opposition }] })
+  assert.equal(split.trace.findings.length, 0)
+})

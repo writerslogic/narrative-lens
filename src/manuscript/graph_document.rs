@@ -1,10 +1,12 @@
 use super::{Manuscript, upstream};
+use crate::continuity::entity::{CorrectionAction, EntityCorrection};
 use crate::{Result, manuscript::reasoning::*};
 use narrative_graph::{
     DocumentAnalysis, Factuality, Modality, Polarity, Proposition, PropositionKind,
     PropositionLinkKind, SemanticRole, VoiceEvidence, VoiceMode, VoiceResolution, VoiceRoleKind,
 };
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 fn identifier(value: &str) -> bool {
@@ -23,7 +25,7 @@ fn identity(parts: &[&str]) -> String {
         .collect()
 }
 
-fn participant(p: &Proposition, roles: &[SemanticRole]) -> Option<String> {
+pub(super) fn participant(p: &Proposition, roles: &[SemanticRole]) -> Option<String> {
     let mut arguments = p.arguments.iter().filter(|a| roles.contains(&a.role));
     let first = arguments
         .next()?
@@ -33,6 +35,91 @@ fn participant(p: &Proposition, roles: &[SemanticRole]) -> Option<String> {
     arguments
         .all(|a| a.entity.as_deref() == Some(first))
         .then(|| first.to_owned())
+}
+
+pub(super) fn holder_role(p: &Proposition) -> SemanticRole {
+    use SemanticRole::{Agent, Patient, Source, State, Subject};
+    let has = |role| p.arguments.iter().any(|a| a.role == role);
+    let transition = p.kind == PropositionKind::StateChange && has(Source) && has(State);
+    if has(Patient) && (!has(Subject) || transition) {
+        Patient
+    } else if has(Subject) {
+        Subject
+    } else {
+        Agent
+    }
+}
+
+pub(super) struct StateHolders<'a> {
+    surfaces: BTreeMap<&'a str, Option<String>>,
+    mentions: BTreeMap<[usize; 2], Option<&'a str>>,
+}
+
+impl<'a> StateHolders<'a> {
+    pub(super) fn new(graph: &'a DocumentAnalysis, corrections: &'a [EntityCorrection]) -> Self {
+        let mut surfaces = BTreeMap::new();
+        for correction in corrections {
+            let entity = match &correction.action {
+                CorrectionAction::Assign { canonical } => {
+                    Some(super::context::graph_entity_id(canonical))
+                }
+                CorrectionAction::Reject => None,
+            };
+            surfaces.insert(correction.surface.as_str(), entity);
+        }
+        let mut mentions = BTreeMap::new();
+        for mention in &graph.mentions {
+            let id = (upstream::supported_identity(mention.confidence) && identifier(&mention.id))
+                .then_some(mention.id.as_str());
+            mentions
+                .entry(mention.span)
+                .and_modify(|prior| {
+                    if *prior != id {
+                        *prior = None;
+                    }
+                })
+                .or_insert(id);
+        }
+        Self { surfaces, mentions }
+    }
+
+    pub(super) fn bind<'p>(&self, p: &'p Proposition, text: &str) -> Cow<'p, Proposition> {
+        if self.surfaces.is_empty() && self.mentions.is_empty()
+            || !matches!(
+                p.kind,
+                PropositionKind::State | PropositionKind::StateChange
+            )
+        {
+            return Cow::Borrowed(p);
+        }
+        let role = holder_role(p);
+        let mut holders = p
+            .arguments
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.role == role);
+        let Some((i, holder)) = holders.next() else {
+            return Cow::Borrowed(p);
+        };
+        if holders.next().is_some() {
+            return Cow::Borrowed(p);
+        }
+        let original = holder.entity.as_deref();
+        let entity = if let Some(surface) = text.get(holder.span[0]..holder.span[1])
+            && let Some(correction) = self.surfaces.get(surface)
+        {
+            correction.as_deref()
+        } else if let Some(mention) = self.mentions.get(&holder.span) {
+            mention.filter(|&id| original.is_none_or(|current| current == id))
+        } else {
+            original
+        };
+        let mut bound = Cow::Borrowed(p);
+        if original != entity {
+            bound.to_mut().arguments[i].entity = entity.map(str::to_owned);
+        }
+        bound
+    }
 }
 
 fn fact(p: &Proposition, text: &str, scene: &str, id: &str, previous: bool) -> NarrativeFact {
@@ -193,7 +280,7 @@ fn relation(kind: PropositionLinkKind) -> Option<NarrativeRelationKind> {
     })
 }
 
-fn date(p: &Proposition, text: &str) -> Option<StoryInterval> {
+pub(super) fn date(p: &Proposition, text: &str) -> Option<StoryInterval> {
     let mut times = p.arguments.iter().filter(|a| a.role == SemanticRole::Time);
     let arg = times.next()?;
     if times.next().is_some() {
@@ -201,9 +288,11 @@ fn date(p: &Proposition, text: &str) -> Option<StoryInterval> {
     }
     let raw = text.get(arg.span[0]..arg.span[1])?.trim();
     let raw = raw
-        .strip_prefix("in ")
-        .or_else(|| raw.strip_prefix("on "))
-        .unwrap_or(raw);
+        .split_once(' ')
+        .filter(|(prefix, _)| {
+            prefix.eq_ignore_ascii_case("in") || prefix.eq_ignore_ascii_case("on")
+        })
+        .map_or(raw, |(_, date)| date.trim_start());
     let numeric = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     let year = raw.get(..4).filter(|s| numeric(s))?;
     let (earliest, latest) = match raw.len() {
@@ -213,6 +302,21 @@ fn date(p: &Proposition, text: &str) -> Option<StoryInterval> {
             && raw.get(5..7).is_some_and(numeric)
             && raw.get(8..10).is_some_and(numeric) =>
         {
+            let year = year.parse::<u16>().ok()?;
+            let days = match raw.get(5..7)? {
+                "01" | "03" | "05" | "07" | "08" | "10" | "12" => 31,
+                "04" | "06" | "09" | "11" => 30,
+                "02" if year.is_multiple_of(400)
+                    || year.is_multiple_of(4) && !year.is_multiple_of(100) =>
+                {
+                    29
+                }
+                "02" => 28,
+                _ => return None,
+            };
+            if !(1..=days).contains(&raw.get(8..10)?.parse::<u8>().ok()?) {
+                return None;
+            }
             (format!("{raw}/0"), format!("{raw}/1"))
         }
         _ => return None,
@@ -242,6 +346,7 @@ pub(super) fn project(
         map.push((start, text.len(), scene.id.as_str()));
     }
     upstream::validate_graph(graph, &text)?;
+    let holders = StateHolders::new(graph, &manuscript.configuration.entity_corrections);
     let owner = |[start, end]: [usize; 2]| {
         let i = map.partition_point(|&(at, _, _)| at <= start);
         let &(_, limit, id) = map.get(i.checked_sub(1)?)?;
@@ -300,6 +405,7 @@ pub(super) fn project(
             .and_then(|span| voices.get(&span).copied().flatten())
             .or_else(|| represented.at(p.predicate));
         let mut assertion = scope(p, voice);
+        let p = &*holders.bind(p, &text);
         let mut meaning = fact(p, &text, scene, &id, false);
         if matches!(assertion, AssertionScope::Narrated { .. })
             && meaning.value
@@ -345,7 +451,7 @@ pub(super) fn project(
             };
             if let Some(attribution) = attribution {
                 assertion = attribution;
-                meaning = fact(child, &text, child_scene, &id, false);
+                meaning = fact(&holders.bind(child, &text), &text, child_scene, &id, false);
             }
         }
         let replaces = (p.kind == PropositionKind::StateChange
@@ -633,6 +739,28 @@ mod tests {
     }
 
     #[test]
+    fn invalid_dates_cannot_order_states() {
+        let text = "On 1901-03-04 Robert inspected the gate.";
+        let graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+        let p = &graph.propositions[0];
+        for (day, valid) in [
+            ("1900-02-28", true),
+            ("1900-02-29", false),
+            ("2000-02-29", true),
+            ("2000-02-30", false),
+            ("2000-00-01", false),
+            ("2000-13-01", false),
+            ("2000-01-00", false),
+        ] {
+            assert_eq!(
+                date(p, &text.replace("1901-03-04", day)).is_some(),
+                valid,
+                "{day}"
+            );
+        }
+    }
+
+    #[test]
     fn registry_graph_preserves_dated_cross_scene_order() {
         let manuscript = Manuscript {
             document_id: "dated".into(),
@@ -675,6 +803,113 @@ mod tests {
             inference.kind == InferenceKind::TemporalSequence
                 && inference.status == SupportStatus::Established
         }));
+    }
+
+    #[test]
+    fn assigned_state_holders_match_across_scenes_and_follow_corrections() {
+        use crate::manuscript::Chronology;
+
+        let mut manuscript = Manuscript {
+            document_id: "valves".into(),
+            scenes: vec![
+                Scene::new("start", "The valve was closed in 1990."),
+                Scene::new("change", "The hatch changed from closed to open in 1991."),
+            ],
+            known_characters: vec![],
+            configuration: Default::default(),
+        };
+        for (scene, key) in manuscript.scenes.iter_mut().zip(["01", "02"]) {
+            scene.chronology = Some(Chronology {
+                lane: "story".into(),
+                key: key.into(),
+            });
+        }
+        let mut context = AnalysisContext::default();
+        let mut check = |m: &Manuscript, matched: bool| {
+            let text = m
+                .scenes
+                .iter()
+                .map(|s| s.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            let graph = narrative_graph::analyze_document(&text, &Default::default()).unwrap();
+            let session = ManuscriptSession::new(m.clone()).unwrap();
+            let evidence = project(
+                m,
+                NarrativeEvidenceSource {
+                    extraction_id: "valves".into(),
+                    sha256: NarrativeEvidenceSource::text_digest(m),
+                    scenes: session.narrative_source_scenes(session.revision()).unwrap(),
+                },
+                &graph,
+            )
+            .unwrap();
+            let prior = evidence
+                .statements
+                .iter()
+                .find_map(|s| s.semantics.replaces.as_ref())
+                .unwrap();
+            assert_eq!(&evidence.statements[0].fact == prior, matched);
+            let report = context.analyze(m).unwrap();
+            let reading = report.narrative.unwrap();
+            let row = reading
+                .inferences
+                .iter()
+                .find(|r| r.kind == InferenceKind::Dependency)
+                .unwrap();
+            assert_eq!(
+                row.status,
+                if matched {
+                    SupportStatus::Established
+                } else {
+                    SupportStatus::Unsupported
+                }
+            );
+            assert_eq!(row.support.len(), usize::from(matched));
+            if matched {
+                assert_eq!(
+                    reading.observations[row.support[0] as usize]
+                        .source
+                        .scene_id,
+                    "start"
+                );
+                assert_eq!(prior.actor.as_deref(), Some("main_valve"));
+            }
+        };
+        let mut unassigned = manuscript.clone();
+        unassigned.scenes[1].text = "The valve changed from closed to open in 1991.".into();
+        check(&unassigned, false);
+        check(&manuscript, false);
+        for surface in ["The valve", "The hatch"] {
+            manuscript
+                .configuration
+                .entity_corrections
+                .push(EntityCorrection {
+                    surface: surface.into(),
+                    action: CorrectionAction::Assign {
+                        canonical: "main valve".into(),
+                    },
+                });
+        }
+        check(&manuscript, true);
+        manuscript
+            .configuration
+            .entity_corrections
+            .push(EntityCorrection {
+                surface: "The hatch".into(),
+                action: CorrectionAction::Assign {
+                    canonical: "side valve".into(),
+                },
+            });
+        check(&manuscript, false);
+        manuscript
+            .configuration
+            .entity_corrections
+            .push(EntityCorrection {
+                surface: "The hatch".into(),
+                action: CorrectionAction::Reject,
+            });
+        check(&manuscript, false);
     }
 
     #[test]

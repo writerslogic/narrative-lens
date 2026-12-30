@@ -292,6 +292,26 @@ impl SessionTask {
                 )
             }
             19 => encode(session.continuity_solver_millis(self.expected)),
+            21 => encode(session.decisions(self.expected).map_err(super::reason)?),
+            22 => {
+                #[derive(Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct PreviewInput {
+                    edit: ManuscriptEdit,
+                    evidence: Option<NarrativeDocumentEvidence>,
+                }
+                let input: PreviewInput = parse(&self.payload)?;
+                encode(
+                    session
+                        .preview_with_evidence(
+                            self.expected,
+                            input.edit,
+                            input.evidence,
+                            &self.cancellation,
+                        )
+                        .map_err(super::reason)?,
+                )
+            }
             20 => {
                 if session.revision() != self.expected {
                     return Err(super::reason("manuscript revision has changed"));

@@ -15,7 +15,7 @@ Default Rust and Node analysis is local and needs no model, API key, or network 
 
 ```toml
 [dependencies]
-narrative-lens = "0.10.0"
+narrative-lens = "0.11.0"
 ```
 
 Standalone functions live under `craft`, `structure`, and `continuity`. For coordinated reports, construct `manuscript::Manuscript` and call `manuscript::analyze_manuscript`; reuse `AnalysisContext` for revisions when appropriate. The [Rust manuscript example](../examples/manuscript.rs) demonstrates the facade.
@@ -39,6 +39,10 @@ The package exports CommonJS and ESM entry points and includes four native addon
 
 Set `configuration.language` to the prose's BCP 47 tag, such as `es` or `pt-BR`; it defaults to `en`. Narrative Graph reads English, Spanish, Portuguese, Italian, German, French and Chinese and falls back to its English reader for other languages. Outside English only `NL-GRAMMAR-WHITESPACE`, `NL-PROSE-LEXICON` and `NL-PACING-LONG` are assessed, and `NL-PACING-LONG` is not assessed in scripts written without spaces between words. `NL-VOICE-NARRATOR` and `NL-GRAMMAR-REPETITION` are also assessed in German, French, Spanish, Italian and Portuguese from each scene's parse: set `scene.words` to its Universal Dependencies words, each with `span` (the UTF-8 byte range of the token that spells it, in order), `upos`, `feats`, `deprel`, `head` (the index of its governor among the scene's words, absent for a root) and `lemma`. Narrative Graph's `ud` feature produces them (`UdModel::parse`), and Lens can run it: with the `ud` feature, `SceneParser::new(model).fill(&mut manuscript)` parses each scene without words in the model's language and reuses the parse of a scene whose text has not changed since its last call; the CLI takes `--parser-model FILE`, and Node's `ManuscriptContext` takes `loadParser(path)`. Models (`.ngud`, one per language) are not bundled. Scenes without words are left out of both rules, with the coverage reason `scenes_without_a_parse`. A `ManuscriptSession` text edit drops the scene's words, since they describe the old text; send the new parse with a `Replace` edit. Chosen rules the language leaves out are listed in a `language` coverage entry with the reason `language_not_supported`.
 
+## Spelling
+
+Default review gives priority to corrections used elsewhere in the same scene. A swap or doubled letter can identify a rare dictionary word even when the frequency table omits it. Short ambiguous substitutions and plausible inflections need stronger evidence. The review also checks for missing spaces and leaves out likely dialect and language switches. Explicitly include `NL-GRAMMAR-SPELLING` in `configuration.rules` for broader dictionary suggestions. An explicit rule list selects only the listed rules.
+
 ## Continuous manuscript analysis
 
 Keep one `ManuscriptSession` per open manuscript. Submit a manuscript once, then send revision-checked scene edits and call `step` on the application's schedule. A text edit uses half-open UTF-16 offsets into the scene at the expected revision. Structural edits use scene IDs and zero-based discourse positions. The session reports removals immediately after an edit. Apply upserts by fingerprint and check the revision on each delta. A cancelled step may include work that completed before cancellation.
@@ -59,7 +63,13 @@ Each `statement` in `statements` has an occurrence ID, a half-open document UTF-
 
 An accepted extraction replaces the scene-derived observations for the narrative dependency rule. Scene measurements, other analyzers, and existing annotations retain their entry points. Text changes, scene insertion, removal, or movement, and changes to character identities invalidate the extraction. After reacquiring source versions and extracting the new text, attach the replacement. A stale or invalid replacement leaves the current session intact. Pass `null` to clear the supplied extraction. Use persistent occurrence and relation IDs when their semantic references survive an edit. Rust callers can use `ManuscriptSession::set_narrative_evidence` or `AnalysisContext::analyze_with_document_evidence`.
 
-Rust callers with a whole-document `narrative_graph::DocumentAnalysis` can call `ManuscriptSession::set_graph_document(revision, extraction_id, source_sha256, &graph)`. Analyze the exact scene texts joined in discourse order with two LF bytes and pass the lowercase SHA-256 of those UTF-8 bytes. The method checks that digest, then projects propositions, assertion scope, state changes, dated intervals, and source-cued links through the revision-checked document evidence path. Graph currently limits one extraction to 1 MiB; larger manuscripts need a bounded extraction strategy.
+Rust callers with a whole-document `narrative_graph::DocumentAnalysis` can call `ManuscriptSession::set_graph_document(revision, extraction_id, source_sha256, &graph)`. Analyze the exact scene texts joined in discourse order with two LF bytes and pass the lowercase SHA-256 of those UTF-8 bytes. The method checks that digest, then projects propositions, assertion scope, state changes, dated intervals, and source-cued links through the revision-checked document evidence path. For longer manuscripts, call `manuscript::extract_graph(&text, &options)` on the joined text. Lens runs Graph on sections of at most 1 MiB, preferring paragraph breaks, and restores all evidence to the original UTF-8 byte coordinates. Graph carries English name evidence forward. At each boundary Lens asks Graph to read the complete passage between the nearest propositions, with up to 4 KiB of surrounding context on each side. It keeps a cross-boundary link only when both propositions match the original readings, including actor, speaker and modality. Links can be missed if the endpoints and intervening prose exceed one Graph input or the readings disagree. Character profiles and aggregates remain local to each section.
+
+For an oversized scene, `ManuscriptSession::set_graph_feedback` accepts shared settings such as narrator, names and cancellation. Use `set_graph_feedback_by_section` for mention, speaker or addressee spans. The callback gets a scene-relative UTF-8 byte offset, a slice of the original text and the learned Graph context. Supply ranges relative to that slice. Boundary checks can overlap sections, so use the offset for each call. A failed section leaves the previous evidence and revision intact.
+
+Lens links states across scenes through Graph’s entity IDs and unambiguous character mentions at the exact holder span. Unresolved holders stay local to each scene. Use `configuration.entityCorrections` to assign two exact phrases to the same canonical name when the author confirms they identify one person or object. The latest decision for a phrase takes precedence.
+
+Scene analysis uses the scene’s `chronology` when supplied. Otherwise it can order state observations by explicit years or ISO dates in Graph’s time arguments. Overlapping years leave the order unresolved. A change from quiet to restless ends the evidence for quiet until another passage restores it. Each transition still needs independent support for its prior state.
 
 The report's `evidenceSource` identifies the active extraction, even when observations and conclusions are reusable. The `relations` table retains directed endpoints and cue evidence. Inferences cite observations and relations through `proofs` or `counterproofs`. Each entry is a conjunction of required sources with the anchor implicit. Multiple entries give alternative witnesses. [Semantics and evaluation](DOCUMENT_REASONING.md)
 
@@ -118,7 +128,7 @@ Fields of `modelIdentity`: `kind` (`"speaker_multihead"` or `"narrative_multitas
 
 Quotations without a model score. The speaker model lists every quotation it finds; a quotation that no scoring window covered has no model answer, so the next source is asked. A line with no speaker from any source has `line.speaker` `"Unknown"`, no `basis`, and adds `speaker_attribution_incomplete` to `diagnostics`. Lines attributed by `proximity` or `pattern` rules add `heuristic_speakers_unverified`. Treat `heuristic` lines as unverified.
 
-Texts above the limits. Narrative Graph refuses text longer than 1 MiB (1,048,576 bytes) for the speaker and narrative models. Dialogue extraction then does not fail: each refusal appears in `diagnostics` as `model_fallback:<code>` (for example `model_fallback:speaker_text_limit`), `availability` is `partial`, and no line has a model basis for the whole text. Lines with an explicit tag or a proximity or alternation match keep the `heuristic` basis; the others are `"Unknown"` with no basis. A model that is not configured adds no diagnostic. A text of exactly 1 MiB is still attributed by the model. Extraction itself rejects a scene text above 16 MiB or a cast above 256 names with an error. In a manuscript analysis, when a scene above 1 MiB is read by Narrative Graph (the graph analysis runs for the scene), the graph reads only its leading paragraphs and the report adds the `graph_text_limit` diagnostic; a scene whose graph analysis does not run adds none. When Narrative Graph refuses a document, `bluepencil::Document::graph_error` holds the reason. Split long texts into chapters or scenes before analysis. Run a model-backed check with `LENS_SPEAKER_MODEL` (a model directory) and `LENS_SPEAKER_TEXT` (a text file); weights and text are never bundled. `tests/speaker_contract.rs` pins this JSON shape.
+Texts above the limits. Narrative Graph refuses text longer than 1 MiB (1,048,576 bytes) for the speaker and narrative models. Dialogue extraction then does not fail: each refusal appears in `diagnostics` as `model_fallback:<code>` (for example `model_fallback:speaker_text_limit`), `availability` is `partial`, and no line has a model basis for the whole text. Lines with an explicit tag or a proximity or alternation match keep the `heuristic` basis; the others are `"Unknown"` with no basis. A model that is not configured adds no diagnostic. A text of exactly 1 MiB is still attributed by the model. Extraction itself rejects a scene text above 16 MiB or a cast above 256 names with an error. The manuscript facade reads oversized scenes in sections and reports `graph_text_limit` when it does. Run a model-backed check with `LENS_SPEAKER_MODEL` (a model directory) and `LENS_SPEAKER_TEXT` (a text file); weights and text are never bundled. `tests/speaker_contract.rs` pins this JSON shape.
 
 ## CLI
 
@@ -223,3 +233,39 @@ The experimental `strategy: 'observations'` uses nearby passages, shared terms, 
 `graphMs` measures Graph extraction during source preparation, and `sourceMs` also includes collecting and anchoring the source. `modelMs` measures live completion calls and is null when all work used retained responses or no call was needed. `projectionMs` measures the remaining projection work. `solverMs` records the native reasoning pass and `retainedStepMs` includes the whole session analysis after attaching the projection.
 
 Set `modelRevision` to the immutable model and provider configuration you use for the request. The session can then reuse a decoded completion when the complete request, provider function, model ID, and model revision match. It grounds the response again against the current manuscript revision. The trace marks hits with `cacheHit` and reports `modelCacheBytes` for cached response text and keys, separate from native retained bytes. `clearCache()` or submitting a new manuscript clears the responses.
+
+### Local passage retrieval and Graph conflicts
+
+With a submitted manuscript, call `await session.continuityCandidates(revision)` to inspect proposed pairs without a completion provider. Passage numbers are one-based. For each pair, look up `passages[a - 1]` and `passages[b - 1]` for the scene IDs, exact text and byte spans. The call leaves the revision and report intact. `retrieval` records context windows and bounded exclusion diagnostics. Inspect `omittedScenes` and `omittedHints` for input coverage. A candidate is a lead for inspection.
+
+The observations strategy uses this same shortlist. The paired strategy supplements the provider's nominations with Graph references when the window has unused capacity. Both respect the configured pair limit. Related events, a common argument, and a shared actor can connect passages beyond the usual twelve-passage distance within a context window. The nearest four prior occurrences of each reference bound the additional search. Candidate retrieval and evidence admission have separate traces.
+
+Call `await analyzeManuscriptContinuity(manuscript)` or `await session.analyzeContinuity(revision)` for local Graph analysis. A run installs revision-bound evidence and returns a new revision. The explicit form is `session.analyzeContinuity(revision, undefined, { strategy: 'graph', signal })`. For example, “At noon, Ada held the key. At the same instant, Ada did not hold the key.” supplies two opposing states, a named owner, a matching object and an explicit clock. Graph supplies proposition arguments, polarity and narration scope. Lens checks the references and the time link before passing the claims to its existing reasoner. This local path covers adjacent direct English statements about location, custody and knowledge in a single scene. It abstains on changes of time, reported claims, and ambiguous arguments. Check `trace.findings` for continuity warnings, and `trace.pairs` for their interpretations. The standard manuscript report can also contain findings from other rules.
+
+### Decision explanations and revision previews
+
+Generate a current report with `NL-NARRATIVE-DEPENDENCY` enabled. Keep its revision and reading together when resolving the returned indices.
+
+```js
+const [revision, report] = await session.currentReport()
+const { observations, inferences } = report.narrative
+for (const row of await session.decisions(revision)) {
+  const choice = observations[row.decision]
+  const objective = row.disclosedGoal == null ? null : observations[row.disclosedGoal]
+  const grounds = row.grounds.map(i => inferences[i])
+  const sources = row.sources.map(i => inferences[i])
+  console.log(choice.source, objective?.source, grounds, sources, row.questions, row.truncated)
+}
+
+const cut = await session.previewEdit(revision, { kind: 'remove', sceneId: 'arrival' })
+for (const impact of cut.impacts) {
+  console.log(impact.change, impact.beforeEvidence, impact.afterEvidence, impact.via)
+  console.log(cut.repairScenes[impact.anchor], cut.suggestions[impact.anchor])
+}
+```
+
+An asserted Graph resolution with attributable content can supply a decision. Grounds point to motives and requirements, including their status, explanations, conflicting passages and alternative proofs. Follow each observation index to its source quote. A disclosed goal records what the reader has encountered earlier in the telling. Story-time support comes from the reasoner. An open question invites review when evidence runs out. A truncated trace has incomplete coverage or reached the 128-step explanation limit.
+
+`previewEdit` accepts the same scene removal and move inputs as `update`. Its revision is the live baseline. The preview reuses scene evidence and cached reasoning components, applies the edit in isolation and compares the two readings. Only surviving passages receive repair suggestions. A retained consequence still has support. Check `via` for the affected dependency path. Use `requiresExtraction` to detect invalidated document evidence. In that case, pass a fresh post-edit document extraction as the third argument, using the edited scene order, the surviving text revisions and the digest of the edited text. A stale extraction fails validation. Check `reasoningLimited` before acting on a comparison with incomplete evidence. Use `update` to apply a chosen edit.
+
+Rust exposes the same operations through `NarrativeReading::decisions`, `ManuscriptSession::decisions`, `preview_edit` and `preview_with_evidence`. The preview accepts the session's cancellation token.

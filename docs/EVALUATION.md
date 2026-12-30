@@ -32,7 +32,7 @@ For interactive latency, pass the same frozen manuscript to `node scripts/benchm
 
 `node scripts/measure_default_report.mjs NOVEL.txt...` counts the findings of the default configuration, split into chapters, and plants one misspelling in each of up to 20 chapters. Published novels are assumed to be clean, so spelling findings on them are false unless the word is dialect, foreign or invented. Project Gutenberg texts 1342, 98, 768, 2701 and 1260 (about 776,000 words):
 
-| | 0.4.0 | 0.5.0 | Current |
+| | 0.4.0 | 0.5.0 | Earlier default |
 | --- | ---: | ---: | ---: |
 | All findings | 17,052 | 1,783 | 355 |
 | Spelling | 15,857 | 1,476 | 337 |
@@ -41,6 +41,22 @@ For interactive latency, pass the same frozen manuscript to `node scripts/benchm
 | Planted misspellings found | not measured | 100 of 100 | 100 of 100 |
 
 These five novels were used to choose the word list. The planted words are common misspellings picked by hand.
+
+The Rust manuscript API was measured on the same five books (775,639 words), with the text preparation, planted words and insertion points from `scripts/measure_default_report.mjs`. Each report counts a spelling once per book. Original-text counts measure review volume and can include printing errors, older forms and deliberate voice.
+
+| Review | Findings on original texts | Hand-picked typos detected | Random slips detected | Correct first suggestion for a random slip |
+| --- | ---: | ---: | ---: | ---: |
+| Default before scene vocabulary and uncommon-word checks | 131 | 100/100 | 1,993/2,494 | 1,700/2,494 |
+| Default with those checks | 113 | 100/100 | 2,064/2,494 | 1,896/2,494 |
+
+The random run used Python’s `random.Random(73)` and up to eight different slips per chapter, spaced at least 190 characters apart. It changed lowercase dictionary words of 4–12 letters by deleting, duplicating, swapping neighbouring letters or substituting a random letter. It skipped results in the dictionary or source book and used each altered spelling once across all five books. These books informed the filters.
+
+A separate check used five more Project Gutenberg books (11, 35, 55, 120 and 25344), totalling 251,091 words. It used `random.Random(317)` and processed the input filenames in lexical order. It stripped the Gutenberg headers and footers, normalised whitespace, split on the next space after 12,000 characters and used the same four edits. The figures below count the 934 distinct planted forms. The first-suggestion column counts planted forms whose first replacement was the source word. An undetected typo contributes zero.
+
+| Review | Findings on original texts | Random slips detected | Correct first suggestion |
+| --- | ---: | ---: | ---: |
+| Explicit spelling rule | 68 | 829/934 | 589/934 |
+| Default | 31 | 795/934 | 701/934 |
 
 The current mechanics rules were tuned on 68 other novels and then counted on 142 published novels (12.1 million words) that were not used for tuning:
 
@@ -76,6 +92,8 @@ Outside English the rule reads each scene's parse and reports only a function wo
 The seven wrong reports are two different words spelled alike (`der der Sohn`, a relative pronoun and an article), a character's stammer reported twice, Italian `su su` twice, `mio mio` and `Quello che fu fu`. Four of the Portuguese reports come from the errata tables of three books, which list misprints. The figures are from the second release of the models; with the first, the rule made 19 real and 7 wrong reports and found 833 of 1,218 planted words (68%) against 809 of 1,215 (67%) now. Most misses in German and Portuguese are planted copies that the parse tags differently from the word they double.
 
 ## Raw continuity detection
+
+On the 103 inspected excerpts, local retrieval proposed both required passages for 33 of 45 issues in 816 candidate pairs. It found 11 of 15 knowledge pairs, 10 of 15 possession pairs and 12 of 15 location pairs. The local Graph verifier admitted zero pairs. The final report missed all 45 issues and flagged none of the 58 controls. Precision is undefined. The development run exposed two identical false warnings about a first mention of an activity ending. The final run used the revised handling of those transitions. Independent editors have yet to rate the output. [Local reproduction and editorial review protocol](../benchmarks/EDITORIAL_REVIEW.md)
 
 The frozen task requires two correctly grounded passages and any additional decisive cue. It covers knowledge, possession, and location. The original 177-example Graph-only study had zero proposed pairs. A later public API comparison on 103 excerpts from 45 works had zero true positives, zero false warnings, and 45 misses. Its strongest direct-model arm found 11 of the 45 positives with 50 false warnings. The 90% precision and 50% recall requirements remain unmet. The comparison records category counts, work-cluster intervals, invalid outputs and stage costs. [Original Graph study](../benchmarks/evidence/raw-continuity-original.json) [Public API comparison and reproduction](../benchmarks/raw-continuity/fresh2-README.md)
 

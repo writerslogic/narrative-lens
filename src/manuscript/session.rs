@@ -246,9 +246,185 @@ pub struct ManuscriptSession {
     revision: u32,
 }
 
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RevisionPreview {
+    pub revision: u32,
+    pub impacts: Vec<InferenceImpact>,
+    /// Map surviving anchors to passages where a missing premise or affected consequence needs review.
+    pub repair_scenes: BTreeMap<String, String>,
+    pub suggestions: BTreeMap<String, String>,
+    pub requires_extraction: bool,
+    pub reasoning_limited: bool,
+}
+
 impl ManuscriptSession {
+    /// Explain decisions against the current reading, using its observation and inference indices.
+    pub fn decisions(&self, expected: u32) -> Result<Vec<DecisionExplanation>> {
+        Ok(self.reading(expected)?.decisions())
+    }
+
+    fn reading(&self, expected: u32) -> Result<&NarrativeReading> {
+        self.require_revision(expected)?;
+        self.report()
+            .and_then(|report| report.narrative.as_ref())
+            .ok_or_else(|| invalid("a current narrative report is required"))
+    }
+
+    /// Assess a cut or move in an isolated session sharing immutable scene data and proofs.
+    pub fn preview_edit(
+        &self,
+        expected: u32,
+        edit: ManuscriptEdit,
+        cancellation: &Cancellation,
+    ) -> Result<RevisionPreview> {
+        self.preview_with_evidence(expected, edit, None, cancellation)
+    }
+
+    /// Supply revision-bound, post-edit evidence when the current reading uses document extraction.
+    pub fn preview_with_evidence(
+        &self,
+        expected: u32,
+        edit: ManuscriptEdit,
+        evidence: Option<NarrativeDocumentEvidence>,
+        cancellation: &Cancellation,
+    ) -> Result<RevisionPreview> {
+        let before = self.reading(expected)?;
+        if !matches!(
+            edit,
+            ManuscriptEdit::Remove { .. } | ManuscriptEdit::Move { .. }
+        ) {
+            return Err(invalid("preview requires a scene removal or move"));
+        }
+        if cancellation.is_cancelled() {
+            return Err(super::context::interrupted());
+        }
+        let mut branch = Self::from_validated(self.manuscript.clone());
+        branch.revision = expected;
+        for (copy, slot) in branch.slots.iter_mut().zip(&self.slots) {
+            copy.version = slot.version;
+        }
+        branch.annotations.clone_from(&self.annotations);
+        branch.annotation_ids.clone_from(&self.annotation_ids);
+        branch.annotation_bytes = self.annotation_bytes;
+        branch.reasoning.clone_from(&self.reasoning);
+        let revision = branch.update(expected, edit)?.revision;
+        let missing = revision != expected
+            && evidence.is_none()
+            && (self.document_evidence.is_some() || self.continuity_evidence.is_some());
+
+        if revision == expected || missing {
+            return Ok(RevisionPreview {
+                revision: expected,
+                impacts: vec![],
+                repair_scenes: BTreeMap::new(),
+                suggestions: BTreeMap::new(),
+                requires_extraction: missing,
+                reasoning_limited: missing || before.incomplete_evidence(),
+            });
+        }
+        if let Some(replacement) = evidence {
+            branch.set_narrative_evidence(revision, Some(replacement))?;
+        }
+        // Moving or removing a scene preserves the text and upstream inputs of each survivor.
+        let local = branch
+            .manuscript
+            .scenes
+            .iter()
+            .map(|scene| Self::scene_data(&self.slots[self.lookup[&scene.id]]))
+            .collect::<Vec<_>>();
+        let (after, _) = reasoning::analyze(
+            &branch.manuscript,
+            &local,
+            &branch.annotations,
+            reasoning::DocumentProjections {
+                supplied: branch.document_evidence.as_ref(),
+                continuity: branch.continuity_evidence.as_ref(),
+            },
+            &mut branch.reasoning,
+            &|| cancellation.is_cancelled(),
+            &mut |_| {},
+        )?;
+        let after = &after;
+        if cancellation.is_cancelled() {
+            return Err(super::context::interrupted());
+        }
+        let mut impacts = reasoning::compare(before, after);
+        let mut repair_scenes = BTreeMap::new();
+        let mut suggestions = BTreeMap::new();
+        let reasoning_limited = before.incomplete_evidence() || after.incomplete_evidence();
+        let locations: BTreeMap<_, _> = after
+            .observations
+            .iter()
+            .map(|o| (o.id.as_str(), o))
+            .collect();
+        for impact in &mut impacts {
+            if cancellation.is_cancelled() {
+                return Err(super::context::interrupted());
+            }
+            if reasoning_limited {
+                impact.change = InferenceChange::Unassessed;
+                impact.after = None;
+                impact.after_evidence.clear();
+            } else if (impact.change == InferenceChange::Lost
+                || impact.change == InferenceChange::Revised
+                    && (impact.via.is_some()
+                        || impact.before.is_some_and(reasoning::grounded)
+                            && !impact.after.is_some_and(reasoning::grounded)))
+                && !suggestions.contains_key(&impact.anchor)
+                && let Some(entry) = locations.get(impact.anchor.as_str())
+            {
+                repair_scenes.insert(impact.anchor.clone(), entry.source.scene_id.clone());
+                let advice = if let Some(via) =
+                    impact.via.as_deref().and_then(|via| locations.get(via))
+                {
+                    format!(
+                        "Check whether “{}” can still follow from “{}” after its support changed.",
+                        entry.source.quote, via.source.quote
+                    )
+                } else if let Some(need) = impact
+                    .premise
+                    .and_then(|p| entry.premises.get(usize::from(p)))
+                {
+                    format!(
+                        "Establish “{}” before “{}”, or revise the dependency.",
+                        need.fact.thread, entry.source.quote
+                    )
+                } else {
+                    match entry.fact.role {
+                        NarrativeRole::Payoff | NarrativeRole::Reversal => {
+                            "Check where the reader first encounters the setup for this passage."
+                        }
+                        NarrativeRole::Knowledge | NarrativeRole::Tell => {
+                            "Check when this information becomes available and to whom."
+                        }
+                        NarrativeRole::Decision => {
+                            "Check the character’s motive and available choices here."
+                        }
+                        _ => "Review the earlier evidence this passage relies on.",
+                    }
+                    .to_owned()
+                };
+                suggestions.insert(impact.anchor.clone(), advice);
+            }
+        }
+        Ok(RevisionPreview {
+            revision: expected,
+            impacts,
+            repair_scenes,
+            suggestions,
+            requires_extraction: false,
+            reasoning_limited,
+        })
+    }
+
     pub fn new(manuscript: Manuscript) -> Result<Self> {
         manuscript.validate()?;
+        Ok(Self::from_validated(manuscript))
+    }
+
+    fn from_validated(manuscript: Manuscript) -> Self {
         let count = manuscript.scenes.len();
         let mut session = Self {
             text_bytes: manuscript.scenes.iter().map(|s| s.text.len()).sum(),
@@ -283,7 +459,7 @@ impl ManuscriptSession {
             revision: 1,
         };
         session.reindex();
-        Ok(session)
+        session
     }
 
     pub fn revision(&self) -> u32 {
@@ -292,6 +468,11 @@ impl ManuscriptSession {
     pub fn manuscript(&self) -> &Manuscript {
         &self.manuscript
     }
+    fn scene_data(slot: &Slot) -> super::semantic::SceneData<'_> {
+        let data = slot.data.as_ref().expect("all local work complete");
+        (data, slot.upstream.narrative.as_deref())
+    }
+
     pub fn report(&self) -> Option<&Report> {
         (self.stage >= AnalysisPriority::Global
             && self.generation == crate::onnx::model_generation())
@@ -680,7 +861,7 @@ impl ManuscriptSession {
         cancellation: &Cancellation,
     ) -> Result<ContinuitySource> {
         if cancellation.is_cancelled() {
-            return Err(context::interrupted());
+            return Err(super::context::interrupted());
         }
         let started = Instant::now();
         let scenes = self.narrative_source_scenes(expected)?;
@@ -707,7 +888,7 @@ impl ManuscriptSession {
         let mut offset = 0;
         for (index, (scene, slot)) in self.manuscript.scenes.iter().zip(&self.slots).enumerate() {
             if cancellation.is_cancelled() {
-                return Err(context::interrupted());
+                return Err(super::context::interrupted());
             }
             if offset + scene.text.len() > limits.model_input_bytes * 32 {
                 break;
@@ -763,7 +944,7 @@ impl ManuscriptSession {
             out.omitted_scenes -= 1;
         }
         if cancellation.is_cancelled() {
-            return Err(context::interrupted());
+            return Err(super::context::interrupted());
         }
         out.source_ms = started.elapsed().as_secs_f64() * 1000.0;
         Ok(out)
@@ -834,7 +1015,7 @@ impl ManuscriptSession {
     ) -> Result<AnalysisDelta> {
         let cancelled = || derived.is_some_and(Cancellation::is_cancelled);
         if cancelled() {
-            return Err(context::interrupted());
+            return Err(super::context::interrupted());
         }
         let next = self.next_revision(expected)?;
         if evidence.is_none() && self.document_evidence.is_none() {
@@ -860,7 +1041,7 @@ impl ManuscriptSession {
             })
             .transpose()?;
         if cancelled() {
-            return Err(context::interrupted());
+            return Err(super::context::interrupted());
         }
         if derived.is_some() {
             self.continuity_evidence = document;
@@ -879,13 +1060,62 @@ impl ManuscriptSession {
         }
     }
 
-    /// Reanalyze one exact scene with external Graph evidence, keeping its mechanical measurements.
+    /// Reanalyze an exact scene with shared Graph settings, preserving mechanical measurements.
+    /// For scenes over Graph's limit, use [`Self::set_graph_feedback_by_section`] for
+    /// feedback with source spans. Names, narrator and cancellation can be shared directly.
+    ///
+    /// # Errors
+    /// Returns an error for stale input, invalid evidence, failed extraction or a rejected update.
     pub fn set_graph_feedback(
         &mut self,
         expected: u32,
         id: &str,
         text_revision: u32,
         feedback: &narrative_graph::Context,
+    ) -> Result<AnalysisDelta> {
+        self.apply_graph_feedback(expected, id, text_revision, feedback.clone(), |_, _, _| {
+            Ok(None)
+        })
+    }
+
+    /// Supply Graph feedback for each section of a scene, including boundary checks.
+    /// The callback receives the section's byte offset, exact text, and learned context.
+    /// Return a context with spans relative to that text. Calls can overlap.
+    ///
+    /// # Errors
+    /// A stale revision, callback error, extraction failure or invalid upstream evidence
+    /// rejects the entire update.
+    pub fn set_graph_feedback_by_section(
+        &mut self,
+        expected: u32,
+        id: &str,
+        text_revision: u32,
+        mut feedback: impl FnMut(
+            usize,
+            &str,
+            &narrative_graph::Context,
+        ) -> Result<narrative_graph::Context>,
+    ) -> Result<AnalysisDelta> {
+        self.apply_graph_feedback(
+            expected,
+            id,
+            text_revision,
+            Default::default(),
+            |offset, text, context| feedback(offset, text, context).map(Some),
+        )
+    }
+
+    fn apply_graph_feedback(
+        &mut self,
+        expected: u32,
+        id: &str,
+        text_revision: u32,
+        context: narrative_graph::Context,
+        feedback: impl FnMut(
+            usize,
+            &str,
+            &narrative_graph::Context,
+        ) -> Result<Option<narrative_graph::Context>>,
     ) -> Result<AnalysisDelta> {
         self.next_revision(expected)?;
         let i = self.position(id)?;
@@ -894,12 +1124,8 @@ impl ManuscriptSession {
             return Err(invalid("upstream source revision has changed"));
         }
         let prepared = Prepared::for_manuscript(&self.manuscript);
-        let graph = narrative_graph::analyze_document_in(
-            &self.manuscript.scenes[i].text,
-            prepared.graph_options(),
-            feedback,
-        )
-        .map_err(|error| Error::AnalysisFailed(error.to_string()))?;
+        let text = &self.manuscript.scenes[i].text;
+        let graph = graph_chunks::extract_with(text, prepared.graph_options(), context, feedback)?;
         self.set_upstream(
             expected,
             id,
@@ -1209,11 +1435,7 @@ impl ManuscriptSession {
                 self.semantic_index = Default::default();
             }
             self.semantic_index.budget = index_budget;
-            let scene_data = |index: usize| {
-                let slot = &self.slots[index];
-                let data = slot.data.as_ref().expect("all local work complete");
-                (data, slot.upstream.narrative.as_deref())
-            };
+            let scene_data = |index: usize| Self::scene_data(&self.slots[index]);
             delta.work_units += 1;
             self.semantic_index.refreshed = 0;
             let result = if self.stage == AnalysisPriority::Global {

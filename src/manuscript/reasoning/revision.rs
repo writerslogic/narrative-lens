@@ -30,7 +30,7 @@ pub struct InferenceImpact {
     pub via: Option<String>,
 }
 
-fn grounded(s: SupportStatus) -> bool {
+pub(in crate::manuscript) fn grounded(s: SupportStatus) -> bool {
     matches!(s, SupportStatus::Established | SupportStatus::Plausible)
 }
 

@@ -219,6 +219,129 @@ fn imported_reports_reject_confidence_and_coordinate_corruption() {
     assert!(try_compare_reports(&r, &corrupt).is_err());
 }
 #[test]
+fn default_spelling_keeps_common_typos_and_explicit_review_restores_rare_matches() {
+    let mut m = book(
+        &[
+            "The griffyn slept.",
+            "They recieved it.",
+            "A qwick bird sang.",
+            "It sounded wierd.",
+            "I wrote neccessary here.",
+            "They talked alot.",
+        ],
+        &["NL-GRAMMAR-SPELLING"],
+    );
+    let words = |r: &Report| {
+        r.findings
+            .iter()
+            .filter(|f| f.rule_id == "NL-GRAMMAR-SPELLING")
+            .map(|f| f.evidence[0].quote.clone())
+            .collect::<Vec<_>>()
+    };
+    let mut context = AnalysisContext::default();
+    assert_eq!(
+        words(&context.analyze(&m).unwrap()),
+        [
+            "griffyn",
+            "recieved",
+            "qwick",
+            "wierd",
+            "neccessary",
+            "alot"
+        ]
+    );
+    let rules = m.configuration.rules.take();
+    let review = context.analyze(&m).unwrap();
+    assert_eq!(
+        words(&review),
+        ["recieved", "qwick", "wierd", "neccessary", "alot"]
+    );
+    assert!(review.findings.iter().any(|f| f.suggestion == "a lot"));
+    m.configuration.rules = rules;
+    assert_eq!(
+        context.analyze(&m).unwrap(),
+        analyze_manuscript(&m).unwrap()
+    );
+}
+
+#[test]
+fn default_review_respects_language_switches_and_voice_and_keeps_isolated_typos() {
+    let mut m = book(
+        &[
+            "They were lookin for him.",
+            "Thou makest a fine speech.",
+            "She wrote le qwick de Paris.",
+            "She wrote the qwick reply.",
+            "It occured during the storm.",
+            "They opened hte door.",
+        ],
+        &[],
+    );
+    m.configuration.rules = None;
+    let review = analyze_manuscript(&m).unwrap();
+    let spelling = review
+        .findings
+        .iter()
+        .filter(|f| f.rule_id == "NL-GRAMMAR-SPELLING")
+        .map(|f| {
+            (
+                f.evidence[0].scene_id.as_str(),
+                f.evidence[0].quote.as_str(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        spelling,
+        [
+            ("scene-3", "qwick"),
+            ("scene-4", "occured"),
+            ("scene-5", "hte")
+        ]
+    );
+}
+
+#[test]
+fn default_spelling_recovers_rare_scene_words_and_invalidates_the_local_vocabulary() {
+    let mut m = book(
+        &[
+            "The lantern shone. A lanterp stood nearby.",
+            "The whetstone fell. The whetsotne broke.",
+        ],
+        &[],
+    );
+    m.configuration.rules = None;
+    let mut context = AnalysisContext::default();
+    let corrections = |review: &Report| {
+        review
+            .findings
+            .iter()
+            .filter(|f| f.rule_id == "NL-GRAMMAR-SPELLING")
+            .map(|f| {
+                (
+                    f.evidence[0].quote.clone(),
+                    f.suggestion.split(", ").next().unwrap().to_string(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        corrections(&context.analyze(&m).unwrap()),
+        [
+            ("lanterp".to_owned(), "lantern".to_owned()),
+            ("whetsotne".to_owned(), "whetstone".to_owned()),
+        ]
+    );
+    m.scenes[0].text = "The light shone. A lanterp stood nearby.".into();
+    let revised = context.analyze(&m).unwrap();
+    assert_eq!(revised, analyze_manuscript(&m).unwrap());
+    assert_eq!(context.stats().recomputed_grammar_scenes, 1);
+    assert_eq!(
+        corrections(&revised),
+        [("whetsotne".to_owned(), "whetstone".to_owned())]
+    );
+}
+
+#[test]
 fn dictionaries_filter_before_candidate_limits_and_only_invalidate_grammar() {
     let mut m = book(&["A griffyn saw a qwick bird."], &["NL-GRAMMAR-SPELLING"]);
     m.configuration.limits.scene_candidates = 1;
@@ -482,7 +605,8 @@ fn a_word_repeated_only_in_speech_is_a_characters_voice() {
 fn beats_are_assessed_only_with_purposes_and_tension_stands_out_by_scene() {
     let rule = "NL-STRUCTURE-MISSING-BEAT";
     let calm = "The quiet garden lay in the pale morning light and nothing at all stirred there.";
-    let tense = "Run! Blood. Dark! She screamed. \"Help!\" \"Stop!\" Fear. Dread! A shadow lurked. Scream!";
+    let tense =
+        "Run! Blood. Dark! She screamed. \"Help!\" \"Stop!\" Fear. Dread! A shadow lurked. Scream!";
     let mut texts = vec![calm; 9];
     texts[8] = tense;
     let mut m = book(&texts, &[rule]);
@@ -505,7 +629,16 @@ fn beats_are_assessed_only_with_purposes_and_tension_stands_out_by_scene() {
         .iter()
         .map(|f| f.message.as_str())
         .collect::<Vec<_>>();
-    assert!(!missing.iter().any(|m| m.contains("Midpoint")), "{missing:?}");
-    assert!(!missing.iter().any(|m| m.contains("Resolution")), "{missing:?}");
-    assert!(missing.iter().any(|m| m.contains("Inciting Incident")), "{missing:?}");
+    assert!(
+        !missing.iter().any(|m| m.contains("Midpoint")),
+        "{missing:?}"
+    );
+    assert!(
+        !missing.iter().any(|m| m.contains("Resolution")),
+        "{missing:?}"
+    );
+    assert!(
+        missing.iter().any(|m| m.contains("Inciting Incident")),
+        "{missing:?}"
+    );
 }
