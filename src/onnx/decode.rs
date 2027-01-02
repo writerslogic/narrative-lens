@@ -15,21 +15,20 @@ use crate::substrate::utils::is_honorific;
 /// Masked mean-pool a batch of token embeddings into one sentence vector per row.
 ///
 /// `data` is the row-major `[batch, max_len, hidden_dim]` token-embedding tensor;
-/// `row_masks[b]` is row `b`'s attention mask padded to `max_len`. Padding tokens
+/// `mask` is the row-major `[batch, max_len]` attention mask. Padding tokens
 /// (mask 0) contribute zero weight and zero value, so a row's pooled vector is
 /// identical to embedding that text with no padding at all. A row whose mask is
 /// all-zero pools to an all-zero vector (it never divides by zero).
 ///
-/// `batch` is `row_masks.len()`. Returns one `Vec<f64>` of length `hidden_dim`
-/// per row, in order.
+/// Returns one `Vec<f64>` of length `hidden_dim` per row, in order.
 pub(super) fn masked_mean_pool(
     data: &[f32],
-    row_masks: &[Vec<i64>],
+    mask: &[i64],
     max_len: usize,
     hidden_dim: usize,
 ) -> Vec<Vec<f64>> {
-    let mut results: Vec<Vec<f64>> = Vec::with_capacity(row_masks.len());
-    for (b, mask) in row_masks.iter().enumerate() {
+    let mut results: Vec<Vec<f64>> = Vec::with_capacity(mask.len() / max_len);
+    for (b, mask) in mask.chunks_exact(max_len).enumerate() {
         let row_base = b * max_len * hidden_dim;
         let mut pooled = vec![0.0f64; hidden_dim];
         let mut total_weight = 0.0f64;
@@ -64,13 +63,16 @@ pub(super) fn softmax(logits: &[f32]) -> Vec<f64> {
         return Vec::new();
     }
     let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let exps: Vec<f64> = logits.iter().map(|&l| ((l - max) as f64).exp()).collect();
+    let mut exps: Vec<f64> = logits.iter().map(|&l| ((l - max) as f64).exp()).collect();
     let sum: f64 = exps.iter().sum();
     if sum > 0.0 {
-        exps.iter().map(|e| e / sum).collect()
+        for value in &mut exps {
+            *value /= sum;
+        }
     } else {
-        vec![0.0; logits.len()]
+        exps.fill(0.0);
     }
+    exps
 }
 
 /// Argmax the per-token label for row `b` over its `seq_len` real tokens.
@@ -286,7 +288,7 @@ mod tests {
             3.0, 4.0, // token 1
             99.0, 99.0, // token 2 (padding)
         ];
-        let masks = vec![vec![1i64, 1, 0]];
+        let masks = vec![1i64, 1, 0];
         let pooled = masked_mean_pool(&data, &masks, 3, 2);
         assert_eq!(pooled.len(), 1);
         // mean of tokens 0 and 1 only: (1+3)/2=2, (2+4)/2=3
@@ -297,7 +299,7 @@ mod tests {
     #[test]
     fn masked_mean_pool_all_padding_is_zero() {
         let data = vec![5.0, 6.0];
-        let masks = vec![vec![0i64]];
+        let masks = vec![0i64];
         let pooled = masked_mean_pool(&data, &masks, 1, 2);
         assert_eq!(pooled[0], vec![0.0, 0.0]);
     }
@@ -306,7 +308,7 @@ mod tests {
     fn masked_mean_pool_two_rows_independent() {
         // batch=2, max_len=2, hidden=1. Row 0 pools token0; row1 pools both.
         let data = vec![10.0, 0.0, 2.0, 4.0];
-        let masks = vec![vec![1i64, 0], vec![1i64, 1]];
+        let masks = vec![1i64, 0, 1, 1];
         let pooled = masked_mean_pool(&data, &masks, 2, 1);
         assert!((pooled[0][0] - 10.0).abs() < 1e-12);
         assert!((pooled[1][0] - 3.0).abs() < 1e-12);

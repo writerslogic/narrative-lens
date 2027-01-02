@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::OnceLock;
+use std::{cell::OnceCell, sync::OnceLock};
 
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::Topo;
@@ -71,43 +71,75 @@ pub struct CausalAnalysisResult {
 
 // --- Internal helpers ---
 
-/// Byte offset of the first whole-word, case-insensitive occurrence of `name`
+/// Byte offset of the first whole-word, case-insensitive occurrence of each name
 /// in `text`. A capitalised name does not match a lowercase common word
 /// ("will", "rose"), and "Ed" does not match inside "needed".
-fn find_name(text: &str, name: &str) -> Option<usize> {
+fn name_positions(text: &str, names: &[&str]) -> Vec<Option<usize>> {
     let is_word = |ch: char| ch.is_alphanumeric() || ch == '_';
-    let name = name.trim();
-    if name.is_empty() {
-        return None;
-    }
-    text.char_indices().find_map(|(start, _)| {
-        let mut rest = text[start..].chars();
-        let mut matched = 0;
-        for want in name.chars() {
-            let got = rest.next()?;
-            if !got.to_lowercase().eq(want.to_lowercase()) {
-                return None;
-            }
-            matched += got.len_utf8();
+    let mut found = vec![None; names.len()];
+    let mut previous = None;
+    for (start, ch) in text.char_indices() {
+        if previous.replace(ch).is_some_and(is_word) {
+            continue;
         }
-        let end = start + matched;
-        let bounded = text[..start]
-            .chars()
-            .next_back()
-            .is_none_or(|c| !is_word(c))
-            && text[end..].chars().next().is_none_or(|c| !is_word(c));
-        (bounded && !crate::substrate::utils::lowercase_common_word_hit(name, &text[start..end]))
-            .then_some(start)
-    })
+        for (name, found) in names.iter().zip(&mut found) {
+            let name = name.trim();
+            if found.is_some() || name.is_empty() {
+                continue;
+            }
+            let mut rest = text[start..].chars();
+            let matches = name.chars().all(|want| {
+                rest.next()
+                    .is_some_and(|got| got == want || got.to_lowercase().eq(want.to_lowercase()))
+            });
+            if !matches {
+                continue;
+            }
+            let rest = rest.as_str();
+            let surface = &text[start..text.len() - rest.len()];
+            if rest.chars().next().is_none_or(|c| !is_word(c))
+                && !crate::substrate::utils::lowercase_common_word_hit(name, surface)
+            {
+                *found = Some(start);
+            }
+        }
+    }
+    found
 }
 
-fn find_agent<'a>(sentence: &str, characters: &'a [&str]) -> Option<&'a str> {
-    // The character mentioned earliest in the sentence is likely the subject.
-    characters
-        .iter()
-        .filter_map(|&c| Some((find_name(sentence, c)?, c)))
-        .min_by_key(|(pos, _)| *pos)
-        .map(|(_, c)| c)
+/// A sentence with what link detection compares, each read once.
+struct EventSentence<'a> {
+    id: usize,
+    text: &'a str,
+    /// Indices of the characters it names.
+    names: Vec<usize>,
+    words: OnceCell<HashSet<String>>,
+}
+
+impl EventSentence<'_> {
+    /// Significant words: four bytes or longer, and not stopwords.
+    fn words(&self) -> &HashSet<String> {
+        const STOPWORDS: &[&str] = &[
+            "that", "this", "with", "from", "they", "them", "their", "have", "been", "were",
+            "would", "could", "should", "about", "which", "there", "these", "those", "what",
+            "when", "where", "will", "into", "then", "than", "also", "just", "more", "some",
+            "very", "much", "only",
+        ];
+        self.words.get_or_init(|| {
+            self.text
+                .to_lowercase()
+                .split_whitespace()
+                .filter(|w| w.len() >= 4 && !STOPWORDS.contains(w))
+                .map(str::to_owned)
+                .collect()
+        })
+    }
+
+    /// Whether both sentences name one character or share two significant words.
+    fn shares_content(&self, other: &Self) -> bool {
+        self.names.iter().any(|name| other.names.contains(name))
+            || self.words().intersection(other.words()).nth(1).is_some()
+    }
 }
 
 /// Whole-word matcher for a causal-marker set, built once. Whole-word matching
@@ -268,38 +300,6 @@ fn classify_sentence(sentence: &str) -> CausalEventType {
     CausalEventType::Action
 }
 
-/// Check if sentence B references content from sentence A (shared nouns/entities).
-fn sentences_share_content(a: &str, b: &str, characters: &[&str]) -> bool {
-    let a_lower = a.to_lowercase();
-    let b_lower = b.to_lowercase();
-
-    // Check if they share a character reference
-    for c in characters {
-        if find_name(a, c).is_some() && find_name(b, c).is_some() {
-            return true;
-        }
-    }
-
-    // Shared significant words (4+ chars, not stopwords)
-    const STOPWORDS: &[&str] = &[
-        "that", "this", "with", "from", "they", "them", "their", "have", "been", "were", "would",
-        "could", "should", "about", "which", "there", "these", "those", "what", "when", "where",
-        "will", "into", "then", "than", "also", "just", "more", "some", "very", "much", "only",
-    ];
-
-    let words_a: HashSet<&str> = a_lower
-        .split_whitespace()
-        .filter(|w| w.len() >= 4 && !STOPWORDS.contains(w))
-        .collect();
-    let words_b: HashSet<&str> = b_lower
-        .split_whitespace()
-        .filter(|w| w.len() >= 4 && !STOPWORDS.contains(w))
-        .collect();
-
-    let shared = words_a.intersection(&words_b).count();
-    shared >= 2
-}
-
 /// Lexical marker tiers are association weights, not causal probabilities.
 fn classify_link(cause_sentence: &str, effect_sentence: &str) -> f64 {
     let lower_effect = effect_sentence.to_lowercase();
@@ -406,11 +406,11 @@ fn analyze_causality_inner(
 
     // --- Phase 1: Event Extraction ---
     let mut events: Vec<CausalEvent> = Vec::new();
-    let mut scene_sentences: Vec<Vec<(usize, String)>> = Vec::new(); // (event_id, sentence_text) per scene
+    let mut scene_sentences: Vec<Vec<EventSentence<'_>>> = Vec::new();
 
     let mut truncated = false;
     for (scene_idx, &scene_text) in scenes.iter().enumerate() {
-        let mut scene_evts: Vec<(usize, String)> = Vec::new();
+        let mut scene_evts = Vec::new();
 
         for sentence in split_sentences(scene_text) {
             if sentence.split_whitespace().count() < 4 {
@@ -418,12 +418,18 @@ fn analyze_causality_inner(
             }
 
             let event_type = classify_sentence(sentence);
-            let agent = find_agent(sentence, characters).map(|s| s.to_string());
-
             if events.len() == MAX_CAUSAL_EVENTS {
                 truncated = true;
                 break;
             }
+            let positions = name_positions(sentence, characters);
+            // The character mentioned earliest in the sentence is likely the subject.
+            let agent = positions
+                .iter()
+                .zip(characters)
+                .filter_map(|(position, name)| Some(((*position)?, *name)))
+                .min_by_key(|(position, _)| *position)
+                .map(|(_, name)| name.to_string());
             let id = events.len();
             events.push(CausalEvent {
                 id,
@@ -432,7 +438,14 @@ fn analyze_causality_inner(
                 agent,
                 event_type,
             });
-            scene_evts.push((id, sentence.to_string()));
+            scene_evts.push(EventSentence {
+                id,
+                text: sentence,
+                names: (0..characters.len())
+                    .filter(|&i| positions[i].is_some())
+                    .collect(),
+                words: OnceCell::new(),
+            });
         }
         scene_sentences.push(scene_evts);
         if truncated {
@@ -460,15 +473,15 @@ fn analyze_causality_inner(
     // 2a: Explicit consequence markers within a scene
     for scene_evts in &scene_sentences {
         for i in 1..scene_evts.len() {
-            let (effect_id, ref effect_text) = scene_evts[i];
+            let effect_id = scene_evts[i].id;
             let effect_type = &events[effect_id].event_type;
 
             if *effect_type == CausalEventType::Consequence
                 || *effect_type == CausalEventType::Reaction
             {
                 // Link to the immediately preceding event
-                let (cause_id, ref cause_text) = scene_evts[i - 1];
-                let strength = classify_link(cause_text, effect_text);
+                let cause_id = scene_evts[i - 1].id;
+                let strength = classify_link(scene_evts[i - 1].text, scene_evts[i].text);
                 links.push(CausalLink {
                     cause: cause_id,
                     effect: effect_id,
@@ -482,18 +495,18 @@ fn analyze_causality_inner(
     // 2b: Sequential within scene — if event B references A's content
     for scene_evts in &scene_sentences {
         for i in 1..scene_evts.len() {
-            let (effect_id, ref effect_text) = scene_evts[i];
+            let effect = &scene_evts[i];
+            let effect_id = effect.id;
             if linked_effects.contains(&effect_id) {
                 continue;
             }
             // Look back up to 3 sentences for content overlap
             let lookback = i.saturating_sub(3);
-            for j in lookback..i {
-                let (cause_id, ref cause_text) = scene_evts[j];
-                if sentences_share_content(cause_text, effect_text, characters) {
-                    let strength = classify_link(cause_text, effect_text);
+            for cause in &scene_evts[lookback..i] {
+                if cause.shares_content(effect) {
+                    let strength = classify_link(cause.text, effect.text);
                     links.push(CausalLink {
-                        cause: cause_id,
+                        cause: cause.id,
                         effect: effect_id,
                         strength,
                     });
@@ -506,24 +519,20 @@ fn analyze_causality_inner(
 
     // 2c: Cross-scene links — last event of scene N to first event of scene N+1 if content overlap
     for s in 0..scene_sentences.len().saturating_sub(1) {
-        if scene_sentences[s].is_empty() || scene_sentences[s + 1].is_empty() {
-            continue;
-        }
-        let Some(&(cause_id, ref cause_text)) = scene_sentences[s].last() else {
+        let (Some(cause), Some(effect)) =
+            (scene_sentences[s].last(), scene_sentences[s + 1].first())
+        else {
             continue;
         };
-        let (effect_id, ref effect_text) = scene_sentences[s + 1][0];
 
-        if !linked_effects.contains(&effect_id)
-            && sentences_share_content(cause_text, effect_text, characters)
-        {
-            let strength = classify_link(cause_text, effect_text);
+        if !linked_effects.contains(&effect.id) && cause.shares_content(effect) {
+            let strength = classify_link(cause.text, effect.text);
             links.push(CausalLink {
-                cause: cause_id,
-                effect: effect_id,
+                cause: cause.id,
+                effect: effect.id,
                 strength,
             });
-            linked_effects.insert(effect_id);
+            linked_effects.insert(effect.id);
         }
     }
 
@@ -908,10 +917,10 @@ mod tests {
 
     #[test]
     fn character_names_match_whole_words_not_substrings() {
-        assert_eq!(find_name("She needed the key.", "Ed"), None);
-        assert_eq!(find_name("Then Ed left.", "Ed"), Some(5));
-        assert_eq!(find_name("The rose wilted.", "Rose"), None);
-        assert_eq!(find_name("ÉLODIE left.", "Élodie"), Some(0));
+        assert_eq!(name_positions("She needed the key.", &["Ed"]), [None]);
+        assert_eq!(name_positions("Then Ed left.", &["Ed"]), [Some(5)]);
+        assert_eq!(name_positions("The rose wilted.", &["Rose"]), [None]);
+        assert_eq!(name_positions("ÉLODIE left.", &["Élodie"]), [Some(0)]);
         let graph = analyze_causality(
             &["She needed the lamp because the cellar was dark. Therefore she needed the key."],
             &["Ed"],

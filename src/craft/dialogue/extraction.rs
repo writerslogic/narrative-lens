@@ -1,20 +1,17 @@
-use std::collections::{BTreeMap, BTreeSet};
-
+use bluepencil::text::sentence::lens_spans;
+use narrative_graph::prose::{
+    self, CueBasis, MAX_LINES, MAX_TEXT_BYTES, Names, QuotationScopes, SpeakerHistory,
+    normalize_name,
+};
 use serde::{Deserialize, Serialize};
+use std::{cell::LazyCell, collections::BTreeMap};
 
-use super::{DialogueLine, speech_verbs};
+use super::DialogueLine;
 use crate::{
     Result,
-    craft::lexicon::is_word_char as word_char,
     manuscript::TextRange,
     substrate::{common_types::invalid, offsets::OffsetIndex, utils::AnalysisAvailability},
 };
-
-const MAX_TEXT_BYTES: usize = 16 * 1024 * 1024;
-const MAX_LINES: usize = 10_000;
-const MAX_DEPTH: usize = 32;
-const TAG_WINDOW: usize = 512;
-const NAME_WINDOW: usize = 256;
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,804 +101,10 @@ pub struct DialogueExtractionResult {
     pub narrative_model_identity: Option<crate::onnx::model::ModelIdentity>,
 }
 
-fn name_char(ch: char) -> bool {
-    word_char(ch) || matches!(ch, '\'' | '’' | '-')
-}
-fn normalize_name(text: &str) -> String {
-    text.split_whitespace()
-        .map(|part| part.replace('’', "'").to_lowercase())
-        .collect::<Vec<_>>()
-        .join(" ")
+pub(crate) fn quotation_scopes(text: &str) -> Result<QuotationScopes> {
+    prose::quotation_scopes(text).map_err(invalid)
 }
 
-#[derive(Clone)]
-struct NameIdentity {
-    speaker: Option<String>,
-    full: bool,
-}
-
-fn name_title(word: &str) -> bool {
-    matches!(
-        word.to_ascii_lowercase().as_str(),
-        "mr" | "mrs" | "ms" | "dr" | "sir" | "lady" | "lord" | "miss"
-    )
-}
-
-fn incompatible_before(text: &str) -> bool {
-    let text = text.trim_end_matches([' ', '\t']);
-    if !text.chars().next_back().is_some_and(word_char) {
-        return false;
-    }
-    let start = text
-        .char_indices()
-        .rev()
-        .find(|(_, ch)| !word_char(*ch))
-        .map_or(0, |(i, ch)| i + ch.len_utf8());
-    let word = &text[start..];
-    let lower = word.to_ascii_lowercase();
-    word.chars().next().is_some_and(char::is_uppercase)
-        && !name_title(word)
-        && !speech_verbs().contains(lower.as_str())
-        && !matches!(
-            lower.as_str(),
-            "and" | "but" | "then" | "so" | "now" | "finally" | "suddenly" | "meanwhile"
-        )
-}
-
-fn incompatible_after(text: &str, end: usize) -> bool {
-    let remainder = text[end..].trim_start_matches([' ', '\t']);
-    if !remainder.chars().next().is_some_and(char::is_uppercase) {
-        return false;
-    }
-    !speech_verbs().contains(edge_word(remainder, false).as_str())
-}
-
-#[derive(Default)]
-struct NameNode {
-    children: BTreeMap<char, usize>,
-    terminal: Option<NameIdentity>,
-}
-struct Names {
-    forward: Vec<NameNode>,
-    backward: Vec<NameNode>,
-}
-struct NameMatch {
-    speaker: Option<String>,
-    start: usize,
-    end: usize,
-}
-
-impl Names {
-    fn new(cast: &[String]) -> Self {
-        let mut full = BTreeMap::<String, String>::new();
-        for name in cast {
-            full.entry(normalize_name(name))
-                .and_modify(|value| {
-                    if name < value {
-                        *value = name.clone();
-                    }
-                })
-                .or_insert_with(|| name.clone());
-        }
-        let mut aliases = BTreeMap::<String, BTreeSet<String>>::new();
-        for (key, canonical) in &full {
-            aliases
-                .entry(key.clone())
-                .or_default()
-                .insert(canonical.clone());
-            let parts: Vec<_> = key.split_whitespace().collect();
-            for short in [parts.first().copied(), parts.last().copied()]
-                .into_iter()
-                .flatten()
-            {
-                if !full.contains_key(short)
-                    && ![
-                        "a", "an", "the", "mr.", "mrs.", "ms.", "dr.", "sir", "lady", "lord",
-                    ]
-                    .contains(&short)
-                {
-                    aliases
-                        .entry(short.into())
-                        .or_default()
-                        .insert(canonical.clone());
-                }
-            }
-        }
-        let mut names = Self {
-            forward: vec![NameNode::default()],
-            backward: vec![NameNode::default()],
-        };
-        for (alias, identities) in aliases {
-            let terminal = NameIdentity {
-                full: full.contains_key(&alias),
-                speaker: if identities.len() == 1 {
-                    identities.into_iter().next()
-                } else {
-                    None
-                },
-            };
-            Self::insert(&mut names.forward, alias.chars(), terminal.clone());
-            Self::insert(&mut names.backward, alias.chars().rev(), terminal);
-        }
-        names
-    }
-    fn insert(
-        nodes: &mut Vec<NameNode>,
-        chars: impl Iterator<Item = char>,
-        terminal: NameIdentity,
-    ) {
-        let mut node = 0;
-        for ch in chars {
-            node = if let Some(&child) = nodes[node].children.get(&ch) {
-                child
-            } else {
-                let child = nodes.len();
-                nodes.push(NameNode::default());
-                nodes[node].children.insert(ch, child);
-                child
-            };
-        }
-        nodes[node].terminal = Some(terminal);
-    }
-    fn prefix(&self, text: &str) -> Option<NameMatch> {
-        let trimmed = text.trim_start();
-        let base = text.len() - trimmed.len();
-        let mut node = 0;
-        let mut space = false;
-        let mut best = None;
-        for (position, ch) in trimmed.char_indices() {
-            if position > NAME_WINDOW {
-                break;
-            }
-            let mapped = if ch.is_whitespace() {
-                if space {
-                    continue;
-                }
-                space = true;
-                ' '
-            } else {
-                space = false;
-                if ch == '’' { '\'' } else { ch }
-            };
-            for unit in mapped.to_lowercase() {
-                let Some(&next) = self.forward[node].children.get(&unit) else {
-                    return best;
-                };
-                node = next;
-            }
-            let end = base + position + ch.len_utf8();
-            if text[end..]
-                .chars()
-                .next()
-                .is_none_or(|next| !name_char(next))
-                && let Some(identity) = &self.forward[node].terminal
-            {
-                best = Some(NameMatch {
-                    speaker: if !identity.full && incompatible_after(text, end) {
-                        None
-                    } else {
-                        identity.speaker.clone()
-                    },
-                    start: base,
-                    end,
-                });
-            }
-        }
-        best
-    }
-    fn suffix(&self, text: &str) -> Option<NameMatch> {
-        let trimmed = text.trim_end();
-        let mut node = 0;
-        let mut space = false;
-        let mut best = None;
-        for (position, ch) in trimmed.char_indices().rev() {
-            if trimmed.len() - position > NAME_WINDOW {
-                break;
-            }
-            let mapped = if ch.is_whitespace() {
-                if space {
-                    continue;
-                }
-                space = true;
-                ' '
-            } else {
-                space = false;
-                if ch == '’' { '\'' } else { ch }
-            };
-            for unit in mapped.to_lowercase().rev() {
-                let Some(&next) = self.backward[node].children.get(&unit) else {
-                    return best;
-                };
-                node = next;
-            }
-            if trimmed[..position]
-                .chars()
-                .next_back()
-                .is_none_or(|previous| !name_char(previous))
-                && let Some(identity) = &self.backward[node].terminal
-            {
-                best = Some(NameMatch {
-                    speaker: if !identity.full && incompatible_before(&trimmed[..position]) {
-                        None
-                    } else {
-                        identity.speaker.clone()
-                    },
-                    start: position,
-                    end: trimmed.len(),
-                });
-            }
-        }
-        best
-    }
-    fn in_text(&self, text: &str) -> BTreeSet<String> {
-        let mut found = BTreeSet::new();
-        for (position, ch) in text.char_indices() {
-            if word_char(ch)
-                && text[..position]
-                    .chars()
-                    .next_back()
-                    .is_none_or(|previous| !name_char(previous))
-                && let Some(name) = self.prefix(&text[position..])
-                && let Some(identity) = name.speaker
-            {
-                found.insert(identity);
-            }
-        }
-        found
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Quote {
-    start: usize,
-    end: usize,
-    content_start: usize,
-    content_end: usize,
-}
-pub(crate) struct QuotationScopes {
-    pub spans: Vec<(usize, usize)>,
-    pub diagnostics: Vec<String>,
-    pub boundaries: Vec<usize>,
-    quotes: Vec<Quote>,
-}
-
-struct ScannedQuotes {
-    quotes: Vec<Quote>,
-    diagnostics: Vec<String>,
-    unclosed: Option<(usize, usize)>,
-    boundaries: Vec<usize>,
-}
-
-struct Frame {
-    opening: char,
-    closing: char,
-    start: usize,
-    content_start: usize,
-}
-
-fn edge_word(text: &str, from_end: bool) -> String {
-    if from_end {
-        text.chars()
-            .rev()
-            .take_while(|ch| word_char(*ch))
-            .take(16)
-            .collect::<String>()
-            .chars()
-            .rev()
-            .collect::<String>()
-            .to_ascii_lowercase()
-    } else {
-        text.chars()
-            .take_while(|ch| word_char(*ch))
-            .take(16)
-            .collect::<String>()
-            .to_ascii_lowercase()
-    }
-}
-
-fn lexical_apostrophe(
-    text: &str,
-    position: usize,
-    ch: char,
-    previous: Option<char>,
-    next: Option<char>,
-) -> bool {
-    if !matches!(ch, '\'' | '‘' | '’') {
-        return false;
-    }
-    if previous.is_some_and(word_char) && next.is_some_and(word_char) {
-        return true;
-    }
-    if ch == '‘' {
-        return false;
-    }
-    let after = &text[position + ch.len_utf8()..];
-    let right = edge_word(after.trim_start_matches([' ', '\t']), false);
-    if next.is_some_and(word_char)
-        && matches!(
-            right.as_str(),
-            "tis" | "twas" | "twere" | "twill" | "em" | "cause" | "bout" | "round"
-        )
-    {
-        return true;
-    }
-    let before = text[..position].trim_end_matches([' ', '\t']);
-    if !before.chars().next_back().is_some_and(word_char) {
-        return false;
-    }
-    let left = edge_word(before, true);
-    let pronoun = matches!(
-        left.as_str(),
-        "i" | "you"
-            | "he"
-            | "she"
-            | "it"
-            | "we"
-            | "they"
-            | "who"
-            | "what"
-            | "where"
-            | "when"
-            | "how"
-            | "why"
-            | "there"
-            | "that"
-    );
-    match right.as_str() {
-        "s" => true,
-        "m" => left == "i",
-        "d" | "ll" => pronoun,
-        "re" => matches!(
-            left.as_str(),
-            "you" | "we" | "they" | "who" | "what" | "where" | "how" | "there"
-        ),
-        "ve" => {
-            pronoun
-                || matches!(
-                    left.as_str(),
-                    "would" | "could" | "should" | "must" | "might"
-                )
-        }
-        "t" => left.ends_with('n'),
-        _ => false,
-    }
-}
-
-fn scan_quotes(text: &str) -> Result<ScannedQuotes> {
-    let mut completed = Vec::<Quote>::new();
-    let mut boundaries = Vec::new();
-    let mut stack = Vec::<Frame>::new();
-    let mut chars = text.char_indices().peekable();
-    let mut previous = None;
-    let mut slashes = 0;
-    let mut line_start = true;
-    let mut line_breaks = 0usize;
-    let mut malformed = false;
-    let mut root_count = 0usize;
-    while let Some((position, ch)) = chars.next() {
-        let next = chars.peek().map(|(_, ch)| *ch);
-        let apostrophe = lexical_apostrophe(text, position, ch, previous, next);
-        let escaped = slashes % 2 == 1;
-        let continuation = stack.len() == 1
-            && stack[0].opening == ch
-            && line_start
-            && (matches!(ch, '“' | '‘') || line_breaks >= 2)
-            && text[position + ch.len_utf8()..]
-                .chars()
-                .find(|c| !c.is_whitespace())
-                .is_some_and(word_char);
-        if !escaped && !apostrophe && continuation {
-            boundaries.push(position);
-        }
-        if !escaped
-            && !apostrophe
-            && !continuation
-            && matches!(ch, '“' | '”' | '‘' | '’' | '"' | '\'')
-        {
-            if let Some(index) = stack.iter().rposition(|frame| frame.closing == ch) {
-                boundaries.push(position);
-                malformed |= index + 1 != stack.len();
-                stack.truncate(index + 1);
-                let frame = stack.pop().expect("closing frame exists");
-                let content = &text[frame.content_start..position];
-                let trimmed = content.trim();
-                if !trimmed.is_empty() {
-                    let start = frame.content_start + content.len() - content.trim_start().len();
-                    completed.push(Quote {
-                        start: frame.start,
-                        end: position + ch.len_utf8(),
-                        content_start: start,
-                        content_end: start + trimmed.len(),
-                    });
-                    if stack.is_empty() {
-                        root_count += 1;
-                    }
-                    if root_count > MAX_LINES || completed.len() > MAX_LINES * MAX_DEPTH {
-                        return Err(invalid(
-                            "dialogue quote count exceeds bounded extraction budget",
-                        ));
-                    }
-                }
-            } else {
-                let closing = match ch {
-                    '“' => Some('”'),
-                    '‘' => Some('’'),
-                    '"' => Some('"'),
-                    '\'' => Some('\''),
-                    _ => None,
-                };
-                if let Some(closing) = closing {
-                    if matches!(ch, '\'' | '"') && previous.is_some_and(word_char) {
-                    } else {
-                        if stack.len() == MAX_DEPTH {
-                            return Err(invalid("dialogue quote nesting exceeds 32"));
-                        }
-                        boundaries.push(position);
-                        stack.push(Frame {
-                            opening: ch,
-                            closing,
-                            start: position,
-                            content_start: position + ch.len_utf8(),
-                        });
-                    }
-                } else if matches!(ch, '”' | '’') && !previous.is_some_and(word_char) {
-                    boundaries.push(position);
-                    malformed = true;
-                }
-            }
-        }
-        if boundaries.len() > 2 * MAX_LINES * MAX_DEPTH + MAX_DEPTH {
-            return Err(invalid(
-                "dialogue delimiter count exceeds bounded extraction budget",
-            ));
-        }
-        if matches!(ch, '\n' | '\r') {
-            line_start = true;
-            if ch != '\n' || previous != Some('\r') {
-                line_breaks = (line_breaks + 1).min(2);
-            }
-        } else if !ch.is_whitespace() {
-            line_start = false;
-            line_breaks = 0;
-        }
-        slashes = if ch == '\\' { slashes + 1 } else { 0 };
-        previous = Some(ch);
-    }
-    completed.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| b.end.cmp(&a.end)));
-    let mut quotes = Vec::<Quote>::new();
-    for quote in completed {
-        if quotes
-            .last()
-            .is_none_or(|previous| quote.start >= previous.end)
-        {
-            quotes.push(quote);
-        }
-        if quotes.len() > MAX_LINES {
-            return Err(invalid("dialogue line count exceeds 10000"));
-        }
-    }
-    let diagnostics = if malformed || !stack.is_empty() {
-        vec!["unbalanced_quote_delimiters".into()]
-    } else {
-        Vec::new()
-    };
-    Ok(ScannedQuotes {
-        quotes,
-        diagnostics,
-        unclosed: stack.first().map(|frame| (frame.start, text.len())),
-        boundaries,
-    })
-}
-
-/// Maximal source scopes, including unmatched opener-to-EOF barriers. Balanced
-/// descendants recovered as dialogue remain inside an unclosed parent scope.
-pub(crate) fn quotation_scopes(text: &str) -> Result<super::QuotationScopes> {
-    if text.len() > MAX_TEXT_BYTES {
-        return Err(invalid("quotation source exceeds 16 MiB"));
-    }
-    let scanned = scan_quotes(text)?;
-    let mut spans: Vec<_> = scanned
-        .quotes
-        .iter()
-        .map(|quote| (quote.start, quote.end))
-        .chain(scanned.unclosed)
-        .collect();
-    spans.sort_unstable();
-    let mut merged = Vec::<(usize, usize)>::new();
-    for (start, end) in spans {
-        if let Some(previous) = merged.last_mut()
-            && start <= previous.1
-        {
-            previous.1 = previous.1.max(end);
-        } else {
-            merged.push((start, end));
-        }
-    }
-    let result = QuotationScopes {
-        spans: merged,
-        diagnostics: scanned.diagnostics,
-        boundaries: scanned.boundaries,
-        quotes: scanned.quotes,
-    };
-    debug_assert!(result.boundaries.windows(2).all(|pair| pair[0] < pair[1]));
-    Ok(result)
-}
-
-fn words(text: &str) -> Vec<(usize, usize)> {
-    let mut found = Vec::new();
-    let mut start = None;
-    for (position, ch) in text.char_indices() {
-        if word_char(ch) {
-            start.get_or_insert(position);
-        } else if let Some(begin) = start.take() {
-            found.push((begin, position));
-        }
-    }
-    if let Some(begin) = start {
-        found.push((begin, text.len()));
-    }
-    found
-}
-/// The first word of `text` when only whitespace precedes it.
-fn first_word(text: &str) -> Option<(usize, usize)> {
-    let start = text.char_indices().find_map(|(position, ch)| {
-        if word_char(ch) {
-            Some(Some(position))
-        } else if ch.is_whitespace() {
-            None
-        } else {
-            Some(None)
-        }
-    })??;
-    let end = text[start..]
-        .char_indices()
-        .find(|(_, ch)| !word_char(*ch))
-        .map_or(text.len(), |(position, _)| start + position);
-    Some((start, end))
-}
-
-/// Case-insensitive ` that ` / ` about ` markers of one sentence, found in a
-/// single pass so that each name hit answers the complement test in O(1).
-struct SentenceMarkers {
-    /// Start of the last marker preceded by a space and ended by a space or
-    /// the sentence end.
-    last_spaced: Option<usize>,
-    /// End of the sentence without trailing whitespace.
-    trimmed_end: usize,
-}
-
-impl SentenceMarkers {
-    const WORDS: [&'static [u8]; 2] = [b"that", b"about"];
-
-    fn new(text: &str, begin: usize, end: usize) -> Self {
-        let trimmed_end = begin + text[begin..end].trim_end().len();
-        let bytes = text.as_bytes();
-        let mut found = Self {
-            last_spaced: None,
-            trimmed_end,
-        };
-        for position in begin + 1..trimmed_end {
-            if bytes[position - 1] == b' ' && found.marker_at(bytes, position) {
-                found.last_spaced = Some(position);
-            }
-        }
-        found
-    }
-
-    fn marker_at(&self, bytes: &[u8], position: usize) -> bool {
-        Self::WORDS.iter().any(|word| {
-            let stop = position + word.len();
-            stop <= self.trimmed_end
-                && bytes[position..stop].eq_ignore_ascii_case(word)
-                && (stop == self.trimmed_end || bytes[stop] == b' ')
-        })
-    }
-
-    /// Whether the text after `verb_end` contains a `that` or `about` word:
-    /// either right after its leading whitespace or after a single space.
-    fn follows(&self, text: &str, verb_end: usize) -> bool {
-        if self
-            .last_spaced
-            .is_some_and(|position| position >= verb_end)
-        {
-            return true;
-        }
-        let lead = text[verb_end..self.trimmed_end].trim_start();
-        let first = self.trimmed_end - lead.len();
-        first < self.trimmed_end && self.marker_at(text.as_bytes(), first)
-    }
-}
-
-fn adverb(word: &str) -> bool {
-    word.chars().next().is_some_and(char::is_lowercase) && word.ends_with("ly")
-}
-
-fn verb_at(text: &str, names: &Names) -> Option<(usize, usize, String)> {
-    let trimmed = text.trim_start();
-    let base = text.len() - trimmed.len();
-    let end = trimmed
-        .char_indices()
-        .find(|(_, ch)| !word_char(*ch))
-        .map_or(trimmed.len(), |(i, _)| i);
-    if end == 0 {
-        return None;
-    }
-    let word = trimmed[..end].to_lowercase();
-    if speech_verbs().contains(word.as_str()) {
-        Some((base, base + end, word))
-    } else if adverb(&trimmed[..end]) && names.prefix(trimmed).is_none() {
-        verb_at_no_adverb(&text[base + end..]).map(|(a, b, v)| (base + end + a, base + end + b, v))
-    } else {
-        None
-    }
-}
-fn verb_at_no_adverb(text: &str) -> Option<(usize, usize, String)> {
-    let trimmed = text.trim_start();
-    let base = text.len() - trimmed.len();
-    let end = trimmed
-        .char_indices()
-        .find(|(_, ch)| !word_char(*ch))
-        .map_or(trimmed.len(), |(i, _)| i);
-    let word = trimmed[..end].to_lowercase();
-    speech_verbs()
-        .contains(word.as_str())
-        .then_some((base, base + end, word))
-}
-
-struct Tag {
-    speaker: Option<String>,
-    verb: String,
-    start: usize,
-    end: usize,
-}
-fn after_tag(text: &str, names: &Names) -> Option<Tag> {
-    let clean = text.trim_start_matches(|ch: char| ch.is_whitespace() || matches!(ch, ',' | ':'));
-    let base = text.len() - clean.len();
-    if let Some(name) = names.prefix(clean)
-        && let Some((_, end, verb)) = verb_at(&clean[name.end..], names)
-    {
-        return Some(Tag {
-            speaker: name.speaker,
-            verb,
-            start: base + name.start,
-            end: base + name.end + end,
-        });
-    }
-    if let Some((start, end, verb)) = verb_at_no_adverb(clean)
-        && start == 0
-    {
-        let mut remainder = &clean[end..];
-        let mut offset = end;
-        let immediate = names.prefix(remainder);
-        if immediate.is_none()
-            && let Some((a, b)) = words(remainder).first().copied()
-            && adverb(&remainder[a..b])
-        {
-            offset += b;
-            remainder = &clean[offset..];
-        }
-        if let Some(name) = immediate.or_else(|| names.prefix(remainder)) {
-            return Some(Tag {
-                speaker: name.speaker,
-                verb,
-                start: base,
-                end: base + offset + name.end,
-            });
-        }
-        return Some(Tag {
-            speaker: None,
-            verb,
-            start: base,
-            end: base + end,
-        });
-    }
-    for (a, b) in words(clean).into_iter().take(8) {
-        let verb = clean[a..b].to_lowercase();
-        if speech_verbs().contains(verb.as_str()) {
-            return Some(Tag {
-                speaker: None,
-                verb,
-                start: base,
-                end: base + b,
-            });
-        }
-        if clean[..a].contains(['.', ';', '!', '?', '\n', '\r']) {
-            break;
-        }
-    }
-    None
-}
-fn before_tag(text: &str, names: &Names) -> Option<Tag> {
-    let clean = text.trim_end_matches(|ch: char| {
-        ch.is_whitespace() || matches!(ch, ',' | ':' | '.' | '!' | '?' | ';')
-    });
-    if let Some(name) = names.suffix(clean) {
-        let prefix = clean[..name.start].trim_end();
-        if let Some((a, b)) = words(prefix).last().copied() {
-            let verb = prefix[a..b].to_lowercase();
-            if speech_verbs().contains(verb.as_str()) {
-                return Some(Tag {
-                    speaker: name.speaker,
-                    verb,
-                    start: a,
-                    end: name.end,
-                });
-            }
-        }
-    }
-    for (a, b) in words(clean).into_iter().rev() {
-        let verb = clean[a..b].to_lowercase();
-        if !speech_verbs().contains(verb.as_str()) {
-            continue;
-        }
-        let tail = clean[b..].trim();
-        let tail_words: Vec<_> = tail.split_whitespace().collect();
-        let allowed = tail.is_empty()
-            || tail_words.len() == 1 && adverb(tail_words[0])
-            || tail_words
-                .first()
-                .is_some_and(|word| word.eq_ignore_ascii_case("to"))
-                && tail_words.len() >= 2
-                && !tail.contains(['.', ';', '!', '?'])
-            || tail.eq_ignore_ascii_case("that");
-        if !allowed {
-            continue;
-        }
-        let mut subject = &clean[..a];
-        let immediate = names.suffix(subject);
-        if immediate.is_none()
-            && let Some((adverb_start, adverb_end)) = words(subject).last().copied()
-            && adverb(&subject[adverb_start..adverb_end])
-        {
-            subject = &subject[..adverb_start];
-        }
-        if let Some(name) = immediate.or_else(|| names.suffix(subject)) {
-            return Some(Tag {
-                speaker: name.speaker,
-                verb,
-                start: name.start,
-                end: b,
-            });
-        }
-        if !subject.trim().is_empty() {
-            return Some(Tag {
-                speaker: None,
-                verb,
-                start: 0,
-                end: b,
-            });
-        }
-    }
-    None
-}
-
-fn continuation_tail(text: &str) -> bool {
-    let trimmed = text.trim();
-    if trimmed.contains(',') && trimmed.chars().all(|ch| ch == ',' || ch.is_whitespace()) {
-        return true;
-    }
-    let Some(recipient) = trimmed
-        .strip_suffix(',')
-        .and_then(|value| value.trim().strip_prefix("to "))
-    else {
-        return false;
-    };
-    !recipient.contains([',', '.', ';', '!', '?'])
-        && (1..=4).contains(&recipient.split_whitespace().count())
-}
-
-fn lower_boundary(text: &str, mut position: usize) -> usize {
-    while !text.is_char_boundary(position) {
-        position += 1;
-    }
-    position
-}
-fn upper_boundary(text: &str, mut position: usize) -> usize {
-    while !text.is_char_boundary(position) {
-        position -= 1;
-    }
-    position
-}
 fn range(index: &OffsetIndex<'_>, start: usize, end: usize) -> TextRange {
     TextRange {
         byte_start: start,
@@ -918,6 +121,15 @@ struct Scored {
     aliases: Vec<String>,
     character: Option<String>,
     probability: f64,
+}
+
+impl Scored {
+    fn labels(&self) -> Vec<String> {
+        std::iter::once(&self.name)
+            .chain(&self.aliases)
+            .map(|name| normalize_name(name))
+            .collect()
+    }
 }
 
 /// One model's answers, one entry per quotation in extraction order.
@@ -1000,29 +212,37 @@ fn narrative_answer(
     })
 }
 
-/// The speaker model's answer for each of `spans`, matched by byte span: the
-/// model's quotation with the same span, else the one containing it (a
-/// quotation a speech tag interrupts is one model quotation). A quotation no
-/// window scored has no answer.
+/// Extracted spans are disjoint. Graph's quotes start in source order but one
+/// interrupted quotation can enclose several spans, even across an exact match.
+#[cfg(any(feature = "onnx", test))]
+fn speaker_quote_indices(
+    spans: &[(usize, usize)],
+    quotes: impl Iterator<Item = std::ops::Range<usize>> + Clone,
+) -> impl Iterator<Item = Option<usize>> {
+    let mut exact = quotes.clone().enumerate().peekable();
+    let mut enclosing = quotes.enumerate().peekable();
+    spans.iter().map(move |&(start, end)| {
+        while let Some((index, quote)) = exact.next_if(|(_, q)| q.start <= start) {
+            if quote == (start..end) {
+                return Some(index);
+            }
+        }
+        while enclosing.next_if(|(_, q)| q.end < end).is_some() {}
+        let (index, quote) = enclosing.peek()?;
+        (quote.start <= start).then_some(*index)
+    })
+}
+
 #[cfg(feature = "onnx")]
 fn speaker_attribution(
     text: &str,
     spans: &[(usize, usize)],
 ) -> std::result::Result<Attribution, crate::onnx::checked::ModelFailure> {
     let (analysis, identity) = crate::continuity::speakers::analyze_identified(text)?;
-    let per_quote = spans
-        .iter()
-        .map(|&(start, end)| {
-            let quote = analysis
-                .quotes
-                .iter()
-                .find(|q| q.start == start && q.end == end)
-                .or_else(|| {
-                    analysis
-                        .quotes
-                        .iter()
-                        .find(|q| q.start <= start && end <= q.end)
-                })?;
+    let quotes = analysis.quotes.iter().map(|q| q.start..q.end);
+    let per_quote = speaker_quote_indices(spans, quotes)
+        .map(|index| {
+            let quote = &analysis.quotes[index?];
             quote.window?;
             let character = analysis.characters.get(quote.speaker?)?;
             // A character the reader kept no profile for has only its id, which is not a name.
@@ -1043,43 +263,40 @@ fn speaker_attribution(
     })
 }
 
-/// Whether two names can be one person: equal, or one a whole-word prefix or
-/// suffix of the other ("Mara" and "Mara Quill").
+/// Equal normalized names or a whole-word prefix or suffix.
 fn related_names(a: &str, b: &str) -> bool {
-    let a = normalize_name(a);
-    let b = normalize_name(b);
-    let (a, b): (Vec<_>, Vec<_>) = (a.split(' ').collect(), b.split(' ').collect());
-    let (short, long) = if a.len() <= b.len() { (&a, &b) } else { (&b, &a) };
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
     !short.is_empty()
-        && !short[0].is_empty()
-        && (long.starts_with(short) || long.ends_with(short))
+        && (short == long
+            || long.strip_prefix(short).is_some_and(|s| s.starts_with(' '))
+            || long.strip_suffix(short).is_some_and(|s| s.ends_with(' ')))
 }
 
-/// The one cast entry a model character is: an exact name match, else an entry
-/// related to its name or to an alias of several words (a bare surname alias
-/// fits a whole family). `None` when nothing or several cast entries qualify.
-fn cast_entry<'a>(cast: &'a [String], scored: &Scored) -> Option<&'a str> {
-    let labels = || std::iter::once(&scored.name).chain(&scored.aliases);
-    let exact: Vec<_> = cast
-        .iter()
-        .filter(|entry| labels().any(|l| normalize_name(l) == normalize_name(entry)))
-        .collect();
-    let mut found: Vec<_> = if exact.is_empty() {
-        let full = scored.aliases.iter().filter(|alias| alias.split_whitespace().nth(1).is_some());
-        let full: Vec<_> = std::iter::once(&scored.name).chain(full).collect();
-        cast.iter()
-            .filter(|entry| full.iter().any(|l| related_names(l, entry)))
-            .collect()
-    } else {
-        exact
-    };
-    // `Names` keeps the first spelling in byte order of a name the cast repeats.
-    found.sort_by_key(|entry| (normalize_name(entry), entry.as_str()));
-    found.dedup_by_key(|entry| normalize_name(entry));
-    match found.as_slice() {
-        [one] => Some(one.as_str()),
-        _ => None,
+fn model_cast(cast: &[String]) -> BTreeMap<String, &str> {
+    let mut entries = BTreeMap::new();
+    for name in cast {
+        // Match the canonical spelling chosen by Graph's `Names`.
+        let entry = entries.entry(normalize_name(name)).or_insert(name.as_str());
+        *entry = (*entry).min(name.as_str());
     }
+    entries
+}
+
+/// Prefer a unique exact match. A bare surname alias can fit an entire family,
+/// so only the primary name and multiword aliases qualify for partial matches.
+fn cast_entry<'a>(cast: &BTreeMap<String, &'a str>, labels: &[String]) -> Option<&'a str> {
+    let mut exact = labels.iter().filter_map(|label| cast.get(label)).copied();
+    if let Some(first) = exact.next() {
+        return exact.all(|other| other == first).then_some(first);
+    }
+    let mut related = cast.iter().filter(|(name, _)| {
+        labels
+            .iter()
+            .enumerate()
+            .any(|(index, label)| (index == 0 || label.contains(' ')) && related_names(name, label))
+    });
+    let (_, &first) = related.next()?;
+    related.next().is_none().then_some(first)
 }
 
 /// Extract paired quotation candidates and explicit grammatical speakers. Rule
@@ -1125,7 +342,14 @@ fn extract_with(
         spans: scopes,
         boundaries: _,
     } = super::quotation_scopes(text)?;
-    let mut offsets = if quotes.is_empty() {
+    let reports = if options.include_indirect {
+        let sentences = lens_spans(text).map(|span| (span.start, span.end));
+        prose::indirect_reports(text, &names, &scopes, sentences, MAX_LINES - quotes.len())
+            .map_err(invalid)?
+    } else {
+        Vec::new()
+    };
+    let offsets = if quotes.is_empty() && reports.is_empty() {
         None
     } else {
         Some(OffsetIndex::new(text)?)
@@ -1144,48 +368,12 @@ fn extract_with(
             .collect();
         query(text, &spans, &mut diagnostics)
     };
-    let mut lines = Vec::new();
-    let mut recent = Vec::<String>::new();
-    let mut previous_speaker = None;
-    let mut previous_after = None::<(usize, usize)>;
-    for (position, quote) in quotes.iter().enumerate() {
+    let model_cast = LazyCell::new(|| model_cast(cast));
+    let mut lines = Vec::with_capacity(quotes.len() + reports.len());
+    let mut history = SpeakerHistory::default();
+    for (position, turn) in prose::cast_turns(text, &quotes, &names).enumerate() {
+        let quote = turn.quote;
         let index = offsets.as_ref().expect("quoted source index");
-        let lo =
-            lower_boundary(text, quote.start.saturating_sub(TAG_WINDOW)).max(if position == 0 {
-                0
-            } else {
-                quotes[position - 1].end
-            });
-        let hi = upper_boundary(text, (quote.end + TAG_WINDOW).min(text.len()))
-            .min(quotes.get(position + 1).map_or(text.len(), |q| q.start));
-        let before = &text[lo..quote.start];
-        let after = &text[quote.end..hi];
-        let mut pre = before_tag(before, &names);
-        if let Some(tag) = &mut pre {
-            tag.start += lo;
-            tag.end += lo;
-        }
-        let mut post = after_tag(after, &names);
-        if let Some(tag) = &mut post {
-            tag.start += quote.end;
-            tag.end += quote.end;
-        }
-        let prior_after = previous_after;
-        if pre.as_ref().is_some_and(|tag| {
-            prior_after == Some((tag.start, tag.end))
-                && !continuation_tail(&text[tag.end..quote.start])
-        }) {
-            pre = None;
-        }
-        previous_after = post.as_ref().map(|tag| (tag.start, tag.end));
-        let unresolved = pre.as_ref().is_some_and(|tag| tag.speaker.is_none())
-            || post.as_ref().is_some_and(|tag| tag.speaker.is_none());
-        let conflict = matches!((&pre,&post), (Some(a),Some(b)) if a.speaker.is_some() && b.speaker.is_some() && a.speaker != b.speaker);
-        let chosen = if unresolved || conflict {
-            None
-        } else {
-            post.as_ref().or(pre.as_ref())
-        };
         let mut speaker = "Unknown".to_string();
         let mut confidence = 0.0;
         let mut method = "unknown".to_string();
@@ -1204,28 +392,30 @@ fn extract_with(
                 .and_then(Option::as_ref)
                 .map(|scored| (scored, basis))
         });
-        if let Some(tag) = chosen {
+        if let Some(tag) = turn.tag() {
             speaker = tag.speaker.clone().expect("resolved tag");
-            confidence = if post.is_some() { 0.95 } else { 0.9 };
+            confidence = if turn.trailing { 0.95 } else { 0.9 };
             method = "explicit_tag".into();
             tag_verb = Some(tag.verb.clone());
             attribution = Some(range(index, tag.start, tag.end));
             if let Some((scored, from)) = model_hit {
-                let entry = cast_entry(cast, scored);
-                if entry.is_some_and(|entry| normalize_name(entry) == normalize_name(&speaker)) {
+                let labels = scored.labels();
+                let entry = cast_entry(&model_cast, &labels);
+                if entry == Some(speaker.as_str()) {
                     model_score = Some((scored.character.clone(), scored.probability, from));
-                } else if entry.is_some()
-                    || !std::iter::once(&scored.name)
-                        .chain(&scored.aliases)
-                        .any(|label| related_names(label, &speaker))
-                {
+                } else {
                     // A name that fits several of the cast, the tagged one among them, neither
                     // confirms nor contradicts the tag.
-                    diagnostics.push("speaker_tag_model_disagreement".into());
+                    let tagged = normalize_name(&speaker);
+                    if entry.is_some() || !labels.iter().any(|label| related_names(label, &tagged))
+                    {
+                        diagnostics.push("speaker_tag_model_disagreement".into());
+                    }
                 }
             }
         } else if let Some((scored, from)) = model_hit {
-            speaker = cast_entry(cast, scored).map_or_else(|| scored.name.clone(), str::to_string);
+            speaker = cast_entry(&model_cast, &scored.labels())
+                .map_or_else(|| scored.name.clone(), str::to_string);
             confidence = scored.probability;
             method = if from == SpeakerBasis::SpeakerModel {
                 "speaker_model"
@@ -1235,40 +425,17 @@ fn extract_with(
             .into();
             model_score = Some((scored.character.clone(), scored.probability, from));
         } else if options.attribution == DialogueAttributionMode::ConservativeHeuristic
-            && !unresolved
-            && !conflict
+            && let Some((name, basis)) = turn.infer(&history)
         {
-            let proximity_before = if prior_after.is_some() {
-                before
-                    .rfind(['.', '!', '?', '\n', '\r'])
-                    .map_or("", |position| &before[position + 1..])
-            } else {
-                before
+            speaker = name;
+            (confidence, method) = match basis {
+                CueBasis::Proximity => (0.65, "proximity".into()),
+                CueBasis::Alternation => (0.45, "pattern".into()),
+                _ => unreachable!("cast inference only returns proximity or alternation"),
             };
-            let mut candidates = names.in_text(proximity_before);
-            candidates.extend(names.in_text(after));
-            if candidates.len() == 1 {
-                speaker = candidates.into_iter().next().expect("one candidate");
-                confidence = 0.65;
-                method = "proximity".into();
-            } else if candidates.is_empty()
-                && recent.len() == 2
-                && let Some(previous) = &previous_speaker
-                && let Some(other) = recent.iter().find(|name| *name != previous)
-            {
-                speaker = other.clone();
-                confidence = 0.45;
-                method = "pattern".into();
-            }
         }
         if speaker != "Unknown" {
-            previous_speaker = Some(speaker.clone());
-            if !recent.contains(&speaker) {
-                recent.push(speaker.clone());
-                if recent.len() > 2 {
-                    recent.remove(0);
-                }
-            }
+            history.record(&speaker);
         }
         let (speaker_character, probability, basis) = match model_score {
             Some((character, probability, basis)) => (character, Some(probability), Some(basis)),
@@ -1295,108 +462,40 @@ fn extract_with(
             attribution_range: attribution,
             kind: DialogueKind::Direct,
         });
-        if conflict {
+        if turn.conflict {
             diagnostics.push("conflicting_adjacent_speech_tags".into());
         }
-        if unresolved {
+        if turn.unresolved {
             diagnostics.push("unresolved_adjacent_speech_tag".into());
         }
     }
-    if options.include_indirect {
-        let mut quote_position = 0;
-        for (begin, end) in crate::substrate::utils::sentence_spans(text) {
-            let sentence = &text[begin..end];
-            let mut sentence_markers = None;
-            for (a, ch) in sentence.char_indices() {
-                if !word_char(ch) || sentence[..a].chars().next_back().is_some_and(name_char) {
-                    continue;
-                }
-                let start = begin + a;
-                while scopes
-                    .get(quote_position)
-                    .is_some_and(|scope| scope.1 <= start)
-                {
-                    quote_position += 1;
-                }
-                if scopes
-                    .get(quote_position)
-                    .is_some_and(|scope| scope.0 <= start)
-                {
-                    continue;
-                }
-                let Some(actor) = names.prefix(&text[start..end]) else {
-                    continue;
-                };
-                let Some(speaker) = actor.speaker else {
-                    continue;
-                };
-                let rest = &text[start + actor.end..end];
-                let Some((vstart, vend)) = first_word(rest) else {
-                    continue;
-                };
-                let verb = rest[vstart..vend].to_lowercase();
-                if ![
-                    "told",
-                    "informed",
-                    "explained",
-                    "mentioned",
-                    "reminded",
-                    "assured",
-                    "convinced",
-                    "warned",
-                    "said",
-                    "whispered",
-                ]
-                .contains(&verb.as_str())
-                {
-                    continue;
-                }
-                let markers =
-                    sentence_markers.get_or_insert_with(|| SentenceMarkers::new(text, begin, end));
-                if !markers.follows(text, start + actor.end + vend) {
-                    continue;
-                }
-                let content_end = scopes
-                    .get(quote_position)
-                    .filter(|scope| scope.0 > start && scope.0 < end)
-                    .map_or(end, |scope| scope.0);
-                let original = text[start..content_end].trim_end();
-                if original.len() <= actor.end + vend {
-                    continue;
-                }
-                let stop = start + original.len();
-                if offsets.is_none() {
-                    offsets = Some(OffsetIndex::new(text)?);
-                }
-                let index = offsets.as_ref().expect("reported source index");
-                lines.push(LocatedDialogueLine {
-                    speaker_character: None,
-                    probability: None,
-                    basis: Some(SpeakerBasis::Heuristic),
-                    line: DialogueLine {
-                        scene_id,
-                        quote: text[start..stop].into(),
-                        speaker,
-                        confidence: 0.8,
-                        method: "indirect_speech".into(),
-                        tag_verb: Some(verb),
-                    },
-                    range: range(index, start, stop),
-                    quotation_range: None,
-                    attribution_range: Some(range(index, start, start + actor.end + vend)),
-                    kind: DialogueKind::Indirect,
-                });
-                if lines.len() > MAX_LINES {
-                    return Err(invalid("dialogue line count exceeds 10000"));
-                }
-                break;
-            }
-        }
+    for report in reports {
+        let [start, end] = report.span;
+        let index = offsets.as_ref().expect("reported source index");
+        lines.push(LocatedDialogueLine {
+            speaker_character: None,
+            probability: None,
+            basis: Some(SpeakerBasis::Heuristic),
+            line: DialogueLine {
+                scene_id,
+                quote: text[start..end].into(),
+                speaker: report.speaker,
+                confidence: 0.8,
+                method: "indirect_speech".into(),
+                tag_verb: Some(report.verb),
+            },
+            range: range(index, start, end),
+            quotation_range: None,
+            attribution_range: Some(range(index, start, report.tag_end)),
+            kind: DialogueKind::Indirect,
+        });
     }
     lines.sort_by_key(|line| (line.range.byte_start, line.range.byte_end));
     let used = |basis| lines.iter().any(|line| line.basis == Some(basis));
-    let (used_speaker_model, used_narrative_model) =
-        (used(SpeakerBasis::SpeakerModel), used(SpeakerBasis::NarrativeModel));
+    let (used_speaker_model, used_narrative_model) = (
+        used(SpeakerBasis::SpeakerModel),
+        used(SpeakerBasis::NarrativeModel),
+    );
     if lines.iter().any(|line| line.line.speaker == "Unknown") {
         diagnostics.push("speaker_attribution_incomplete".into());
     }
@@ -1437,6 +536,8 @@ fn extract_with(
 #[cfg(test)]
 mod scope_tests {
     use super::*;
+    use narrative_graph::prose::MAX_DEPTH;
+
     #[test]
     fn shared_scopes_preserve_nested_original_ranges_and_spaced_apostrophes() {
         let text = "🜂 'Tis late. “They ’ll bring 'em and ‘nested’ words,” Alice said.";
@@ -1645,6 +746,29 @@ mod indirect_tests {
     }
 
     #[test]
+    fn direct_and_indirect_lines_share_the_extraction_limit() {
+        let options = DialogueExtractionOptions {
+            include_indirect: true,
+            ..Default::default()
+        };
+        for count in [MAX_LINES - 1, MAX_LINES, MAX_LINES + 1] {
+            let text = format!(
+                "“Wait.”\n{}",
+                "Mira said that it rained.\n".repeat(count - 1)
+            );
+            let result = extract_dialogue_heuristic(&text, 0, &["Mira".into()], &options);
+            if count > MAX_LINES {
+                assert!(result.is_err());
+            } else {
+                let lines = result.unwrap().lines;
+                assert_eq!(lines.len(), count);
+                assert_eq!(lines[0].kind, DialogueKind::Direct);
+                assert_eq!(lines[count - 1].kind, DialogueKind::Indirect);
+            }
+        }
+    }
+
+    #[test]
     #[ignore = "timing; bound is generous"]
     fn indirect_scan_is_not_quadratic_in_sentence_length() {
         for unit in ["Alice ", "Alice told "] {
@@ -1709,6 +833,24 @@ mod source_tests {
 
     fn bases(result: &DialogueExtractionResult) -> Vec<Option<SpeakerBasis>> {
         result.lines.iter().map(|line| line.basis).collect()
+    }
+
+    #[test]
+    fn exact_matches_preserve_the_first_enclosing_interrupted_quote() {
+        let quotes = [2..30, 5..22, 10..19, 10..14, 34..39];
+        let spans = [
+            (0, 2),
+            (2, 4),
+            (10, 14),
+            (16, 18),
+            (25, 30),
+            (32, 36),
+            (37, 39),
+        ];
+        assert_eq!(
+            speaker_quote_indices(&spans, quotes.into_iter()).collect::<Vec<_>>(),
+            [None, Some(0), Some(3), Some(0), Some(0), None, Some(4)]
+        );
     }
 
     #[test]
@@ -1802,6 +944,35 @@ mod source_tests {
     }
 
     #[test]
+    fn alternation_uses_the_last_two_distinct_model_speakers() {
+        let options = DialogueExtractionOptions {
+            attribution: DialogueAttributionMode::ConservativeHeuristic,
+            ..Default::default()
+        };
+        let text = "“One.” “Two.” “Three.” “Four.” “Five.”";
+        let cast = ["Odile", "Brannoc", "Mira"].map(String::from);
+        let result = extract_with(text, 0, &cast, &options, |_, _, _| Sources {
+            speaker: Some(Attribution {
+                per_quote: vec![
+                    scored("Odile", Some("c0"), 0.9),
+                    scored("Brannoc", Some("c1"), 0.8),
+                    scored("Odile", Some("c0"), 0.7),
+                    scored("Mira", Some("c2"), 0.9),
+                    None,
+                ],
+                identity: identity(ModelKind::SpeakerMultihead),
+            }),
+            narrative: None,
+        })
+        .unwrap();
+        let inferred = &result.lines[4];
+        assert_eq!(inferred.line.speaker, "Odile");
+        assert_eq!(inferred.line.method, "pattern");
+        assert_eq!(inferred.basis, Some(SpeakerBasis::Heuristic));
+        assert_eq!(inferred.probability, None);
+    }
+
+    #[test]
     fn a_tag_naming_another_character_than_the_model_keeps_the_tag_and_reports_it() {
         let result = run(
             Some(vec![
@@ -1814,7 +985,10 @@ mod source_tests {
         let line = &result.lines[2];
         assert_eq!(line.line.speaker, "Odile");
         assert_eq!(line.basis, Some(SpeakerBasis::Heuristic));
-        assert_eq!((line.speaker_character.as_deref(), line.probability), (None, None));
+        assert_eq!(
+            (line.speaker_character.as_deref(), line.probability),
+            (None, None)
+        );
         assert!(
             result
                 .diagnostics
@@ -1841,7 +1015,10 @@ mod source_tests {
         .unwrap();
         assert_eq!(result.lines[0].line.speaker, "Odile Marrow");
         assert_eq!(result.lines[0].speaker_character.as_deref(), Some("odile"));
-        assert_eq!(result.lines[1].line.speaker, "Marrowfield", "not a whole word");
+        assert_eq!(
+            result.lines[1].line.speaker, "Marrowfield",
+            "not a whole word"
+        );
         let ambiguous = vec!["Odile Marrow".to_string(), "Odile Vell".to_string()];
         let result = extract_with(text, 0, &ambiguous, &options, |_, _, _| Sources {
             speaker: Some(Attribution {
@@ -1864,13 +1041,41 @@ mod source_tests {
         };
         for (cast, name, aliases, expected) in [
             (&["Mrs Marrow"][..], "Mr Marrow", &["Marrow"][..], None),
-            (&["Odile Marrow"], "The captain", &["Captain Odile", "Odile Marrow"], Some("Odile Marrow")),
+            (
+                &["Odile Marrow"],
+                "The captain",
+                &["Captain Odile", "Odile Marrow"],
+                Some("Odile Marrow"),
+            ),
             (&["Odile Marrow"], "Marrow", &[], Some("Odile Marrow")),
             (&["odile", "Odile"], "Odile", &[], Some("Odile")),
-            (&["Odile", "Odile Marrow"], "Odile Marrow", &[], Some("Odile Marrow")),
+            (&["Odile", "Mira"], "Odile", &["Mira"], None),
+            (&["Odile", "Mira"], "Odile", &["ODILE"], Some("Odile")),
+            (
+                &["Lady O’Neil"],
+                "The captain",
+                &["lady  o'neil"],
+                Some("Lady O’Neil"),
+            ),
+            (
+                &["Lady Odile Marrow"],
+                "The captain",
+                &["Odile Marrow"],
+                Some("Lady Odile Marrow"),
+            ),
+            (
+                &["Odile", "Odile Marrow"],
+                "Odile Marrow",
+                &[],
+                Some("Odile Marrow"),
+            ),
         ] {
             let cast: Vec<_> = cast.iter().map(|entry| entry.to_string()).collect();
-            assert_eq!(cast_entry(&cast, &answer(name, aliases)), expected, "{name} in {cast:?}");
+            assert_eq!(
+                cast_entry(&model_cast(&cast), &answer(name, aliases).labels()),
+                expected,
+                "{name} in {cast:?}"
+            );
         }
     }
 
@@ -1878,9 +1083,20 @@ mod source_tests {
     fn a_tag_takes_the_model_score_only_from_the_same_cast_entry() {
         let disagreement = "speaker_tag_model_disagreement".to_string();
         for (cast, model, scored_line, reported) in [
-            (["Odile Marrow", "Brannoc Marrow"], "Odile Marrow", true, false),
+            (
+                ["Odile Marrow", "Brannoc Marrow"],
+                "Odile Marrow",
+                true,
+                false,
+            ),
             (["Odile Marrow", "Brannoc Marrow"], "Marrow", false, false),
-            (["Odile Marrow", "Brannoc Marrow"], "Brannoc Marrow", false, true),
+            (["odile marrow", "Odile Marrow"], "ODILE", true, false),
+            (
+                ["Odile Marrow", "Brannoc Marrow"],
+                "Brannoc Marrow",
+                false,
+                true,
+            ),
             (["Odile Marrow", "Odile"], "Odile", false, true),
         ] {
             let cast = cast.map(String::from).to_vec();
@@ -1900,8 +1116,16 @@ mod source_tests {
             .unwrap();
             let line = &result.lines[0];
             assert_eq!(line.line.speaker, "Odile Marrow");
-            assert_eq!(line.probability.is_some(), scored_line, "{model} in {cast:?}");
-            assert_eq!(result.diagnostics.contains(&disagreement), reported, "{model} in {cast:?}");
+            assert_eq!(
+                line.probability.is_some(),
+                scored_line,
+                "{model} in {cast:?}"
+            );
+            assert_eq!(
+                result.diagnostics.contains(&disagreement),
+                reported,
+                "{model} in {cast:?}"
+            );
         }
     }
 
@@ -1945,7 +1169,10 @@ mod source_tests {
             ModelKind::NarrativeMultitask
         );
         // The speaker model was consulted but a tag won every line it scored differently.
-        let result = run(Some(vec![None, None, scored("Brannoc", Some("c1"), 0.9)]), None);
+        let result = run(
+            Some(vec![None, None, scored("Brannoc", Some("c1"), 0.9)]),
+            None,
+        );
         assert!(result.model_identity.is_none());
     }
 
@@ -1981,7 +1208,10 @@ mod source_tests {
                 .contains(&"model_fallback:speaker_text_limit".to_string())
         );
         assert_eq!(result.lines[2].basis, Some(SpeakerBasis::Heuristic));
-        assert_eq!(result.lines[0].basis, None, "untagged quotes stay unattributed");
+        assert_eq!(
+            result.lines[0].basis, None,
+            "untagged quotes stay unattributed"
+        );
         assert!(result.model_identity.is_none());
     }
 
@@ -1997,7 +1227,12 @@ mod source_tests {
                 extract_dialogue_checked(&text, 0, &cast, &DialogueExtractionOptions::default())
                     .unwrap();
             assert!(!result.lines.is_empty(), "len {len}");
-            assert!(result.diagnostics.iter().all(|d| !d.starts_with("model_fallback")));
+            assert!(
+                result
+                    .diagnostics
+                    .iter()
+                    .all(|d| !d.starts_with("model_fallback"))
+            );
             assert!(result.model_identity.is_none());
         }
     }

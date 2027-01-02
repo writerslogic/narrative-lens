@@ -38,7 +38,7 @@ pub(super) fn runs_on(gap: &str) -> bool {
 }
 
 /// `value` in lowercase with single spaces between its words: "Half-Elf" is "half elf".
-pub(super) fn folded(value: &str) -> String {
+pub(in crate::continuity::story_rules) fn folded(value: &str) -> String {
     let words: Vec<String> = words(value).into_iter().map(|w| w.text).collect();
     words.join(" ")
 }
@@ -49,7 +49,9 @@ const MAX_SENTENCE_BYTES: usize = 512;
 /// The sentences of one scene that the narrator states: no speech, no questions. Yields the
 /// index and the trimmed sentence with its offset. Speech that runs over several sentences is
 /// followed to its closing mark.
-pub(super) fn narration(sentences: &[String]) -> impl Iterator<Item = (usize, usize, &str)> {
+pub(in crate::continuity::story_rules) fn narration(
+    sentences: &[String],
+) -> impl Iterator<Item = (usize, usize, &str)> {
     let mut in_quote = None;
     sentences.iter().enumerate().filter_map(move |(n, part)| {
         let mut quoted = in_quote.is_some();

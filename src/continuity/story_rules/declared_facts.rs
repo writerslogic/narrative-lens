@@ -23,7 +23,8 @@ mod tests;
 
 use appearance::Feature;
 use readers::{Act, Mention, Reader, Shade};
-use text::{folded, narration, number, runs_on, words};
+pub(super) use text::{folded, narration};
+use text::{number, runs_on, words};
 
 /// Where a fact starts or stops holding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -130,6 +131,9 @@ pub struct UnassessedFact {
 pub struct FactReport {
     pub findings: Vec<FactFinding>,
     pub unassessed: Vec<UnassessedFact>,
+    /// At least one more contradiction was found beyond the reporting limit.
+    #[serde(skip)]
+    pub truncated: bool,
 }
 
 /// Languages `kind` can be checked in, as primary language subtags.
@@ -155,7 +159,7 @@ fn compare(scene: &StoryScene, bound: &StoryBound) -> Option<Ordering> {
 
 /// Whether the fact holds in `scene`. One bound that rules the scene out is enough; otherwise a
 /// bound that cannot be placed leaves the answer open.
-fn holds(fact: &DeclaredFact, scene: &StoryScene) -> Option<bool> {
+pub(super) fn holds(fact: &DeclaredFact, scene: &StoryScene) -> Option<bool> {
     let from = fact
         .valid_from
         .iter()
@@ -533,6 +537,7 @@ pub fn declared_fact_findings(
                         continue;
                     };
                     if report.findings.len() >= MAX_STORY_FINDINGS {
+                        report.truncated = true;
                         return report;
                     }
                     report.findings.push(FactFinding {

@@ -10,12 +10,13 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::OnceLock;
 
+use bluepencil::text::tokenize::alphabetic_words;
 use serde::{Deserialize, Serialize};
 
-use super::dialogue::{DialogueExtractionOptions, extract_dialogue_checked};
 use super::lexicon::is_word_char;
 use crate::Result;
 use crate::manuscript::TextRange;
+use crate::substrate::common_types::invalid;
 use crate::substrate::utils::sentence_spans;
 
 fn words_of(
@@ -288,79 +289,8 @@ pub fn sentence_cues(sentence: &str) -> SentenceCues {
 }
 
 /// Byte spans of quoted speech in one paragraph, sorted and non-overlapping.
-/// Adds to the dialogue extractor the forms it leaves open: guillemets, a
-/// quotation still open at the paragraph's end (speech that continues in the
-/// next paragraph), and a paragraph introduced by a dash with no quotation marks.
 pub(crate) fn quote_spans(text: &str) -> Result<Vec<(usize, usize)>> {
-    let mut spans: Vec<(usize, usize)> =
-        extract_dialogue_checked(text, 0, &[], &DialogueExtractionOptions::default())?
-            .lines
-            .iter()
-            .map(|line| {
-                let range = line.quotation_range.as_ref().unwrap_or(&line.range);
-                (range.byte_start, range.byte_end)
-            })
-            .collect();
-    let (mut guillemet, mut curly, mut last_straight) = (None, None, None);
-    let (mut straight, mut marks) = (0usize, 0usize);
-    for (offset, ch) in text.char_indices() {
-        match ch {
-            '\u{ab}' => {
-                marks += 1;
-                guillemet.get_or_insert(offset);
-            }
-            '\u{bb}' => {
-                if let Some(open) = guillemet.take() {
-                    spans.push((open, offset + ch.len_utf8()));
-                }
-            }
-            '\u{201c}' => {
-                marks += 1;
-                curly = Some(offset);
-            }
-            '\u{201d}' => curly = None,
-            '"' => {
-                marks += 1;
-                straight += 1;
-                last_straight = Some(offset);
-            }
-            _ => {}
-        }
-    }
-    if let Some(open) = guillemet.or(curly) {
-        spans.push((open, text.len()));
-    }
-    if straight % 2 == 1
-        && let Some(open) = last_straight
-    {
-        spans.push((open, text.len()));
-    }
-    let lead = text.trim_start();
-    if marks == 0 && (lead.starts_with('\u{2014}') || lead.starts_with('\u{2015}')) {
-        spans.push((text.len() - lead.len(), text.len()));
-    }
-    spans.sort_unstable();
-    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
-    for (start, end) in spans {
-        match merged.last_mut() {
-            Some(last) if start <= last.1 => last.1 = last.1.max(end),
-            _ => merged.push((start, end)),
-        }
-    }
-    Ok(merged)
-}
-
-/// Whether the byte at `offset` is in quoted speech.
-pub(crate) fn in_speech(text: &str, offset: usize) -> Result<bool> {
-    for paragraph in super::narrator::paragraphs(text) {
-        let start = paragraph.as_ptr() as usize - text.as_ptr() as usize;
-        if offset < start + paragraph.len() {
-            let within =
-                |&(open, close): &(usize, usize)| (start + open..start + close).contains(&offset);
-            return Ok(quote_spans(paragraph)?.iter().any(within));
-        }
-    }
-    Ok(false)
+    narrative_graph::prose::narration_mask(text).map_err(invalid)
 }
 
 /// `text` with each of `spans` (sorted, non-overlapping) replaced by spaces of
@@ -512,10 +442,14 @@ pub fn viewpoint_consistency(scene: &str) -> Result<ViewpointReport> {
         return Ok(report);
     }
     let masked = mask_quotes(scene)?;
+    let words = alphabetic_words(&masked).collect::<Vec<_>>();
+    report.person = super::narrator::person(&masked, &words);
+    let mut words = words.into_iter().peekable();
     let mut access: BTreeMap<String, (usize, usize, usize)> = BTreeMap::new();
     for (start, end) in sentence_spans(&masked) {
-        let sentence = &masked[start..end];
-        let raw: Vec<&str> = split_words(sentence).collect();
+        let raw: Vec<_> = std::iter::from_fn(|| words.next_if(|word| word.end <= end))
+            .map(|word| word.slice(&masked))
+            .collect();
         let mut seen = HashSet::new();
         for i in 0..raw.len() {
             let lower = raw[i].to_lowercase();
@@ -536,7 +470,6 @@ pub fn viewpoint_consistency(scene: &str) -> Result<ViewpointReport> {
             }
         }
     }
-    report.person = super::narrator::person(scene);
     for (character, (count, start, end)) in access {
         report.interior_access.push(ViewpointAccess {
             character,

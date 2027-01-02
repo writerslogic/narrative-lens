@@ -1,5 +1,62 @@
-use super::{Finding, Report};
+use super::{Configuration, Finding, ModelPolicy, Report};
 use std::collections::BTreeMap;
+
+/// Edits to settings that preserve extraction, rule selection and the evidence window.
+pub(super) struct RuleChanges {
+    grammar: bool,
+    grade: bool,
+    pacing: bool,
+    lexicon: bool,
+    structure: bool,
+    model: bool,
+}
+
+impl RuleChanges {
+    pub fn between(old: &Configuration, new: &Configuration) -> Option<Self> {
+        if old.rules != new.rules
+            || old.minimum_severity != new.minimum_severity
+            || old.suppressions != new.suppressions
+            || old.chronology != new.chronology
+            || (old.nli == ModelPolicy::Disabled) != (new.nli == ModelPolicy::Disabled)
+            || old.limits != new.limits
+        {
+            return None;
+        }
+        let sample = old.min_scene_words() != new.min_scene_words();
+        Some(Self {
+            grammar: old.dictionary != new.dictionary && new.selected(super::collector::SPELLING),
+            grade: new.selected("NL-READABILITY-COMPLEX")
+                && (sample
+                    || old.genre != new.genre
+                    || old.thresholds.max_grade != new.thresholds.max_grade),
+            pacing: new.selected("NL-PACING-LONG")
+                && (sample
+                    || old.genre != new.genre
+                    || old.thresholds.max_sentence_words != new.thresholds.max_sentence_words),
+            lexicon: old.lexicon != new.lexicon && new.selected("NL-PROSE-LEXICON"),
+            structure: old.structure_template != new.structure_template
+                || old.thresholds.min_structure_scenes != new.thresholds.min_structure_scenes,
+            model: old.model_revision != new.model_revision
+                || old.nli != new.nli
+                || old.thresholds.nli_contradiction != new.thresholds.nli_contradiction,
+        })
+    }
+
+    pub fn local(&self) -> bool {
+        self.grammar || self.grade || self.pacing || self.lexicon
+    }
+    pub fn affects(&self, f: &Finding) -> bool {
+        match f.rule_id.as_str() {
+            super::collector::SPELLING => self.grammar,
+            "NL-READABILITY-COMPLEX" => self.grade,
+            "NL-PACING-LONG" => self.pacing,
+            "NL-PROSE-LEXICON" => self.lexicon,
+            "NL-STRUCTURE-MISSING-BEAT" => self.structure,
+            "NL-CONTINUITY-NLI" => self.model,
+            _ => false,
+        }
+    }
+}
 
 struct Interval {
     start: usize,
@@ -16,6 +73,9 @@ pub(super) struct PhysicalDependencies {
 
 impl PhysicalDependencies {
     pub fn from_report(report: &Report) -> Self {
+        if !report.findings.iter().any(is_physical) {
+            return Self::default();
+        }
         let ranks = report
             .chronology
             .lanes

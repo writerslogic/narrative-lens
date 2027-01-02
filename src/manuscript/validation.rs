@@ -6,6 +6,16 @@ fn invalid(message: &str) -> Error {
 }
 impl Report {
     pub fn validate(&self) -> Result<()> {
+        if let Some(reading) = &self.narrative {
+            for observation in &reading.observations {
+                observation.validate(&self.document_id)?;
+            }
+        }
+        self.validate_assembled()
+    }
+
+    /// [`Self::validate`] for a report whose narrative observations were each validated already.
+    pub(super) fn validate_assembled(&self) -> Result<()> {
         if !matches!(self.schema_version.as_str(), "1" | "2") {
             return Err(invalid("unsupported report schema version"));
         }
@@ -292,10 +302,20 @@ pub(super) fn validate_evidence(
     document: &str,
     ids: &BTreeMap<&str, usize>,
 ) -> Result<()> {
-    if e.document_id != document || !ids.contains_key(e.scene_id.as_str()) {
-        return Err(invalid(
-            "evidence refers to a foreign document or unknown scene",
-        ));
+    if !ids.contains_key(e.scene_id.as_str()) {
+        return Err(foreign_evidence());
+    }
+    validate_quote(e, document)
+}
+
+pub(super) fn foreign_evidence() -> Error {
+    invalid("evidence refers to a foreign document or unknown scene")
+}
+
+/// Checks evidence apart from whether its scene exists.
+pub(super) fn validate_quote(e: &Evidence, document: &str) -> Result<()> {
+    if e.document_id != document {
+        return Err(foreign_evidence());
     }
     if e.range.byte_start > e.range.byte_end
         || e.range.utf16_start > e.range.utf16_end

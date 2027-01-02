@@ -1,6 +1,6 @@
 use std::{
     env, fs,
-    process::{Command, Stdio, exit},
+    process::{Command, exit},
 };
 
 fn run(program: &str, args: &[&str]) {
@@ -17,9 +17,6 @@ fn run_inner(program: &str, args: &[&str], extra_env: Option<(&str, &str)>) {
     command.args(args);
     if let Some((key, value)) = extra_env {
         command.env(key, value);
-    }
-    if args.first() == Some(&"metadata") {
-        command.stdout(Stdio::null());
     }
     let status = command.status().unwrap_or_else(|error| {
         eprintln!("cannot run {program}: {error}");
@@ -94,12 +91,6 @@ fn format_changed_rust() {
 fn release_check(full_suite: bool) {
     format_changed_rust();
     run(
-        "cargo",
-        &["metadata", "--locked", "--no-deps", "--format-version", "1"],
-    );
-    run("npm", &["ci"]);
-    run("uv", &["run", "--no-project", "scripts/verify_fixtures.py"]);
-    run(
         "uv",
         &[
             "run",
@@ -107,6 +98,8 @@ fn release_check(full_suite: bool) {
             "scripts/verify_readability_resources.py",
         ],
     );
+    run("npm", &["ci"]);
+    run("uv", &["run", "--no-project", "scripts/verify_fixtures.py"]);
 
     let manifest = fs::read_to_string("Cargo.toml").unwrap();
     let version = manifest

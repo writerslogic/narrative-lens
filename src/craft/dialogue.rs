@@ -4,9 +4,9 @@
 /// narrative model, proximity to recent speakers, and speaker-pattern rules,
 /// and reports indirect speech separately.
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
 
 use bluepencil::stats::mattr::ttr;
+use narrative_graph::prose::speech_verbs;
 use serde::{Deserialize, Serialize};
 
 mod extraction;
@@ -14,56 +14,7 @@ pub use extraction::{
     DialogueAttributionMode, DialogueExtractionOptions, DialogueExtractionResult, DialogueKind,
     LocatedDialogueLine, SpeakerBasis, extract_dialogue_checked,
 };
-pub(crate) use extraction::{QuotationScopes, extract_dialogue_heuristic, quotation_scopes};
-
-// ---------------------------------------------------------------------------
-// Constants & compiled patterns
-// ---------------------------------------------------------------------------
-
-fn speech_verbs() -> &'static HashSet<&'static str> {
-    static INST: OnceLock<HashSet<&str>> = OnceLock::new();
-    INST.get_or_init(|| {
-        [
-            "said",
-            "asked",
-            "replied",
-            "whispered",
-            "shouted",
-            "muttered",
-            "exclaimed",
-            "answered",
-            "cried",
-            "called",
-            "demanded",
-            "insisted",
-            "suggested",
-            "explained",
-            "admitted",
-            "murmured",
-            "yelled",
-            "snapped",
-            "pleaded",
-            "urged",
-            "sighed",
-            "groaned",
-            "stammered",
-            "declared",
-            "announced",
-            "added",
-            "continued",
-            "interrupted",
-            "protested",
-            "agreed",
-            "warned",
-            "offered",
-            "observed",
-            "noted",
-            "began",
-        ]
-        .into_iter()
-        .collect()
-    })
-}
+pub(crate) use extraction::{extract_dialogue_heuristic, quotation_scopes};
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -222,7 +173,10 @@ static CONTRACTIONS: &[&str] = &[
 // ---------------------------------------------------------------------------
 
 /// Extract dialogue from a scene and attribute each quote to a speaker.
-#[deprecated(since = "0.4.0", note = "returns no lines when input exceeds a limit; use extract_dialogue_checked")]
+#[deprecated(
+    since = "0.4.0",
+    note = "returns no lines when input exceeds a limit; use extract_dialogue_checked"
+)]
 pub fn extract_dialogue(
     scene_text: &str,
     scene_id: usize,

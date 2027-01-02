@@ -66,13 +66,7 @@ pub fn nli(
     if pairs.is_empty() {
         return Ok(Vec::new());
     }
-    validate_texts(
-        &pairs.iter().flat_map(|(a, b)| [*a, *b]).collect::<Vec<_>>(),
-        512,
-    )?;
-    if pairs.len() > 256 {
-        return Err(ModelFailure::execution("model_batch_limit"));
-    }
+    validate_pairs(pairs)?;
     backend.check_model(ModelKind::Nli)?;
     let output = backend.classify_pairs_checked(pairs)?;
     if output.len() != pairs.len() {
@@ -176,8 +170,20 @@ pub fn entities(
     Ok(output)
 }
 pub(super) fn validate_texts(texts: &[&str], max_batch: usize) -> Result<(), ModelFailure> {
+    validate_batch(texts.len(), max_batch, texts.iter().copied())
+}
+
+pub(super) fn validate_pairs(pairs: &[(&str, &str)]) -> Result<(), ModelFailure> {
+    validate_batch(pairs.len(), 256, pairs.iter().flat_map(|&(a, b)| [a, b]))
+}
+
+fn validate_batch<'a>(
+    len: usize,
+    max_batch: usize,
+    texts: impl Iterator<Item = &'a str>,
+) -> Result<(), ModelFailure> {
     let mut bytes = 0usize;
-    if texts.len() > max_batch {
+    if len > max_batch {
         return Err(ModelFailure::execution("model_batch_limit"));
     }
     for text in texts {
@@ -239,6 +245,17 @@ mod tests {
     fn tensor_and_token_boundaries_reject_overflow_and_nonfinite_outputs() {
         for tokens in [4095, 4096, 4097] {
             assert_eq!(input_elements(1, tokens).is_ok(), tokens <= 4096);
+        }
+        let limit = "x".repeat(64 * 1024);
+        let mut pairs = vec![(&limit[..], &limit[..]); 32];
+        assert!(validate_pairs(&pairs).is_ok());
+        pairs.push(("", "a"));
+        assert_eq!(
+            validate_pairs(&pairs).unwrap_err().code,
+            "model_batch_text_limit"
+        );
+        for rows in 255..=257 {
+            assert_eq!(validate_pairs(&vec![("a", "b"); rows]).is_ok(), rows <= 256);
         }
         assert!(input_elements(256, 4096).is_ok());
         assert!(input_elements(257, 4096).is_err());

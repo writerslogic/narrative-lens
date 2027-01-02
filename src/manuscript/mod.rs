@@ -10,7 +10,9 @@ mod feedback;
 pub mod finding;
 mod graph_chunks;
 mod graph_document;
+mod measurements;
 pub use graph_chunks::extract_graph;
+pub use measurements::SceneMeasurements;
 mod projection_source;
 mod reasoning;
 pub mod rules;
@@ -22,6 +24,8 @@ mod parse;
 pub use parse::SceneParser;
 mod semantic;
 mod session;
+mod state;
+pub use state::{StateFinding, StateReport, StorySentence, StoryTime};
 mod style;
 mod upstream;
 pub use session::*;
@@ -116,11 +120,11 @@ impl ParsedWord {
 /// Whether `words` can be the parse of `text`: spans in order and inside it, governors among the
 /// words, fields within their limits, and no more words than bytes.
 pub(crate) fn words_fit(text: &str, words: &[ParsedWord]) -> bool {
-    let mut previous = 0;
+    let mut previous = [0, 0];
     words.len() <= text.len()
         && words.iter().all(|word| {
             let [start, end] = word.span;
-            let fits = start >= previous
+            let fits = (start >= previous[1] || word.span == previous)
                 && start < end
                 && text.get(start..end).is_some()
                 && word.head.is_none_or(|h| h < words.len())
@@ -128,7 +132,7 @@ pub(crate) fn words_fit(text: &str, words: &[ParsedWord]) -> bool {
                 && word.deprel.len() <= 32
                 && word.feats.len() <= 256
                 && word.lemma.len() <= 256;
-            previous = start;
+            previous = word.span;
             fits
         })
 }

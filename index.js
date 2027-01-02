@@ -16,12 +16,16 @@ if (!Object.prototype.hasOwnProperty.call(nativeBinding, '__napiBindingTarget'))
   Object.defineProperty(nativeBinding, '__napiBindingTarget', { value: bindingTarget, enumerable: true })
 }
 class ManuscriptSession {
-  #worker = new nativeBinding.__ManuscriptSessionWorker()
+  #worker
   #queue = []
   #running = false
   #bytes = 0
   #continuity
   #completionCache
+
+  constructor({ hosted = false } = {}) {
+    this.#worker = new nativeBinding.__ManuscriptSessionWorker(hosted)
+  }
 
   #work(kind, expected, input, mutates = false, raw = false, texts, signal) {
     if (!Number.isInteger(expected) || expected < 0 || expected > 0xffffffff) {
@@ -35,10 +39,10 @@ class ManuscriptSession {
     }
     if (typeof payload !== 'string') return Promise.reject(new TypeError('Invalid session input'))
     const bytes = Buffer.byteLength(payload) + (texts?.reduce((n, t) => n + Buffer.byteLength(t), 0) ?? 0)
-    if (mutates) this.cancel()
     if (this.#queue.length >= 64 || this.#bytes + bytes > 128 * 1024 * 1024) {
       return Promise.reject(new RangeError('Manuscript session queue exceeds its input limit'))
     }
+    if (mutates) this.cancel()
     this.#bytes += bytes
     return new Promise((resolve, reject) => {
       this.#queue.push({ kind, expected, payload, texts, bytes, raw, resolve, reject, signal })
@@ -91,6 +95,7 @@ class ManuscriptSession {
   update(revision, edit) { return this.#work(1, revision, edit, true) }
   step(revision, request = {}) { return this.#work(2, revision, request) }
   setUpstream(revision, evidence) { return this.#work(3, revision, evidence, true) }
+  patchUpstream(revision, patch) { return this.#work(23, revision, patch, true) }
   setNarrativeEvidence(revision, evidence) { return this.#work(15, revision, evidence, true) }
   narrativeSourceScenes(revision) { return this.#work(16, revision, null) }
   async #withContinuitySource(revision, provider, options, run, local = false) {
@@ -215,6 +220,8 @@ class ManuscriptSession {
   decisions(revision) { return this.#work(21, revision, null) }
   previewEdit(revision, edit, evidence) { return this.#work(22, revision, { edit, evidence }) }
   sceneObservations(revision, sceneId) { return this.#work(13, revision, JSON.stringify(sceneId)) }
+  inputRequest(revision, sceneId) { return this.#work(25, revision, JSON.stringify(sceneId)) }
+  sceneInputs(revision, sceneId) { return this.#work(24, revision, JSON.stringify(sceneId)) }
   sceneGraphEvidence(revision, sceneId) { return this.#work(20, revision, JSON.stringify(sceneId)) }
   readerThrough(revision, sceneId) { return this.#work(14, revision, JSON.stringify(sceneId)) }
   currentReportJson() { return this.#work(5, 0, null, false, true) }

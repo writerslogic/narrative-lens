@@ -127,116 +127,11 @@ pub fn slug(text: &str) -> String {
     }
 }
 
-/// Abbreviation-aware sentence segmentation returning trimmed `(start, end)`
-/// byte ranges into `text`. The single robust sentence boundary primitive:
-/// owned/slice splitters, counting, and start-position lookups all build on it,
-/// so nothing re-rolls the fragile `[.!?]\s+` regex (which breaks on "Dr.",
-/// "3.14", "U.S.A.", ellipses).
+/// BluePencil's Lens sentence boundaries as trimmed UTF-8 byte ranges into `text`.
 pub fn sentence_spans(text: &str) -> Vec<(usize, usize)> {
-    let mut spans = Vec::new();
-    let mut start = 0;
-    let mut chars = text.char_indices().peekable();
-    while let Some((position, ch)) = chars.next() {
-        if !is_sentence_terminator(ch) {
-            continue;
-        }
-        let mut end = position + ch.len_utf8();
-        let mut unspaced_terminator = is_unspaced_terminator(ch);
-        let mut asks_or_exclaims = matches!(ch, '!' | '?' | '\u{FF01}' | '\u{FF1F}');
-        while let Some(&(next, punctuation)) = chars.peek() {
-            if !is_sentence_terminator(punctuation) {
-                break;
-            }
-            unspaced_terminator |= is_unspaced_terminator(punctuation);
-            asks_or_exclaims |= matches!(punctuation, '!' | '?' | '\u{FF01}' | '\u{FF1F}');
-            end = next + punctuation.len_utf8();
-            chars.next();
-        }
-        // A lone dot followed by a non-space, non-closer cannot end a sentence
-        // either way, so the abbreviation scan is only needed when it could.
-        if ch == '.'
-            && end == position + 1
-            && chars.peek().is_none_or(|&(_, next)| {
-                next.is_whitespace()
-                    || matches!(next, '\"' | '\'' | '\u{2019}' | '\u{201d}' | ')' | ']')
-            })
-            && is_abbreviation_before(text, position)
-        {
-            continue;
-        }
-        let mut closed_quote = false;
-        while let Some(&(next, closing)) = chars.peek() {
-            if !matches!(
-                closing,
-                '\"' | '\''
-                    | '\u{2019}'
-                    | '\u{201d}'
-                    | ')'
-                    | ']'
-                    | '\u{300D}'
-                    | '\u{300F}'
-                    | '\u{FF09}'
-            ) {
-                break;
-            }
-            closed_quote |= !matches!(closing, ')' | ']' | '\u{FF09}');
-            end = next + closing.len_utf8();
-            chars.next();
-        }
-        // `"Where is she?" he asked.` is one sentence: a lowercase word after a
-        // closed question or exclamation continues the speech tag.
-        if closed_quote && asks_or_exclaims && lowercase_follows(text, end) {
-            continue;
-        }
-        if unspaced_terminator || chars.peek().is_none_or(|(_, next)| next.is_whitespace()) {
-            if let Some(span) = trimmed_span(text, start, end) {
-                spans.push(span);
-            }
-            while let Some(&(next, whitespace)) = chars.peek() {
-                if !whitespace.is_whitespace() {
-                    break;
-                }
-                end = next + whitespace.len_utf8();
-                chars.next();
-            }
-            start = end;
-        }
-    }
-    if let Some(span) = trimmed_span(text, start, text.len()) {
-        spans.push(span);
-    }
-    spans
-}
-
-fn is_sentence_terminator(ch: char) -> bool {
-    matches!(
-        ch,
-        '.' | '!' | '?' | '\u{2026}' | '\u{0964}' | '\u{061F}' | '\u{06D4}'
-    ) || is_unspaced_terminator(ch)
-}
-
-/// Terminators of scripts written without spaces between sentences.
-fn is_unspaced_terminator(ch: char) -> bool {
-    matches!(ch, '\u{3002}' | '\u{FF01}' | '\u{FF1F}' | '\u{FF0E}')
-}
-
-/// Whether the first non-space character at or after `from` is lowercase.
-fn lowercase_follows(text: &str, from: usize) -> bool {
-    text[from..]
-        .chars()
-        .find(|c| !c.is_whitespace())
-        .is_some_and(char::is_lowercase)
-}
-
-/// Trim leading/trailing whitespace from `text[start..end]` and return the
-/// resulting byte range, or `None` if it is empty after trimming.
-fn trimmed_span(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
-    let seg = &text[start..end];
-    let lead = seg.len() - seg.trim_start().len();
-    let trail = seg.len() - seg.trim_end().len();
-    let s = start + lead;
-    let e = end - trail;
-    if s < e { Some((s, e)) } else { None }
+    bluepencil::text::sentence::lens_spans(text)
+        .map(|span| (span.start, span.end))
+        .collect()
 }
 
 /// Whether `ch` belongs to a script written without spaces between words, where
@@ -311,61 +206,6 @@ pub fn is_honorific(word: &str) -> bool {
         "saint",
     ];
     HONORIFICS.contains(&word.trim_end_matches('.').to_lowercase().as_str())
-}
-
-/// Check if the character before position `dot_pos` ends a common abbreviation.
-fn is_abbreviation_before(text: &str, dot_pos: usize) -> bool {
-    const MAX_ABBREVIATION_BYTES: usize = 6;
-    static ABBREVIATIONS: &[&str] = &[
-        "Mr", "Mrs", "Ms", "Dr", "Prof", "Sr", "Jr", "St", "Ave", "Blvd", "vs", "etc", "approx",
-        "dept", "est", "vol", "Gen", "Gov", "Sgt", "Cpl", "Pvt", "Lt", "Col", "Capt", "Maj", "Rev",
-        "Hon", "Inc", "Ltd", "Corp", "Vol", "e.g", "i.e", "a.m", "p.m", "U.S.A", "U.S", "U.K",
-    ];
-    // Find the word immediately before the dot. `rfind` returns the *start*
-    // byte of the delimiter char, so advance to the next char boundary rather
-    // than a raw +1 — multibyte whitespace (e.g. NEL `\u{85}` from Windows-1252
-    // text, non-breaking spaces) would otherwise leave `word_start` inside a
-    // character and panic on the slice below.
-    // The longest abbreviation ("approx") is 6 bytes, so a word that fills this window
-    // without hitting a delimiter is too long to match.
-    let mut window = dot_pos.saturating_sub(MAX_ABBREVIATION_BYTES + 1);
-    while !text.is_char_boundary(window) {
-        window -= 1;
-    }
-    let before = &text[window..dot_pos];
-    let word_start = before
-        .rfind(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '(' | '['))
-        .map(|p| crate::substrate::text::ceil_char_boundary(before, p + 1))
-        .unwrap_or(0);
-    let word = &before[word_start..];
-    // A lone capital before a dot is an initial ("J. R. Tolkien") when a capitalised
-    // word follows; "I" stays a sentence-final pronoun.
-    if word.len() == 1
-        && word.as_bytes()[0].is_ascii_uppercase()
-        && word != "I"
-        && text[dot_pos + 1..]
-            .trim_start()
-            .chars()
-            .next()
-            .is_some_and(char::is_uppercase)
-    {
-        return true;
-    }
-    let sentence_final_abbreviation = ["a.m", "p.m", "U.S", "U.K", "U.S.A"]
-        .iter()
-        .any(|abbreviation| word.eq_ignore_ascii_case(abbreviation));
-    if sentence_final_abbreviation
-        && text[dot_pos + 1..]
-            .trim_start()
-            .chars()
-            .next()
-            .is_some_and(char::is_uppercase)
-    {
-        return false;
-    }
-    ABBREVIATIONS
-        .iter()
-        .any(|abbreviation| word.eq_ignore_ascii_case(abbreviation))
 }
 
 // ===========================================================================
@@ -450,6 +290,12 @@ mod tests {
 
     /// Pre-optimization segmentation: unbounded backward word scan on every lone dot.
     fn reference_sentence_spans(text: &str) -> Vec<(usize, usize)> {
+        fn trimmed_span(text: &str, start: usize, end: usize) -> Option<(usize, usize)> {
+            let segment = text[start..end].trim_start();
+            let start = end - segment.len();
+            let trimmed = segment.trim_end();
+            (!trimmed.is_empty()).then_some((start, start + trimmed.len()))
+        }
         fn abbreviation(text: &str, dot_pos: usize) -> bool {
             let before = &text[..dot_pos];
             let word_start = before

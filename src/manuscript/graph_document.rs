@@ -1,16 +1,18 @@
-use super::{Manuscript, upstream};
-use crate::continuity::entity::{CorrectionAction, EntityCorrection};
+use super::{Manuscript, config::validate_id, upstream};
+#[cfg(test)]
+use crate::continuity::entity::CorrectionAction;
+use crate::continuity::entity::{EntityCorrection, identity_decisions};
 use crate::{Result, manuscript::reasoning::*};
 use narrative_graph::{
-    DocumentAnalysis, Factuality, Modality, Polarity, Proposition, PropositionKind,
-    PropositionLinkKind, SemanticRole, VoiceEvidence, VoiceMode, VoiceResolution, VoiceRoleKind,
+    ClaimContext, DocumentAnalysis, Factuality, IdentityDecision, Modality, Polarity, Proposition,
+    PropositionEvidence, PropositionKind, PropositionLinkKind, SemanticRole, SourcePassage,
+    VoiceMode, VoiceResolution, VoiceRoleKind,
 };
 use sha2::{Digest, Sha256};
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 fn identifier(value: &str) -> bool {
-    !value.trim().is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
+    validate_id(value).is_ok()
 }
 
 fn identity(parts: &[&str]) -> String {
@@ -19,10 +21,7 @@ fn identity(parts: &[&str]) -> String {
         digest.update((part.len() as u64).to_le_bytes());
         digest.update(part.as_bytes());
     }
-    digest.finalize()[..16]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    upstream::hex(&digest.finalize()[..16])
 }
 
 pub(super) fn participant(p: &Proposition, roles: &[SemanticRole]) -> Option<String> {
@@ -37,107 +36,90 @@ pub(super) fn participant(p: &Proposition, roles: &[SemanticRole]) -> Option<Str
         .then(|| first.to_owned())
 }
 
-pub(super) fn holder_role(p: &Proposition) -> SemanticRole {
-    use SemanticRole::{Agent, Patient, Source, State, Subject};
-    let has = |role| p.arguments.iter().any(|a| a.role == role);
-    let transition = p.kind == PropositionKind::StateChange && has(Source) && has(State);
-    if has(Patient) && (!has(Subject) || transition) {
-        Patient
-    } else if has(Subject) {
-        Subject
-    } else {
-        Agent
+pub(super) fn with_claims<T>(
+    graph: &DocumentAnalysis,
+    text: &str,
+    corrections: &[EntityCorrection],
+    f: impl FnOnce(&[ClaimContext<'_>]) -> Result<T>,
+) -> Result<T> {
+    let assignments = assignments(corrections);
+    let decisions = decisions(&assignments);
+    f(&claims(graph, text, &decisions)?)
+}
+
+pub(super) fn assignments(corrections: &[EntityCorrection]) -> BTreeMap<&str, Option<String>> {
+    identity_decisions(corrections)
+        .into_iter()
+        .map(|(surface, canonical)| (surface, canonical.map(super::context::graph_entity_id)))
+        .collect()
+}
+
+pub(super) fn decisions<'a>(map: &'a BTreeMap<&str, Option<String>>) -> Vec<IdentityDecision<'a>> {
+    map.iter()
+        .map(|(surface, entity)| IdentityDecision {
+            surface,
+            entity: entity.as_deref(),
+        })
+        .collect()
+}
+
+pub(super) fn claims<'a>(
+    graph: &'a DocumentAnalysis,
+    text: &str,
+    decisions: &'a [IdentityDecision<'a>],
+) -> Result<Vec<ClaimContext<'a>>> {
+    let mut claims = graph.claim_context(text, decisions)?;
+    order_by_predicate(&mut claims, |claim| claim.proposition.predicate);
+    Ok(claims)
+}
+
+fn order_by_predicate<T>(items: &mut [T], key: impl Fn(&T) -> [usize; 2]) {
+    if !items.is_sorted_by_key(&key) {
+        items.sort_unstable_by_key(key);
     }
 }
 
-pub(super) struct StateHolders<'a> {
-    surfaces: BTreeMap<&'a str, Option<String>>,
-    mentions: BTreeMap<[usize; 2], Option<&'a str>>,
+pub(super) fn content_target(
+    claims: &[ClaimContext<'_>],
+    parent: &ClaimContext<'_>,
+) -> Option<usize> {
+    let link = parent.content?;
+    let i = claims
+        .binary_search_by_key(&link.to, |claim| claim.proposition.predicate)
+        .ok()?;
+    let child = &claims[i];
+    (!child.disputed_voice && child.governor == Some(link)).then_some(i)
 }
 
-impl<'a> StateHolders<'a> {
-    pub(super) fn new(graph: &'a DocumentAnalysis, corrections: &'a [EntityCorrection]) -> Self {
-        let mut surfaces = BTreeMap::new();
-        for correction in corrections {
-            let entity = match &correction.action {
-                CorrectionAction::Assign { canonical } => {
-                    Some(super::context::graph_entity_id(canonical))
-                }
-                CorrectionAction::Reject => None,
-            };
-            surfaces.insert(correction.surface.as_str(), entity);
-        }
-        let mut mentions = BTreeMap::new();
-        for mention in &graph.mentions {
-            let id = (upstream::supported_identity(mention.confidence) && identifier(&mention.id))
-                .then_some(mention.id.as_str());
-            mentions
-                .entry(mention.span)
-                .and_modify(|prior| {
-                    if *prior != id {
-                        *prior = None;
-                    }
-                })
-                .or_insert(id);
-        }
-        Self { surfaces, mentions }
+pub(super) fn state_key(
+    claim: &ClaimContext<'_>,
+    text: &str,
+    slot: SemanticRole,
+) -> Option<String> {
+    let p = &claim.proposition;
+    claim.holder?;
+    if p.kind == PropositionKind::StateChange
+        && p.arguments.iter().filter(|a| a.role == slot).count() != 1
+    {
+        return None;
     }
-
-    pub(super) fn bind<'p>(&self, p: &'p Proposition, text: &str) -> Cow<'p, Proposition> {
-        if self.surfaces.is_empty() && self.mentions.is_empty()
-            || !matches!(
-                p.kind,
-                PropositionKind::State | PropositionKind::StateChange
-            )
-        {
-            return Cow::Borrowed(p);
-        }
-        let role = holder_role(p);
-        let mut holders = p
-            .arguments
-            .iter()
-            .enumerate()
-            .filter(|(_, a)| a.role == role);
-        let Some((i, holder)) = holders.next() else {
-            return Cow::Borrowed(p);
-        };
-        if holders.next().is_some() {
-            return Cow::Borrowed(p);
-        }
-        let original = holder.entity.as_deref();
-        let entity = if let Some(surface) = text.get(holder.span[0]..holder.span[1])
-            && let Some(correction) = self.surfaces.get(surface)
-        {
-            correction.as_deref()
-        } else if let Some(mention) = self.mentions.get(&holder.span) {
-            mention.filter(|&id| original.is_none_or(|current| current == id))
-        } else {
-            original
-        };
-        let mut bound = Cow::Borrowed(p);
-        if original != entity {
-            bound.to_mut().arguments[i].entity = entity.map(str::to_owned);
-        }
-        bound
-    }
+    p.state_key(text, slot)
 }
 
-fn fact(p: &Proposition, text: &str, scene: &str, id: &str, previous: bool) -> NarrativeFact {
-    use SemanticRole::*;
+fn fact(claim: &ClaimContext<'_>, scene: &str, id: &str, key: Option<String>) -> NarrativeFact {
+    let p = &claim.proposition;
     let state = matches!(
         p.kind,
         PropositionKind::State | PropositionKind::StateChange
     );
-    let holders = if state && p.arguments.iter().any(|a| a.role == Patient) {
-        &[Patient][..]
+    let actor = if state {
+        claim
+            .holder
+            .and_then(|i| p.arguments[i].entity.as_ref())
+            .filter(|id| identifier(id))
+            .cloned()
     } else {
-        &[Subject, Agent][..]
-    };
-    let actor = participant(p, holders);
-    let key = if state {
-        p.state_key(text, if previous { Source } else { State })
-    } else {
-        p.canonical_key(text)
+        participant(p, &[SemanticRole::Subject, SemanticRole::Agent])
     };
     let thread = key
         .map(|key| {
@@ -158,72 +140,20 @@ fn fact(p: &Proposition, text: &str, scene: &str, id: &str, previous: bool) -> N
         thread,
         actor,
         counterpart: None,
-        value: previous || p.polarity == Polarity::Asserted,
+        value: p.polarity == Polarity::Asserted,
     }
 }
 
-struct RepresentedContent<'a> {
-    entries: Vec<([usize; 2], usize, &'a VoiceEvidence)>,
-}
-
-impl<'a> RepresentedContent<'a> {
-    fn new(voices: &'a [VoiceEvidence]) -> Self {
-        let mut entries: Vec<_> = voices
-            .iter()
-            .filter(|voice| {
-                matches!(
-                    voice.mode,
-                    VoiceMode::DirectThought
-                        | VoiceMode::DirectWriting
-                        | VoiceMode::ReadAloud
-                        | VoiceMode::Inscription
-                )
-            })
-            .flat_map(|voice| voice.content.iter().map(move |&span| (span, 0, voice)))
-            .collect();
-        entries.sort_unstable_by_key(|entry| entry.0);
-        let mut end = 0;
-        for (span, prefix, _) in &mut entries {
-            end = end.max(span[1]);
-            *prefix = end;
-        }
-        Self { entries }
-    }
-
-    fn at(&self, [start, end]: [usize; 2]) -> Option<&'a VoiceEvidence> {
-        let first = self.entries.partition_point(|entry| entry.1 < end);
-        let mut nearest = None;
-        let mut width = usize::MAX;
-        for &(span, _, voice) in self.entries[first..]
-            .iter()
-            .take_while(|entry| entry.0[0] <= start)
-        {
-            if span[1] < end {
-                continue;
-            }
-            let size = span[1] - span[0];
-            if size < width {
-                nearest = Some(voice);
-                width = size;
-            } else if size == width && nearest.is_some_and(|other| !std::ptr::eq(other, voice)) {
-                nearest = None;
-            }
-        }
-        nearest
-    }
-}
-
-fn scope(p: &Proposition, voice: Option<&VoiceEvidence>) -> AssertionScope {
-    if !matches!(p.factuality, Factuality::Asserted | Factuality::Reported) {
+fn scope(claim: &ClaimContext<'_>) -> AssertionScope {
+    let p = &claim.proposition;
+    if claim.disputed_voice
+        || claim.disputed_scope
+        || !matches!(p.factuality, Factuality::Asserted | Factuality::Reported)
+    {
         AssertionScope::Embedded
     } else if p.modality != Modality::Actual {
         AssertionScope::Possible
-    } else if let Some(voice) = voice.filter(|voice| {
-        voice
-            .content
-            .iter()
-            .any(|&[start, end]| start <= p.predicate[0] && p.predicate[1] <= end)
-    }) {
+    } else if let Some(voice) = claim.voice {
         let identity = |kind| {
             let mut roles = voice.roles.iter().filter(|role| role.kind == kind);
             let role = roles.next()?;
@@ -259,9 +189,57 @@ fn scope(p: &Proposition, voice: Option<&VoiceEvidence>) -> AssertionScope {
             speaker: p.speaker.clone().filter(|s| identifier(s)),
             listener: p.listener.clone().filter(|s| identifier(s)),
         }
+    } else if claim.governor.is_some() {
+        AssertionScope::Embedded
     } else {
         AssertionScope::Narrated { viewpoint: None }
     }
+}
+
+pub(super) fn reported_speech(
+    parent: &Proposition,
+    target: &ClaimContext<'_>,
+) -> Option<(String, Option<String>)> {
+    let child = &target.proposition;
+    let AssertionScope::Testimony {
+        speaker: Some(speaker),
+        listener,
+    } = scope(target)
+    else {
+        return None;
+    };
+    if child.speaker.as_ref() != Some(&speaker)
+        || participant(parent, &[SemanticRole::Speaker]).as_ref() != Some(&speaker)
+        || !child
+            .utterance
+            .is_some_and(|[a, b]| a <= child.predicate[0] && child.predicate[1] <= b)
+    {
+        return None;
+    }
+    let recipient = participant(parent, &[SemanticRole::Recipient]);
+    if recipient
+        .as_ref()
+        .zip(listener.as_ref())
+        .is_some_and(|(a, b)| a != b)
+        || child.listener.as_ref().is_some_and(|id| {
+            !identifier(id)
+                || recipient.as_ref().is_some_and(|other| other != id)
+                || listener.as_ref().is_some_and(|other| other != id)
+        })
+    {
+        return None;
+    }
+    let addressed = target.voice.is_some_and(|v| {
+        v.roles
+            .iter()
+            .any(|r| r.kind == VoiceRoleKind::LiveAddressee)
+    });
+    let listener = if addressed {
+        listener
+    } else {
+        recipient.or(listener)
+    };
+    Some((speaker, listener))
 }
 
 fn relation(kind: PropositionLinkKind) -> Option<NarrativeRelationKind> {
@@ -280,51 +258,20 @@ fn relation(kind: PropositionLinkKind) -> Option<NarrativeRelationKind> {
     })
 }
 
-pub(super) fn date(p: &Proposition, text: &str) -> Option<StoryInterval> {
-    let mut times = p.arguments.iter().filter(|a| a.role == SemanticRole::Time);
-    let arg = times.next()?;
-    if times.next().is_some() {
-        return None;
-    }
-    let raw = text.get(arg.span[0]..arg.span[1])?.trim();
-    let raw = raw
-        .split_once(' ')
-        .filter(|(prefix, _)| {
-            prefix.eq_ignore_ascii_case("in") || prefix.eq_ignore_ascii_case("on")
-        })
-        .map_or(raw, |(_, date)| date.trim_start());
-    let numeric = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-    let year = raw.get(..4).filter(|s| numeric(s))?;
-    let (earliest, latest) = match raw.len() {
-        4 => (format!("{year}-01-01/0"), format!("{year}-12-31/1")),
-        10 if raw.as_bytes()[4] == b'-'
-            && raw.as_bytes()[7] == b'-'
-            && raw.get(5..7).is_some_and(numeric)
-            && raw.get(8..10).is_some_and(numeric) =>
-        {
-            let year = year.parse::<u16>().ok()?;
-            let days = match raw.get(5..7)? {
-                "01" | "03" | "05" | "07" | "08" | "10" | "12" => 31,
-                "04" | "06" | "09" | "11" => 30,
-                "02" if year.is_multiple_of(400)
-                    || year.is_multiple_of(4) && !year.is_multiple_of(100) =>
-                {
-                    29
-                }
-                "02" => 28,
-                _ => return None,
-            };
-            if !(1..=days).contains(&raw.get(8..10)?.parse::<u8>().ok()?) {
-                return None;
-            }
-            (format!("{raw}/0"), format!("{raw}/1"))
-        }
-        _ => return None,
+pub(super) fn date(claim: &ClaimContext<'_>) -> Option<StoryInterval> {
+    let (_, [first, last]) = claim.calendar?;
+    let day = |d: u32, edge| {
+        format!(
+            "{:04}-{:02}-{:02}/{edge}",
+            d / 10_000,
+            d / 100 % 100,
+            d % 100
+        )
     };
     Some(StoryInterval {
         lane: "story".into(),
-        earliest,
-        latest,
+        earliest: day(first, 0),
+        latest: day(last, 1),
         valid_through: None,
         perspective: None,
     })
@@ -336,58 +283,53 @@ pub(super) fn project(
     graph: &DocumentAnalysis,
 ) -> Result<NarrativeDocumentEvidence> {
     let mut text = String::new();
-    let mut map = Vec::new();
-    for scene in &manuscript.scenes {
-        if !map.is_empty() {
+    let mut passages = Vec::with_capacity(manuscript.scenes.len());
+    for (i, scene) in manuscript.scenes.iter().enumerate() {
+        if i > 0 {
             text.push_str("\n\n");
         }
         let start = text.len();
         text.push_str(&scene.text);
-        map.push((start, text.len(), scene.id.as_str()));
+        if !scene.text.is_empty() {
+            passages.push(SourcePassage {
+                id: scene.id.clone(),
+                revision: source
+                    .scenes
+                    .get(i)
+                    .and_then(|s| s.text_revision)
+                    .map_or(0, u64::from),
+                span: [start, text.len()],
+            });
+        }
     }
     upstream::validate_graph(graph, &text)?;
-    let holders = StateHolders::new(graph, &manuscript.configuration.entity_corrections);
-    let owner = |[start, end]: [usize; 2]| {
-        let i = map.partition_point(|&(at, _, _)| at <= start);
-        let &(_, limit, id) = map.get(i.checked_sub(1)?)?;
-        (start < end && end <= limit && text.get(start..end).is_some()).then_some(id)
-    };
-    let mut targets = BTreeMap::<_, Option<[usize; 2]>>::new();
-    for link in graph
-        .proposition_links
-        .iter()
-        .filter(|r| r.kind == PropositionLinkKind::Content)
-    {
-        targets
-            .entry(link.from)
-            .and_modify(|value| {
-                if *value != Some(link.to) {
-                    *value = None;
-                }
-            })
-            .or_insert(Some(link.to));
-    }
-    let propositions: BTreeMap<_, _> = graph
-        .propositions
-        .iter()
-        .map(|p| (p.predicate, p))
-        .collect();
+    let mut evidence = graph.proposition_evidence(&text, &passages)?;
+    order_by_predicate(&mut evidence.propositions, |owned| owned.predicate.span);
+    with_claims(
+        graph,
+        &text,
+        &manuscript.configuration.entity_corrections,
+        |claims| Ok(project_claims(source, &text, &evidence, claims)),
+    )
+}
+
+fn project_claims(
+    source: NarrativeEvidenceSource,
+    text: &str,
+    evidence: &PropositionEvidence<'_>,
+    claims: &[ClaimContext<'_>],
+) -> NarrativeDocumentEvidence {
     let mut anchors = BTreeMap::new();
-    let mut voices = BTreeMap::new();
-    for voice in &graph.story.voices {
-        voices
-            .entry(voice.span)
-            .and_modify(|entry| *entry = None)
-            .or_insert(Some(voice));
-    }
-    let represented = RepresentedContent::new(&graph.story.voices);
     let mut statements = Vec::new();
     let mut statement_ordinals = BTreeMap::<String, usize>::new();
-    for p in &graph.propositions {
-        let Some(scene) = owner(p.predicate) else {
+    for (index, claim) in claims.iter().enumerate() {
+        let p = &claim.proposition;
+        let owned = &evidence.propositions[index];
+        let Some(owner) = owned.predicate.owner else {
             continue;
         };
-        let span = if owner(p.span) == Some(scene) && p.span[1] - p.span[0] <= 8192 {
+        let scene = evidence.passages[owner].id.as_str();
+        let span = if owned.clause.owner == Some(owner) && p.span[1] - p.span[0] <= 8192 {
             p.span
         } else {
             p.predicate
@@ -400,24 +342,28 @@ pub(super) fn project(
         let ordinal = statement_ordinals.entry(hash.clone()).or_default();
         let id = format!("g/{hash}/{}", *ordinal);
         *ordinal += 1;
-        let voice = p
-            .utterance
-            .and_then(|span| voices.get(&span).copied().flatten())
-            .or_else(|| represented.at(p.predicate));
-        let mut assertion = scope(p, voice);
-        let p = &*holders.bind(p, &text);
-        let mut meaning = fact(p, &text, scene, &id, false);
+        let current = |i: usize, scene: &str| {
+            let claim = &claims[i];
+            let key = match claim.proposition.kind {
+                PropositionKind::State | PropositionKind::StateChange => {
+                    state_key(claim, text, SemanticRole::State)
+                }
+                _ => evidence.propositions[i].content_key.clone(),
+            };
+            fact(claim, scene, &id, key)
+        };
+        let mut assertion = scope(claim);
+        let mut meaning = current(index, scene);
+        let target = content_target(claims, claim).map(|i| (i, &claims[i].proposition));
         if matches!(assertion, AssertionScope::Narrated { .. })
             && meaning.value
-            && let Some(child) = targets
-                .get(&p.predicate)
-                .and_then(|a| a.and_then(|a| propositions.get(&a)))
+            && let Some((i, child)) = target
             && child.modality == Modality::Actual
             && matches!(
                 child.factuality,
                 Factuality::Embedded | Factuality::Reported
             )
-            && let Some(child_scene) = owner(child.predicate)
+            && let Some(child_owner) = evidence.propositions[i].predicate.owner
         {
             let holder = participant(p, &[SemanticRole::Experiencer]);
             let attribution = match (p.kind, holder) {
@@ -427,39 +373,34 @@ pub(super) fn project(
                 (PropositionKind::Knowledge, Some(holder)) => {
                     Some(AssertionScope::Known { holder })
                 }
-                (PropositionKind::Communication, _) => {
-                    let speaker = participant(p, &[SemanticRole::Speaker]);
-                    let recipient = participant(p, &[SemanticRole::Recipient]);
-                    let listener = child.listener.clone().filter(|s| identifier(s));
-                    let matched = speaker.is_some()
-                        && child.speaker == speaker
-                        && child.utterance.is_some_and(|[a, b]| {
-                            a <= child.predicate[0] && child.predicate[1] <= b
-                        })
-                        && recipient
-                            .as_ref()
-                            .zip(listener.as_ref())
-                            .is_none_or(|(a, b)| a == b);
-                    (child.factuality == Factuality::Embedded || matched).then_some(
+                (PropositionKind::Communication, _) if child.factuality == Factuality::Reported => {
+                    reported_speech(p, &claims[i]).map(|(speaker, listener)| {
                         AssertionScope::Testimony {
-                            speaker,
-                            listener: recipient.or(listener),
-                        },
-                    )
+                            speaker: Some(speaker),
+                            listener,
+                        }
+                    })
+                }
+                (PropositionKind::Communication, _) if claims[i].voice.is_none() => {
+                    Some(AssertionScope::Testimony {
+                        speaker: participant(p, &[SemanticRole::Speaker]),
+                        listener: participant(p, &[SemanticRole::Recipient])
+                            .or_else(|| child.listener.clone().filter(|id| identifier(id))),
+                    })
                 }
                 _ => None,
             };
             if let Some(attribution) = attribution {
                 assertion = attribution;
-                meaning = fact(&holders.bind(child, &text), &text, child_scene, &id, false);
+                meaning = current(i, &evidence.passages[child_owner].id);
             }
         }
-        let replaces = (p.kind == PropositionKind::StateChange
-            && p.polarity == Polarity::Asserted
-            && p.state_key(&text, SemanticRole::Source).is_some())
-        .then(|| fact(p, &text, scene, &id, true))
-        .filter(|old| old.thread != meaning.thread);
-        anchors.insert(p.predicate, (id.clone(), scene));
+        let replaces = (p.kind == PropositionKind::StateChange && p.polarity == Polarity::Asserted)
+            .then(|| state_key(claim, text, SemanticRole::Source))
+            .flatten()
+            .map(|key| fact(claim, scene, &id, Some(key)))
+            .filter(|old| old.thread != meaning.thread);
+        anchors.insert(p.predicate, id.clone());
         statements.push(NarrativeStatement {
             id,
             span,
@@ -469,21 +410,21 @@ pub(super) fn project(
                 scope: assertion,
                 replaces,
             },
-            interval: date(p, &text),
+            interval: date(claim),
             premises: Vec::new(),
         });
     }
     let mut relations = Vec::new();
     let mut relation_ordinals = BTreeMap::<String, usize>::new();
-    for link in &graph.proposition_links {
+    for owned in &evidence.relations {
+        let link = owned.link;
         let Some(kind) = relation(link.kind) else {
             continue;
         };
-        let (Some((from, _)), Some((to, _))) = (anchors.get(&link.from), anchors.get(&link.to))
-        else {
+        let (Some(from), Some(to)) = (anchors.get(&link.from), anchors.get(&link.to)) else {
             continue;
         };
-        if owner(link.cue).is_none() || link.cue[1] - link.cue[0] > 8192 || from == to {
+        if owned.cue.owner.is_none() || link.cue[1] - link.cue[0] > 8192 || from == to {
             continue;
         }
         let hash = identity(&[
@@ -502,11 +443,11 @@ pub(super) fn project(
         });
         *ordinal += 1;
     }
-    Ok(NarrativeDocumentEvidence {
+    NarrativeDocumentEvidence {
         source,
         statements,
         relations,
-    })
+    }
 }
 
 #[cfg(test)]
@@ -543,7 +484,7 @@ mod tests {
                 },
             ),
         ] {
-            let graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+            let mut graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
             let start = text.find("closed").unwrap();
             let manuscript = Manuscript {
                 document_id: "book".into(),
@@ -556,14 +497,77 @@ mod tests {
                 sha256: String::new(),
                 scenes: Vec::new(),
             };
-            let evidence = project(&manuscript, source, &graph).unwrap();
+            let evidence = project(&manuscript, source.clone(), &graph).unwrap();
             let statement = evidence
                 .statements
                 .iter()
                 .find(|item| item.trigger == Some([start, start + 6]))
                 .unwrap();
             assert_eq!(statement.semantics.scope, expected, "{text}");
+            if matches!(expected, AssertionScope::Testimony { .. }) {
+                let i = graph
+                    .story
+                    .voices
+                    .iter()
+                    .position(|v| v.mode == VoiceMode::DirectSpeech)
+                    .unwrap();
+                graph.story.voices.insert(i, graph.story.voices[i].clone());
+                let disputed = project(&manuscript, source, &graph).unwrap();
+                assert!(!disputed.statements.iter().any(|item| {
+                    matches!(item.semantics.scope, AssertionScope::Testimony { .. })
+                }));
+            }
         }
+    }
+
+    #[test]
+    fn rejected_or_disputed_holders_do_not_restore_unbound_document_keys() {
+        let text = "Nora was quiet.";
+        let mut graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
+        let mut manuscript = Manuscript {
+            document_id: "book".into(),
+            scenes: vec![Scene::new("scene", text)],
+            known_characters: Vec::new(),
+            configuration: Default::default(),
+        };
+        let state = |manuscript: &Manuscript, graph: &DocumentAnalysis| {
+            let source = NarrativeEvidenceSource {
+                extraction_id: "graph".into(),
+                sha256: String::new(),
+                scenes: Vec::new(),
+            };
+            project(manuscript, source, graph)
+                .unwrap()
+                .statements
+                .remove(0)
+                .fact
+        };
+        let original = state(&manuscript, &graph);
+        assert_eq!(original.actor.as_deref(), Some("nora"));
+        manuscript
+            .configuration
+            .entity_corrections
+            .push(EntityCorrection {
+                surface: "Nora".into(),
+                action: CorrectionAction::Reject,
+            });
+        let rejected = state(&manuscript, &graph);
+        assert_eq!(rejected.actor, None);
+        assert_ne!(rejected.thread, original.thread);
+        manuscript.configuration.entity_corrections.clear();
+        let holder = graph.propositions[0]
+            .arguments
+            .iter_mut()
+            .find(|a| a.span == [0, 4])
+            .unwrap();
+        holder.entity = Some("robin".into());
+        graph.mentions.push(narrative_graph::CharacterMention {
+            id: "jane".into(),
+            span: [0, 4],
+            kind: narrative_graph::MentionKind::Name,
+            confidence: None,
+        });
+        assert_eq!(state(&manuscript, &graph), rejected);
     }
 
     #[test]
@@ -629,7 +633,10 @@ mod tests {
             sha256: NarrativeEvidenceSource::text_digest(session.manuscript()),
             scenes: session.narrative_source_scenes(session.revision()).unwrap(),
         };
+        let ordered = project(session.manuscript(), source.clone(), &graph).unwrap();
+        graph.propositions.reverse();
         let projected = project(session.manuscript(), source, &graph).unwrap();
+        assert_eq!(projected, ordered);
         assert!(
             projected
                 .statements
@@ -742,7 +749,6 @@ mod tests {
     fn invalid_dates_cannot_order_states() {
         let text = "On 1901-03-04 Robert inspected the gate.";
         let graph = narrative_graph::analyze_document(text, &Default::default()).unwrap();
-        let p = &graph.propositions[0];
         for (day, valid) in [
             ("1900-02-28", true),
             ("1900-02-29", false),
@@ -752,11 +758,15 @@ mod tests {
             ("2000-13-01", false),
             ("2000-01-00", false),
         ] {
-            assert_eq!(
-                date(p, &text.replace("1901-03-04", day)).is_some(),
-                valid,
-                "{day}"
-            );
+            let claims = graph
+                .claim_context(&text.replace("1901-03-04", day), &[])
+                .unwrap();
+            let interval = date(&claims[0]);
+            assert_eq!(interval.is_some(), valid, "{day}");
+            if let Some(interval) = interval {
+                assert_eq!(interval.earliest, format!("{day}/0"));
+                assert_eq!(interval.latest, format!("{day}/1"));
+            }
         }
     }
 
@@ -1020,6 +1030,7 @@ mod tests {
         let changed = Manuscript {
             scenes: vec![
                 Scene::new("prefix", "Rain fell."),
+                Scene::new("empty", ""),
                 original.scenes[0].clone(),
             ],
             ..original.clone()
@@ -1046,6 +1057,9 @@ mod tests {
         };
         let before = project_ids(&original, "Nora left.");
         assert!(!before.is_empty());
-        assert_eq!(before, project_ids(&changed, "Rain fell.\n\nNora left."));
+        assert_eq!(
+            before,
+            project_ids(&changed, "Rain fell.\n\n\n\nNora left.")
+        );
     }
 }

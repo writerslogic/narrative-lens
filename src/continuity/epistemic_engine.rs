@@ -405,7 +405,7 @@ pub fn track_epistemics_checked(
             let sentence = &text[start..end];
             if sentence.split_whitespace().take(5).count() < 5
                 || sentence
-                    .trim_end_matches(['"', '\'', '\u{2019}', '\u{201d}', ')', ']'])
+                    .trim_end_matches(crate::substrate::text::SENTENCE_CLOSERS)
                     .ends_with('?')
             {
                 continue;

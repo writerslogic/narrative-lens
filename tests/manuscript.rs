@@ -782,6 +782,26 @@ fn session_cooperates_with_cancellation_memory_and_backend_revision() {
         1
     );
     assert!(session.report().unwrap().findings.is_empty());
+
+    let mut configuration = session.manuscript().configuration.clone();
+    configuration.model_revision = "replacement".into();
+    let changed = session
+        .update(
+            1,
+            ManuscriptEdit::Controls {
+                configuration,
+                known_characters: session.manuscript().known_characters.clone(),
+            },
+        )
+        .unwrap();
+    assert_eq!(changed.pending_scenes, 0);
+    for _ in 0..2 {
+        let delta = session
+            .step_with_backend(2, &request, &Cancellation::default(), &first, 8)
+            .unwrap();
+        assert_eq!((delta.graph_runs, delta.semantic_scenes_refreshed), (0, 0));
+    }
+    assert_eq!(session.report().unwrap().findings.len(), 1);
 }
 
 #[test]
@@ -882,6 +902,277 @@ fn upstream_evidence_is_shared_and_bound_to_the_exact_scene_revision() {
                 }
             )
             .is_err()
+    );
+}
+
+#[test]
+fn patched_upstream_inputs_are_independent_and_match_a_fresh_session() {
+    use std::sync::Arc;
+    let mut m = manuscript(
+        &[
+            "Zoë learned that the bridge had fallen.",
+            "Zoë crossed the river.",
+        ],
+        &[
+            "NL-NARRATIVE-DEPENDENCY",
+            "NL-READABILITY-COMPLEX",
+            "NL-PACING-LONG",
+        ],
+    );
+    m.configuration.chronology = true;
+    m.configuration.thresholds.min_scene_words = Some(1);
+    let graph = Arc::new(
+        narrative_graph::analyze_document(&m.scenes[0].text, &Default::default()).unwrap(),
+    );
+    let measurement = BluePencilReadability {
+        words: 7,
+        sentences: 1,
+        flesch_kincaid_grade: 30.0,
+        ..Default::default()
+    };
+    let set_graph = || UpstreamPatch {
+        narrative: UpstreamChange::Set(Arc::clone(&graph)),
+        ..Default::default()
+    };
+    let measure = |value| UpstreamPatch {
+        readability: UpstreamChange::Set(value),
+        ..Default::default()
+    };
+    let fresh = |narrative, readability| {
+        let mut session = ManuscriptSession::new(m.clone()).unwrap();
+        session
+            .set_upstream(
+                1,
+                "s0",
+                1,
+                UpstreamScene {
+                    narrative,
+                    readability,
+                },
+            )
+            .unwrap();
+        finish(&mut session).clone()
+    };
+    let both = fresh(Some(Arc::clone(&graph)), Some(measurement));
+    assert!(
+        both.findings
+            .iter()
+            .any(|f| f.rule_id == "NL-READABILITY-COMPLEX")
+    );
+
+    for patches in [
+        [set_graph(), measure(measurement)],
+        [measure(measurement), set_graph()],
+    ] {
+        let mut session = ManuscriptSession::new(m.clone()).unwrap();
+        finish(&mut session);
+        for patch in patches {
+            let revision = session.revision();
+            let delta = session
+                .patch_upstream(revision, "s0", 1, patch.clone())
+                .unwrap();
+            assert_eq!(delta.revision, revision + 1);
+            finish(&mut session);
+            let repeated = session
+                .patch_upstream(revision + 1, "s0", 1, patch)
+                .unwrap();
+            assert_eq!(
+                (repeated.revision, repeated.pending_scenes),
+                (revision + 1, 0)
+            );
+        }
+        assert!(std::ptr::eq(
+            session.scene("s0").unwrap().upstream.unwrap(),
+            Arc::as_ptr(&graph)
+        ));
+        assert_eq!(finish(&mut session), &both);
+
+        let invalid = BluePencilReadability {
+            flesch_kincaid_grade: f64::NAN,
+            ..measurement
+        };
+        assert!(
+            session
+                .patch_upstream(3, "s0", 1, measure(invalid))
+                .is_err()
+        );
+        assert!(
+            session
+                .patch_upstream(2, "s0", 1, measure(measurement))
+                .is_err()
+        );
+        assert!(
+            session
+                .patch_upstream(3, "s0", 2, measure(measurement))
+                .is_err()
+        );
+        assert_eq!(session.revision(), 3);
+        assert_eq!(finish(&mut session), &both);
+
+        let clear = UpstreamPatch {
+            narrative: UpstreamChange::Clear,
+            ..Default::default()
+        };
+        session.patch_upstream(3, "s0", 1, clear).unwrap();
+        assert_eq!(finish(&mut session), &fresh(None, Some(measurement)));
+    }
+}
+
+#[test]
+fn new_measurements_keep_the_scenes_own_graph_reading() {
+    let mut m = manuscript(
+        &[
+            "Zoë learned that the bridge had fallen.",
+            "Zoë left for Paris.",
+        ],
+        &["NL-NARRATIVE-DEPENDENCY"],
+    );
+    m.configuration.chronology = true;
+    let mut session = ManuscriptSession::new(m).unwrap();
+    let before = finish(&mut session).narrative.clone().unwrap();
+    assert!(!before.observations.is_empty());
+    let own = std::ptr::from_ref(session.scene("s0").unwrap().upstream.unwrap());
+    let patch = UpstreamPatch {
+        readability: UpstreamChange::Set(BluePencilReadability {
+            words: 7,
+            sentences: 1,
+            flesch_kincaid_grade: 9.5,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let delta = session.patch_upstream(1, "s0", 1, patch).unwrap();
+    assert!(delta.removed.is_empty());
+    assert_eq!(delta.affected_scenes.len(), 1);
+    assert_eq!(
+        delta.affected_scenes["s0"].as_ref().unwrap().readability,
+        InputStatus::Supplied
+    );
+    assert!(session.scene("s0").unwrap().metrics.is_none());
+    let source = session
+        .continuity_source(2, &Cancellation::default())
+        .unwrap();
+    assert_eq!(source.graph_runs, 0);
+    for _ in 0..3 {
+        let step = session
+            .step(
+                2,
+                &AnalysisRequest {
+                    max_millis: 30_000,
+                    ..Default::default()
+                },
+                &Cancellation::default(),
+            )
+            .unwrap();
+        assert_eq!(
+            (
+                step.graph_runs,
+                step.semantic_scenes_refreshed,
+                step.narrative_observations_evaluated
+            ),
+            (0, 0, 0)
+        );
+        if step.priority == AnalysisPriority::Deep {
+            break;
+        }
+    }
+    let report = session.report().unwrap();
+    assert_eq!(report.metrics[0].grade, 9.5);
+    assert_eq!(report.narrative.as_ref(), Some(&before));
+    assert!(std::ptr::eq(
+        session.scene("s0").unwrap().upstream.unwrap(),
+        own
+    ));
+}
+
+#[test]
+fn dated_state_checks_stop_at_missing_evidence_and_keep_exact_passage_ranges() {
+    let m = manuscript(
+        &[
+            "The noon sun beat on the square. Old Hedda died before the first frost.",
+            "Three days later, the crate was gone. Corin tossed the oak ledger into the fire.",
+            "Mara handed the silver key to Joe.",
+            "Hedda walked into the hall. Corin carried the ledger across the yard. Mara unlocked the gate with the silver key.",
+        ],
+        &["NL-NARRATIVE-DEPENDENCY"],
+    );
+    let times = [
+        (
+            "s0".into(),
+            StoryTime {
+                day: Some(4),
+                minute: Some(23 * 60),
+            },
+        ),
+        (
+            "s1".into(),
+            StoryTime {
+                day: Some(5),
+                minute: None,
+            },
+        ),
+    ]
+    .into();
+    let check = |s: &ManuscriptSession| {
+        s.state_findings(s.revision(), &times, &Cancellation::default())
+            .unwrap()
+    };
+    let mut session = ManuscriptSession::new(m).unwrap();
+    finish(&mut session);
+    let report = check(&session);
+    let details: BTreeSet<_> = report.findings.iter().map(|f| f.finding.detail).collect();
+    assert_eq!(
+        details,
+        [
+            "dead_character_acts",
+            "time_of_day_conflict",
+            "relative_time_conflict",
+            "destroyed_object_used",
+            "given_object_used"
+        ]
+        .into()
+    );
+    for StateFinding { finding, spans } in report.findings {
+        assert_eq!(finding.evidence.len(), spans.len());
+        for ((id, quote), [a, b]) in finding.evidence.iter().zip(spans) {
+            assert_eq!(&session.scene(id).unwrap().scene.text[a..b], quote);
+        }
+    }
+    let configuration = session.manuscript().configuration.clone();
+    session
+        .update(
+            1,
+            ManuscriptEdit::Controls {
+                configuration,
+                known_characters: vec!["Old Hedda".into(), "Hedda".into()],
+            },
+        )
+        .unwrap();
+    finish(&mut session);
+    assert!(
+        !check(&session)
+            .findings
+            .iter()
+            .any(|f| f.finding.detail == "dead_character_acts")
+    );
+    session
+        .update(
+            session.revision(),
+            ManuscriptEdit::Text {
+                scene_id: "s2".into(),
+                start: 0,
+                end: 0,
+                replacement: "🌑 ".into(),
+            },
+        )
+        .unwrap();
+    let pending = check(&session);
+    assert_eq!(pending.unassessed, ["s2"]);
+    assert!(
+        pending
+            .findings
+            .iter()
+            .all(|f| f.finding.evidence.iter().all(|(id, _)| id != "s3"))
     );
 }
 
@@ -1107,9 +1398,14 @@ fn a_slow_model_delivers_its_findings_over_several_steps() {
         .step_with_backend(1, &request, &stop, &slow, 1)
         .unwrap();
     assert_eq!(local.pending_scenes, 0);
+    // A further local step reads the scenes' Graph evidence.
+    let read = session
+        .step_with_backend(1, &request, &stop, &slow, 1)
+        .unwrap();
+    assert_eq!(read.priority, AnalysisPriority::Local);
     request.priority = AnalysisPriority::Deep;
     request.max_millis = 1_000;
-    request.retained_bytes = local.retained_bytes + 64 * 1024;
+    request.retained_bytes = read.retained_bytes + 64 * 1024;
     let global = session
         .step_with_backend(1, &request, &stop, &slow, 1)
         .unwrap();
@@ -1583,6 +1879,19 @@ fn continuity_source_ignores_stale_graphs_of_pending_scenes_after_a_controls_edi
         .continuity_source(reference.revision(), &Cancellation::default())
         .unwrap();
     assert!(!fresh.hints.is_empty());
+    assert_eq!(fresh.graph_runs, 1);
+    let again = reference
+        .continuity_source(reference.revision(), &Cancellation::default())
+        .unwrap();
+    assert_eq!(again.graph_runs, 0);
+    drained(&mut reference);
+    assert_eq!(
+        reference
+            .continuity_source(reference.revision(), &Cancellation::default())
+            .unwrap()
+            .graph_runs,
+        0
+    );
     assert_eq!(
         serde_json::to_value(&after_edit.hints).unwrap(),
         serde_json::to_value(&fresh.hints).unwrap()
@@ -2002,4 +2311,488 @@ fn a_parsed_narrator_is_read_again_for_a_new_language_or_parse_and_a_missing_par
     m.scenes[4].text.replace_range(..5, "");
     m.scenes[4].words.clear();
     assert_eq!(finish(&mut session), &analyze_manuscript(&m).unwrap());
+}
+
+#[test]
+fn local_findings_precede_the_graph_reading_and_deep_matches_fresh() {
+    let m = manuscript(
+        &[
+            "Zo\u{eb} opened the gate. Zo\u{eb} opened the gate. Mara closed the hatch.",
+            "Mara walked slowly slowly home. Zo\u{eb} closed the gate.",
+        ],
+        &["NL-GRAMMAR-REPETITION", "NL-NARRATIVE-DEPENDENCY"],
+    );
+    let fresh = analyze_manuscript(&m).unwrap();
+    let mut session = ManuscriptSession::new(m).unwrap();
+    let stop = Cancellation::default();
+    let request = |priority, max_work_units| AnalysisRequest {
+        priority,
+        max_work_units,
+        max_millis: 60_000,
+        visible_scenes: vec!["s1".into()],
+        ..Default::default()
+    };
+    let read = |session: &ManuscriptSession, id: &str| {
+        let projected = !session.scene_observations(1, id).unwrap().is_empty();
+        assert_eq!(session.scene(id).unwrap().upstream.is_some(), projected);
+        projected
+    };
+
+    let local = session
+        .step(1, &request(AnalysisPriority::Local, 8), &stop)
+        .unwrap();
+    assert_eq!(local.work_units, 2);
+    assert!(!local.upserted.is_empty());
+    assert!(!read(&session, "s0") && !read(&session, "s1"));
+
+    // The scene on screen is read first, within the work limit.
+    let first = session
+        .step(1, &request(AnalysisPriority::Local, 1), &stop)
+        .unwrap();
+    assert_eq!(first.work_units, 1);
+    assert!(read(&session, "s1") && !read(&session, "s0"));
+
+    while session.report().is_none() {
+        let delta = session
+            .step(1, &request(AnalysisPriority::Deep, 8), &stop)
+            .unwrap();
+        assert!(delta.work_units > 0);
+    }
+    assert!(read(&session, "s0"));
+    assert_eq!(session.report(), Some(&fresh));
+}
+
+fn graph_of(text: &str) -> std::sync::Arc<NarrativeGraphAnalysis> {
+    std::sync::Arc::new(extract_graph(text, &Default::default()).unwrap())
+}
+
+fn converge(session: &mut ManuscriptSession) -> Report {
+    let request = AnalysisRequest {
+        max_millis: 60_000,
+        ..Default::default()
+    };
+    for _ in 0..8 {
+        let revision = session.revision();
+        let delta = session
+            .step(revision, &request, &Cancellation::default())
+            .unwrap();
+        if delta.priority == AnalysisPriority::Deep {
+            return session.report().unwrap().clone();
+        }
+    }
+    panic!("the session did not converge");
+}
+
+fn prose_engine(text: &str, language: &str) -> bluepencil::AnalysisEngine {
+    bluepencil::AnalysisEngine::new(
+        "scene",
+        text,
+        bluepencil::Format::Plain,
+        bluepencil::AnalysisConfig {
+            diagnostics: vec![],
+            extract_evidence: false,
+            language: language.into(),
+            ..Default::default()
+        },
+        bluepencil::Lexicons::shared(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn hosted_sessions_report_missing_inputs_and_match_standalone_once_supplied() {
+    let texts = [
+        "Zo\u{eb} promised to open the gate. Mara closed the hatch because the sea rose.",
+        "Zo\u{eb} opened the the gate. Mara knew that the hatch was closed.",
+    ];
+    let mut m = manuscript(
+        &texts,
+        &[
+            "NL-NARRATIVE-DEPENDENCY",
+            "NL-READABILITY-COMPLEX",
+            "NL-CONTINUITY-NLI",
+            "NL-GRAMMAR-REPETITION",
+        ],
+    );
+    m.configuration.chronology = true;
+    m.configuration.thresholds.min_scene_words = Some(1);
+    m.configuration.thresholds.max_grade = Some(1.0);
+    let codes = |report: &Report, code: &str| {
+        report
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == code)
+            .flat_map(|d| d.scene_ids.clone())
+            .collect::<Vec<_>>()
+    };
+    let mut session = ManuscriptSession::hosted(m.clone()).unwrap();
+    let report = converge(&mut session);
+    assert_eq!(codes(&report, "graph_evidence_missing"), ["s0", "s1"]);
+    assert_eq!(codes(&report, "measurements_missing"), ["s0", "s1"]);
+    assert_eq!(codes(&report, "grammar_evidence_missing"), ["s0", "s1"]);
+    assert!(report.findings.is_empty());
+    assert!(report.narrative.as_ref().unwrap().omitted_observations >= 2);
+    for analyzer in ["narrative", "readability", "grammar"] {
+        let row = report.coverage.iter().find(|c| c.analyzer == analyzer);
+        assert_ne!(row.unwrap().status, Status::Complete, "{analyzer}");
+    }
+    let revision = session.revision();
+    let inputs = session.scene_inputs(revision, "s0").unwrap();
+    assert_eq!(inputs.narrative.status, InputStatus::Missing);
+    assert_eq!(inputs.readability.status, InputStatus::Missing);
+    let source = session
+        .continuity_source(revision, &Cancellation::default())
+        .unwrap();
+    assert_eq!((source.graph_runs, source.omitted_scenes), (0, 2));
+    let preview = session
+        .preview_edit(
+            session.revision(),
+            ManuscriptEdit::Remove {
+                scene_id: "s0".into(),
+            },
+            &Cancellation::default(),
+        )
+        .unwrap();
+    assert!(preview.reasoning_limited);
+    assert!(
+        session
+            .set_graph_feedback(revision, "s0", 1, &Default::default())
+            .is_err()
+    );
+
+    // Both orders of arrival end at the same report, which a fresh standalone session given the
+    // same inputs also produces.
+    let graphs = texts.map(graph_of);
+    let engines = texts.map(|text| prose_engine(text, "en"));
+    let request = session.input_request(revision, "s0").unwrap();
+    let mut invalid = engines[0]
+        .selected_measurements(&request.measurements)
+        .unwrap();
+    invalid.words.as_mut().unwrap()[0].end = 3;
+    let bad = UpstreamPatch {
+        narrative: UpstreamChange::Set(graphs[0].clone()),
+        narrative_source: Some(request.narrative_source),
+        measurements: UpstreamChange::Set(
+            SceneMeasurements::from_bluepencil(invalid, None)
+                .unwrap()
+                .into(),
+        ),
+        readability_source: Some(request.readability_source),
+        ..Default::default()
+    };
+    assert!(session.patch_upstream(revision, "s0", 1, bad).is_err());
+    assert_eq!(session.revision(), revision);
+    assert!(session.scene("s0").unwrap().upstream.is_none());
+    let set = |session: &mut ManuscriptSession, i: usize, graph: bool, measured: bool| {
+        let revision = session.revision();
+        let r = session.input_request(revision, &format!("s{i}")).unwrap();
+        let text_revision = r.text_revision;
+        let mut patch = UpstreamPatch::default();
+        if graph {
+            patch.narrative = UpstreamChange::Set(graphs[i].clone());
+            patch.narrative_source = Some(r.narrative_source);
+        }
+        if measured {
+            let measures = engines[i].selected_measurements(&r.measurements).unwrap();
+            let grammar = engines[i]
+                .selected_grammar(r.grammar.as_ref().unwrap(), &Default::default())
+                .unwrap();
+            patch.measurements = UpstreamChange::Set(
+                SceneMeasurements::from_bluepencil(measures, Some(grammar))
+                    .unwrap()
+                    .into(),
+            );
+            patch.readability_source = Some(r.readability_source);
+        }
+        session
+            .patch_upstream(revision, &format!("s{i}"), text_revision, patch)
+            .unwrap()
+    };
+    set(&mut session, 0, true, false);
+    let partial = converge(&mut session);
+    assert_eq!(codes(&partial, "graph_evidence_missing"), ["s1"]);
+    set(&mut session, 1, true, false);
+    converge(&mut session);
+    set(&mut session, 0, false, true);
+    set(&mut session, 1, false, true);
+    let graph_first = converge(&mut session);
+    let mut other = ManuscriptSession::hosted(m.clone()).unwrap();
+    for (graph, measured) in [(false, true), (true, false)] {
+        set(&mut other, 1, graph, measured);
+        set(&mut other, 0, graph, measured);
+        converge(&mut other);
+    }
+    let standalone_report = analyze_manuscript(&m).unwrap();
+    let mut standalone = ManuscriptSession::new(m).unwrap();
+    for i in 0..2 {
+        set(&mut standalone, i, true, true);
+    }
+    let fresh = converge(&mut standalone);
+    assert!(
+        fresh
+            .diagnostics
+            .iter()
+            .all(|d| !d.code.ends_with("_missing"))
+    );
+    assert!(!fresh.findings.is_empty());
+    assert_eq!(graph_first, fresh);
+    assert_eq!(graph_first, standalone_report);
+    assert_eq!(
+        session
+            .scene_inputs(session.revision(), "s1")
+            .unwrap()
+            .grammar
+            .status,
+        InputStatus::Supplied
+    );
+    assert_eq!(converge(&mut other), fresh);
+
+    // An equal reading in another allocation changes nothing.
+    let revision = session.revision();
+    let copy = UpstreamPatch {
+        narrative: UpstreamChange::Set(std::sync::Arc::new((*graphs[0]).clone())),
+        narrative_source: Some(
+            session
+                .input_request(revision, "s0")
+                .unwrap()
+                .narrative_source,
+        ),
+        ..Default::default()
+    };
+    let same = session.patch_upstream(revision, "s0", 1, copy).unwrap();
+    assert_eq!(same.revision, revision);
+    assert!(std::ptr::eq(
+        session.scene("s0").unwrap().upstream.unwrap(),
+        &*graphs[0]
+    ));
+    let inputs = session.scene_inputs(revision, "s0").unwrap();
+    assert_eq!(inputs.narrative.status, InputStatus::Supplied);
+    assert!(
+        inputs
+            .narrative
+            .source
+            .unwrap()
+            .method
+            .starts_with(EvidenceSource::GRAPH)
+    );
+
+    let mut scene = session.scene("s1").unwrap().scene.clone();
+    scene.intentions.push(Intention::Repetition);
+    session
+        .update(revision, ManuscriptEdit::Replace { scene })
+        .unwrap();
+    let rechecked = converge(&mut session);
+    assert!(
+        rechecked
+            .findings
+            .iter()
+            .all(|f| f.rule_id != "NL-GRAMMAR-REPETITION")
+    );
+    let revision = session.revision();
+    let inputs = session.scene_inputs(revision, "s1").unwrap();
+    assert_eq!(inputs.readability.status, InputStatus::Supplied);
+    assert_eq!(inputs.grammar.status, InputStatus::Unused);
+    assert_eq!(inputs.narrative.status, InputStatus::Supplied);
+    assert_eq!(set(&mut session, 1, true, false).revision, revision);
+
+    // An edit withdraws the scene's inputs and their sources together.
+    session
+        .update(
+            revision,
+            ManuscriptEdit::Text {
+                scene_id: "s0".into(),
+                start: 0,
+                end: 0,
+                replacement: "Then ".into(),
+            },
+        )
+        .unwrap();
+    let edited = converge(&mut session);
+    assert_eq!(codes(&edited, "graph_evidence_missing"), ["s0"]);
+    let inputs = session.scene_inputs(session.revision(), "s0").unwrap();
+    assert!(inputs.narrative.source.is_none() && inputs.readability.source.is_none());
+}
+
+#[test]
+fn upstream_sources_bind_text_and_coverage_without_partial_updates() {
+    let text = "Zo\u{eb} opened the gate.";
+    let m = manuscript(&[text], &["NL-NARRATIVE-DEPENDENCY"]);
+    let mut session = ManuscriptSession::hosted(m).unwrap();
+    let graph = graph_of(text);
+    let patch = |source| UpstreamPatch {
+        narrative: UpstreamChange::Set(graph.clone()),
+        narrative_source: source,
+        ..Default::default()
+    };
+    let request = session.input_request(1, "s0").unwrap();
+    let source_of = |text: &str, gaps: Vec<[usize; 2]>| {
+        Some(EvidenceSource {
+            sha256: EvidenceSource::digest(text),
+            method: request.narrative_source.method.clone(),
+            gaps: gaps
+                .into_iter()
+                .map(|span| narrative_graph::ReadGap {
+                    span,
+                    reason: narrative_graph::GapKind::BoundaryContext,
+                })
+                .collect(),
+        })
+    };
+    let same_length = text.replace("gate", "door");
+    let end = text.len();
+    for source in [
+        None,
+        source_of(&same_length, vec![]),
+        source_of(text, vec![[0, 3]]),
+        source_of(text, vec![[0, end + 1]]),
+        source_of(text, vec![[5, 5]]),
+        source_of(text, vec![[8, 12], [5, 9]]),
+    ] {
+        assert!(session.patch_upstream(1, "s0", 1, patch(source)).is_err());
+        assert_eq!(session.revision(), 1);
+        assert!(session.scene("s0").unwrap().upstream.is_none());
+    }
+    let orphan = UpstreamPatch {
+        narrative_source: source_of(text, vec![]),
+        ..Default::default()
+    };
+    assert!(session.patch_upstream(1, "s0", 1, orphan).is_err());
+    let measured = UpstreamPatch {
+        readability: UpstreamChange::Set(Default::default()),
+        readability_source: Some(EvidenceSource {
+            method: request.readability_source.method,
+            ..source_of(text, vec![[5, end]]).unwrap()
+        }),
+        ..Default::default()
+    };
+    assert!(session.patch_upstream(1, "s0", 1, measured).is_err());
+
+    // A reading with gaps is kept, and replacing it with a complete one lifts the limit.
+    let gapped = session
+        .patch_upstream(1, "s0", 1, patch(source_of(text, vec![[5, end]])))
+        .unwrap();
+    assert_eq!(gapped.revision, 2);
+    let report = converge(&mut session);
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "graph_evidence_partial")
+    );
+    assert_eq!(report.narrative.unwrap().omitted_observations, 1);
+    let whole = session
+        .patch_upstream(2, "s0", 1, patch(source_of(text, vec![])))
+        .unwrap();
+    assert_eq!(whole.revision, 3);
+    let report = converge(&mut session);
+    assert!(
+        report
+            .diagnostics
+            .iter()
+            .all(|d| d.code != "graph_evidence_partial")
+    );
+    assert_eq!(report.narrative.unwrap().omitted_observations, 0);
+    let clear = UpstreamPatch {
+        narrative: UpstreamChange::Clear,
+        ..Default::default()
+    };
+    let cleared = session.patch_upstream(3, "s0", 1, clear).unwrap();
+    assert!(cleared.retained_bytes < whole.retained_bytes);
+}
+
+#[test]
+fn a_hosted_narrator_reads_speech_from_supplied_evidence() {
+    let rule = "NL-VOICE-NARRATOR";
+    let m = Manuscript {
+        document_id: "libro".into(),
+        scenes: (0..9)
+            .map(|i| parsed_scene(&format!("s{i}"), if i == 4 { "1" } else { "3" }, 70))
+            .collect(),
+        known_characters: Vec::new(),
+        configuration: Configuration {
+            language: "es".into(),
+            rules: Some([rule.into()].into()),
+            ..Configuration::default()
+        },
+    };
+    let options = narrative_graph::Options {
+        language: narrative_graph::Language::Spanish,
+        ..Default::default()
+    };
+    let narrators = |report: &Report| report.findings.iter().filter(|f| f.rule_id == rule).count();
+    let mut session = ManuscriptSession::hosted(m.clone()).unwrap();
+    let unread = converge(&mut session);
+    assert_eq!(narrators(&unread), 0);
+    let voice = unread.coverage.iter().find(|c| c.analyzer == "voice");
+    assert_ne!(voice.unwrap().status, Status::Complete);
+    for scene in &m.scenes {
+        let graph = extract_graph(&scene.text, &options).unwrap();
+        let patch = UpstreamPatch {
+            narrative: UpstreamChange::Set(std::sync::Arc::new(graph)),
+            narrative_source: Some(
+                session
+                    .input_request(session.revision(), &scene.id)
+                    .unwrap()
+                    .narrative_source,
+            ),
+            ..Default::default()
+        };
+        session
+            .patch_upstream(session.revision(), &scene.id, 1, patch)
+            .unwrap();
+    }
+    let graph_only = converge(&mut session);
+    assert_eq!(narrators(&graph_only), 0);
+    assert!(graph_only.coverage.iter().any(
+        |c| c.analyzer == "voice" && c.diagnostics.iter().any(|d| d == "measurements_missing")
+    ));
+    for scene in &m.scenes {
+        let r = session
+            .input_request(session.revision(), &scene.id)
+            .unwrap();
+        let base = prose_engine(&scene.text, "es")
+            .selected_measurements(&r.measurements)
+            .unwrap();
+        session
+            .patch_upstream(
+                session.revision(),
+                &scene.id,
+                r.text_revision,
+                UpstreamPatch {
+                    measurements: UpstreamChange::Set(
+                        SceneMeasurements::from_bluepencil(base, None)
+                            .unwrap()
+                            .into(),
+                    ),
+                    readability_source: Some(r.readability_source),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+    let read = converge(&mut session);
+    assert_eq!(narrators(&read), 1);
+    assert_eq!(read.findings, analyze_manuscript(&m).unwrap().findings);
+
+    // Evidence read in one language is withdrawn when the manuscript changes to another.
+    let mut configuration = m.configuration.clone();
+    configuration.language = "it".into();
+    session
+        .update(
+            session.revision(),
+            ManuscriptEdit::Controls {
+                configuration,
+                known_characters: Vec::new(),
+            },
+        )
+        .unwrap();
+    assert!(session.scene("s0").unwrap().upstream.is_none());
+    assert!(
+        session
+            .scene_inputs(session.revision(), "s0")
+            .unwrap()
+            .readability
+            .source
+            .is_none()
+    );
 }

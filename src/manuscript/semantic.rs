@@ -1,5 +1,7 @@
 use super::{
-    ChronologyReport, Intention, Manuscript, context::Intermediate, continuity::EventKind,
+    ChronologyReport, Intention, Manuscript,
+    context::Intermediate,
+    continuity::{EventKind, PRESENCE_BYTES},
 };
 use narrative_graph::{DocumentAnalysis, Polarity};
 use std::{
@@ -10,6 +12,13 @@ use std::{
 pub(super) type Passage = (usize, usize, usize);
 pub(super) type Pair = (Passage, Passage);
 pub(super) type SceneData<'a> = (&'a Intermediate, Option<&'a DocumentAnalysis>);
+
+pub(super) fn barrier(scene: &super::Scene) -> bool {
+    scene
+        .intentions
+        .iter()
+        .any(|i| matches!(i, Intention::Supernatural | Intention::Nonlinear))
+}
 
 #[derive(Default)]
 pub(super) struct Candidates {
@@ -45,6 +54,7 @@ impl Proposition {
 #[derive(PartialEq, Eq)]
 enum Value {
     Attribute(Box<str>),
+    Presence(bool),
     Relation(Polarity),
 }
 
@@ -52,7 +62,7 @@ impl Value {
     fn text_bytes(&self) -> usize {
         match self {
             Self::Attribute(value) => value.len(),
-            Self::Relation(_) => 0,
+            Self::Presence(_) | Self::Relation(_) => 0,
         }
     }
 }
@@ -190,13 +200,13 @@ impl PostingIndex {
             }
             let scene = self.scenes[rank].0;
             let (local, supplied) = data(scene);
-            let barrier = self.ambiguous.contains(&rank)
+            let blocked = self.ambiguous.contains(&rank)
                 || local.world.limited
-                || m.scenes[scene]
-                    .intentions
-                    .iter()
-                    .any(|i| matches!(i, Intention::Supernatural | Intention::Nonlinear));
-            self.replace(rank, local, supplied, &m.scenes[scene].text, barrier);
+                || local.world.presence_limited()
+                || local.graph_incomplete()
+                || local.unmeasured
+                || barrier(&m.scenes[scene]);
+            self.replace(rank, local, supplied, blocked);
             self.dirty.remove(&rank);
             *refreshed += 1;
         }
@@ -248,7 +258,6 @@ impl PostingIndex {
         rank: usize,
         local: &Intermediate,
         supplied: Option<&DocumentAnalysis>,
-        text: &str,
         barrier: bool,
     ) {
         let previous = &mut self.scene_postings[rank];
@@ -274,7 +283,7 @@ impl PostingIndex {
             return;
         }
         self.barriers.remove(&rank);
-        observations(local, supplied, text, &mut |key, observation| {
+        observations(local, supplied, &mut |key, observation| {
             let charge = 2048 + key.text_bytes() + observation.value.text_bytes();
             let key = self
                 .postings
@@ -326,7 +335,6 @@ fn refresh_edge(
 fn observations(
     local: &Intermediate,
     supplied: Option<&DocumentAnalysis>,
-    text: &str,
     observe: &mut dyn FnMut(Proposition, Observation),
 ) {
     for event in &local.world.events {
@@ -341,48 +349,28 @@ fn observations(
         }
     }
     if let Some(graph) = supplied.or_else(|| local.graph()) {
-        // Compare explicit presence and departure of the same resolved actor and place.
-        // NLI assesses the passages; a later departure can be a perfectly consistent transition.
-        static PRESENCE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-            regex::Regex::new(
-            r"(?i)^\s+(?:(stayed|remained|waited|is present|was present)(?: (?:in|at|inside|near))?|(left|departed|withdrew)(?: from)?)(?: (?:the )?([\p{L}-]+(?: [\p{L}-]+){0,3}))?[.!]?\s*$"
-        ).expect("presence predicate")
-        });
         let quotations = super::upstream::Quotations::new(&graph.dialogue.lines);
-        for mention in &graph.mentions {
-            if !super::upstream::supported_identity(mention.confidence) {
-                continue;
-            }
+        for item in &local.world.presence {
             let pos = local
                 .sentences
-                .partition_point(|&(_, end)| end <= mention.span[0]);
+                .partition_point(|&(_, end)| end <= item.span[0]);
             let Some(&(start, end)) = local.sentences.get(pos) else {
                 continue;
             };
-            if mention.span[0] < start
-                || mention.span[1] > end
-                || end - start > 512
-                || !text[start..mention.span[0]].trim().is_empty()
+            if item.span[0] < start
+                || item.span[1] > end
+                || end - start > PRESENCE_BYTES
+                || quotations.find([start, end]).is_some()
             {
                 continue;
             }
-            if quotations.find([start, end]).is_some() {
-                continue;
-            }
-            if let Some(c) = PRESENCE.captures(&text[mention.span[1]..end]) {
-                let place = c.get(3).map_or("", |p| p.as_str()).to_lowercase();
-                observe(
-                    Proposition::Presence(mention.id.as_str().into(), place.into()),
-                    Observation {
-                        value: Value::Relation(if c.get(1).is_some() {
-                            Polarity::Asserted
-                        } else {
-                            Polarity::Denied
-                        }),
-                        span: [start, end],
-                    },
-                );
-            }
+            observe(
+                Proposition::Presence(item.actor.clone(), item.place.clone()),
+                Observation {
+                    value: Value::Presence(item.present),
+                    span: [start, end],
+                },
+            );
         }
         for fact in &graph.timeline {
             if fact.state.is_some() || fact.ends_state || !super::upstream::world_fact(fact) {

@@ -1,9 +1,12 @@
+use super::measurements::Mechanics;
 use super::*;
 use crate::{
     Error, Result,
-    craft::{grammar, lexicon::WordMatcher, readability, syntax_tension},
+    continuity::coreference::{CorefResult, CoreferenceResolver},
+    craft::{grammar, lexicon::WordMatcher, syntax_tension},
     onnx::{self, InferenceBackend, checked::FailureKind, model::ModelIdentity},
 };
+use bluepencil::{Document, Format, analysis::grammar as mechanics};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -31,21 +34,35 @@ struct WorldDependencies {
 struct GrammarData {
     dependencies: Arc<GrammarDependencies>,
     intentions: u8,
-    findings: Vec<grammar::GrammarFinding>,
-    limited: bool,
+    result: Arc<Mechanics>,
+    missing: bool,
+    active: bool,
 }
 #[derive(Debug, Clone)]
 pub(super) struct WorldData {
     dependencies: Arc<WorldDependencies>,
     pub(super) events: Vec<continuity::Event>,
+    pub(super) presence: Vec<continuity::Presence>,
     pub(super) limited: bool,
+}
+impl WorldData {
+    pub(super) fn presence_limited(&self) -> bool {
+        self.presence.len() > self.dependencies.limit
+    }
 }
 #[derive(Debug, Clone)]
 pub(super) struct Intermediate {
     pub(super) identity: u64,
+    reading: [u8; 32],
+    supplied: Option<std::sync::Weak<NarrativeGraphAnalysis>>,
+    pub(super) ranges: Option<Arc<SceneMeasurements>>,
+    pub(super) supplied_ranges: bool,
+    pub(super) speech: Arc<Vec<[usize; 2]>>,
     grammar: Arc<GrammarData>,
     pub(super) world: Arc<WorldData>,
     metrics: SceneMetrics,
+    /// The supplied measurements behind `metrics`.
+    measured: Option<[u64; 7]>,
     pub(super) narrator: crate::craft::narrator::Narrator,
     pub(super) sentences: Arc<Vec<(usize, usize)>>,
     local: Arc<Local>,
@@ -53,28 +70,46 @@ pub(super) struct Intermediate {
     graph_bytes: usize,
     /// Narrative Graph analysed only a prefix of the scene (the text exceeds its limit).
     graph_limited: bool,
+    /// The scene still needs a Narrative Graph reading, so `projected` is empty.
+    pub(super) graph_deferred: bool,
+    /// The selected rules need Graph evidence that a hosted session was not given.
+    pub(super) graph_missing: bool,
+    /// The supplied Graph evidence leaves part of the scene unread.
+    graph_partial: bool,
+    /// A hosted session was not given measurements, so `metrics` are provisional counts.
+    pub(super) unmeasured: bool,
     pub(super) projected: Arc<reasoning::Projected>,
 }
 impl Intermediate {
-    pub(super) fn retained_bytes(&self) -> usize {
+    pub(super) fn retained_bytes(&self, supplied: Option<&Arc<SceneMeasurements>>) -> usize {
         std::mem::size_of::<Self>()
             + self.metrics.scene_id.capacity()
             + self.narrator.retained_bytes()
-            + self.sentences.capacity() * std::mem::size_of::<(usize, usize)>()
-            + std::mem::size_of::<GrammarData>()
-            + self.grammar.findings.capacity() * std::mem::size_of::<grammar::GrammarFinding>()
+            + upstream::vec_bytes(&self.speech)
             + self
-                .grammar
-                .findings
-                .iter()
-                .map(|g| {
-                    g.message.capacity()
-                        + g.replacements.capacity() * std::mem::size_of::<String>()
-                        + g.replacements.iter().map(String::capacity).sum::<usize>()
-                })
-                .sum::<usize>()
+                .ranges
+                .as_ref()
+                .map_or(0, |m| m.retained_bytes(supplied.map(Arc::as_ref)))
+            + size_of::<GrammarData>()
+            + if self
+                .ranges
+                .as_ref()
+                .and_then(|m| m.grammar.as_ref())
+                .is_some_and(|g| Arc::ptr_eq(g, &self.grammar.result))
+            {
+                0
+            } else {
+                self.grammar.result.retained_bytes()
+            }
             + std::mem::size_of::<WorldData>()
-            + self.world.events.capacity() * std::mem::size_of::<continuity::Event>()
+            + upstream::vec_bytes(&self.world.presence)
+            + self
+                .world
+                .presence
+                .iter()
+                .map(continuity::Presence::retained_bytes)
+                .sum::<usize>()
+            + upstream::vec_bytes(&self.world.events)
             + self
                 .world
                 .events
@@ -119,10 +154,6 @@ impl Intermediate {
 }
 #[derive(Debug)]
 struct Entry {
-    supplied: Option<std::sync::Weak<narrative_graph::DocumentAnalysis>>,
-    measured: Option<[u64; 7]>,
-    /// [`reading_key`] of the scene.
-    reading: u64,
     text: String,
     data: Intermediate,
     charge: usize,
@@ -139,6 +170,8 @@ pub struct CacheStats {
     pub recomputed_metrics_scenes: usize,
     pub recomputed_grammar_scenes: usize,
     pub recomputed_world_scenes: usize,
+    #[serde(default)]
+    pub graph_runs: usize,
 }
 #[derive(Debug)]
 pub struct AnalysisContext {
@@ -224,6 +257,35 @@ impl AnalysisContext {
         annotations: &[NarrativeAnnotation],
         document: Option<NarrativeDocumentEvidence>,
     ) -> Result<Report> {
+        self.analyze_inputs(m, backend, upstream, annotations, document, None)
+    }
+
+    /// Read each scene once for both its report and its coreference links.
+    pub fn analyze_with_coreference<'a>(
+        &mut self,
+        m: &'a Manuscript,
+    ) -> Result<(Report, BTreeMap<&'a str, CorefResult>)> {
+        let mut links = BTreeMap::new();
+        let report = self.analyze_inputs(
+            m,
+            onnx::backend(),
+            &BTreeMap::new(),
+            &[],
+            None,
+            Some(&mut links),
+        )?;
+        Ok((report, links))
+    }
+
+    fn analyze_inputs<'a>(
+        &mut self,
+        m: &'a Manuscript,
+        backend: &dyn InferenceBackend,
+        upstream: &BTreeMap<String, UpstreamScene>,
+        annotations: &[NarrativeAnnotation],
+        document: Option<NarrativeDocumentEvidence>,
+        links: Option<&mut BTreeMap<&'a str, CorefResult>>,
+    ) -> Result<Report> {
         m.validate()?;
         let document = document
             .map(|d| reasoning::prepare_document(m, d))
@@ -234,6 +296,45 @@ impl AnalysisContext {
             self.document = Some(m.document_id.clone());
         }
         let prepared = Prepared::new(m, self.grammar.as_ref(), self.world.as_ref());
+        let mut shared = BTreeMap::new();
+        let mut partial = BTreeSet::new();
+        let upstream = if let Some(links) = links {
+            let resolver = CoreferenceResolver::new();
+            let cast = m
+                .known_characters
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            let context = narrative_graph::Context::default();
+            let options = prepared.graph_options();
+            for scene in &m.scenes {
+                let text = &scene.text;
+                let (graph, result) = if text.len() <= narrative_graph::error::TEXT_LIMIT {
+                    let read =
+                        narrative_graph::analyze_with_identities_in(text, options, &context)?;
+                    let result = resolver.resolve_identities_checked(text, &cast, &read)?;
+                    (read.document, result)
+                } else {
+                    let read = graph_chunks::extract(text, options, &context)?;
+                    if !read.gaps.is_empty() {
+                        partial.insert(scene.id.as_str());
+                    }
+                    let result = resolver.resolve_document_checked(text, &cast, &read.document)?;
+                    (read.document, result)
+                };
+                shared.insert(
+                    scene.id.clone(),
+                    UpstreamScene {
+                        narrative: Some(Arc::new(graph)),
+                        readability: None,
+                    },
+                );
+                links.insert(scene.id.as_str(), result);
+            }
+            &shared
+        } else {
+            upstream
+        };
         let metadata = prepared.metadata;
         let ids: BTreeSet<_> = m.scenes.iter().map(|s| &s.id).collect();
         if upstream.keys().any(|id| !ids.contains(id)) {
@@ -244,6 +345,7 @@ impl AnalysisContext {
         self.entries.retain(|id, _| ids.contains(id));
         self.stats = CacheStats {
             budget_bytes: self.budget,
+            graph_runs: shared.len(),
             ..Default::default()
         };
         let local_valid = self.configuration.as_ref() == Some(&m.configuration);
@@ -271,7 +373,10 @@ impl AnalysisContext {
                     scene,
                     entries.get(&scene.id),
                     local_valid,
-                    upstream.get(&scene.id).unwrap_or(&empty),
+                    upstream::SceneEvidence {
+                        partial: partial.contains(scene.id.as_str()),
+                        ..upstream.get(&scene.id).unwrap_or(&empty).into()
+                    },
                     &mut stats,
                 );
                 let go_on = result.is_ok();
@@ -285,14 +390,12 @@ impl AnalysisContext {
             self.stats.recomputed_grammar_scenes += stats.recomputed_grammar_scenes;
             self.stats.recomputed_metrics_scenes += stats.recomputed_metrics_scenes;
             self.stats.recomputed_world_scenes += stats.recomputed_world_scenes;
+            self.stats.graph_runs += stats.graph_runs;
             let Computed {
                 intermediate,
-                supplied,
-                measured,
-                reading,
                 reused,
             } = result?;
-            let charge = intermediate.retained_bytes()
+            let charge = intermediate.retained_bytes(None)
                 + scene.text.len()
                 + scene.id.len()
                 + size_of::<Entry>()
@@ -309,9 +412,6 @@ impl AnalysisContext {
                     self.entries.insert(
                         scene.id.clone(),
                         Entry {
-                            supplied,
-                            measured,
-                            reading,
                             text: scene.text.clone(),
                             data: intermediate.clone(),
                             charge,
@@ -373,9 +473,6 @@ impl AnalysisContext {
 
 struct Computed {
     intermediate: Intermediate,
-    supplied: Option<std::sync::Weak<narrative_graph::DocumentAnalysis>>,
-    measured: Option<[u64; 7]>,
-    reading: u64,
     /// The scene's cache entry still described it, so only its data may have changed.
     reused: bool,
 }
@@ -394,22 +491,34 @@ fn needs_parse(config: &Configuration) -> bool {
 }
 
 /// Whether the scene is read from its parse.
-fn reads_parse(config: &Configuration, scene: &Scene) -> bool {
+pub(super) fn reads_parse(config: &Configuration, scene: &Scene) -> bool {
     !scene.words.is_empty() && needs_parse(config)
 }
 
 /// A digest of what the scene's narrator and repeated words are read from: its language and,
 /// outside English, its parse. The same text is read again in another language or a new parse.
-fn reading_key(config: &Configuration, scene: &Scene) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::hash::DefaultHasher::new();
-    primary_language(&config.language)
-        .to_ascii_lowercase()
-        .hash(&mut hasher);
+fn reading_key(config: &Configuration, scene: &Scene) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut digest = Sha256::new();
+    hash_text(&mut digest, &config.language);
     if reads_parse(config, scene) {
-        scene.words.hash(&mut hasher);
+        for word in &scene.words {
+            for at in word.span {
+                digest.update((at as u64).to_le_bytes());
+            }
+            digest.update(word.head.map_or(u64::MAX, |i| i as u64).to_le_bytes());
+            for field in [&word.lemma, &word.upos, &word.feats, &word.deprel] {
+                hash_text(&mut digest, field);
+            }
+        }
     }
-    hasher.finish()
+    digest.finalize().into()
+}
+
+fn hash_text(hash: &mut sha2::Sha256, value: &str) {
+    use sha2::Digest;
+    hash.update((value.len() as u64).to_le_bytes());
+    hash.update(value);
 }
 
 fn compute_scene(
@@ -418,26 +527,12 @@ fn compute_scene(
     scene: &Scene,
     entry: Option<&Entry>,
     local_valid: bool,
-    evidence: &UpstreamScene,
+    evidence: upstream::SceneEvidence<'_>,
     stats: &mut CacheStats,
 ) -> Result<Computed> {
-    let supplied = evidence.narrative.as_ref().map(Arc::downgrade);
-    let measured = upstream::measurement_key(evidence.readability, scene.text.len())?;
-    let reading = reading_key(&m.configuration, scene);
-    let old = entry
-        .filter(|e| {
-            e.text == scene.text
-                && e.measured == measured
-                && e.reading == reading
-                && match (&supplied, &e.supplied) {
-                    (Some(a), Some(b)) => a.ptr_eq(b),
-                    (None, None) => true,
-                    _ => false,
-                }
-        })
-        .map(|e| &e.data);
-    if old.is_none()
-        && let Some(g) = &evidence.narrative
+    let old = entry.filter(|e| e.text == scene.text).map(|e| &e.data);
+    if old.is_none_or(|d| !d.same_graph(evidence.upstream))
+        && let Some(g) = &evidence.upstream.narrative
     {
         upstream::validate_graph(g, &scene.text)?;
     }
@@ -447,14 +542,12 @@ fn compute_scene(
         scene,
         old,
         local_valid,
+        GraphRead::Selected,
         stats,
         evidence,
     )?;
     Ok(Computed {
         intermediate,
-        supplied,
-        measured,
-        reading,
         reused: old.is_some(),
     })
 }
@@ -524,13 +617,20 @@ pub(super) fn interrupted() -> Error {
     Error::AnalysisFailed("analysis interrupted".into())
 }
 
+pub(super) enum GraphRead<'a> {
+    Later,
+    Selected,
+    Continuity(&'a mut ContinuitySource),
+}
+
 pub(super) struct Prepared {
     grammar: Arc<GrammarDependencies>,
     world: Arc<WorldDependencies>,
     metadata: usize,
-    parser: OnceLock<std::result::Result<continuity::Parser, &'static str>>,
+    parser: OnceLock<continuity::Parser>,
     lexicon: WordMatcher,
     graph_options: OnceLock<narrative_graph::Options>,
+    methods: OnceLock<(String, String)>,
 }
 impl Prepared {
     pub(super) fn for_manuscript(m: &Manuscript) -> Self {
@@ -555,6 +655,7 @@ impl Prepared {
             },
             limit: c.limits.scene_candidates,
         };
+        let nli = c.nli != ModelPolicy::Disabled && c.selected("NL-CONTINUITY-NLI");
         let world = WorldDependencies {
             language: narrative_graph::Language::from_tag(&c.language).unwrap_or_default(),
             characters: m.known_characters.clone(),
@@ -565,7 +666,8 @@ impl Prepared {
                     && Severity::Warning >= c.minimum_severity,
                 attribute: c.selected("NL-CONTINUITY-ATTRIBUTE")
                     && Severity::Warning >= c.minimum_severity
-                    || (c.nli != ModelPolicy::Disabled && c.selected("NL-CONTINUITY-NLI")),
+                    || nli,
+                presence: nli,
                 object: c.selected("NL-CONTINUITY-OBJECT")
                     && Severity::Warning >= c.minimum_severity,
             },
@@ -611,16 +713,28 @@ impl Prepared {
             parser: OnceLock::new(),
             lexicon: lexicon(c),
             graph_options: OnceLock::new(),
+            methods: OnceLock::new(),
         }
     }
 
-    pub(super) fn refresh(&mut self, m: &Manuscript) {
+    pub(super) fn refresh(&mut self, m: &Manuscript) -> bool {
         let mut next = Self::new(m, Some(&self.grammar), Some(&self.world));
+        let grammar_changed = !Arc::ptr_eq(&next.grammar, &self.grammar);
         if Arc::ptr_eq(&next.world, &self.world) {
             next.parser = std::mem::take(&mut self.parser);
             next.graph_options = std::mem::take(&mut self.graph_options);
         }
         *self = next;
+        grammar_changed
+    }
+
+    /// Whether `data` was extracted under the same cast, corrections and language.
+    pub(super) fn reads_like(&self, data: &Intermediate) -> bool {
+        let prior = &data.world.dependencies;
+        Arc::ptr_eq(prior, &self.world)
+            || (prior.language == self.world.language
+                && prior.characters == self.world.characters
+                && prior.corrections == self.world.corrections)
     }
 
     pub(super) fn graph_options(&self) -> &narrative_graph::Options {
@@ -632,48 +746,99 @@ impl Prepared {
             for name in &self.world.characters {
                 opts.aliases.insert(name.clone(), graph_entity_id(name));
             }
-            for c in &self.world.corrections {
-                match &c.action {
-                    crate::continuity::entity::CorrectionAction::Assign { canonical } => {
-                        opts.aliases
-                            .insert(c.surface.clone(), graph_entity_id(canonical));
-                    }
-                    crate::continuity::entity::CorrectionAction::Reject => {
-                        opts.aliases.remove(&c.surface);
-                    }
+            for (surface, decision) in
+                crate::continuity::entity::identity_decisions(&self.world.corrections)
+            {
+                if let Some(canonical) = decision {
+                    opts.aliases
+                        .insert(surface.into(), graph_entity_id(canonical));
+                } else {
+                    opts.aliases.remove(surface);
                 }
             }
             opts
         })
     }
 
-    /// Who narrates `scene`. Prose in another language is read from its parse and goes unread
-    /// without one, or when Narrative Graph cannot find its speech.
-    fn narrator(&self, config: &Configuration, scene: &Scene) -> crate::craft::narrator::Narrator {
+    pub(super) fn methods(&self, config: &Configuration, scene: &Scene) -> (&str, String) {
+        use sha2::{Digest, Sha256};
+        let (graph, prose) = self.methods.get_or_init(|| {
+            let mut hash = Sha256::new();
+            let mut field = |value: &str| hash_text(&mut hash, value);
+            field(&config.language);
+            for name in &self.world.characters {
+                field(name);
+            }
+            field("");
+            for c in &self.world.corrections {
+                field(&c.surface);
+                field(match &c.action {
+                    crate::continuity::entity::CorrectionAction::Assign { canonical } => canonical,
+                    crate::continuity::entity::CorrectionAction::Reject => "",
+                });
+            }
+            let graph = format!(
+                "{}:{}",
+                EvidenceSource::GRAPH,
+                upstream::hex(&hash.finalize())
+            );
+            let mut hash = Sha256::new();
+            hash_text(&mut hash, &config.language);
+            hash.update((self.grammar.limit as u64).to_le_bytes());
+            if self.grammar.selection.spelling {
+                for term in &*self.grammar.selection.dictionary {
+                    hash_text(&mut hash, term);
+                }
+            }
+            (
+                graph,
+                format!(
+                    "{}:{}",
+                    EvidenceSource::MEASUREMENTS,
+                    upstream::hex(&hash.finalize())
+                ),
+            )
+        });
+        let s = self.selection(config, scene);
+        let flags = u8::from(s.spelling)
+            | (u8::from(s.common_typos_only) << 1)
+            | (u8::from(s.repetition) << 2)
+            | (u8::from(s.whitespace) << 3);
+        let mut method = format!("{prose}:{flags}");
+        if s.repetition && reads_parse(config, scene) {
+            method.push(':');
+            method.push_str(&upstream::hex(&reading_key(config, scene)));
+        }
+        (graph, method)
+    }
+
+    pub(super) fn selection(&self, config: &Configuration, scene: &Scene) -> grammar::Selection {
+        let mut selection = self.grammar.selection.clone();
+        selection.repetition &= !scene.intentions.contains(&Intention::Repetition)
+            && (!needs_parse(config) || reads_parse(config, scene));
+        selection.spelling &= !scene.intentions.contains(&Intention::Dialect);
+        selection
+    }
+
+    fn narrator(
+        config: &Configuration,
+        scene: &Scene,
+        ranges: Option<&SceneMeasurements>,
+        graph: &NarrativeGraphAnalysis,
+        speech: &[[usize; 2]],
+    ) -> crate::craft::narrator::Narrator {
         let language = primary_language(&config.language);
+        let excluded = voice_spans(graph, speech);
         if language.eq_ignore_ascii_case("en") {
-            return crate::craft::narrator::read(&scene.text);
+            return ranges.map_or_else(Default::default, |m| {
+                crate::craft::narrator::read_ranges(&scene.text, &m.words, &excluded)
+            });
         }
         if !reads_parse(config, scene) {
             return Default::default();
         }
-        let mut speech = Vec::new();
-        for (offset, chunk) in super::graph_chunks::chunks(&scene.text) {
-            let Ok(spans) = narrative_graph::speech_spans(chunk, self.graph_options()) else {
-                return Default::default();
-            };
-            speech.extend(spans.into_iter().map(|span| span.map(|at| at + offset)));
-        }
-        speech.sort_unstable();
         let pro_drop = PRO_DROP.iter().any(|l| language.eq_ignore_ascii_case(l));
-        crate::craft::narrator::read_parsed(&scene.text, &scene.words, &speech, pro_drop)
-    }
-
-    pub(super) fn analyze_graph_document(
-        &self,
-        text: &str,
-    ) -> Result<narrative_graph::DocumentAnalysis> {
-        super::extract_graph(text, self.graph_options())
+        crate::craft::narrator::read_parsed(&scene.text, &scene.words, &excluded, pro_drop)
     }
 
     pub(super) fn compute_upstream(
@@ -683,183 +848,368 @@ impl Prepared {
         scene: &Scene,
         old: Option<&Intermediate>,
         local_valid: bool,
+        graph_read: GraphRead<'_>,
         stats: &mut CacheStats,
-        upstream: &UpstreamScene,
+        evidence: upstream::SceneEvidence<'_>,
     ) -> Result<Intermediate> {
+        let upstream = evidence.upstream;
+        let reading = reading_key(config, scene);
         let intentions = u8::from(scene.intentions.contains(&Intention::Repetition))
             | (u8::from(scene.intentions.contains(&Intention::Dialect)) * 2);
-        let grammar_hit = old.as_ref().is_some_and(|d| {
-            Arc::ptr_eq(&d.grammar.dependencies, &self.grammar)
-                && d.grammar.intentions == intentions
+        let measured = upstream::measurement_key(upstream.readability, scene.text.len())?;
+        let nonempty = !scene.text.trim().is_empty();
+        let narrative = config.selected(reasoning::RULE);
+        let voice = config.selected(super::narrator::RULE)
+            && (!needs_parse(config) || reads_parse(config, scene));
+        let read_graph = !matches!(graph_read, GraphRead::Later);
+        let needs_graph = nonempty
+            && (matches!(graph_read, GraphRead::Continuity(_))
+                || config.chronology
+                || narrative
+                || voice
+                || self.world.selection.enabled()
+                || self.grammar.selection.spelling);
+        let previous = old.filter(|d| self.reads_like(d) && d.same_graph(upstream));
+        let graph_missing = evidence.hosted && needs_graph && upstream.narrative.is_none();
+        let missing_read = !evidence.hosted
+            && needs_graph
+            && upstream.narrative.is_none()
+            && previous.is_none_or(|d| d.graph.is_none());
+        let graph_deferred = missing_read && !read_graph;
+        let world_hit = previous.is_some_and(|d| {
+            Arc::ptr_eq(&d.world.dependencies, &self.world)
+                && d.graph_deferred == graph_deferred
+                && d.graph_missing == graph_missing
+                && !(missing_read && read_graph)
+                && d.graph_partial == (evidence.partial && needs_graph)
         });
-        let world_hit = old
-            .as_ref()
-            .is_some_and(|d| Arc::ptr_eq(&d.world.dependencies, &self.world));
-        if let Some(old) = old.filter(|d| {
-            grammar_hit && world_hit && local_valid && d.local.intentions == scene.intentions
-        }) {
+        let same_product = old.is_some_and(|d| match evidence.measurements {
+            Some(m) => d.ranges.as_ref().is_some_and(|prior| Arc::ptr_eq(prior, m)),
+            None => !d.supplied_ranges && d.reading == reading,
+        });
+        let ranges_hit = same_product
+            || old
+                .and_then(|d| d.ranges.as_ref())
+                .zip(evidence.measurements)
+                .is_some_and(|(a, b)| a.same_ranges(b));
+        let grammar_hit = old.is_some_and(|d| {
+            d.reading == reading
+                && Arc::ptr_eq(&d.grammar.dependencies, &self.grammar)
+                && d.grammar.intentions == intentions
+                && (same_product
+                    || d.ranges.as_ref().and_then(|m| m.grammar.as_ref())
+                        == evidence.measurements.and_then(|m| m.grammar.as_ref()))
+        });
+        let metrics_hit = ranges_hit && old.is_some_and(|d| d.measured == measured);
+        let local_hit = local_valid
+            && same_product
+            && world_hit
+            && grammar_hit
+            && metrics_hit
+            && old.is_some_and(|d| {
+                d.local.intentions == scene.intentions && d.local.narrative_selected == narrative
+            });
+        if let Some(d) = old.filter(|_| local_hit) {
             stats.reused_scenes += 1;
-            return Ok(old.clone());
+            return Ok(d.clone());
         }
-        let grammar_data = if grammar_hit {
-            Arc::clone(&old.as_ref().expect("cached grammar").grammar)
+        let doc = OnceLock::new();
+        let prose =
+            || doc.get_or_init(|| Document::mechanical(&scene.id, &scene.text, Format::Plain));
+        let ranges = if same_product {
+            old.and_then(|d| d.ranges.clone())
+        } else if let Some(m) = evidence.measurements {
+            Some(Arc::clone(m))
+        } else if evidence.hosted {
+            None
         } else {
-            let mut selection = self.grammar.selection.clone();
-            selection.repetition &= intentions & 1 == 0;
-            selection.spelling &= intentions & 2 == 0;
-            // Repeated words in another language are judged from the parse.
-            selection.repetition &= !needs_parse(config) || reads_parse(config, scene);
-            let parse = reads_parse(config, scene).then_some(scene.words.as_slice());
-            let (findings, limited) =
-                grammar::check_selected(&scene.text, self.grammar.limit, &selection, parse);
-            stats.recomputed_grammar_scenes += 1;
+            Some(Arc::new(SceneMeasurements::standalone(
+                prose(),
+                &config.language,
+            )))
+        };
+        let sentences = ranges
+            .as_ref()
+            .map(|m| m.sentences.clone())
+            .unwrap_or_default();
+        let grammar = if let Some(d) = old.filter(|_| grammar_hit) {
+            d.grammar.clone()
+        } else {
+            let selection = self.selection(config, scene);
+            let active =
+                nonempty && (selection.repetition || selection.whitespace || selection.spelling);
+            let supplied = ranges.as_ref().and_then(|m| m.grammar.as_ref());
+            let missing = active && supplied.is_none() && evidence.hosted;
+            let result = if let Some(g) = supplied {
+                Arc::clone(g)
+            } else if !active || missing {
+                Arc::default()
+            } else {
+                let parse = reads_parse(config, scene).then(|| grammar::parsed(&scene.words));
+                let token = evidence
+                    .cancellation
+                    .map(Cancellation::grammar_token)
+                    .unwrap_or_default();
+                let (findings, limited) = mechanics::check_selected(
+                    prose(),
+                    self.grammar.limit,
+                    &selection,
+                    parse.as_deref(),
+                    &token,
+                )
+                .map_err(|message| {
+                    if token.is_cancelled() {
+                        interrupted()
+                    } else {
+                        Error::InvalidInput(message.into())
+                    }
+                })?;
+                stats.recomputed_grammar_scenes += 1;
+                Arc::new(Mechanics { findings, limited })
+            };
             Arc::new(GrammarData {
-                dependencies: Arc::clone(&self.grammar),
+                dependencies: self.grammar.clone(),
                 intentions,
-                findings,
-                limited,
+                result,
+                missing,
+                active,
             })
         };
-        let (metrics, narrator, sentences) = if let Some(d) = old {
-            (
-                d.metrics.clone(),
-                d.narrator.clone(),
-                Arc::clone(&d.sentences),
-            )
+        if evidence
+            .cancellation
+            .is_some_and(Cancellation::is_cancelled)
+        {
+            return Err(interrupted());
+        }
+        let (graph, graph_bytes, graph_limited) = if missing_read && read_graph {
+            let context = evidence
+                .cancellation
+                .map(Cancellation::graph_context)
+                .unwrap_or_default();
+            let started =
+                matches!(graph_read, GraphRead::Continuity(_)).then(std::time::Instant::now);
+            stats.graph_runs += 1;
+            let read = graph_chunks::extract(&scene.text, self.graph_options(), &context)?;
+            if let (GraphRead::Continuity(cost), Some(started)) = (graph_read, started) {
+                cost.graph_runs += 1;
+                cost.graph_ms += started.elapsed().as_secs_f64() * 1000.;
+            }
+            let charge = upstream::validate_graph(&read.document, &scene.text)?;
+            (Some(Arc::new(read.document)), charge, !read.gaps.is_empty())
+        } else if let Some(d) = previous {
+            (d.graph.clone(), d.graph_bytes, d.graph_limited)
         } else {
-            stats.recomputed_metrics_scenes += 1;
-            let sentences = crate::substrate::utils::sentence_spans(&scene.text);
-            let sentence_count = upstream
-                .readability
-                .map_or(sentences.len(), |r| r.sentences);
-            let (word_count, grade) = upstream.readability.map_or_else(
-                || readability::scene_grade(&scene.text, sentence_count),
-                |r| (r.words, r.flesch_kincaid_grade),
-            );
-            let ratio = |numerator, denominator| {
+            (None, 0, false)
+        };
+        let available = upstream.narrative.as_deref().or(graph.as_deref());
+        let speech = if let Some(d) = old.filter(|_| world_hit) {
+            d.speech.clone()
+        } else {
+            let mut spans: Vec<_> = available
+                .into_iter()
+                .flat_map(|g| &g.dialogue.lines)
+                .flat_map(|l| l.spoken_spans.iter().copied())
+                .collect();
+            merge_spans(&mut spans);
+            Arc::new(spans)
+        };
+        let narrator = if !voice || ranges.is_none() || graph_limited || evidence.partial {
+            Default::default()
+        } else if let Some(d) = old.filter(|_| world_hit && ranges_hit && local_valid) {
+            d.narrator.clone()
+        } else {
+            available.map_or_else(Default::default, |g| {
+                Self::narrator(config, scene, ranges.as_deref(), g, &speech)
+            })
+        };
+        let same_speech = world_hit || old.is_some_and(|d| d.speech == speech);
+        let metrics = if let Some(d) = old.filter(|_| metrics_hit && same_speech) {
+            d.metrics.clone()
+        } else {
+            let r = ranges.as_deref();
+            if r.is_some() || upstream.readability.is_some() {
+                stats.recomputed_metrics_scenes += 1;
+            }
+            let scores = upstream.readability.or_else(|| r.and_then(|m| m.scores));
+            let word_count = scores.map_or_else(|| r.map_or(0, |m| m.words.len()), |m| m.words);
+            let sentence_count = scores.map_or(sentences.len(), |m| m.sentences);
+            let grade = scores.map_or(0.0, |s| s.flesch_kincaid_grade);
+            let ratio = |n: usize, d: usize| {
                 crate::substrate::utils::round2(crate::substrate::utils::safe_div(
-                    numerator as f64,
-                    denominator as f64,
+                    n as f64, d as f64,
                 ))
             };
-            (
-                SceneMetrics {
-                    scene_id: scene.id.clone(),
-                    word_count,
-                    sentence_count,
-                    grade,
-                    sentence_words: ratio(word_count, sentence_count),
-                    dialogue_ratio: ratio(
-                        crate::substrate::text::estimate_dialogue_tokens(&scene.text),
-                        word_count,
-                    ),
-                    tension: syntax_tension::analyze_scene_text(&scene.text).score,
-                },
-                self.narrator(config, scene),
-                Arc::new(sentences),
-            )
-        };
-        let world_data = if world_hit {
-            Arc::clone(&old.as_ref().expect("cached world").world)
-        } else {
-            let mut events = Vec::new();
-            if self.world.selection.enabled() {
-                let parser = self
-                    .parser
-                    .get_or_init(|| {
-                        continuity::Parser::new(&self.world.characters, &self.world.corrections)
+            let (dialogue_ratio, tension) = if let Some(d) =
+                old.filter(|d| ranges_hit && same_speech && d.metrics.word_count == word_count)
+            {
+                (d.metrics.dialogue_ratio, d.metrics.tension)
+            } else if let Some(m) = r {
+                let spoken: usize = speech
+                    .iter()
+                    .map(|&[a, b]| {
+                        let start = m.words.partition_point(|w| w.start < a);
+                        m.words[start..].partition_point(|w| w.end <= b)
                     })
-                    .as_ref()
-                    .map_err(|&message| Error::InvalidInput(message.into()))?;
-                events = parser.extract_bounded(
-                    &scene.text,
-                    &sentences,
-                    self.world.limit,
-                    self.world.selection,
-                );
+                    .sum();
+                (
+                    ratio(spoken.min(word_count), word_count),
+                    syntax_tension::analyze_ranges(
+                        &scene.text,
+                        &sentences,
+                        &m.words,
+                        &m.paragraphs,
+                        &speech,
+                    )
+                    .score,
+                )
+            } else {
+                (0., 0.)
+            };
+            SceneMetrics {
+                scene_id: scene.id.clone(),
+                word_count,
+                sentence_count,
+                grade,
+                sentence_words: ratio(word_count, sentence_count),
+                dialogue_ratio,
+                tension,
             }
-            let limited = events.len() > self.world.limit;
-            events.truncate(self.world.limit);
-            stats.recomputed_world_scenes += 1;
-            Arc::new(WorldData {
-                dependencies: Arc::clone(&self.world),
-                events,
-                limited,
-            })
         };
-        if old.is_some() && grammar_hit && world_hit {
+        let reused = old.filter(|_| world_hit);
+        let projected = reused.filter(|d| d.local.narrative_selected && narrative);
+        let mut project = |claims: &[narrative_graph::ClaimContext<'_>]| -> Result<_> {
+            let world = if let Some(d) = reused {
+                d.world.clone()
+            } else {
+                let (mut events, presence) =
+                    if let Some(g) = available.filter(|_| self.world.selection.enabled()) {
+                        let parser = self.parser.get_or_init(|| {
+                            continuity::Parser::new(&self.world.characters, &self.world.corrections)
+                        });
+                        stats.recomputed_world_scenes += 1;
+                        parser.extract_bounded(
+                            &scene.text,
+                            g,
+                            claims,
+                            self.world.limit,
+                            self.world.selection,
+                        )
+                    } else {
+                        Default::default()
+                    };
+                let limited = events.len() > self.world.limit;
+                events.truncate(self.world.limit);
+                Arc::new(WorldData {
+                    dependencies: self.world.clone(),
+                    events,
+                    presence,
+                    limited,
+                })
+            };
+            let projected = if !narrative || available.is_none() {
+                Arc::default()
+            } else if let Some(d) = projected {
+                d.projected.clone()
+            } else {
+                let projected = reasoning::project(
+                    document,
+                    scene,
+                    available,
+                    config.limits.scene_candidates,
+                    claims,
+                )?;
+                for observation in &projected.observations {
+                    observation.validate(document)?;
+                }
+                Arc::new(projected)
+            };
+            Ok((world, projected))
+        };
+        let (world, projected) = if let Some(g) = available.filter(|_| {
+            (reused.is_none() && self.world.selection.enabled())
+                || (narrative && projected.is_none())
+        }) {
+            graph_document::with_claims(g, &scene.text, &config.entity_corrections, project)?
+        } else {
+            project(&[])?
+        };
+        if grammar_hit && world_hit && metrics_hit {
             stats.reused_scenes += 1;
         } else {
             stats.recomputed_scenes += 1;
         }
-        let retain_graph = config.chronology
-            || config.selected(reasoning::RULE)
-            || (config.nli != ModelPolicy::Disabled && config.selected("NL-CONTINUITY-NLI"));
-        let cached_projection = old.filter(|d| world_hit && d.local.narrative_selected);
-        let project_graph = config.selected(reasoning::RULE) && cached_projection.is_none();
-        let (graph, graph_bytes, graph_limited) =
-            if upstream.narrative.is_some() || scene.text.trim().is_empty() {
-                (None, 0, false)
-            } else if !retain_graph && !project_graph {
-                (None, 0, cached_projection.is_some_and(|d| d.graph_limited))
-            } else if let Some(old) = old.filter(|d| world_hit && d.graph.is_some()) {
-                (old.graph.clone(), old.graph_bytes, old.graph_limited)
-            } else {
-                let graph = self.analyze_graph_document(&scene.text)?;
-                let charge = if retain_graph {
-                    super::upstream::validate_graph(&graph, &scene.text)?
-                } else {
-                    0
-                };
-                let limited = scene.text.len() > narrative_graph::error::TEXT_LIMIT;
-                (Some(Arc::new(graph)), charge, limited)
-            };
-        let projected = if !config.selected(reasoning::RULE) {
-            Arc::default()
-        } else if let Some(prior) = cached_projection {
-            Arc::clone(&prior.projected)
-        } else {
-            Arc::new(reasoning::project(
-                document,
-                scene,
-                upstream.narrative.as_deref().or(graph.as_deref()),
-                config.limits.scene_candidates,
-                &config.entity_corrections,
-            )?)
-        };
         static NEXT_EVIDENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let unmeasured =
+            evidence.hosted && nonempty && evidence.measurements.is_none() && measured.is_none();
+        let identity = reused
+            .filter(|d| {
+                d.unmeasured == unmeasured
+                    && (Arc::ptr_eq(&d.sentences, &sentences) || d.sentences == sentences)
+            })
+            .map_or_else(
+                || NEXT_EVIDENCE.fetch_add(1, Ordering::Relaxed),
+                |d| d.identity,
+            );
         let mut intermediate = Intermediate {
-            identity: NEXT_EVIDENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            grammar: grammar_data,
-            world: world_data,
+            identity,
+            reading,
+            supplied: upstream.narrative.as_ref().map(Arc::downgrade),
+            supplied_ranges: evidence.measurements.is_some(),
+            ranges,
+            grammar,
+            world,
+            speech,
             metrics,
+            measured,
             narrator,
             sentences,
             local: Arc::default(),
-            graph: if retain_graph { graph } else { None },
+            graph,
             graph_bytes,
             graph_limited,
+            graph_deferred,
+            graph_missing,
+            graph_partial: evidence.partial && needs_graph,
+            unmeasured,
             projected,
         };
-        intermediate.local = if let Some(old) =
-            old.filter(|d| grammar_hit && local_valid && d.local.intentions == scene.intentions)
-        {
-            Arc::clone(&old.local)
-        } else {
-            Arc::new(collect_local(
-                document,
-                config,
-                scene,
-                &intermediate,
-                &self.lexicon,
-            )?)
-        };
+        intermediate.local = Arc::new(collect_local(
+            document,
+            config,
+            scene,
+            &intermediate,
+            &self.lexicon,
+        )?);
         Ok(intermediate)
     }
 }
-pub(super) fn graph_entity_id(name: &str) -> String {
-    name.to_lowercase().replace(' ', "_")
+
+pub(super) fn voice_spans<'a>(
+    graph: &NarrativeGraphAnalysis,
+    speech: &'a [[usize; 2]],
+) -> std::borrow::Cow<'a, [[usize; 2]]> {
+    if graph.story.voices.is_empty() {
+        return speech.into();
+    }
+    let mut voices = speech.to_vec();
+    voices.extend(graph.story.voices.iter().flat_map(|v| &v.content));
+    merge_spans(&mut voices);
+    voices.into()
 }
+
+fn merge_spans(spans: &mut Vec<[usize; 2]>) {
+    spans.sort_unstable();
+    spans.dedup_by(|next, previous| {
+        if next[0] <= previous[1] {
+            previous[1] = previous[1].max(next[1]);
+            true
+        } else {
+            false
+        }
+    });
+}
+
+pub(super) use crate::continuity::entity::graph_entity_id;
 
 fn lexicon(config: &Configuration) -> WordMatcher {
     let terms = config
@@ -898,6 +1248,22 @@ struct Local {
 }
 
 impl Intermediate {
+    fn same_graph(&self, upstream: &UpstreamScene) -> bool {
+        match (&self.supplied, &upstream.narrative) {
+            (None, None) => true,
+            (Some(old), Some(new)) => old.ptr_eq(&Arc::downgrade(new)),
+            _ => false,
+        }
+    }
+    pub(super) fn grammar_status(&self) -> InputStatus {
+        if self.grammar.missing {
+            InputStatus::Missing
+        } else if !self.grammar.active {
+            InputStatus::Unused
+        } else {
+            InputStatus::Computed
+        }
+    }
     pub(super) fn local_findings(&self) -> &[Finding] {
         &self.local.findings
     }
@@ -907,10 +1273,26 @@ impl Intermediate {
     pub(super) fn graph(&self) -> Option<&narrative_graph::DocumentAnalysis> {
         self.graph.as_deref()
     }
+    pub(super) fn partial_graph(&self) -> bool {
+        self.graph_partial || self.graph_limited
+    }
+
+    pub(super) fn nonempty(&self) -> bool {
+        self.local.nonempty
+    }
+    /// Whether conclusions that rest on absent evidence are unsafe for this scene.
+    pub(super) fn graph_incomplete(&self) -> bool {
+        self.graph_missing || self.partial_graph() || self.graph_deferred
+    }
     pub(super) fn metrics(&self) -> &SceneMetrics {
         &self.metrics
     }
 }
+
+pub(super) const GRAPH_MISSING: &str = "graph_evidence_missing";
+const GRAPH_PARTIAL: &str = "graph_evidence_partial";
+const GRAMMAR_MISSING: &str = "grammar_evidence_missing";
+const UNMEASURED: &str = "measurements_missing";
 
 fn collect_local(
     document: &str,
@@ -935,8 +1317,43 @@ fn collect_local(
             scene_ids: vec![scene.id.clone()],
         });
     }
+    for (reported, code, message) in [
+        (
+            d.world.presence_limited(),
+            "presence_candidate_limit",
+            "Scene presence evidence exceeds the selected candidate limit.",
+        ),
+        (
+            d.graph_missing,
+            GRAPH_MISSING,
+            "The host has not supplied the scene's Narrative Graph evidence.",
+        ),
+        (
+            d.graph_partial,
+            GRAPH_PARTIAL,
+            "The supplied Narrative Graph evidence leaves part of the scene unread.",
+        ),
+        (
+            d.unmeasured,
+            UNMEASURED,
+            "The host has not supplied the scene's measurements.",
+        ),
+        (
+            d.grammar.missing,
+            GRAMMAR_MISSING,
+            "The host has not supplied the selected grammar checks.",
+        ),
+    ] {
+        if reported {
+            local.diagnostics.push(Diagnostic {
+                code: code.into(),
+                message: message.into(),
+                scene_ids: vec![scene.id.clone()],
+            });
+        }
+    }
     if grammar_selected(config) {
-        if d.grammar.limited {
+        if d.grammar.result.limited {
             local.diagnostics.push(Diagnostic {
                 code: "grammar_candidate_limit".into(),
                 message: format!(
@@ -946,16 +1363,16 @@ fn collect_local(
                 scene_ids: vec![scene.id.clone()],
             });
         }
-        if !d.grammar.findings.is_empty() {
+        if !d.grammar.result.findings.is_empty() {
             let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
-            for g in &d.grammar.findings {
+            for g in &d.grammar.result.findings {
                 local.findings.push(finding::adapt_grammar_indexed(
                     document, &scene.id, &offsets, g,
                 )?);
             }
         }
     }
-    if d.metrics.word_count >= config.min_scene_words() {
+    if !d.unmeasured && d.metrics.word_count >= config.min_scene_words() {
         if config.selected("NL-READABILITY-COMPLEX")
             && d.metrics.grade > config.max_grade()
             && !scene.intentions.contains(&Intention::ComplexProse)
@@ -1128,24 +1545,51 @@ pub(super) fn build_report(
         });
     }
     let grammar_selected = grammar_selected(config);
+    let narrator_selected = config.selected(super::narrator::RULE);
+    let mut unparsed = 0;
+    let mut voice_ready = 0;
+    let mut ranges_missing = false;
+    let mut graph_missing = false;
+    let mut graph_partial = false;
+    let mut all_nonlinear = true;
+    let mut open_ending = false;
+    let mut purposes_supplied = false;
+    let mut metrics = Vec::with_capacity(data.len());
+    let (mut words, mut spoken) = (0., 0.);
     let mut nonempty = 0;
     let mut sufficient = 0;
-    for &(d, _) in data {
+    let mut unmeasured = 0;
+    let mut missing_grammar = 0;
+    for (scene, &(d, _)) in m.scenes.iter().zip(data) {
         if cancelled() {
             return Err(interrupted());
         }
-        nonempty += usize::from(d.local.nonempty);
-        sufficient += usize::from(d.metrics.word_count >= config.min_scene_words());
+        let count = d.metrics.word_count as f64;
+        words += count;
+        spoken += count * d.metrics.dialogue_ratio;
+        metrics.push(&d.metrics);
+        purposes_supplied |= !scene.purpose.trim().is_empty();
+        if d.local.nonempty {
+            nonempty += 1;
+            let missing_parse = needs_parse(config) && scene.words.is_empty();
+            unparsed += usize::from(missing_parse);
+            unmeasured += usize::from(d.unmeasured);
+            missing_grammar += usize::from(d.grammar.missing);
+            sufficient +=
+                usize::from(!d.unmeasured && d.metrics.word_count >= config.min_scene_words());
+            all_nonlinear &= scene.intentions.contains(&Intention::Nonlinear);
+            open_ending = scene.intentions.contains(&Intention::OpenEnding);
+            voice_ready +=
+                usize::from(!missing_parse && d.ranges.is_some() && !d.graph_incomplete());
+            ranges_missing |= d.ranges.is_none();
+            graph_missing |= d.graph_missing;
+            graph_partial |= d.partial_graph();
+        }
         diagnostics.extend(d.local.diagnostics.iter().cloned());
     }
-    let metrics = data.iter().map(|(d, _)| &d.metrics).collect::<Vec<_>>();
-    let (words, spoken) = metrics.iter().fold((0.0, 0.0), |(words, spoken), m| {
-        let count = m.word_count as f64;
-        (words + count, spoken + count * m.dialogue_ratio)
-    });
     let found = data.iter().flat_map(|(d, _)| &d.local.findings);
     let speech = crate::substrate::utils::safe_div(spoken, words).min(1.0);
-    let voiced = super::collector::voiced(&m.scenes, speech, found.clone())?;
+    let voiced = super::collector::voiced(&m.scenes, data, speech, found.clone());
     let mut local = super::collector::merge_spelling(
         config,
         found.filter(|f| {
@@ -1162,16 +1606,8 @@ pub(super) fn build_report(
     for f in local {
         collector.emit(f);
     }
-    let unparsed = if needs_parse(config) {
-        m.scenes
-            .iter()
-            .filter(|s| !s.text.trim().is_empty() && s.words.is_empty())
-            .count()
-    } else {
-        0
-    };
     for (analyzer, selected, analyzed) in [
-        ("grammar", grammar_selected, nonempty),
+        ("grammar", grammar_selected, nonempty - missing_grammar),
         (
             "readability",
             config.selected("NL-READABILITY-COMPLEX"),
@@ -1187,10 +1623,17 @@ pub(super) fn build_report(
         coverage.push(Coverage {
             diagnostics: if !selected {
                 vec!["rule_not_selected_or_lexicon_empty".into()]
-            } else if analyzed < nonempty {
-                vec!["below_minimum_scene_words".into()]
+            } else if analyzer == "grammar" && missing_grammar > 0 {
+                vec![GRAMMAR_MISSING.into()]
             } else {
-                Vec::new()
+                let short =
+                    (analyzed + unmeasured < nonempty).then_some("below_minimum_scene_words");
+                let unmeasured = (analyzed < nonempty && unmeasured > 0).then_some(UNMEASURED);
+                short
+                    .into_iter()
+                    .chain(unmeasured)
+                    .map(Into::into)
+                    .collect()
             }
             .into_iter()
             // Repeated words go unjudged in scenes without a parse; the other checks still run.
@@ -1202,46 +1645,32 @@ pub(super) fn build_report(
             ..Coverage::scenes(analyzer, selected, analyzed, nonempty, m.scenes.len())
         });
     }
-    let narrator_selected = config.selected(super::narrator::RULE);
     coverage.push(Coverage {
         diagnostics: if !narrator_selected {
             vec!["rule_not_selected".into()]
         } else {
-            (!narrators_judged)
+            (!narrators_judged && voice_ready == nonempty)
                 .then_some(super::narrator::TOO_FEW)
                 .into_iter()
                 .chain((unparsed > 0).then_some(super::narrator::UNPARSED))
+                .chain(ranges_missing.then_some(UNMEASURED))
+                .chain(graph_missing.then_some(GRAPH_MISSING))
+                .chain(graph_partial.then_some(GRAPH_PARTIAL))
                 .map(Into::into)
                 .collect()
         },
         ..Coverage::scenes(
             "voice",
             narrator_selected,
-            if narrators_judged {
-                nonempty.saturating_sub(unparsed)
-            } else {
-                0
-            },
+            if narrators_judged { voice_ready } else { 0 },
             nonempty,
             m.scenes.len(),
         )
     });
     let structure_selected = config.selected("NL-STRUCTURE-MISSING-BEAT");
     let enough_scenes = nonempty >= config.thresholds.min_structure_scenes.unwrap_or(3);
-    let nonlinear = nonempty > 0
-        && m.scenes
-            .iter()
-            .filter(|s| !s.text.trim().is_empty())
-            .all(|s| s.intentions.contains(&Intention::Nonlinear));
-    // Syntax tension alone cannot show that a beat is missing, so without any
-    // author-supplied purpose the rule is unassessed.
-    let purposes_supplied = m.scenes.iter().any(|s| !s.purpose.trim().is_empty());
+    let nonlinear = nonempty > 0 && all_nonlinear;
     let structure_available = enough_scenes && purposes_supplied;
-    let open_ending = m
-        .scenes
-        .iter()
-        .rfind(|s| !s.text.trim().is_empty())
-        .is_some_and(|s| s.intentions.contains(&Intention::OpenEnding));
     if structure_selected && structure_available && !nonlinear {
         let report = crate::structure::structure::validate_structure(
             &config.structure_template,
@@ -1305,32 +1734,10 @@ pub(super) fn build_report(
     ]
     .iter()
     .any(|r| config.selected(r));
-    let events = data.iter().map(|(d, _)| &d.world).collect::<Vec<_>>();
-    let limits = data
-        .iter()
-        .map(|(d, _)| d.world.limited)
-        .collect::<Vec<_>>();
-    for (scene, limited) in m.scenes.iter().zip(&limits) {
-        if *limited {
-            diagnostics.push(Diagnostic {
-                code: "world_candidate_limit".into(),
-                message: format!(
-                    "Scene world events exceed {}.",
-                    config.limits.scene_candidates * 2
-                ),
-                scene_ids: vec![scene.id.clone()],
-            });
-        }
-    }
     let (chronology, mut world_coverage) = continuity::analyze(
         m,
-        &events,
-        &limits,
-        &data
-            .iter()
-            .map(|(d, _)| d.local.nonempty)
-            .collect::<Vec<_>>(),
         data,
+        nonempty,
         &mut |f| collector.emit(f),
         &mut diagnostics,
         cancelled,
@@ -1411,17 +1818,24 @@ fn finish_report(mut report: Report, collector: super::collector::Collector<'_>)
         let partial = report.diagnostics.iter().any(|d| match d.code.as_str() {
             "finding_limit" => true,
             "grammar_candidate_limit" => coverage.analyzer == "grammar",
+            "presence_candidate_limit" => coverage.analyzer == "nli",
             "lexicon_candidate_limit" => coverage.analyzer == "prose",
             "world_candidate_limit" | "chronology_ambiguous" | "ambiguous_constraint" => {
                 coverage.analyzer == "continuity"
             }
+            GRAPH_MISSING | GRAPH_PARTIAL | "graph_text_limit" => matches!(
+                coverage.analyzer.as_str(),
+                "narrative" | "continuity" | "nli" | "voice"
+            ),
             _ => false,
         });
         if partial && coverage.status == Status::Complete {
             coverage.status = Status::HeuristicFallback;
         }
     }
-    report.validate()?;
+    // Every observation was checked when its scene, annotation or document evidence was read.
+    report.validate_assembled()?;
+    debug_assert!(report.validate().is_ok());
     Ok(report)
 }
 

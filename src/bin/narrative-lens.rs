@@ -1,5 +1,6 @@
+use narrative_lens::continuity::coreference::CorefResult;
 use narrative_lens::manuscript::*;
-use serde::{Deserialize, Serialize, ser::SerializeMap};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -749,39 +750,12 @@ fn terminal(
     }
     Ok(())
 }
-struct CoreferenceScenes<'a>(&'a Manuscript);
-
-impl Serialize for CoreferenceScenes<'_> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let resolver = narrative_lens::continuity::coreference::CoreferenceResolver::new();
-        let manuscript = self.0;
-        let cast: Vec<_> = manuscript
-            .known_characters
-            .iter()
-            .map(String::as_str)
-            .collect();
-        let mut scenes = serializer.serialize_map(Some(manuscript.scenes.len()))?;
-        for scene in &manuscript.scenes {
-            let result = resolver
-                .resolve_checked(&scene.text, &cast, None)
-                .map_err(|e| {
-                    serde::ser::Error::custom(format_args!(
-                        "coreference for scene {}: {e}",
-                        scene.id
-                    ))
-                })?;
-            scenes.serialize_entry(&scene.id, &result)?;
-        }
-        scenes.end()
-    }
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct JsonReport<'a> {
     comparison: Option<&'a RevisionComparison>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    coreference: Option<CoreferenceScenes<'a>>,
+    coreference: Option<BTreeMap<&'a str, CorefResult>>,
     report: &'a Report,
     source_bom_utf16: BTreeMap<&'a str, u32>,
     sources: BTreeMap<&'a str, &'a str>,
@@ -818,7 +792,14 @@ fn run(a: Args) -> Result<u8, String> {
     let (mut manuscript, sources) = inputs(&a)?;
     load_cli_model(&a, &manuscript.configuration)?;
     parse_cli_scenes(&a, &mut manuscript)?;
-    let report = analyze_manuscript(&manuscript).map_err(|e| e.to_string())?;
+    let (report, coreference) = if a.coreference {
+        AnalysisContext::new(0)
+            .and_then(|mut context| context.analyze_with_coreference(&manuscript))
+            .map(|(report, links)| (report, Some(links)))
+    } else {
+        analyze_manuscript(&manuscript).map(|report| (report, None))
+    }
+    .map_err(|e| e.to_string())?;
     report
         .validate_against(&manuscript)
         .map_err(|e| e.to_string())?;
@@ -882,7 +863,7 @@ fn run(a: Args) -> Result<u8, String> {
             &mut out,
             &JsonReport {
                 comparison: comparison.as_ref(),
-                coreference: a.coreference.then_some(CoreferenceScenes(&manuscript)),
+                coreference,
                 report: &report,
                 source_bom_utf16: sources
                     .iter()

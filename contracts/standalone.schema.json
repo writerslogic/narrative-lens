@@ -11073,6 +11073,11 @@
             "type": "string"
           },
           {
+            "const": "reader",
+            "description": "Antecedent selected by Narrative Graph's document reader.",
+            "type": "string"
+          },
+          {
             "const": "narrative_model",
             "description": "Antecedent chosen by the narrative multi-task model.",
             "type": "string"

@@ -1,13 +1,14 @@
-use narrative_graph::heuristic::pack::ENGLISH;
-use regex::Regex;
+use narrative_graph::{
+    CastReader, Context, DocumentAnalysis, Gender, IdentityEvidence, LinkBasis, MentionKind,
+    Options, PronounObservation, PronounShape, prose::normalize_name,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::OnceLock;
 
 use super::author_knowledge::AuthorSource;
+use super::entity::graph_entity_id;
 use crate::{
     Error, Result,
-    craft::{dialogue::quotation_scopes, lexicon::WordMatcher},
     manuscript::{
         Evidence, Manuscript, TextRange,
         author_source::validate_sources,
@@ -19,107 +20,15 @@ use crate::{
 pub const MAX_COREFERENCE_MENTIONS: usize = 10_000;
 pub const MAX_COREFERENCE_CHAIN_DEPTH: u8 = 16;
 pub const MAX_AUTHOR_COREFERENCE_BYTES: usize = 4 * 1024 * 1024;
-// Byte distances from a pronoun back to its candidate antecedent name.
-const NEAR_ANTECEDENT_BYTES: usize = 80;
-const FAR_ANTECEDENT_BYTES: usize = 200;
 
-fn pronoun_matcher() -> &'static WordMatcher {
-    static M: OnceLock<WordMatcher> = OnceLock::new();
-    M.get_or_init(|| {
-        WordMatcher::new(
-            &[
-                ENGLISH.masculine_pronouns,
-                ENGLISH.feminine_pronouns,
-                ENGLISH.plural_pronouns,
-                &["himself", "hers", "herself", "theirs", "themselves"],
-            ]
-            .concat(),
-        )
+fn cast_reader<'a>(characters: &[&'a str]) -> narrative_graph::Result<CastReader<'a>> {
+    use crate::substrate::given_names::{GivenNameGender, given_name_gender};
+
+    CastReader::with_given_names(characters, |first| match given_name_gender(first) {
+        Some(GivenNameGender::Male) => Some(Gender::Masculine),
+        Some(GivenNameGender::Female) => Some(Gender::Feminine),
+        Some(GivenNameGender::Unisex) | None => None,
     })
-}
-
-/// Byte offset of the first newline in every whitespace run that holds at
-/// least two newlines: where a blank line breaks paragraphs.
-fn paragraph_breaks(text: &str) -> impl Iterator<Item = usize> {
-    let mut chars = text.char_indices().peekable();
-    std::iter::from_fn(move || {
-        loop {
-            let (start, c) = chars.by_ref().find(|&(_, c)| c.is_whitespace())?;
-            let mut first_newline = (c == '\n').then_some(start);
-            let mut newlines = usize::from(c == '\n');
-            while let Some(&(i, c)) = chars.peek() {
-                if !c.is_whitespace() {
-                    break;
-                }
-                chars.next();
-                if c == '\n' {
-                    newlines += 1;
-                    first_newline.get_or_insert(i);
-                }
-            }
-            if newlines >= 2 {
-                return first_newline;
-            }
-        }
-    })
-}
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Gender {
-    Male,
-    Female,
-    Neutral,
-    Unknown,
-}
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PronounKind {
-    Other,
-    Possessive,
-    Reflexive,
-}
-fn pronoun_gender(token: &str) -> Gender {
-    let token = token.to_ascii_lowercase();
-    if ENGLISH.masculine_pronouns.contains(&token.as_str()) || token == "himself" {
-        Gender::Male
-    } else if ENGLISH.feminine_pronouns.contains(&token.as_str())
-        || matches!(token.as_str(), "hers" | "herself")
-    {
-        Gender::Female
-    } else {
-        Gender::Neutral
-    }
-}
-fn pronoun_kind(token: &str) -> PronounKind {
-    match token.to_ascii_lowercase().as_str() {
-        "himself" | "herself" | "themselves" => PronounKind::Reflexive,
-        "his" | "her" | "their" => PronounKind::Possessive,
-        _ => PronounKind::Other,
-    }
-}
-fn gender_from_str(value: &str) -> Gender {
-    match value {
-        "male" => Gender::Male,
-        "female" => Gender::Female,
-        "neutral" => Gender::Neutral,
-        _ => Gender::Unknown,
-    }
-}
-/// Confidence of a pronoun resolved to a later name (bounded cataphora).
-const CATAPHORA_CONFIDENCE: f64 = 0.30;
-
-fn compute_confidence(
-    kind: PronounKind,
-    exact_gender: bool,
-    same_paragraph: bool,
-    distance: usize,
-) -> f64 {
-    match kind {
-        PronounKind::Possessive | PronounKind::Reflexive => 0.40,
-        _ if exact_gender && same_paragraph && distance < NEAR_ANTECEDENT_BYTES => 0.85,
-        _ if exact_gender && distance < FAR_ANTECEDENT_BYTES => 0.70,
-        _ if !exact_gender && same_paragraph => 0.55,
-        _ if exact_gender => 0.45,
-        _ => 0.35,
-    }
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -127,6 +36,8 @@ fn compute_confidence(
 #[serde(rename_all = "snake_case")]
 pub enum CoreferenceBasis {
     LiteralName,
+    /// Antecedent selected by Narrative Graph's document reader.
+    Reader,
     UniquePrecedingCandidate,
     AdjacentReflexive,
     BoundedCataphora,
@@ -184,11 +95,7 @@ pub struct CorefResult {
     pub model_identity: Option<crate::onnx::model::ModelIdentity>,
 }
 
-fn validate_inputs(
-    scenes: &[&str],
-    characters: &[&str],
-    gender_map: Option<&HashMap<String, String>>,
-) -> Result<()> {
+fn validate_inputs(scenes: &[&str], characters: &[&str]) -> Result<()> {
     if scenes.len() > 10_000 || characters.len() > 256 {
         return Err(Error::InvalidInput(
             "coreference exceeds scene/cast limits".into(),
@@ -215,318 +122,31 @@ fn validate_inputs(
             ));
         }
     }
-    if let Some(map) = gender_map {
-        for (name, gender) in map {
-            if !characters.contains(&name.as_str())
-                || !["male", "female", "neutral", "unknown"].contains(&gender.as_str())
-            {
+    Ok(())
+}
+
+fn cast_hints<'a>(
+    characters: &[&str],
+    labels: &'a HashMap<String, String>,
+) -> Result<BTreeMap<&'a str, PronounShape>> {
+    let mut hints = BTreeMap::new();
+    for (name, label) in labels {
+        let shape = match (characters.contains(&name.as_str()), label.as_str()) {
+            (true, "male") => PronounShape::Masculine,
+            (true, "female") => PronounShape::Feminine,
+            (true, "neutral") => PronounShape::Plural,
+            (true, "unknown") => continue,
+            _ => {
                 return Err(Error::InvalidInput(
                     "coreference gender hints require known names and supported labels".into(),
                 ));
             }
-        }
-    }
-    Ok(())
-}
-fn patterns<'a>(characters: &[&'a str]) -> Result<Vec<(&'a str, Regex)>> {
-    characters
-        .iter()
-        .map(|&name| {
-            Regex::new(&format!(
-                "(?i){}",
-                crate::substrate::utils::whole_name_pattern(name)
-            ))
-            .map(|pattern| (name, pattern))
-            .map_err(|_| {
-                Error::InvalidInput("coreference name regex exceeds runtime limits".into())
-            })
-        })
-        .collect()
-}
-/// Literal-name mentions in text order, and whether the candidate cap cut the scan short.
-fn names_in(text: &str, patterns: &[(&str, Regex)]) -> Result<(Vec<Mention>, bool)> {
-    let mut found = Vec::new();
-    let mut truncated = false;
-    'scan: for (name, pattern) in patterns {
-        for matched in pattern.find_iter(text) {
-            if found.len() == MAX_COREFERENCE_MENTIONS {
-                truncated = true;
-                break 'scan;
-            }
-            found.push(Mention {
-                text: matched.as_str().into(),
-                resolved_to: Some((*name).into()),
-                start: matched.start(),
-                is_pronoun: false,
-                confidence: 0.95,
-                range: None,
-                resolution_basis: Some(CoreferenceBasis::LiteralName),
-                antecedent_start: None,
-            });
-        }
-    }
-    found.sort_by(|a, b| {
-        a.start
-            .cmp(&b.start)
-            .then_with(|| b.text.len().cmp(&a.text.len()))
-            .then_with(|| a.resolved_to.cmp(&b.resolved_to))
-    });
-    let mut names: Vec<Mention> = Vec::new();
-    for candidate in found {
-        if let Some(last) = names.last_mut() {
-            if last.start == candidate.start && last.text.len() == candidate.text.len() {
-                if last.resolved_to != candidate.resolved_to {
-                    last.resolved_to = None;
-                    last.resolution_basis = None;
-                    last.confidence = 0.0;
-                }
-                continue;
-            }
-            if candidate.start < last.start + last.text.len() {
-                continue;
-            }
-        }
-        names.push(candidate);
-    }
-    Ok((names, truncated))
-}
-
-fn inside(ranges: &[(usize, usize)], position: usize) -> bool {
-    ranges
-        .get(ranges.partition_point(|(_, end)| *end <= position))
-        .is_some_and(|(start, end)| *start <= position && position < *end)
-}
-fn quote_scope(ranges: &[(usize, usize)], boundaries: &[usize], position: usize) -> Option<usize> {
-    inside(ranges, position).then(|| boundaries.partition_point(|boundary| *boundary <= position))
-}
-
-fn gender_counts(
-    text: &str,
-    names: &[Mention],
-    counts: &mut HashMap<&str, (usize, usize)>,
-    quotes: &[(usize, usize)],
-    groups: &HashMap<&str, usize>,
-) {
-    let group = |name: &Mention| name.resolved_to.as_deref().map(|name| groups[name]);
-    let sentences = crate::substrate::utils::sentence_spans(text);
-    let mut start = 0;
-    let mut name_cursor = 0;
-    for end in paragraph_breaks(text).chain(std::iter::once(text.len())) {
-        let first_name = name_cursor;
-        while name_cursor < names.len() && names[name_cursor].start < end {
-            name_cursor += 1;
-        }
-        let local: Vec<_> = names[first_name..name_cursor]
-            .iter()
-            .filter(|name| !inside(quotes, name.start))
-            .collect();
-        let unique: BTreeSet<_> = local.iter().filter_map(|name| group(name)).collect();
-        let whole_paragraph =
-            unique.len() == 1 && local.iter().all(|name| name.resolved_to.is_some());
-        for pronoun in pronoun_matcher().find_iter(&text[start..end]) {
-            let position = start + pronoun.start;
-            if inside(quotes, position) {
-                continue;
-            }
-            // A paragraph naming one character attributes its later pronouns to
-            // that character; otherwise only the current and previous sentence
-            // may name exactly one.
-            let window_start = if whole_paragraph {
-                start
-            } else {
-                let sentence =
-                    sentences.partition_point(|(_, sentence_end)| *sentence_end <= position);
-                sentences
-                    .get(sentence.saturating_sub(1))
-                    .map_or(start, |(sentence_start, _)| (*sentence_start).max(start))
-            };
-            let window = &local[local.partition_point(|name| name.start < window_start)
-                ..local.partition_point(|name| name.start < position)];
-            let Some(first) = window.first() else {
-                continue;
-            };
-            if !whole_paragraph && window.iter().any(|name| group(name) != group(first)) {
-                continue;
-            }
-            let Some(name) = first.resolved_to.as_deref() else {
-                continue;
-            };
-            if position < first.start + first.text.len() || position - first.start > 200 {
-                continue;
-            }
-            if let Some(count) = counts.get_mut(name) {
-                match pronoun_gender(pronoun.text) {
-                    Gender::Male => count.0 += 1,
-                    Gender::Female => count.1 += 1,
-                    _ => {}
-                }
-            }
-        }
-        start = end;
-    }
-}
-fn title_gender(token: &str) -> Option<&'static str> {
-    let token = token.trim_end_matches('.').to_lowercase();
-    let token = token.as_str();
-    if ENGLISH.masculine_titles.contains(&token)
-        || matches!(token, "king" | "prince" | "duke" | "baron" | "uncle")
-    {
-        Some("male")
-    } else if ENGLISH.feminine_titles.contains(&token)
-        || matches!(
-            token,
-            "madam"
-                | "madame"
-                | "queen"
-                | "princess"
-                | "duchess"
-                | "countess"
-                | "baroness"
-                | "aunt"
-        )
-    {
-        Some("female")
-    } else {
-        None
-    }
-}
-/// A cast name reduced to its name tokens: leading determiners and honorifics
-/// are dropped, keeping the gender of the first gendered honorific and of the
-/// first token when it is a listed given name.
-struct NameCore {
-    tokens: Vec<String>,
-    title: Option<&'static str>,
-    given: Option<&'static str>,
-}
-impl NameCore {
-    fn parse(name: &str) -> Self {
-        use crate::substrate::given_names::{GivenNameGender, given_name_gender};
-        let mut title = None;
-        let mut tokens = name
-            .split_whitespace()
-            .map(|token| token.trim_matches(|c| c == '.' || c == ',').to_lowercase())
-            .filter(|token| !token.is_empty())
-            .peekable();
-        while let Some(token) = tokens.peek() {
-            if matches!(token.as_str(), "the" | "this" | "that") {
-                tokens.next();
-            } else if crate::substrate::utils::is_honorific(token) || title_gender(token).is_some()
-            {
-                title = title.or_else(|| title_gender(token));
-                tokens.next();
-            } else {
-                break;
-            }
-        }
-        let given = match tokens.peek().and_then(|first| given_name_gender(first)) {
-            Some(GivenNameGender::Male) => Some("male"),
-            Some(GivenNameGender::Female) => Some("female"),
-            _ => None,
         };
-        Self {
-            tokens: tokens.collect(),
-            title,
-            given,
-        }
+        hints.insert(name.as_str(), shape);
     }
-    /// The title's gender, else the given name's.
-    fn hint(&self) -> Option<&'static str> {
-        self.title.or(self.given)
-    }
+    Ok(hints)
 }
-/// Groups cast names that spell one character: a name joins a longer name
-/// whose core tokens start with its own (`Carl` with `Carl Linstrum`) or
-/// that shares its core under a title (`Bibot` with `Sergeant Bibot`).
-/// Gender hints must not conflict, and a form without a gender of its own
-/// (`Lebrun`, `Captain Eldridge`) never joins a female-titled one (`Madame
-/// Lebrun`), since a bare surname in prose is usually the man. A group whose
-/// cores are incomparable (`Peter Morrison` against `Peter Kronborg`) is
-/// dissolved into singletons.
-fn alias_groups<'a>(characters: &[&'a str]) -> HashMap<&'a str, usize> {
-    let cores: Vec<_> = characters
-        .iter()
-        .map(|name| NameCore::parse(name))
-        .collect();
-    let prefix = |a: usize, b: usize| {
-        !cores[a].tokens.is_empty() && cores[b].tokens.starts_with(&cores[a].tokens)
-    };
-    let agree = |a: usize, b: usize| {
-        let (x, y) = (&cores[a], &cores[b]);
-        x.hint().zip(y.hint()).is_none_or(|(p, q)| p == q)
-            && !(x.hint().is_none() && y.title == Some("female"))
-            && !(y.hint().is_none() && x.title == Some("female"))
-    };
-    let mut parent: Vec<usize> = (0..characters.len()).collect();
-    fn root(parent: &mut [usize], mut i: usize) -> usize {
-        while parent[i] != i {
-            parent[i] = parent[parent[i]];
-            i = parent[i];
-        }
-        i
-    }
-    for a in 0..characters.len() {
-        for b in 0..characters.len() {
-            if a != b && prefix(a, b) && agree(a, b) {
-                let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
-                parent[ra.max(rb)] = ra.min(rb);
-            }
-        }
-    }
-    let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for i in 0..characters.len() {
-        members.entry(root(&mut parent, i)).or_default().push(i);
-    }
-    let mut groups = HashMap::with_capacity(characters.len());
-    let mut next = 0;
-    for group in members.values() {
-        let consistent = group.iter().all(|&a| {
-            group
-                .iter()
-                .all(|&b| a == b || ((prefix(a, b) || prefix(b, a)) && agree(a, b)))
-        });
-        if consistent {
-            for &i in group {
-                groups.insert(characters[i], next);
-            }
-            next += 1;
-        } else {
-            for &i in group {
-                groups.insert(characters[i], next);
-                next += 1;
-            }
-        }
-    }
-    groups
-}
-fn finish_genders(
-    counts: HashMap<&str, (usize, usize)>,
-    groups: &HashMap<&str, usize>,
-) -> HashMap<String, String> {
-    let mut pooled: HashMap<usize, (usize, usize, Option<&'static str>)> = HashMap::new();
-    for (name, (male, female)) in &counts {
-        let entry = pooled.entry(groups[name]).or_default();
-        entry.0 += male;
-        entry.1 += female;
-        entry.2 = entry.2.or(NameCore::parse(name).hint());
-    }
-    counts
-        .into_keys()
-        .map(|name| {
-            let (male, female, title) = pooled[&groups[name]];
-            let total = male + female;
-            let gender = title.unwrap_or(if total < 3 {
-                "unknown"
-            } else if male as f64 / total as f64 > 0.65 {
-                "male"
-            } else if female as f64 / total as f64 > 0.65 {
-                "female"
-            } else {
-                "unknown"
-            });
-            (name.into(), gender.into())
-        })
-        .collect()
-}
+
 fn stamp_ranges(text: &str, mentions: &mut [Mention]) -> Result<()> {
     let offsets = OffsetIndex::new(text)?;
     let boundary = |byte: usize| {
@@ -554,45 +174,194 @@ fn stamp_ranges(text: &str, mentions: &mut [Mention]) -> Result<()> {
     Ok(())
 }
 
-fn cataphoric_candidate<'a>(
+fn finish_mentions(
     text: &str,
-    position: usize,
-    token_end: usize,
-    names: &'a [Mention],
-    sentences: &[(usize, usize)],
-    quotes: &[(usize, usize)],
-    compatible: impl Fn(&str) -> bool,
-) -> Option<&'a Mention> {
-    let &(start, end) = sentences.get(sentences.partition_point(|(_, end)| *end <= position))?;
-    if start > position {
-        return None;
+    characters: &[&str],
+    mut mentions: Vec<Mention>,
+    diagnostics: Vec<String>,
+    model_identity: Option<crate::onnx::model::ModelIdentity>,
+) -> Result<CorefResult> {
+    mentions.sort_by_key(|mention| mention.start);
+    stamp_ranges(text, &mut mentions)?;
+    let mut character_mentions: HashMap<String, usize> =
+        characters.iter().map(|&name| (name.into(), 0)).collect();
+    let mut pronoun_count = 0;
+    let mut resolved_pronoun_count = 0;
+    for mention in &mentions {
+        pronoun_count += usize::from(mention.is_pronoun);
+        if let Some(character) = &mention.resolved_to {
+            *character_mentions.entry(character.clone()).or_insert(0) += 1;
+            resolved_pronoun_count += usize::from(mention.is_pronoun);
+        }
     }
-    let first = text[start..position]
-        .split_whitespace()
-        .next()?
-        .to_ascii_lowercase();
-    if ![
-        "when", "before", "after", "although", "while", "if", "once", "until",
-    ]
-    .contains(&first.as_str())
+    Ok(CorefResult {
+        mentions,
+        character_mentions,
+        availability: AnalysisAvailability::Partial,
+        diagnostics,
+        pronoun_count,
+        resolved_pronoun_count,
+        resolution_coverage: crate::substrate::utils::count_ratio(
+            resolved_pronoun_count,
+            pronoun_count,
+        ),
+        model_identity,
+    })
+}
+
+fn pronoun_mention(
+    text: &str,
+    link: &PronounObservation,
+    resolved: Option<&str>,
+) -> Result<Mention> {
+    let valid = |[a, b]: [usize; 2]| a < b && text.get(a..b).is_some();
+    if !valid(link.span)
+        || link.antecedent.is_some_and(|span| !valid(span))
+        || link.confidence.is_some_and(|p| !(0.0..=1.0).contains(&p))
+        || link.depth > MAX_COREFERENCE_CHAIN_DEPTH
     {
-        return None;
+        return Err(Error::InvalidInput("invalid Graph pronoun evidence".into()));
     }
-    let comma = token_end + text[token_end..end].find(',')?;
-    let main_start =
-        comma + 1 + text[comma + 1..end].len() - text[comma + 1..end].trim_start().len();
-    if main_start > position + 100 {
-        return None;
+    let basis = match link.basis {
+        LinkBasis::Reader => Some(CoreferenceBasis::Reader),
+        LinkBasis::AdjacentReflexive => Some(CoreferenceBasis::AdjacentReflexive),
+        LinkBasis::UniqueName => Some(CoreferenceBasis::UniquePrecedingCandidate),
+        LinkBasis::QuotedName => Some(CoreferenceBasis::QuoteLocalNamedCandidate),
+        LinkBasis::ForwardReference => Some(CoreferenceBasis::BoundedCataphora),
+        LinkBasis::PreviousPronoun => Some(CoreferenceBasis::PronounChain),
+        LinkBasis::Disputed | LinkBasis::Unresolved => None,
+    };
+    let resolved = resolved.filter(|_| basis.is_some());
+    let [start, end] = link.span;
+    Ok(Mention {
+        text: text[start..end].into(),
+        resolved_to: resolved.map(str::to_owned),
+        start,
+        is_pronoun: true,
+        confidence: resolved.and(link.confidence).map_or(0.0, f64::from),
+        range: None,
+        resolution_basis: resolved.and(basis),
+        antecedent_start: resolved.and(link.antecedent).map(|span| span[0]),
+    })
+}
+
+fn graph_coreference<'a>(
+    text: &str,
+    characters: &[&'a str],
+    mut literals: Option<CastReader<'a>>,
+    document: &DocumentAnalysis,
+    identities: Option<&IdentityEvidence>,
+    mut diagnostics: Vec<String>,
+) -> Result<CorefResult> {
+    let key = |name: &str| graph_entity_id(name.trim_end_matches('.')).to_uppercase();
+    let mut cast = HashMap::new();
+    for &name in characters {
+        cast.entry(key(name))
+            .and_modify(|owner| *owner = None)
+            .or_insert(Some(name));
     }
-    let first = names.partition_point(|name| name.start < main_start);
-    let last = names.partition_point(|name| name.start < end && name.start <= position + 100);
-    let mut candidates = names[first..last].iter().filter(|name| {
-        name.start + name.text.len() <= end
-            && !inside(quotes, name.start)
-            && name.resolved_to.as_deref().is_some_and(&compatible)
-    });
-    let candidate = candidates.next()?;
-    (candidate.start == main_start && candidates.next().is_none()).then_some(candidate)
+    let owner = |id: &str| cast.get(&key(id)).copied().flatten();
+    let mut aligned = HashMap::new();
+    let mut mentions = Vec::new();
+    let mut truncated = identities.is_some_and(|read| read.truncated);
+    for mention in &document.mentions {
+        let is_pronoun = mention.kind == MentionKind::Pronoun;
+        if mention.kind != MentionKind::Name && (!is_pronoun || identities.is_some()) {
+            continue;
+        }
+        let [mut start, mut end] = mention.span;
+        let mut resolved = owner(&mention.id);
+        if !is_pronoun && resolved.is_none() && text[start..end].contains(char::is_whitespace) {
+            // Graph can include an initial in the observed name. Only align a unique
+            // literal cast spelling inside that already identified range.
+            let reader = match &literals {
+                Some(existing) => existing,
+                None => literals.insert(cast_reader(characters)?),
+            };
+            let found = reader.read(&text[start..end], &BTreeMap::new(), &Context::default())?;
+            if let [name] = found.names.as_slice() {
+                end = start + name.span[1];
+                start += name.span[0];
+                resolved = name.name.and_then(owner);
+                aligned.insert(mention.id.as_str(), resolved);
+            }
+        }
+        if !is_pronoun && resolved.is_none() {
+            continue;
+        }
+        if mentions.len() == MAX_COREFERENCE_MENTIONS {
+            truncated = true;
+            break;
+        }
+        if let Some(name) = resolved
+            && name.ends_with('.')
+            && text.get(start..start + name.len()) == Some(name)
+        {
+            end = start + name.len();
+        }
+        let surface = &text[start..end];
+        let literal = !is_pronoun && owner(surface) == resolved;
+        mentions.push(Mention {
+            text: surface.into(),
+            resolved_to: resolved.map(str::to_owned),
+            start,
+            is_pronoun,
+            confidence: if literal {
+                0.95
+            } else {
+                mention.confidence.map_or(0.0, f64::from)
+            },
+            range: None,
+            resolution_basis: resolved.map(|_| {
+                if literal {
+                    CoreferenceBasis::LiteralName
+                } else {
+                    CoreferenceBasis::Reader
+                }
+            }),
+            antecedent_start: None,
+        });
+    }
+    if let Some(evidence) = identities {
+        for link in &evidence.pronouns {
+            if mentions.len() == MAX_COREFERENCE_MENTIONS {
+                truncated = true;
+                break;
+            }
+            let resolved = link
+                .character
+                .as_deref()
+                .and_then(|id| owner(id).or_else(|| aligned.get(id).copied().flatten()))
+                .filter(|_| link.shape != PronounShape::Plural);
+            mentions.push(pronoun_mention(text, link, resolved)?);
+        }
+    } else {
+        diagnostics.push("The document contains resolved mentions only. Unresolved pronouns and antecedent links are unavailable.".into());
+    }
+    if truncated {
+        diagnostics.push(format!(
+            "coreference_truncated: mention candidates capped at {MAX_COREFERENCE_MENTIONS}"
+        ));
+    }
+    let mut result = finish_mentions(text, characters, mentions, diagnostics, None)?;
+    if identities.is_none() || truncated {
+        result.resolution_coverage = None;
+    }
+    Ok(result)
+}
+
+fn model_or(
+    text: &str,
+    characters: &[&str],
+    fallback: impl FnOnce(Vec<String>) -> Result<CorefResult>,
+) -> Result<CorefResult> {
+    match super::narrative::analyze(text, &[]) {
+        Ok(analysis) => model_coreference(text, characters, analysis),
+        Err(failure) if failure.kind == crate::onnx::checked::FailureKind::Unavailable => {
+            fallback(Vec::new())
+        }
+        Err(failure) => fallback(vec![format!("model_fallback:{}", failure.code)]),
+    }
 }
 
 pub struct CoreferenceResolver;
@@ -610,21 +379,28 @@ impl CoreferenceResolver {
         scenes: &[&str],
         characters: &[&str],
     ) -> Result<HashMap<String, String>> {
-        validate_inputs(scenes, characters, None)?;
-        let patterns = patterns(characters)?;
-        let groups = alias_groups(characters);
-        let mut counts = characters.iter().map(|&name| (name, (0, 0))).collect();
-        for text in scenes {
-            let scopes = quotation_scopes(text)?;
-            gender_counts(
-                text,
-                &names_in(text, &patterns)?.0,
-                &mut counts,
-                &scopes.spans,
-                &groups,
-            );
-        }
-        Ok(finish_genders(counts, &groups))
+        validate_inputs(scenes, characters)?;
+        let agreement = cast_reader(characters)?
+            .agreement(scenes, &Context::default())
+            .map_err(|error| match error {
+                narrative_graph::NarrativeGraphError::InvalidReadLimits => {
+                    Error::InvalidInput(format!(
+                        "coreference_truncated: agreement requires at most {MAX_COREFERENCE_MENTIONS} mention candidates per scene"
+                    ))
+                }
+                other => other.into(),
+            })?;
+        Ok(agreement
+            .into_iter()
+            .map(|(name, shape)| {
+                let label = match shape {
+                    Some(PronounShape::Masculine) => "male",
+                    Some(PronounShape::Feminine) => "female",
+                    Some(PronounShape::Plural) | None => "unknown",
+                };
+                (name.to_owned(), label.to_owned())
+            })
+            .collect())
     }
     /// Co-occurrence hints are heuristic pronoun categories, not verified gender.
     #[deprecated(
@@ -657,274 +433,148 @@ impl CoreferenceResolver {
                 model_identity: None,
             })
     }
-    /// With a verified narrative model configured, mentions and antecedents come
-    /// from the model ([`super::narrative`]); otherwise, or when the model fails
-    /// at runtime, the literal-name and bounded pronoun-chain heuristics run.
+    /// Use an existing Graph identity read as the fallback for the verified narrative model.
+    ///
+    /// # Errors
+    /// Rejects invalid source ranges, cast names or confidence values.
+    pub fn resolve_identities_checked(
+        &self,
+        text: &str,
+        characters: &[&str],
+        evidence: &IdentityEvidence,
+    ) -> Result<CorefResult> {
+        validate_inputs(&[text], characters)?;
+        evidence.document.validate_ranges(text)?;
+        model_or(text, characters, |diagnostics| {
+            graph_coreference(
+                text,
+                characters,
+                None,
+                &evidence.document,
+                Some(evidence),
+                diagnostics,
+            )
+        })
+    }
+
+    /// Reuse a Graph document when discovery links are unavailable, including long reads.
+    ///
+    /// # Errors
+    /// Rejects invalid source ranges, cast names or confidence values.
+    pub fn resolve_document_checked(
+        &self,
+        text: &str,
+        characters: &[&str],
+        document: &DocumentAnalysis,
+    ) -> Result<CorefResult> {
+        validate_inputs(&[text], characters)?;
+        document.validate_ranges(text)?;
+        model_or(text, characters, |diagnostics| {
+            graph_coreference(text, characters, None, document, None, diagnostics)
+        })
+    }
+
+    /// Resolve a standalone scene, preferring a verified narrative model.
+    ///
+    /// # Errors
+    /// Rejects invalid cast hints, excessive input and failed Graph reads.
     pub fn resolve_checked(
         &self,
         text: &str,
         characters: &[&str],
         gender_map: Option<&HashMap<String, String>>,
     ) -> Result<CorefResult> {
-        validate_inputs(&[text], characters, gender_map)?;
-        let mut model_diagnostics = Vec::new();
-        match super::narrative::analyze(text, &[]) {
-            Ok(analysis) => return model_coreference(text, characters, analysis),
-            Err(failure) if failure.kind != crate::onnx::checked::FailureKind::Unavailable => {
-                model_diagnostics.push(format!("model_fallback:{}", failure.code));
+        validate_inputs(&[text], characters)?;
+        let hints = gender_map
+            .map(|labels| cast_hints(characters, labels))
+            .transpose()?;
+        model_or(text, characters, |diagnostics| {
+            if let Some(hints) = hints {
+                return Self::resolve_hinted(text, characters, &hints, diagnostics);
             }
-            Err(_) => {}
-        }
-        let (name_mentions, names_truncated) = names_in(text, &patterns(characters)?)?;
-        let scopes = quotation_scopes(text)?;
-        let quote_ranges = scopes.spans;
-        let quote_boundaries = scopes.boundaries;
-        let mut diagnostics = scopes.diagnostics;
-        if names_truncated {
-            diagnostics.push(format!(
-                "coreference_truncated: name mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later names and all pronouns are not resolved"
-            ));
+            let reader = cast_reader(characters)?;
+            let options = Options {
+                aliases: reader
+                    .identities()
+                    .map(|(name, head)| (name.to_owned(), graph_entity_id(head)))
+                    .collect(),
+                language: if !characters.is_empty()
+                    && characters
+                        .iter()
+                        .all(|name| name.chars().all(|ch| matches!(ch, '\u{3400}'..='\u{9fff}')))
+                {
+                    narrative_graph::Language::Chinese
+                } else {
+                    narrative_graph::Language::English
+                },
+                ..Options::default()
+            };
+            if text.len() > narrative_graph::error::TEXT_LIMIT {
+                let document = crate::manuscript::extract_graph(text, &options)?;
+                return graph_coreference(
+                    text,
+                    characters,
+                    Some(reader),
+                    &document,
+                    None,
+                    diagnostics,
+                );
+            }
+            let evidence =
+                narrative_graph::analyze_with_identities_in(text, &options, &Context::default())?;
+            graph_coreference(
+                text,
+                characters,
+                Some(reader),
+                &evidence.document,
+                Some(&evidence),
+                diagnostics,
+            )
+        })
+    }
+
+    fn resolve_hinted(
+        text: &str,
+        characters: &[&str],
+        hints: &BTreeMap<&str, PronounShape>,
+        mut model_diagnostics: Vec<String>,
+    ) -> Result<CorefResult> {
+        let read = cast_reader(characters)?.read(text, hints, &Context::default())?;
+        let mut diagnostics = read.diagnostics;
+        if read.truncated {
+            diagnostics.push(if read.names.len() == MAX_COREFERENCE_MENTIONS {
+                format!(
+                    "coreference_truncated: name mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later names and all pronouns are not resolved"
+                )
+            } else {
+                format!(
+                    "coreference_truncated: mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later pronouns are not resolved"
+                )
+            });
         }
         diagnostics.append(&mut model_diagnostics);
-        let groups = alias_groups(characters);
-        let group = |name: &Mention| name.resolved_to.as_deref().map(|name| groups[name]);
-        let owned;
-        let gender_map = if let Some(map) = gender_map {
-            map
-        } else {
-            let mut counts = characters.iter().map(|&name| (name, (0, 0))).collect();
-            gender_counts(text, &name_mentions, &mut counts, &quote_ranges, &groups);
-            owned = finish_genders(counts, &groups);
-            &owned
-        };
-        // Caller hints are pooled per alias group; disagreeing hints leave the
-        // group unknown.
-        let mut group_genders = vec![None::<Gender>; characters.len()];
-        for &name in characters {
-            let hint = gender_from_str(gender_map.get(name).map_or("unknown", String::as_str));
-            if hint == Gender::Unknown {
-                continue;
-            }
-            let slot = &mut group_genders[groups[name]];
-            *slot = match *slot {
-                None => Some(hint),
-                Some(agreed) if agreed == hint => Some(hint),
-                Some(_) => Some(Gender::Unknown),
-            };
-        }
-        let group_gender = |name: &str| group_genders[groups[name]].unwrap_or(Gender::Unknown);
-        let breaks: Vec<_> = paragraph_breaks(text).collect();
-        let same_paragraph = |a: usize, b: usize| {
-            let lo = a.min(b);
-            let hi = a.max(b);
-            breaks
-                .get(breaks.partition_point(|brk| *brk <= lo))
-                .is_none_or(|brk| *brk >= hi)
-        };
-        let sentences = crate::substrate::utils::sentence_spans(text);
-        let mut pronouns: Vec<Mention> = Vec::new();
-        let mut chain_depths: Vec<u8> = Vec::new();
-        // Narrative and quoted pronoun chains are tracked apart so a quoted
-        // pronoun does not sever the narrative chain around it.
-        let mut previous_pronouns = [None::<usize>; 3];
-        let mut previous_quoted = [None::<usize>; 3];
-        for token in pronoun_matcher().find_iter(text) {
-            let end_names = name_mentions.partition_point(|name| name.start <= token.start);
-            if end_names > 0
-                && name_mentions[end_names - 1].start + name_mentions[end_names - 1].text.len()
-                    >= token.end
-            {
-                continue;
-            }
-            if name_mentions.len() + pronouns.len() >= MAX_COREFERENCE_MENTIONS {
-                if !names_truncated {
-                    diagnostics.push(format!(
-                        "coreference_truncated: mention candidates capped at {MAX_COREFERENCE_MENTIONS}; later pronouns are not resolved"
-                    ));
-                }
-                break;
-            }
-            let mut mention = Mention {
-                text: token.text.into(),
-                resolved_to: None,
-                start: token.start,
-                is_pronoun: true,
-                confidence: 0.0,
+        let mut mentions = Vec::with_capacity(read.names.len() + read.pronouns.len());
+        for name in read.names {
+            let [start, end] = name.span;
+            mentions.push(Mention {
+                text: text[start..end].into(),
+                resolved_to: name.name.map(str::to_owned),
+                start,
+                is_pronoun: false,
+                confidence: if name.name.is_some() { 0.95 } else { 0.0 },
                 range: None,
-                resolution_basis: None,
+                resolution_basis: name.name.map(|_| CoreferenceBasis::LiteralName),
                 antecedent_start: None,
-            };
-            let gender = pronoun_gender(token.text);
-            let gender_index = match gender {
-                Gender::Male => 0,
-                Gender::Female => 1,
-                _ => 2,
-            };
-            let mut chain_depth = 0;
-            {
-                let scope = quote_scope(&quote_ranges, &quote_boundaries, token.start);
-                let kind = pronoun_kind(token.text);
-                let compatible = |name: &str| {
-                    let candidate = group_gender(name);
-                    if gender == Gender::Neutral {
-                        // `they` is overwhelmingly plural in prose; a single name
-                        // may bind only when the caller declared it neutral.
-                        candidate == Gender::Neutral
-                    } else {
-                        candidate == Gender::Unknown || candidate == gender
-                    }
-                };
-                let start = name_mentions
-                    .partition_point(|name| name.start < token.start.saturating_sub(300));
-                let end = name_mentions.partition_point(|name| name.start < token.start);
-                let mut candidates = BTreeMap::new();
-                let mut ambiguous = false;
-                for name in &name_mentions[start..end] {
-                    if name.start + name.text.len() > token.start
-                        || quote_scope(&quote_ranges, &quote_boundaries, name.start) != scope
-                    {
-                        continue;
-                    }
-                    if let Some(character) = name.resolved_to.as_deref() {
-                        if compatible(character) {
-                            candidates.insert(groups[character], name);
-                        }
-                    } else {
-                        ambiguous = true;
-                    }
-                }
-                let adjacent = if kind == PronounKind::Reflexive {
-                    candidates
-                        .values()
-                        .find(|name| {
-                            text[name.start + name.text.len()..token.start]
-                                .chars()
-                                .all(char::is_whitespace)
-                        })
-                        .copied()
-                } else {
-                    None
-                };
-                if !ambiguous && (candidates.len() == 1 || adjacent.is_some()) {
-                    let name = adjacent
-                        .unwrap_or_else(|| *candidates.values().next().expect("one candidate"));
-                    let character = name.resolved_to.as_ref().expect("resolved candidate");
-                    mention.resolved_to = Some(character.clone());
-                    mention.antecedent_start = Some(name.start);
-                    mention.resolution_basis = Some(if adjacent.is_some() {
-                        CoreferenceBasis::AdjacentReflexive
-                    } else if scope.is_some() {
-                        CoreferenceBasis::QuoteLocalNamedCandidate
-                    } else {
-                        CoreferenceBasis::UniquePrecedingCandidate
-                    });
-                    mention.confidence = if gender == Gender::Neutral {
-                        0.40
-                    } else {
-                        compute_confidence(
-                            kind,
-                            group_gender(character) == gender,
-                            same_paragraph(name.start, token.start),
-                            token.start - name.start,
-                        )
-                    };
-                } else if !ambiguous
-                    && candidates.is_empty()
-                    && scope.is_none()
-                    && kind != PronounKind::Reflexive
-                    && let Some(name) = cataphoric_candidate(
-                        text,
-                        token.start,
-                        token.end,
-                        &name_mentions,
-                        &sentences,
-                        &quote_ranges,
-                        compatible,
-                    )
-                {
-                    mention.resolved_to = name.resolved_to.clone();
-                    mention.antecedent_start = Some(name.start);
-                    mention.confidence = CATAPHORA_CONFIDENCE;
-                    mention.resolution_basis = Some(CoreferenceBasis::BoundedCataphora);
-                }
-                let previous = if scope.is_none() {
-                    previous_pronouns[gender_index]
-                } else {
-                    previous_quoted[gender_index]
-                };
-                if mention.resolved_to.is_none()
-                    && !ambiguous
-                    && candidates.is_empty()
-                    && kind != PronounKind::Reflexive
-                    && let Some(previous) = previous
-                {
-                    let antecedent = &pronouns[previous];
-                    let first_name =
-                        name_mentions.partition_point(|name| name.start < antecedent.start);
-                    let next_quote = quote_boundaries
-                        .get(quote_boundaries.partition_point(|start| *start <= antecedent.start));
-                    let competing_name = name_mentions[first_name..end].iter().any(|name| {
-                        name.resolved_to.as_deref().is_none_or(|character| {
-                            group(name) != group(antecedent) && compatible(character)
-                        })
-                    });
-                    if antecedent.resolved_to.is_some()
-                        && chain_depths[previous] < MAX_COREFERENCE_CHAIN_DEPTH
-                        && token.start - antecedent.start <= 300
-                        && same_paragraph(antecedent.start, token.start)
-                        && quote_scope(&quote_ranges, &quote_boundaries, antecedent.start) == scope
-                        && (scope.is_none() || next_quote.is_none_or(|start| *start >= token.start))
-                        && !competing_name
-                    {
-                        mention.resolved_to = antecedent.resolved_to.clone();
-                        mention.antecedent_start = Some(antecedent.start);
-                        mention.resolution_basis = Some(CoreferenceBasis::PronounChain);
-                        mention.confidence = 0.30;
-                        chain_depth = chain_depths[previous] + 1;
-                    }
-                }
-            }
-            if quote_scope(&quote_ranges, &quote_boundaries, token.start).is_none() {
-                previous_pronouns[gender_index] = Some(pronouns.len());
-            } else {
-                previous_quoted[gender_index] = Some(pronouns.len());
-            }
-            chain_depths.push(chain_depth);
-            pronouns.push(mention);
+            });
         }
-        let pronoun_count = pronouns.len();
-        let resolved_pronoun_count = pronouns
-            .iter()
-            .filter(|mention| mention.resolved_to.is_some())
-            .count();
-        let resolution_coverage =
-            crate::substrate::utils::count_ratio(resolved_pronoun_count, pronoun_count);
-        let mut mentions = name_mentions;
-        mentions.extend(pronouns);
-        mentions.sort_by_key(|mention| mention.start);
-        stamp_ranges(text, &mut mentions)?;
-        let mut character_mentions = characters
-            .iter()
-            .map(|&name| (name.into(), 0))
-            .collect::<HashMap<_, _>>();
-        for mention in &mentions {
-            if let Some(character) = &mention.resolved_to {
-                *character_mentions
-                    .get_mut(character)
-                    .expect("resolved cast identity") += 1;
-            }
+        for link in &read.pronouns {
+            let mut mention = pronoun_mention(text, link, link.character.as_deref())?;
+            // Cast confidence tiers are decimal hundredths transported as f32.
+            mention.confidence = (mention.confidence * 100.0).round() / 100.0;
+            mentions.push(mention);
         }
         diagnostics.push("Literal-name, quote-local named antecedents and bounded scope-local pronoun-chain hypotheses only; confidence tiers and resolution coverage are not semantic accuracy probabilities. Dialogue speakers and ambiguous antecedents remain unassessed; cataphora is limited to a subordinate clause with one visible main-clause name.".into());
-        Ok(CorefResult {
-            mentions,
-            character_mentions,
-            availability: AnalysisAvailability::Partial,
-            diagnostics,
-            pronoun_count,
-            resolved_pronoun_count,
-            resolution_coverage,
-            model_identity: None,
-        })
+        finish_mentions(text, characters, mentions, diagnostics, None)
     }
 }
 
@@ -938,20 +588,14 @@ fn model_coreference(
     analysis: super::narrative::NarrativeAnalysis,
 ) -> Result<CorefResult> {
     use super::narrative::MentionKind;
-    let normalize = |name: &str| {
-        name.split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase()
-    };
     let cast: HashMap<String, &str> = characters
         .iter()
-        .map(|&name| (normalize(name), name))
+        .map(|&name| (normalize_name(name), name))
         .collect();
     let mut cluster_cast: Vec<Option<&str>> = vec![None; analysis.cluster_names.len()];
     for mention in &analysis.mentions {
         if mention.kind == MentionKind::Proper
-            && let Some(&name) = cast.get(&normalize(&text[mention.start..mention.end]))
+            && let Some(&name) = cast.get(&normalize_name(&text[mention.start..mention.end]))
         {
             cluster_cast[mention.cluster].get_or_insert(name);
         }
@@ -985,33 +629,15 @@ fn model_coreference(
                 .map(|antecedent| analysis.mentions[antecedent].start),
         });
     }
-    stamp_ranges(text, &mut mentions)?;
-    let pronoun_count = mentions.iter().filter(|mention| mention.is_pronoun).count();
-    let resolved_pronoun_count = mentions
-        .iter()
-        .filter(|mention| mention.is_pronoun && mention.resolved_to.is_some())
-        .count();
-    let resolution_coverage =
-        crate::substrate::utils::count_ratio(resolved_pronoun_count, pronoun_count);
-    let mut character_mentions: HashMap<String, usize> =
-        characters.iter().map(|&name| (name.into(), 0)).collect();
-    for mention in &mentions {
-        if let Some(character) = &mention.resolved_to {
-            *character_mentions.entry(character.clone()).or_insert(0) += 1;
-        }
-    }
-    Ok(CorefResult {
+    finish_mentions(
+        text,
+        characters,
         mentions,
-        character_mentions,
-        availability: AnalysisAvailability::Partial,
-        diagnostics: vec![
+        vec![
             "Narrative-model antecedents are decoded greedily inside 400-token windows and clusters sharing an identical proper-name surface are merged across windows; confidences are softmax probabilities of the chosen link, not calibrated accuracies. Nominal mentions join clusters but are not reported.".into(),
         ],
-        pronoun_count,
-        resolved_pronoun_count,
-        resolution_coverage,
-        model_identity: Some(analysis.identity),
-    })
+        Some(analysis.identity),
+    )
 }
 
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -1168,6 +794,24 @@ mod tests {
     }
 
     #[test]
+    fn hinted_cast_retains_ambiguous_mentions_and_abstains_on_disputed_links() {
+        let hints = HashMap::from([("Alex".into(), "male".into())]);
+        let result = CoreferenceResolver::new()
+            .resolve_checked("Σ saw Alex. He left.", &["Σ", "ς", "Alex"], Some(&hints))
+            .unwrap();
+        assert_eq!(result.mentions.len(), 3);
+        assert_eq!(result.character_mentions["Alex"], 1);
+        assert_eq!(result.resolution_coverage, Some(0.0));
+        for index in [0, 2] {
+            let mention = &result.mentions[index];
+            assert!(mention.resolved_to.is_none());
+            assert!(mention.resolution_basis.is_none());
+            assert!(mention.antecedent_start.is_none());
+            assert_eq!(mention.confidence, 0.0);
+        }
+    }
+
+    #[test]
     fn test_basic_he_resolution() {
         let resolver = CoreferenceResolver::new();
         let text = "John walked to the store. He bought some milk.";
@@ -1287,7 +931,7 @@ mod tests {
 
     #[test]
     fn alias_groups_join_given_names_and_titles_but_dissolve_conflicts() {
-        let groups = alias_groups(&[
+        let groups: BTreeMap<_, _> = cast_reader(&[
             "Carl",
             "Carl Linstrum",
             "Bibot",
@@ -1306,7 +950,10 @@ mod tests {
             "Captain Eldridge",
             "Mrs. Eldridge",
             "Oak",
-        ]);
+        ])
+        .unwrap()
+        .identities()
+        .collect();
         assert_eq!(groups["Carl"], groups["Carl Linstrum"]);
         assert_eq!(groups["Bibot"], groups["Sergeant Bibot"]);
         assert_ne!(groups["Carl"], groups["Bibot"]);
@@ -1360,10 +1007,9 @@ mod tests {
     }
 
     #[test]
-    fn narrative_pronoun_chain_survives_intervening_dialogue() {
+    fn reader_links_survive_intervening_dialogue() {
         let resolver = CoreferenceResolver::new();
-        // "She waited" sits inside the 300-byte window; the later pronouns
-        // fall outside it and can only chain.
+        // The reader can link directly to Alexandra beyond the fallback's 300-byte window.
         let filler = "The wind blew across the empty street and the lamps swung. ".repeat(4);
         let text = format!(
             "Alexandra stood by the pole. {filler}She waited. \"Come down, Emil! She is cold,\" she called. She shivered."
@@ -1380,20 +1026,20 @@ mod tests {
                     m.text.as_str(),
                     m.resolved_to.as_deref(),
                     m.resolution_basis,
+                    m.antecedent_start,
                 )
             })
             .collect();
         assert_eq!(pronouns[0].1, Some("Alexandra"));
         // The quoted "She" is somebody else's and stays unresolved.
-        assert_eq!(pronouns[1], ("She", None, None));
-        // Both narrative pronouns after the quote chain back to the narrative
-        // antecedent; the quote and Emil (male) do not sever the chain.
+        assert_eq!(pronouns[1], ("She", None, None, None));
         assert_eq!(
             pronouns[2],
             (
                 "she",
                 Some("Alexandra"),
-                Some(CoreferenceBasis::PronounChain)
+                Some(CoreferenceBasis::Reader),
+                Some(0)
             )
         );
         assert_eq!(
@@ -1401,7 +1047,8 @@ mod tests {
             (
                 "She",
                 Some("Alexandra"),
-                Some(CoreferenceBasis::PronounChain)
+                Some(CoreferenceBasis::Reader),
+                Some(0)
             )
         );
     }

@@ -30,15 +30,25 @@ static MODEL_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::Atomi
 pub fn model_generation() -> u64 {
     MODEL_GENERATION.load(std::sync::atomic::Ordering::SeqCst)
 }
-/// Read one model artifact, refusing a non-file, an empty file, or one over `maximum` bytes.
+/// The model and tokenizer in `directory/subdirectory`.
 #[cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
-pub(crate) fn read_model_file(
-    path: &std::path::Path,
-    maximum: u64,
-) -> Result<Vec<u8>, checked::ModelFailure> {
-    read_bounded(path, maximum)
+fn read_model_directory(
+    directory: &str,
+    subdirectory: &str,
+) -> Result<(Vec<u8>, Vec<u8>), checked::ModelFailure> {
+    if directory.trim().is_empty() || directory.len() > 4096 || directory.contains('\0') {
+        return Err(checked::ModelFailure::incompatible(
+            "model_directory_invalid",
+        ));
+    }
+    let path = std::path::Path::new(directory).join(subdirectory);
+    Ok((
+        read_bounded(&path.join("model.onnx"), 1024 * 1024 * 1024)?,
+        read_bounded(&path.join("tokenizer.json"), 64 * 1024 * 1024)?,
+    ))
 }
 
+/// Read one model artifact, refusing a non-file, an empty file, or one over `maximum` bytes.
 #[cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
 fn read_bounded(path: &std::path::Path, maximum: u64) -> Result<Vec<u8>, checked::ModelFailure> {
     use checked::ModelFailure;
@@ -159,7 +169,11 @@ pub trait InferenceBackend: Sync {
 /// Runtime-agnostic post-processing (masked pooling, BIO decode) shared by both
 /// backends; inference kernels still require numerical parity checks.
 #[cfg(feature = "onnx")]
+mod batch;
+#[cfg(feature = "onnx")]
 mod decode;
+#[cfg(feature = "onnx")]
+pub(crate) mod graph_model;
 
 // ONNX Runtime where it ships a build; the pure-Rust tract backend on wasm32 and on Intel
 // Macs, where ONNX Runtime publishes no library `ort` can link. `--cfg lens_tract` selects tract
@@ -250,10 +264,10 @@ pub fn set_model_directory_verified(
     manifest: &model::ModelManifest,
 ) -> Result<model::ModelIdentity, checked::ModelFailure> {
     if kind == checked::ModelKind::NarrativeMultitask {
-        return crate::continuity::narrative::configure_directory(directory, manifest);
+        return crate::continuity::narrative::MODEL.configure_directory(directory, manifest);
     }
     if kind == checked::ModelKind::SpeakerMultihead {
-        return crate::continuity::speakers::configure_directory(directory, manifest);
+        return crate::continuity::speakers::MODEL.configure_directory(directory, manifest);
     }
     backend_impl::set_model_directory_verified(kind, directory, manifest)
 }
@@ -268,10 +282,10 @@ pub fn set_model_bytes_verified(
     manifest: &model::ModelManifest,
 ) -> Result<model::ModelIdentity, checked::ModelFailure> {
     if kind == checked::ModelKind::NarrativeMultitask {
-        return crate::continuity::narrative::configure(manifest, model, tokenizer);
+        return crate::continuity::narrative::MODEL.configure(manifest, model, tokenizer);
     }
     if kind == checked::ModelKind::SpeakerMultihead {
-        return crate::continuity::speakers::configure(manifest, model, tokenizer);
+        return crate::continuity::speakers::MODEL.configure(manifest, model, tokenizer);
     }
     backend_impl::set_model_bytes_verified(kind, model, tokenizer, manifest)
 }
@@ -452,14 +466,7 @@ pub fn set_sbert_model_directory(path: &str) {
     backend_impl::set_sbert_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(
-        not(feature = "onnx"),
-        any(
-            target_arch = "wasm32",
-            lens_tract,
-            all(target_os = "macos", target_arch = "x86_64")
-        )
-    ))]
+    #[cfg(any(not(feature = "onnx"), target_arch = "wasm32"))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -470,14 +477,7 @@ pub fn set_ner_model_directory(path: &str) {
     backend_impl::set_ner_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(
-        not(feature = "onnx"),
-        any(
-            target_arch = "wasm32",
-            lens_tract,
-            all(target_os = "macos", target_arch = "x86_64")
-        )
-    ))]
+    #[cfg(any(not(feature = "onnx"), target_arch = "wasm32"))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -488,14 +488,7 @@ pub fn set_emotion_model_directory(path: &str) {
     backend_impl::set_emotion_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(
-        not(feature = "onnx"),
-        any(
-            target_arch = "wasm32",
-            lens_tract,
-            all(target_os = "macos", target_arch = "x86_64")
-        )
-    ))]
+    #[cfg(any(not(feature = "onnx"), target_arch = "wasm32"))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -506,18 +499,11 @@ pub fn set_nli_model_directory(path: &str) {
     backend_impl::set_nli_model_directory(path);
     #[cfg(not(feature = "onnx"))]
     let _ = path;
-    #[cfg(any(
-        not(feature = "onnx"),
-        any(
-            target_arch = "wasm32",
-            lens_tract,
-            all(target_os = "macos", target_arch = "x86_64")
-        )
-    ))]
+    #[cfg(any(not(feature = "onnx"), target_arch = "wasm32"))]
     MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// Provide the SBERT model + tokenizer as in-memory bytes (wasm only).
+/// Provide SBERT model and tokenizer bytes to the tract backend.
 ///
 /// wasm has no filesystem, so the directory search the native backend uses
 /// never resolves; the host (which *can* fetch over the network) hands the
@@ -534,7 +520,6 @@ pub fn set_nli_model_directory(path: &str) {
 ))]
 pub fn set_sbert_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_sbert_model_bytes(model, tokenizer);
-    MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Provide the NER model + tokenizer as in-memory bytes (wasm only).
@@ -550,7 +535,6 @@ pub fn set_sbert_model_bytes(model: &[u8], tokenizer: &[u8]) {
 ))]
 pub fn set_ner_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_ner_model_bytes(model, tokenizer);
-    MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Provide the emotion model + tokenizer as in-memory bytes (wasm only).
@@ -566,7 +550,6 @@ pub fn set_ner_model_bytes(model: &[u8], tokenizer: &[u8]) {
 ))]
 pub fn set_emotion_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_emotion_model_bytes(model, tokenizer);
-    MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Provide the NLI model + tokenizer as in-memory bytes (wasm only).
@@ -582,7 +565,6 @@ pub fn set_emotion_model_bytes(model: &[u8], tokenizer: &[u8]) {
 ))]
 pub fn set_nli_model_bytes(model: &[u8], tokenizer: &[u8]) {
     backend_impl::set_nli_model_bytes(model, tokenizer);
-    MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
 #[cfg(test)]
@@ -651,9 +633,15 @@ mod tests {
         cache.tag_batch(&Available, "m", &["bbbb"]).unwrap();
         cache.tag_batch(&Available, "m", &["aaaa"]).unwrap();
         cache.tag_batch(&Available, "m", &["cccc"]).unwrap();
-        assert!(cache.entries.contains_key("aaaa"), "recently used entry kept");
+        assert!(
+            cache.entries.contains_key("aaaa"),
+            "recently used entry kept"
+        );
         assert!(cache.entries.contains_key("cccc"));
-        assert!(!cache.entries.contains_key("bbbb"), "least recently used evicted");
+        assert!(
+            !cache.entries.contains_key("bbbb"),
+            "least recently used evicted"
+        );
         assert_eq!(cache.entries.len(), cache.recency.len());
     }
 

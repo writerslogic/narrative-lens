@@ -1,25 +1,17 @@
-/// High-accuracy text analysis primitives that replace fragile Python regex
-/// implementations.
-use regex::Regex;
-use std::collections::HashMap;
 use std::sync::OnceLock;
-use unicode_segmentation::UnicodeSegmentation;
+
+use bluepencil::analysis::readability::lens_sentences;
+use bluepencil::analysis::repetition::lens_echoes;
+use bluepencil::text::{paragraph, sentence, tokenize};
+use bluepencil::{Document, Format};
+use narrative_graph::prose::{QuoteStyle, quoted_content};
+use regex::Regex;
 
 use crate::craft::lexicon::{WordMatcher, is_word_char};
 
-/// Word segments of `text` with their byte offsets.
-///
-/// Segment rule: `text` is cut at UAX #29 word boundaries
-/// (`split_word_bound_indices`) and a segment is kept iff it contains at least
-/// one alphanumeric character (`char::is_alphanumeric`). So "don't", "o'clock",
-/// "rock'n'roll", "3.14", "1,000", "U.S.A", "snake_case" and a decomposed
-/// "cafe\u{301}" are single words; whitespace, punctuation runs, lone quotation
-/// marks and symbols are dropped; a hyphen or dash splits ("well-known" gives
-/// "well", "known"); each CJK ideograph is its own word. A kept word never
-/// starts or ends with a quotation mark and never contains whitespace.
+/// UAX #29 words with UTF-8 byte offsets, including numbers and internal apostrophes.
 pub(crate) fn unicode_words(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    text.split_word_bound_indices()
-        .filter(|(_, segment)| segment.chars().any(char::is_alphanumeric))
+    tokenize::unicode_words(text).map(|span| (span.start, span.slice(text)))
 }
 
 /// Maximal runs of word characters ([`is_word_char`]) with byte offsets: the
@@ -42,113 +34,23 @@ pub(crate) fn word_char_runs(text: &str) -> impl Iterator<Item = (usize, &str)> 
     })
 }
 
-/// Opening mark, its accepted closing marks, and whether the quote runs to the end
-/// of the text when unclosed (multi-paragraph dialogue).
-const QUOTE_PAIRS: &[(char, &[char], bool)] = &[
-    ('"', &['"'], false),
-    ('\u{201C}', &['\u{201D}'], true),
-    ('\u{2018}', &['\u{2019}'], false),
-    ('\u{201E}', &['\u{201C}', '\u{201D}'], false),
-    ('\u{00AB}', &['\u{00BB}'], false),
-    ('\u{2039}', &['\u{203A}'], false),
-    ('\u{300C}', &['\u{300D}'], false),
-    ('\u{300E}', &['\u{300F}'], false),
-];
-
-/// Byte offset of the first closing mark in `text`; a right single quote between two
-/// letters is an apostrophe ("don\u{2019}t"), not a closer.
-fn find_closer(text: &str, closers: &[char]) -> Option<usize> {
-    let mut previous: Option<char> = None;
-    let mut chars = text.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        if closers.contains(&c) {
-            let apostrophe = c == '\u{2019}'
-                && previous.is_some_and(char::is_alphabetic)
-                && chars.peek().is_some_and(|&(_, n)| n.is_alphabetic());
-            if !apostrophe {
-                return Some(i);
-            }
-        }
-        previous = Some(c);
-    }
-    None
-}
-
-/// Text inside each quotation: straight, curly, low-9, guillemet and corner-bracket
-/// pairs, scanned left to right without overlap and closed by the nearest closing mark
-/// (newlines included). An opening curly double quote with no closing mark runs to the
-/// end of the text (multi-paragraph dialogue); any other unpaired opening mark is skipped.
 fn quoted_spans(text: &str) -> impl Iterator<Item = &str> {
-    let mut at = 0;
-    // Closer sets already known to be absent from the rest of the text.
-    let mut exhausted: Vec<&'static [char]> = Vec::new();
-    std::iter::from_fn(move || {
-        while let Some(open) = text[at..].chars().next() {
-            let Some(&(_, closers, runs_on)) = QUOTE_PAIRS.iter().find(|(o, _, _)| *o == open)
-            else {
-                at += open.len_utf8();
-                continue;
-            };
-            let body = at + open.len_utf8();
-            at = body;
-            if exhausted.contains(&closers) {
-                if runs_on {
-                    at = text.len();
-                    return Some(&text[body..]);
-                }
-                continue;
-            }
-            match find_closer(&text[body..], closers) {
-                Some(len) => {
-                    let close_len = text[body + len..].chars().next().map_or(1, char::len_utf8);
-                    at = body + len + close_len;
-                    return Some(&text[body..body + len]);
-                }
-                None => {
-                    exhausted.push(closers);
-                    if runs_on {
-                        at = text.len();
-                        return Some(&text[body..]);
-                    }
-                }
-            }
-        }
-        None
-    })
+    quoted_content(text, QuoteStyle::Balanced).map(|range| &text[range])
 }
 
-// ---------------------------------------------------------------------------
-// count_syllables
-// ---------------------------------------------------------------------------
+/// Quotes and brackets that can follow a sentence's final mark.
+pub(crate) const SENTENCE_CLOSERS: [char; 6] = ['"', '\'', '\u{2019}', '\u{201d}', ')', ']'];
 
 /// English syllable count from BluePencil: the CMU Pronouncing Dictionary, then
 /// spelling rules. Straight and typographic apostrophes count the same.
 pub fn count_syllables(word: &str) -> usize {
-    if word.bytes().any(|b| b.is_ascii_alphabetic())
-        || word
-            .chars()
-            .flat_map(char::to_lowercase)
-            .any(|c| c.is_ascii_alphabetic())
-    {
-        // BluePencil's dictionary spells contractions with a straight apostrophe.
-        if word.contains('\u{2019}') {
-            bluepencil::text::syllables::count(&word.replace('\u{2019}', "'"))
-        } else {
-            bluepencil::text::syllables::count(word)
-        }
-    } else {
-        0
-    }
+    bluepencil::text::syllables::lens_count(word)
 }
-
-// ---------------------------------------------------------------------------
-// count_sentences
-// ---------------------------------------------------------------------------
 
 /// Accurate sentence counter. Handles abbreviations, decimal numbers,
 /// ellipses, Unicode ellipsis, and combined punctuation like "?!".
 pub fn count_sentences(text: &str) -> usize {
-    crate::substrate::utils::sentence_spans(text).len()
+    sentence::lens_spans(text).count()
 }
 
 // ---------------------------------------------------------------------------
@@ -173,10 +75,7 @@ pub fn tokenize_words(text: &str) -> Vec<String> {
     word_slices(text).map(normalize_word).collect()
 }
 
-/// The words of [`unicode_words`] (letters, digits, underscore, internal
-/// apostrophes and number punctuation). `craft::readability::word_slices`
-/// deliberately differs: it keeps only alphabetic runs because syllable
-/// counting has no use for digits.
+/// The words of [`unicode_words`] without byte offsets.
 pub(crate) fn word_slices(text: &str) -> impl Iterator<Item = &str> {
     unicode_words(text).map(|(_, word)| word)
 }
@@ -660,30 +559,15 @@ pub(crate) fn truncate_snippet(s: &str, max_bytes: usize) -> String {
 /// `"\n   \n"` all separate. Empty paragraphs (runs of blank lines) are dropped;
 /// each returned paragraph is trimmed.
 pub fn split_paragraphs(text: &str) -> Vec<&str> {
-    let mut paragraphs = Vec::new();
-    let mut start: Option<usize> = None;
-    for line in text.split_inclusive('\n') {
-        let offset = line.as_ptr() as usize - text.as_ptr() as usize;
-        if line.trim().is_empty() {
-            if let Some(s) = start.take() {
-                paragraphs.push(text[s..offset].trim());
-            }
-        } else if start.is_none() {
-            start = Some(offset);
-        }
-    }
-    if let Some(s) = start {
-        paragraphs.push(text[s..].trim());
-    }
-    paragraphs
+    paragraph::split(text, &[])
+        .into_iter()
+        .map(|p| p.span.slice(text))
+        .collect()
 }
 
 pub fn split_sentences(text: &str) -> Vec<&str> {
-    // Abbreviation-aware boundaries from the shared primitive (not the fragile
-    // `[.!?]\s+` regex), returned as borrowed slices.
-    crate::substrate::utils::sentence_spans(text)
-        .into_iter()
-        .map(|(s, e)| &text[s..e])
+    sentence::lens_spans(text)
+        .map(|span| span.slice(text))
         .collect()
 }
 
@@ -692,63 +576,52 @@ pub fn split_sentences(text: &str) -> Vec<&str> {
 /// UTF-16 is the offset unit editors use for edit ranges, so a returned span
 /// can be navigated to directly.
 pub fn paragraph_spans(text: &str) -> Vec<(String, u32, u32)> {
-    let paragraphs = split_paragraphs(text);
-    let byte_spans: Vec<(usize, usize)> = paragraphs
-        .iter()
-        .map(|piece| {
-            let start = piece.as_ptr() as usize - text.as_ptr() as usize;
-            (start, start + piece.len())
+    let mut previous_end = 0;
+    let mut offset = 0;
+    paragraph::split(text, &[])
+        .into_iter()
+        .map(|p| {
+            let content = p.span.slice(text);
+            let start = offset + utf16_len(&text[previous_end..p.span.start]);
+            offset = start + utf16_len(content);
+            previous_end = p.span.end;
+            (content.to_owned(), start, offset)
         })
-        .collect();
-    let mut texts: Vec<String> = paragraphs.into_iter().map(str::to_owned).collect();
-    // 2. Map byte offsets to UTF-16 offsets in one forward pass (spans are
-    //    ascending and non-overlapping).
-    let mut result = Vec::with_capacity(byte_spans.len());
-    let mut chars = text.char_indices().peekable();
-    let mut utf16: u32 = 0;
-    for (i, (start_byte, end_byte)) in byte_spans.iter().enumerate() {
-        while let Some(&(b, ch)) = chars.peek() {
-            if b >= *start_byte {
-                break;
-            }
-            utf16 += ch.len_utf16() as u32;
-            chars.next();
-        }
-        let start16 = utf16;
-        while let Some(&(b, ch)) = chars.peek() {
-            if b >= *end_byte {
-                break;
-            }
-            utf16 += ch.len_utf16() as u32;
-            chars.next();
-        }
-        result.push((std::mem::take(&mut texts[i]), start16, utf16));
-    }
-    result
+        .collect()
 }
 
+const MAX_TELLING_BYTES: usize = 200_000;
+
 pub fn detect_show_dont_tell(scene_text: &str, scene_id: usize) -> Vec<ProseIssue> {
-    const MAX_INPUT: usize = 200_000;
+    let end = floor_char_boundary(scene_text, MAX_TELLING_BYTES);
+    let sentences = split_sentences(&scene_text[..end]);
+    telling_issues(sentences.iter().copied(), scene_id)
+}
+
+pub(crate) fn prose_issues(doc: &Document, scene_id: usize) -> impl Iterator<Item = ProseIssue> {
+    let text = doc.readable();
+    let end = floor_char_boundary(text, MAX_TELLING_BYTES);
+    let sentences = lens_sentences(doc)
+        .iter()
+        .take_while(|span| span.start < end)
+        .map(|span| text[span.start..span.end.min(end)].trim_end());
+    telling_issues(sentences, scene_id)
+        .into_iter()
+        .chain(word_echoes(doc, scene_id))
+}
+
+fn telling_issues<'a>(
+    sentences: impl Iterator<Item = &'a str> + Clone,
+    scene_id: usize,
+) -> Vec<ProseIssue> {
     const MAX_ISSUES: usize = 15;
-
-    if scene_text.is_empty() {
-        return Vec::new();
-    }
-
-    let text = if scene_text.len() > MAX_INPUT {
-        &scene_text[..floor_char_boundary(scene_text, MAX_INPUT)]
-    } else {
-        scene_text
-    };
-    let text = text.trim();
-    let sentences = split_sentences(text);
     let mut results = Vec::new();
 
     // Basic detection: trigger verb + telling word
     let trigger_re = trigger_verbs();
     let words = compiled_telling_words();
 
-    for sent in &sentences {
+    for sent in sentences.clone() {
         if results.len() >= MAX_ISSUES {
             break;
         }
@@ -785,7 +658,7 @@ pub fn detect_show_dont_tell(scene_text: &str, scene_id: usize) -> Vec<ProseIssu
 
     // Advanced detection
     let patterns = advanced_patterns();
-    for sent in &sentences {
+    for sent in sentences {
         if results.len() >= MAX_ISSUES {
             break;
         }
@@ -806,121 +679,24 @@ pub fn detect_show_dont_tell(scene_text: &str, scene_id: usize) -> Vec<ProseIssu
     results
 }
 
-// -- Word echo detection --
-
-/// Common narrative words whose repetition is not an echo worth flagging; a
-/// narrower, curated list than `stopwords`, which would suppress real echoes
-/// such as "thing" or "really".
-fn echo_stopwords() -> &'static std::collections::HashSet<&'static str> {
-    static INST: OnceLock<std::collections::HashSet<&str>> = OnceLock::new();
-    INST.get_or_init(|| {
-        [
-            "the", "and", "that", "with", "from", "have", "been", "were", "this", "they", "their",
-            "which", "would", "could", "should", "about", "there", "other", "after", "before",
-            "these", "those", "then", "than", "them", "what", "when", "where", "while", "being",
-            "does", "done", "each", "every", "into", "just", "like", "make", "made", "many",
-            "more", "most", "much", "must", "never", "only", "over", "said", "same", "some",
-            "such", "take", "tell", "also", "back", "come", "even", "first", "give", "good",
-            "great", "hand", "here", "high", "know", "last", "long", "look", "name", "next",
-            "part", "place", "point", "right", "small", "still", "think", "through", "turn",
-            "under", "upon", "very", "want", "well", "will", "work", "world", "year", "your",
-        ]
-        .into_iter()
-        .collect()
-    })
+pub fn detect_word_echoes(scene_text: &str, scene_id: usize) -> Vec<ProseIssue> {
+    let doc = Document::mechanical("echoes", scene_text, Format::Plain);
+    word_echoes(&doc, scene_id).collect()
 }
 
-pub fn detect_word_echoes(scene_text: &str, scene_id: usize) -> Vec<ProseIssue> {
-    const WINDOW_SIZE: usize = 100;
-    const STEP: usize = 50;
-    const MIN_WORD_LEN: usize = 5;
-    const MIN_REPEATS: usize = 3;
-    const MAX_ISSUES: usize = 10;
-
-    // Echo detection compares maximal letter runs ("well-known" contributes "well" and
-    // "known", "don't" contributes "don" and "t"); this is intentionally narrower than
-    // [`word_slices`]. Spans index the original text so snippets quote it.
-    let mut spans: Vec<(usize, usize)> = Vec::new();
-    let mut run_start: Option<usize> = None;
-    for (i, c) in scene_text.char_indices() {
-        match (c.is_alphabetic(), run_start) {
-            (true, None) => run_start = Some(i),
-            (false, Some(start)) => {
-                spans.push((start, i));
-                run_start = None;
-            }
-            _ => {}
-        }
-    }
-    if let Some(start) = run_start {
-        spans.push((start, scene_text.len()));
-    }
-    let words: Vec<String> = spans
-        .iter()
-        .map(|&(a, b)| scene_text[a..b].to_lowercase())
-        .collect();
-
-    if words.is_empty() {
-        return Vec::new();
-    }
-
-    // Window start indices; a final window anchored at the end covers the tail.
-    let mut starts: Vec<usize> = if words.len() < WINDOW_SIZE {
-        vec![0]
-    } else {
-        (0..=(words.len() - WINDOW_SIZE)).step_by(STEP).collect()
-    };
-    if words.len() > WINDOW_SIZE && starts.last() != Some(&(words.len() - WINDOW_SIZE)) {
-        starts.push(words.len() - WINDOW_SIZE);
-    }
-
-    let stopwords = echo_stopwords();
-    let mut seen_words = std::collections::HashSet::new();
-    let mut results = Vec::new();
-
-    for window_start in starts {
-        if results.len() >= MAX_ISSUES {
-            break;
-        }
-        let window_end = (window_start + WINDOW_SIZE).min(words.len());
-        let window = &words[window_start..window_end];
-        let mut freq: HashMap<&str, usize> = HashMap::new();
-        for w in window {
-            if w.chars().count() >= MIN_WORD_LEN && !stopwords.contains(w.as_str()) {
-                *freq.entry(w.as_str()).or_insert(0) += 1;
-            }
-        }
-        let mut echoes: Vec<(&str, usize)> = freq
-            .into_iter()
-            .filter(|&(w, count)| count >= MIN_REPEATS && !seen_words.contains(w))
-            .collect();
-        echoes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
-        for (w, count) in echoes {
-            if results.len() >= MAX_ISSUES {
-                break;
-            }
-            seen_words.insert(w.to_string());
-            let first = window_start
-                + window
-                    .iter()
-                    .position(|candidate| candidate == w)
-                    .unwrap_or(0);
-            let from = spans[first.saturating_sub(5).max(window_start)].0;
-            let to = spans[(first + 5).min(window_end - 1)].1;
-            let snippet_text = format!("{}...", &scene_text[from..to]);
-            results.push(ProseIssue {
-                scene_id,
-                issue_type: "word_echo".to_string(),
-                snippet: snippet_text,
-                suggestion: format!(
-                    "The word '{}' appears {} times in a short span. Consider using synonyms or restructuring.",
-                    w, count
-                ),
-            });
-        }
-    }
-
-    results
+fn word_echoes(doc: &Document, scene_id: usize) -> impl Iterator<Item = ProseIssue> {
+    lens_echoes(doc)
+        .into_iter()
+        .map(move |echo| ProseIssue {
+            scene_id,
+            issue_type: "word_echo".to_string(),
+            snippet: format!("{}...", doc.text(echo.context)),
+            suggestion: format!(
+                "The word '{}' appears {} times in a short span. Consider using synonyms or restructuring.",
+                echo.word,
+                echo.spans.len()
+            ),
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -1033,6 +809,19 @@ mod tests {
     }
 
     #[test]
+    fn word_echo_snippets_use_source_bytes_before_case_folding() {
+        let issues = detect_word_echoes("🌙 İndigo, İndigo! «İNDIGO».", 9);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].scene_id, 9);
+        assert_eq!(issues[0].snippet, "İndigo, İndigo! «İNDIGO...");
+        assert!(
+            issues[0]
+                .suggestion
+                .contains("'i\u{307}ndigo' appears 3 times")
+        );
+    }
+
+    #[test]
     fn utf16_offsets_require_utf8_boundaries() {
         let cases: &[(&str, &[Option<u32>])] = &[
             ("", &[Some(0)]),
@@ -1075,6 +864,14 @@ mod tests {
         // Empty / whitespace-only input yields no paragraphs.
         assert!(split_paragraphs("").is_empty());
         assert!(split_paragraphs("  \n \n").is_empty());
+    }
+
+    #[test]
+    fn paragraph_ranges_include_utf16_gaps_and_preserve_hard_breaks() {
+        assert_eq!(
+            paragraph_spans("  🌉é\r\nx\r\n \r\n  雪🌙  "),
+            [("🌉é\r\nx".to_owned(), 2, 8), ("雪🌙".to_owned(), 15, 18)]
+        );
     }
 
     #[test]
@@ -1430,6 +1227,25 @@ mod tests {
             .join(" ");
         let issues = detect_show_dont_tell(&text, 0);
         assert!(issues.len() <= 15);
+    }
+
+    #[test]
+    fn shared_sentences_limit_telling_without_truncating_echoes() {
+        let phrase = "She was angry";
+        for end in [199_999, 200_000, 200_001] {
+            let text = " ".repeat(end - phrase.len())
+                + phrase
+                + "🌙 She was sad. Lantern lantern lantern.";
+            let doc = Document::mechanical("prose", text, Format::Plain);
+            let mut issues = prose_issues(&doc, 4);
+            if end <= 200_000 {
+                let telling = issues.next().unwrap();
+                assert_eq!(telling.issue_type, "show_dont_tell");
+                assert_eq!(telling.snippet, phrase);
+            }
+            assert_eq!(issues.next().unwrap().issue_type, "word_echo");
+            assert!(issues.next().is_none());
+        }
     }
 
     // -- detect_word_echoes --

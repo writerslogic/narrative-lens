@@ -221,8 +221,9 @@ fn automatic_context_and_mention_budgets_are_observable_at_boundaries() {
         MAX_COREFERENCE_MENTIONS,
         MAX_COREFERENCE_MENTIONS + 1,
     ] {
+        let text = "John ".repeat(count);
         let result = resolver
-            .resolve_checked(&"John ".repeat(count), &["John"], Some(&gender))
+            .resolve_checked(&text, &["John"], Some(&gender))
             .unwrap();
         assert_eq!(result.availability, AnalysisAvailability::Partial);
         assert_eq!(result.mentions.len(), count.min(MAX_COREFERENCE_MENTIONS));
@@ -233,6 +234,17 @@ fn automatic_context_and_mention_budgets_are_observable_at_boundaries() {
                 .any(|d| d.starts_with("coreference_truncated")),
             count > MAX_COREFERENCE_MENTIONS
         );
+        let agreement = resolver.build_character_gender_map_checked(&[&text], &["John"]);
+        if count <= MAX_COREFERENCE_MENTIONS {
+            assert_eq!(agreement.unwrap()["John"], "male");
+        } else {
+            assert!(
+                agreement
+                    .unwrap_err()
+                    .to_string()
+                    .contains("coreference_truncated")
+            );
+        }
     }
     let empty = resolver.resolve_checked("", &[], None).unwrap();
     assert_eq!((empty.pronoun_count, empty.resolved_pronoun_count), (0, 0));

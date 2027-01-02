@@ -1,8 +1,7 @@
 //! A scene above Narrative Graph's text limit reports `graph_text_limit` only
 //! when Graph read it in sections.
-use narrative_lens::manuscript::*;
-
-const LIMIT: usize = 1024 * 1024;
+use narrative_graph::error::TEXT_LIMIT as LIMIT;
+use narrative_lens::{Error, manuscript::*};
 
 fn scene_of(len: usize) -> String {
     let paragraph = "Mara carried the lantern down to the quiet harbour.\n\n";
@@ -56,13 +55,16 @@ fn retained_graph_reaches_the_last_paragraph_with_scene_byte_offsets() {
         },
     };
     let mut session = ManuscriptSession::new(manuscript).unwrap();
-    session
-        .step(
-            session.revision(),
-            &AnalysisRequest::default(),
-            &Cancellation::default(),
-        )
-        .unwrap();
+    // The first step publishes local findings, the second reads the scene's Graph.
+    for _ in 0..2 {
+        session
+            .step(
+                session.revision(),
+                &AnalysisRequest::default(),
+                &Cancellation::default(),
+            )
+            .unwrap();
+    }
     let graph = session.scene("long").unwrap().upstream.unwrap();
     let predicates = graph
         .propositions
@@ -106,11 +108,14 @@ fn a_supported_link_survives_the_cut_without_duplicate_predicates() {
 }
 
 #[test]
-fn section_feedback_rebases_mentions_and_rejects_partial_updates() {
+fn scene_and_section_feedback_agree_after_the_cut_and_fail_atomically() {
     use narrative_graph::{Context, ResolvedMention};
+    use std::sync::{Arc, atomic::AtomicBool};
 
-    let tail = "Nora met Elena. The old sailor loved Victor.";
-    let text = format!("{}\n\n{tail}", " ".repeat(LIMIT));
+    let left = "The alarm rang.\n\n";
+    let tail =
+        "Two hours earlier, Nora closed the hatch. Nora met Elena. The old sailor loved Victor.";
+    let text = format!("{}{left}{tail}", " ".repeat(LIMIT - left.len()));
     let mut session = ManuscriptSession::new(Manuscript {
         document_id: "book".into(),
         scenes: vec![Scene::new("long", &text)],
@@ -127,16 +132,32 @@ fn section_feedback_rebases_mentions_and_rejects_partial_updates() {
     };
     let at = text.find("The old sailor").unwrap();
     let whole = Context::default().with_resolved_mentions(vec![mention(at)]);
-    assert!(
-        session
-            .set_graph_feedback(revision, "long", version.text_revision, &whole)
-            .is_err()
+    session
+        .set_graph_feedback(revision, "long", version.text_revision, &whole)
+        .unwrap();
+    let corrected = session.scene("long").unwrap().upstream.unwrap().clone();
+    let fact = corrected
+        .timeline
+        .iter()
+        .find(|f| f.candidate.relation == "loves")
+        .unwrap();
+    assert_eq!(fact.candidate.subject, "nora");
+    assert!(fact.candidate.span[0] > LIMIT);
+    let subject = &fact.evidence.as_ref().unwrap().subject;
+    assert_eq!(subject.span, mention(at).span);
+    assert_eq!(subject.supplied, Some(0.9));
+
+    let stale = session.set_graph_feedback_by_section(
+        revision,
+        "long",
+        version.text_revision,
+        |_, _, _| panic!("stale feedback must not run"),
     );
-    assert_eq!(session.revision(), revision);
-    let mut supplied = false;
+    assert!(matches!(stale, Err(Error::InvalidInput(_))));
+    let mut supplied = 0;
     session
         .set_graph_feedback_by_section(
-            revision,
+            session.revision(),
             "long",
             version.text_revision,
             |offset, section, learned| {
@@ -145,31 +166,39 @@ fn section_feedback_rebases_mentions_and_rejects_partial_updates() {
                     return Ok(learned.clone());
                 };
                 assert_eq!(offset + local, at);
-                supplied = true;
+                supplied += 1;
                 Ok(learned.clone().with_resolved_mentions(vec![mention(local)]))
             },
         )
         .unwrap();
-    assert!(supplied);
-    let graph = session.scene("long").unwrap().upstream.unwrap();
-    assert!(graph.timeline.iter().any(|f| f.candidate.subject == "nora"
-        && f.candidate.relation == "loves"
-        && f.candidate.span[0] > LIMIT));
+    assert_eq!(supplied, 2, "the second section and its overlapping window");
+    assert_eq!(session.scene("long").unwrap().upstream, Some(&corrected));
     let revision = session.revision();
+    let crossing = Context::default().with_resolved_mentions(vec![mention(LIMIT - 3)]);
+    assert!(matches!(
+        session.set_graph_feedback(revision, "long", version.text_revision, &crossing),
+        Err(Error::InvalidInput(_))
+    ));
+    let cancelled = Context::default().with_cancellation(Arc::new(AtomicBool::new(true)));
+    assert!(matches!(
+        session.set_graph_feedback(revision, "long", version.text_revision, &cancelled),
+        Err(Error::AnalysisFailed(_))
+    ));
     let result = session.set_graph_feedback_by_section(
         revision,
         "long",
         version.text_revision,
-        |offset, _, c| {
-            if offset == 0 {
-                Ok(c.clone())
+        |offset, section, c| {
+            if offset < LIMIT && LIMIT < offset + section.len() {
+                Err(Error::InvalidInput("rejected".into()))
             } else {
-                Err(narrative_lens::Error::InvalidInput("rejected".into()))
+                Ok(c.clone())
             }
         },
     );
-    assert!(result.is_err());
+    assert!(matches!(result, Err(Error::InvalidInput(message)) if message == "rejected"));
     assert_eq!(session.revision(), revision);
+    assert_eq!(session.scene("long").unwrap().upstream, Some(&corrected));
     assert_eq!(
         session.scene("long").unwrap().version.evidence_revision,
         revision
@@ -204,4 +233,53 @@ fn shared_narrator_feedback_covers_sections_beyond_the_limit() {
                 && f.candidate.object == "wren"
                 && f.candidate.span[0] > LIMIT)
     );
+}
+
+#[test]
+fn a_stepped_session_reports_the_limit_like_a_fresh_analysis() {
+    let text = scene_of(LIMIT + 1);
+    let manuscript = Manuscript {
+        document_id: "book".into(),
+        scenes: vec![Scene::new("long", &text)],
+        known_characters: vec![],
+        configuration: Configuration {
+            rules: Some(["NL-NARRATIVE-DEPENDENCY".into()].into()),
+            ..Default::default()
+        },
+    };
+    let fresh = analyze_manuscript(&manuscript).unwrap();
+    assert!(
+        fresh
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "graph_text_limit")
+    );
+    let mut session = ManuscriptSession::new(manuscript).unwrap();
+    let (mut reported, mut runs) = (0, 0);
+    while session.report().is_none() {
+        let delta = session
+            .step(
+                session.revision(),
+                &AnalysisRequest {
+                    max_millis: 60_000,
+                    ..Default::default()
+                },
+                &Cancellation::default(),
+            )
+            .unwrap();
+        assert!(delta.work_units > 0);
+        runs += delta.graph_runs;
+        reported += usize::from(
+            delta
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "graph_text_limit"),
+        );
+    }
+    assert_eq!(
+        (reported, runs),
+        (1, 1),
+        "one Graph read and one diagnostic"
+    );
+    assert_eq!(session.report(), Some(&fresh));
 }

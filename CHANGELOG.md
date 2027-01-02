@@ -5,6 +5,43 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ## [Unreleased]
 
+## [0.12.0] - 2027-01-02
+
+### Added
+
+- Change a scene's Narrative Graph evidence and BluePencil measurements
+  independently with `patch_upstream` in Rust and `patchUpstream` in Node.
+- Create a hosted session with `ManuscriptSession::hosted` or
+  `new ManuscriptSession({ hosted: true })` when the application supplies every
+  Narrative Graph reading and measurement. The session reports missing and
+  partial inputs and never reads Graph evidence itself.
+- Bind supplied evidence to the exact scene text, method and coverage with
+  `EvidenceSource`, and inspect each scene's inputs with `scene_inputs` or
+  `sceneInputs`. Use `input_request` or `inputRequest` for the source stamps,
+  BluePencil measurements and grammar settings.
+- Check dated scenes, conflicting claims, relationships and dialogue in Rust.
+  `state_findings` links each finding to the exact scene passages.
+
+### Changed
+
+- Require BluePencil 0.11.2 and Narrative Graph 0.12.4. The Graph type behind
+  `manuscript::NarrativeGraphAnalysis` changes to that release, and speaker
+  attribution can differ from 0.11.0.
+- Supplying a Graph reading equal to the attached one keeps the revision.
+- Changing the manuscript's language withdraws supplied Graph readings, which
+  were made in the previous one.
+- A measurement update preserves Graph evidence and unrelated reasoning.
+  Scene deltas include affected inputs and the number of Graph reads.
+- Use BluePencil for sentence and word ranges, readability, grammar and
+  spelling. Narrative Graph supplies quotation scopes, mentions and speaker cues.
+- Local findings for a changed scene arrive before its Narrative Graph reading.
+  The next step at `local` priority or above, without `visibleOnly`, reads the
+  scene. Its extracted evidence in `sceneObservations` and `sceneGraphEvidence`
+  is available from then on.
+- Speed up person extraction, causality, readability and report validation.
+- The tract backend reports tokenization and input-limit failures with the same
+  codes as the ONNX Runtime backend.
+
 ## [0.11.0] - 2026-12-30
 
 ### Added
@@ -324,7 +361,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Initial extraction of the craft, structure, and continuity analyzers from Emathy's
   meaning engine into a standalone crate.
 
-[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/writerslogic/narrative-lens/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/writerslogic/narrative-lens/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/writerslogic/narrative-lens/compare/v0.10.0...v0.11.0
 [0.6.0]: https://github.com/writerslogic/narrative-lens/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/writerslogic/narrative-lens/compare/v0.4.0...v0.5.0
