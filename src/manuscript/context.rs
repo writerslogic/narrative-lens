@@ -1352,6 +1352,10 @@ fn collect_local(
             });
         }
     }
+    let offsets = std::cell::LazyCell::new(|| {
+        crate::substrate::offsets::OffsetIndex::new(&scene.text)
+            .expect("validated scene length fits a u32")
+    });
     if grammar_selected(config) {
         if d.grammar.result.limited {
             local.diagnostics.push(Diagnostic {
@@ -1363,13 +1367,10 @@ fn collect_local(
                 scene_ids: vec![scene.id.clone()],
             });
         }
-        if !d.grammar.result.findings.is_empty() {
-            let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
-            for g in &d.grammar.result.findings {
-                local.findings.push(finding::adapt_grammar_indexed(
-                    document, &scene.id, &offsets, g,
-                )?);
-            }
+        for g in &d.grammar.result.findings {
+            local.findings.push(finding::adapt_grammar_indexed(
+                document, &scene.id, &offsets, g,
+            )?);
         }
     }
     if !d.unmeasured && d.metrics.word_count >= config.min_scene_words() {
@@ -1419,7 +1420,6 @@ fn collect_local(
         }
     }
     if config.selected("NL-PROSE-LEXICON") && !config.lexicon.is_empty() {
-        let offsets = crate::substrate::offsets::OffsetIndex::new(&scene.text)?;
         for (index, word) in lexicon.find_iter(&scene.text).enumerate() {
             if index == config.limits.scene_candidates {
                 local.diagnostics.push(Diagnostic {

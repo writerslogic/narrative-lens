@@ -1665,7 +1665,7 @@ impl ManuscriptSession {
             "narrative" => !same_graph || sentences || eligibility,
             _ => !same_graph || sentences,
         };
-        self.retract_local(i, &mut delta, &stale);
+        self.retract_local(i, &mut delta, stale);
         self.retract_global(&mut delta, stale);
         if !same_graph {
             for finding in self.physical_findings.affected(id) {
