@@ -148,10 +148,7 @@ export declare function checkGenreCompliance(genre: string, hasHea: boolean, has
 
 export declare function checkGenreComplianceChecked(genre: string, evidence: Partial<import('./contracts/types/standalone.generated').GenreEvidence>): import('./contracts/types/standalone.generated').CheckGenreComplianceResult
 
-/**
- * Run the built-in grammar checks (duplicated words, stray whitespace,
- * sentence-start capitalization) over `text`.
- */
+/** Check spelling, repeated words and whitespace in `text`. */
 export declare function checkGrammar(text: string): Array<GrammarFindingJs>
 
 /**
