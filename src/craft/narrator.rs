@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use bluepencil::Span;
+
 use super::narration::{Person, follows_subject, is_function_word, is_past_verb, may_precede_verb};
 use crate::manuscript::ParsedWord;
 
@@ -24,8 +26,6 @@ struct Pronouns {
 }
 
 const PARTS: usize = 4;
-/// Marks that open a paragraph of speech in books without quotation marks.
-const DASHES: [char; 3] = ['\u{2014}', '\u{2015}', '\u{2013}'];
 
 /// What a scene's narration says about its narrator.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -142,54 +142,6 @@ impl Narrator {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Marks {
-    Double,
-    Single,
-    Dash,
-}
-
-/// The marks the scene puts around speech. Quotations inside speech use the other kind, so the
-/// mark that opens more paragraphs decides, then the more common one.
-fn marks(text: &str) -> Marks {
-    // (opening a paragraph, anywhere)
-    let (mut double, mut single) = ((0usize, 0usize), (0usize, 0usize));
-    let mut dashes = 0usize;
-    for paragraph in paragraphs(text) {
-        let paragraph = paragraph.trim_start();
-        dashes += usize::from(paragraph.starts_with(DASHES));
-        for (at, byte) in paragraph.bytes().enumerate() {
-            // The first bytes of the marks matched below.
-            if !matches!(byte, b'"' | b'\'' | 0xc2 | 0xe2) {
-                continue;
-            }
-            let mut rest = paragraph[at..].chars();
-            let Some(mark) = rest.next() else {
-                break;
-            };
-            let next = rest.next().unwrap_or(' ');
-            let before = paragraph[..at].chars().next_back().unwrap_or(' ');
-            let opens = !before.is_alphanumeric() && !next.is_whitespace();
-            let count = match mark {
-                '"' if opens => &mut double,
-                '\u{201c}' | '\u{201e}' | '\u{ab}' => &mut double,
-                // An apostrophe that starts a word rarely comes before a capital.
-                '\'' | '\u{2018}' if opens && next.is_uppercase() => &mut single,
-                _ => continue,
-            };
-            count.0 += usize::from(at == 0);
-            count.1 += 1;
-        }
-    }
-    if double.1 + single.1 == 0 || dashes > double.0 + single.0 {
-        Marks::Dash
-    } else if single > double {
-        Marks::Single
-    } else {
-        Marks::Double
-    }
-}
-
 /// Whether a line stops mid-sentence: it is wrapped, not finished.
 fn stops_mid_sentence(line: &str) -> bool {
     line.trim_end()
@@ -259,13 +211,7 @@ fn month(word: &str) -> bool {
 }
 
 /// A salutation, a close or a date line, as letters and diaries have them.
-fn document_line(paragraph: &str) -> bool {
-    let start = paragraph.trim_start_matches(|c: char| !c.is_alphanumeric());
-    let line = start.split('\n').next().unwrap_or(start);
-    let words = line
-        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '\u{2019}'))
-        .filter(|w| !w.is_empty());
-    let head = words.clone().take(8).collect::<Vec<_>>();
+fn document_line(line: &str, head: &[&str]) -> bool {
     let Some(&first) = head.first() else {
         return false;
     };
@@ -285,10 +231,7 @@ fn document_line(paragraph: &str) -> bool {
     if head.len() >= 8 {
         return false;
     }
-    let dated = head.iter().any(|w| month(w))
-        && head
-            .iter()
-            .any(|w| w.starts_with(|c: char| c.is_ascii_digit()));
+    let dated = head.iter().any(|w| month(w)) && line.contains(|c: char| c.is_ascii_digit());
     dated
         || matches!(first, "Yours" | "Sincerely" | "Love")
         || (first == "Your" && line.contains(','))
@@ -297,11 +240,11 @@ fn document_line(paragraph: &str) -> bool {
 /// A speech after its speaker's name, as scripts, transcripts and chats have them: "AMORY: No."
 fn labelled(paragraph: &str) -> bool {
     let start = paragraph.trim_start_matches(['*', '_', ' ', '\t']);
-    let Some((name, speech)) = start.split_once(':') else {
+    let Some(at) = start.bytes().take(41).position(|b| b == b':') else {
         return false;
     };
-    name.len() <= 40
-        && speech.starts_with(|c: char| c.is_whitespace() || matches!(c, '*' | '_'))
+    let (name, speech) = (&start[..at], &start[at + 1..]);
+    speech.starts_with(|c: char| c.is_whitespace() || matches!(c, '*' | '_'))
         && !speech.trim().is_empty()
         && name.split_whitespace().count() <= 4
         && name
@@ -319,87 +262,49 @@ fn overlaps(spans: &[[usize; 2]], start: usize, end: usize) -> bool {
     after > 0 && spans[after - 1][1] > start
 }
 
-/// Calls `word` with each word of the narration in `text`. Without `speech`, the byte ranges of
-/// the speech, quotation marks are read as English sets them.
-fn narration_words<'a>(
-    text: &'a str,
-    speech: Option<&[[usize; 2]]>,
-    mut word: impl FnMut(&'a str),
-) -> bool {
-    let marks = speech.is_none().then(|| marks(text));
+/// Letter heads and script labels are cues about the form of the scene. Only the
+/// gaps between supplied words can start a new paragraph.
+fn layout(text: &str, words: impl Iterator<Item = Span>) -> (bool, Vec<[usize; 2]>) {
     let mut document = false;
-    let script = paragraphs(text)
-        .filter(|p| labelled(p.trim_start()))
-        .nth(MIN_LABELLED - 1)
-        .is_some();
-    for paragraph in paragraphs(text) {
-        let lead = paragraph.trim_start();
-        document |= document_line(lead);
-        if marks == Some(Marks::Dash) && lead.starts_with(DASHES) || script && labelled(lead) {
+    let mut labels = Vec::new();
+    let mut head = Vec::with_capacity(8);
+    let mut start = 0;
+    let mut words = words.peekable();
+    while let Some(word) = words.next() {
+        let next = words.peek().copied();
+        if next == Some(word) {
+            // UD can spell several syntactic words with one token.
             continue;
         }
-        let offset = paragraph.as_ptr() as usize - text.as_ptr() as usize;
-        let spoken = |from: usize, to: usize| {
-            speech.is_some_and(|spans| overlaps(spans, offset + from, offset + to))
+        if head.len() < 8 {
+            head.push(word.slice(text));
+        }
+        let end = next.map_or(text.len(), |w| w.start);
+        let gap = &text[word.end..end];
+        let stop = match gap.split_once('\n') {
+            Some((tail, rest)) => {
+                let stop = word.end + tail.len();
+                if next.is_some() && !rest.contains('\n') && stops_mid_sentence(&text[start..stop])
+                {
+                    continue;
+                }
+                stop
+            }
+            None if next.is_some() => continue,
+            None => end,
         };
-        // An open quotation ends with its paragraph; the next one opens its own.
-        let mut quoted = false;
-        let mut before = ' ';
-        let mut start = None;
-        let mut end = 0;
-        while end < paragraph.len() {
-            let at = end;
-            // Most of a text is runs of plain letters.
-            let run = paragraph.as_bytes()[at..]
-                .iter()
-                .take_while(|b| b.is_ascii_alphanumeric())
-                .count();
-            if run > 0 {
-                start.get_or_insert(at);
-                end += run;
-                before = 'a';
-                continue;
-            }
-            let Some(c) = paragraph[at..].chars().next() else {
-                break;
-            };
-            end += c.len_utf8();
-            let next = paragraph[end..].chars().next().unwrap_or(' ');
-            let apostrophe = matches!(c, '\'' | '\u{2019}')
-                && before.is_alphanumeric()
-                && next.is_alphanumeric();
-            if c.is_alphanumeric() || apostrophe {
-                start.get_or_insert(at);
-            } else if let Some(from) = start.take()
-                && !quoted
-                && !spoken(from, at)
-            {
-                word(&paragraph[from..at]);
-            }
-            match (marks, c) {
-                (Some(Marks::Double), '\u{201c}' | '\u{201e}' | '\u{ab}') => quoted = true,
-                (Some(Marks::Double), '\u{201d}' | '\u{bb}') => quoted = false,
-                (Some(Marks::Double), '"') => quoted = !quoted,
-                (Some(Marks::Single), '\u{2018}') => quoted = true,
-                (Some(Marks::Single), '\'') if !quoted => {
-                    quoted = !before.is_alphanumeric() && next.is_alphanumeric();
-                }
-                (Some(Marks::Single), '\'' | '\u{2019}') if !apostrophe => {
-                    // After a letter it may be a dropped one or a possessive: "runnin' late".
-                    quoted &= before.is_alphanumeric();
-                }
-                _ => {}
-            }
-            before = c;
+        let paragraph = text[start..stop].trim_start();
+        document |= document_line(paragraph, &head);
+        if labelled(paragraph) {
+            labels.push([start, stop]);
         }
-        if let Some(from) = start
-            && !quoted
-            && !spoken(from, paragraph.len())
-        {
-            word(&paragraph[from..]);
-        }
+        head.clear();
+        start = gap.rfind('\n').map_or(end, |at| word.end + at + 1);
     }
-    document
+    if labels.len() < MIN_LABELLED {
+        labels.clear();
+    }
+    (document, labels)
 }
 
 impl Pronouns {
@@ -499,11 +404,20 @@ fn thinks(i: Tenses, others: Tenses) -> bool {
         && i.past * 5 < (i.past + i.present) * 2
 }
 
-/// Read who narrates `text`. Thresholds were set on 27 public-domain novels; see
-/// `docs/EVALUATION.md`.
-pub(crate) fn read(text: &str) -> Narrator {
-    let mut words = Vec::new();
-    let document = narration_words(text, None, |w| words.push(w));
+/// Read BluePencil words outside Graph's sorted, disjoint speech and thought pieces.
+/// Thresholds were set on 27 public-domain novels; see `docs/EVALUATION.md`.
+pub(crate) fn read_ranges(text: &str, words: &[Span], speech: &[[usize; 2]]) -> Narrator {
+    let (document, labels) = layout(text, words.iter().copied());
+    let mut speech = speech.iter().peekable();
+    let words: Vec<_> = words
+        .iter()
+        .filter(|word| {
+            while speech.next_if(|s| s[1] <= word.start).is_some() {}
+            speech.peek().is_none_or(|s| s[0] >= word.end)
+                && !overlaps(&labels, word.start, word.end)
+        })
+        .map(|word| word.slice(text))
+        .collect();
     let mut parts = [Pronouns::default(); PARTS];
     let (mut first, mut third) = (None, None);
     let mut i = Tenses::default();
@@ -584,7 +498,7 @@ fn decide(
     }
 }
 
-/// [`read`] for prose in another language, from the scene's Universal Dependencies parse and the
+/// [`read_ranges`] for prose in another language, from the scene's Universal Dependencies parse and the
 /// byte ranges of its `speech`, sorted. Personal pronouns count as English ones do. Where the
 /// language drops its subjects (`pro_drop`), a finite verb with no subject of its own counts as the
 /// pronoun it implies: Spanish "salí" as "I left". Only words of the narration count.
@@ -594,16 +508,16 @@ pub(crate) fn read_parsed(
     speech: &[[usize; 2]],
     pro_drop: bool,
 ) -> Narrator {
-    let mut words = Vec::new();
-    let document = narration_words(text, Some(speech), |w| words.push(w));
-    let narration: Vec<[usize; 2]> = words
-        .iter()
-        .map(|w| {
-            let start = w.as_ptr() as usize - text.as_ptr() as usize;
-            [start, start + w.len()]
-        })
-        .collect();
-    let narrated = |w: &ParsedWord| overlaps(&narration, w.span[0], w.span[1]);
+    let (document, labels) = layout(
+        text,
+        parse
+            .iter()
+            .filter(|w| w.upos != "PUNCT")
+            .map(|w| Span::new(w.span[0], w.span[1])),
+    );
+    let narrated = |w: &ParsedWord| {
+        !overlaps(speech, w.span[0], w.span[1]) && !overlaps(&labels, w.span[0], w.span[1])
+    };
     let clause = Clauses::new(parse);
     let mut parts = [Pronouns::default(); PARTS];
     let (mut first, mut third) = (None, None);
@@ -777,12 +691,15 @@ fn named_parsed(
         .collect()
 }
 
-/// The person of a passage of any length: its narration's own pronouns, however few.
-pub(crate) fn person(text: &str) -> Option<Person> {
+/// The person of a passage of any length, with speech already masked.
+pub(super) fn person(masked: &str, words: &[Span]) -> Option<Person> {
+    let (_, labels) = layout(masked, words.iter().copied());
     let mut all = Pronouns::default();
-    narration_words(text, None, |w| {
-        all.count(w);
-    });
+    for word in words {
+        if !overlaps(&labels, word.start, word.end) {
+            all.count(word.slice(masked));
+        }
+    }
     if all.subject > 0 && all.singular * 100 >= all.words {
         Some(Person::First)
     } else {
@@ -792,10 +709,23 @@ pub(crate) fn person(text: &str) -> Option<Person> {
 
 #[cfg(test)]
 mod tests {
+    use bluepencil::text::tokenize::alphabetic_words;
+
     use super::*;
 
     const FIRST: &str = "I crossed the yard and tried the gate. My brother had left it open, and the rain had come in after him. I looked for a lamp and found none. ";
     const THIRD: &str = "She crossed the yard and tried the gate. Her brother had left it open, and the rain had come in after him. She looked for a lamp and found none. ";
+
+    fn read(text: &str) -> Narrator {
+        let words = alphabetic_words(text).collect::<Vec<_>>();
+        let speech = narrative_graph::prose::quotation_scopes(text)
+            .unwrap()
+            .spans
+            .into_iter()
+            .map(|(start, end)| [start, end])
+            .collect::<Vec<_>>();
+        read_ranges(text, &words, &speech)
+    }
 
     fn clear(text: &str) -> Option<Person> {
         read(text).clear
@@ -839,7 +769,9 @@ mod tests {
             FIRST.repeat(3)
         );
         let scene = format!("{}\n\n", THIRD.repeat(6)) + &speech;
-        assert_eq!(clear(&scene.repeat(5)), Some(Person::Third));
+        let masked = crate::craft::narration::mask_quotes(&scene.repeat(5)).unwrap();
+        let words = alphabetic_words(&masked).collect::<Vec<_>>();
+        assert_eq!(read_ranges(&masked, &words, &[]).clear, Some(Person::Third));
     }
 
     #[test]
@@ -910,6 +842,29 @@ mod tests {
     fn the_first_pronoun_is_located_in_the_narration() {
         let scene = format!("\u{201c}I know,\u{201d} said Tom. {}", FIRST.repeat(12));
         assert_eq!(read(&scene).first, scene.find("I crossed").unwrap());
+    }
+
+    #[test]
+    fn supplied_words_and_voice_pieces_preserve_the_intervening_tag() {
+        let scene = format!(
+            "“I ran, Éva said, I left.” {}Mara crossed. {}",
+            FIRST.repeat(12),
+            THIRD.repeat(25)
+        );
+        let at = |s: &str| scene.find(s).unwrap();
+        let words = alphabetic_words(&scene)
+            .filter(|w| w.slice(&scene) != "Mara")
+            .collect::<Vec<_>>();
+        let speech = [
+            [0, at("Éva")],
+            [at("I left"), at("I crossed")],
+            [at("I crossed"), at("Mara")],
+        ];
+        let narrator = read_ranges(&scene, &words, &speech);
+        assert_eq!(narrator.clear, Some(Person::Third));
+        assert_eq!(narrator.first, at("She"));
+        assert_eq!(narrator.speaks_of(&["Éva"]), Some((1, at("Éva"))));
+        assert_eq!(narrator.speaks_of(&["Mara"]), None);
     }
 
     #[test]

@@ -248,25 +248,6 @@ pub fn adapt_grammar(
     super::config::validate_id(document)?;
     super::config::validate_id(scene)?;
     let offsets = crate::substrate::offsets::OffsetIndex::new(text)?;
-    let mut finding = adapt_grammar_indexed(document, scene, &offsets, legacy)?;
-    super::assign_fingerprints(document, std::slice::from_mut(&mut finding))?;
-    Ok(finding)
-}
-
-pub(crate) fn adapt_grammar_indexed(
-    document: &str,
-    scene: &str,
-    offsets: &crate::substrate::offsets::OffsetIndex<'_>,
-    legacy: &crate::craft::grammar::GrammarFinding,
-) -> Result<Finding> {
-    use crate::craft::grammar::FindingKind;
-    let text = offsets.text();
-    let (rule, severity, score) = match legacy.kind {
-        FindingKind::Repetition => ("NL-GRAMMAR-REPETITION", Severity::Warning, 0.8),
-        FindingKind::Whitespace => ("NL-GRAMMAR-WHITESPACE", Severity::Info, 0.8),
-        FindingKind::Spelling => ("NL-GRAMMAR-SPELLING", Severity::Suggestion, 0.5),
-        FindingKind::Capitalization => ("NL-GRAMMAR-CAPITALIZATION", Severity::Suggestion, 0.8),
-    };
     let start = offsets
         .byte(legacy.utf16_start)
         .ok_or_else(|| Error::InvalidInput("invalid grammar UTF-16 start".into()))?;
@@ -282,13 +263,61 @@ pub(crate) fn adapt_grammar_indexed(
         utf16_start: legacy.utf16_start,
         utf16_end: legacy.utf16_end,
     };
-    Ok(Finding {
+    let mut finding = grammar_finding(
+        document,
+        scene,
+        text,
+        range,
+        &legacy.kind,
+        &legacy.message,
+        &legacy.replacements,
+    );
+    super::assign_fingerprints(document, std::slice::from_mut(&mut finding))?;
+    Ok(finding)
+}
+
+pub(crate) fn adapt_grammar_indexed(
+    document: &str,
+    scene: &str,
+    offsets: &crate::substrate::offsets::OffsetIndex<'_>,
+    finding: &bluepencil::analysis::grammar::GrammarFinding,
+) -> Result<Finding> {
+    let range = TextRange::indexed(offsets, finding.span.start, finding.span.end)?;
+    Ok(grammar_finding(
+        document,
+        scene,
+        offsets.text(),
+        range,
+        &finding.kind.into(),
+        &finding.message,
+        &finding.replacements,
+    ))
+}
+
+fn grammar_finding(
+    document: &str,
+    scene: &str,
+    text: &str,
+    range: TextRange,
+    kind: &crate::craft::grammar::FindingKind,
+    message: &str,
+    replacements: &[String],
+) -> Finding {
+    use crate::craft::grammar::FindingKind;
+    let (start, end) = (range.byte_start, range.byte_end);
+    let (rule, severity, score) = match kind {
+        FindingKind::Repetition => ("NL-GRAMMAR-REPETITION", Severity::Warning, 0.8),
+        FindingKind::Whitespace => ("NL-GRAMMAR-WHITESPACE", Severity::Info, 0.8),
+        FindingKind::Spelling => ("NL-GRAMMAR-SPELLING", Severity::Suggestion, 0.5),
+        FindingKind::Capitalization => ("NL-GRAMMAR-CAPITALIZATION", Severity::Suggestion, 0.8),
+    };
+    Finding {
         document_id: document.into(),
         rule_id: rule.into(),
         analyzer: "grammar".into(),
         severity,
-        message: legacy.message.clone(),
-        suggestion: legacy.replacements.join(", "),
+        message: message.to_owned(),
+        suggestion: replacements.join(", "),
         confidence: Confidence::heuristic(
             score,
             "legacy-grammar-v1; dictionary absence is not proof of misspelling",
@@ -305,7 +334,7 @@ pub(crate) fn adapt_grammar_indexed(
             range,
         }],
         fingerprint: String::new(),
-    })
+    }
 }
 
 /// Adapter for legacy explanations that have no source span. Never invents one.

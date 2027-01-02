@@ -52,7 +52,10 @@ const NER_WINDOW_BYTES: usize = 1500;
 ///
 /// Delegates to the active [`crate::onnx::InferenceBackend`] (ONNX Runtime natively,
 /// `tract` on wasm); returns an empty Vec when no model is available.
-#[deprecated(since = "0.4.0", note = "returns no entities when the model fails; use ner_extract_entities_batch_checked")]
+#[deprecated(
+    since = "0.4.0",
+    note = "returns no entities when the model fails; use ner_extract_entities_batch_checked"
+)]
 pub fn ner_extract_entities(text: &str) -> Vec<(String, String, usize, usize)> {
     ner_extract_entities_batch_checked(&[text])
         .ok()
@@ -73,7 +76,10 @@ const NER_BATCH: usize = 16;
 /// This turns the old one-inference-per-window cost (minutes on a real
 /// manuscript) into a handful of batched runs. Returns one entity list per
 /// input text, in order.
-#[deprecated(since = "0.4.0", note = "returns empty lists when the model or a limit fails; use ner_extract_entities_batch_checked")]
+#[deprecated(
+    since = "0.4.0",
+    note = "returns empty lists when the model or a limit fails; use ner_extract_entities_batch_checked"
+)]
 pub fn ner_extract_entities_batch(texts: &[&str]) -> Vec<Vec<(String, String, usize, usize)>> {
     ner_extract_entities_batch_checked(texts)
         .map(|result| result.entities)
@@ -235,12 +241,11 @@ fn tag_within_token_limit(
     match onnx::checked::entities(backend, &[window]) {
         Ok(mut rows) => Ok({
             *tagged += 1;
-            rows
-            .pop()
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(name, label, s, e)| (name, label, offset + s, offset + e))
-            .collect()
+            rows.pop()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(name, label, s, e)| (name, label, offset + s, offset + e))
+                .collect()
         }),
         Err(error) if error.code == TOKEN_LIMIT_CODE => {
             if window.len() < MIN_SPLIT_BYTES {
@@ -256,7 +261,8 @@ fn tag_within_token_limit(
             {
                 mid = space;
             }
-            let mut left = tag_within_token_limit(backend, &window[..mid], offset, skipped, tagged)?;
+            let mut left =
+                tag_within_token_limit(backend, &window[..mid], offset, skipped, tagged)?;
             left.extend(tag_within_token_limit(
                 backend,
                 &window[mid..],
@@ -514,12 +520,10 @@ fn phase3_learn(anchors: &HashSet<String>, scenes: &[String]) -> crate::Result<L
         }
     }
     if !anchors.is_empty() {
-        let mut literals: Vec<_> = anchors.iter().map(|a| literal_pattern(a)).collect();
-        literals.sort();
-        let pattern = regex::RegexBuilder::new(&format!(r"(?i)\b(?:{})\b", literals.join("|")))
-            .size_limit(8 * 1024 * 1024)
-            .build()
-            .map_err(|_| {
+        let mut names: Vec<_> = anchors.iter().map(String::as_str).collect();
+        names.sort_by_cached_key(|name| literal_pattern(name));
+        let pattern =
+            NameMatcher::new(names.into_iter().map(|name| (name, true, true))).map_err(|_| {
                 crate::Error::InvalidInput("person anchor matcher exceeds limits".into())
             })?;
         for scene in scenes {
@@ -553,13 +557,69 @@ fn literal_pattern(surface: &str) -> String {
         .collect::<Vec<_>>()
         .join(r"\s+")
 }
-/// Escaped, whitespace-flexible alias with word boundaries only where the
-/// alias edge is a word character of a spaced script. Takes the raw alias.
-fn bounded_literal(alias: &str) -> String {
+/// Whether an alias needs a word boundary at its start and end: only where the
+/// edge is a word character of a spaced script. Takes the raw alias.
+fn alias_edges(alias: &str) -> (bool, bool) {
     let probe = crate::substrate::utils::whole_name_pattern(alias);
-    let start = if probe.starts_with(r"\b") { r"\b" } else { "" };
-    let end = if probe.ends_with(r"\b") { r"\b" } else { "" };
-    format!("{start}{}{end}", literal_pattern(alias))
+    (probe.starts_with(r"\b"), probe.ends_with(r"\b"))
+}
+/// Finds names between word boundaries. A Unicode `\b` drops the regex engine to its slowest
+/// search wherever text holds a curly quote, so a pattern with ASCII boundaries finds where a
+/// name can start and the exact pattern reads only from there.
+struct NameMatcher {
+    candidate: regex::Regex,
+    exact: regex::Regex,
+}
+impl NameMatcher {
+    /// Each name pairs its pattern with whether its start and end need a boundary.
+    fn new<'a>(
+        names: impl IntoIterator<Item = (&'a str, bool, bool)>,
+    ) -> Result<Self, regex::Error> {
+        let (mut candidate, mut exact) = (Vec::new(), Vec::new());
+        for (name, start, end) in names {
+            let literal = literal_pattern(name);
+            let edge = |needed: bool, ch: Option<char>| {
+                if needed && ch.is_some_and(|c| c.is_ascii_alphanumeric()) {
+                    r"(?-u:\b)"
+                } else {
+                    ""
+                }
+            };
+            let trimmed = name.trim();
+            candidate.push(format!(
+                "{}{literal}{}",
+                edge(start, trimmed.chars().next()),
+                edge(end, trimmed.chars().next_back())
+            ));
+            let edge = |needed| if needed { r"\b" } else { "" };
+            exact.push(format!("{}{literal}{}", edge(start), edge(end)));
+        }
+        let build = |names: Vec<String>| {
+            regex::RegexBuilder::new(&format!("(?i)(?:{})", names.join("|")))
+                .size_limit(8 * 1024 * 1024)
+                .build()
+        };
+        Ok(Self {
+            candidate: build(candidate)?,
+            exact: build(exact)?,
+        })
+    }
+
+    fn find_iter<'t>(&self, text: &'t str) -> impl Iterator<Item = regex::Match<'t>> {
+        // These two fold to ASCII letters without being ASCII word characters.
+        let folds = text.contains(['\u{17F}', '\u{212A}']);
+        let mut at = 0;
+        std::iter::from_fn(move || {
+            let start = if folds {
+                at
+            } else {
+                self.candidate.find_at(text, at)?.start()
+            };
+            let found = self.exact.find_at(text, start)?;
+            at = found.end();
+            Some(found)
+        })
+    }
 }
 fn name_suffix(name: &str) -> Option<String> {
     (name.chars().count() >= 4).then(|| {
@@ -742,7 +802,10 @@ pub struct PersonExtractionResult {
 
 /// Compatible candidate inventory. Counts are distinct located occurrences,
 /// never sums of correlated model/regex/capitalization votes.
-#[deprecated(since = "0.4.0", note = "returns no persons on failure; use ner_extract_persons_checked")]
+#[deprecated(
+    since = "0.4.0",
+    note = "returns no persons on failure; use ner_extract_persons_checked"
+)]
 pub fn ner_extract_persons(scenes: Vec<String>) -> Vec<(String, usize)> {
     ner_extract_persons_checked(&scenes)
         .map(|r| r.persons)
@@ -869,7 +932,7 @@ fn observe_persons(
     let mut aliases = Vec::new();
     for (index, entity) in entities.iter().enumerate() {
         for alias in std::iter::once(&entity.canonical).chain(&entity.aliases) {
-            aliases.push((index, literal_pattern(alias), bounded_literal(alias)));
+            aliases.push((index, literal_pattern(alias), alias.as_str()));
         }
     }
     let identities =
@@ -881,14 +944,15 @@ fn observe_persons(
             })?;
     let mut literals: Vec<_> = aliases
         .iter()
-        .map(|(_, alias, bounded)| (alias.as_str(), bounded.clone()))
+        .map(|(_, pattern, alias)| (pattern.as_str(), *alias))
         .collect();
     literals.sort_unstable_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.0.cmp(b.0)));
     literals.dedup_by(|a, b| a.0 == b.0);
-    let literals: Vec<_> = literals.into_iter().map(|(_, bounded)| bounded).collect();
-    let words = regex::RegexBuilder::new(&format!("(?i)(?:{})", literals.join("|")))
-        .size_limit(8 * 1024 * 1024)
-        .build()
+    let names = literals.into_iter().map(|(_, alias)| {
+        let (start, end) = alias_edges(alias);
+        (alias, start, end)
+    });
+    let words = NameMatcher::new(names)
         .map_err(|_| crate::Error::InvalidInput("person literal matcher exceeds limits".into()))?;
     let mut observations = Vec::new();
     let mut unassessed = 0;
@@ -1023,6 +1087,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn name_matcher_agrees_with_unicode_boundaries() {
+        let names = ["Ann", "Zo\u{eb}", "\u{c9}lan", "Mark K", "O\u{2019}Dell"];
+        let matcher = NameMatcher::new(names.map(|name| (name, true, true))).unwrap();
+        let plain = regex::Regex::new(&format!(
+            "(?i){}",
+            names
+                .map(|name| format!(r"\b{}\b", literal_pattern(name)))
+                .join("|")
+        ))
+        .unwrap();
+        for text in [
+            "\u{201c}Ann,\u{201d} said Zo\u{eb}. Anne and \u{e9}Ann passed Ann\u{e9} to ANN.",
+            "Zo\u{eb}s \u{c9}lan\u{2014}\u{e9}lan met O\u{2019}Dell\u{2019}s Ann_ Ann9 xAnn",
+            "Mark \u{212a} met Mar\u{212a} \u{212a} and Ann\u{17f} Ann",
+            "\u{96ea}Ann Ann\u{96ea} Ann",
+            "",
+        ] {
+            let spans = |m: regex::Match| (m.start(), m.end());
+            assert_eq!(
+                matcher.find_iter(text).map(spans).collect::<Vec<_>>(),
+                plain.find_iter(text).map(spans).collect::<Vec<_>>(),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
     fn checked_batches_discard_all_output_if_generation_changes() {
         struct Names;
         impl onnx::InferenceBackend for Names {
@@ -1106,7 +1197,14 @@ mod tests {
         let patterns = phase3_learn(&anchors, &scenes).unwrap();
         assert!(patterns.title_prefixes.contains("Lord"));
         let mut candidates = HashMap::new();
-        let extended = phase4_extend(&mut candidates, &mut Dropped::default(), &anchors, &patterns, &scenes).unwrap();
+        let extended = phase4_extend(
+            &mut candidates,
+            &mut Dropped::default(),
+            &anchors,
+            &patterns,
+            &scenes,
+        )
+        .unwrap();
         assert_eq!(candidates["Lord Élodie"][3], 2);
         let entities =
             phase5_validate(&extended, &candidates, &HashSet::new(), &HashSet::new()).unwrap();

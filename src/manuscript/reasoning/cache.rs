@@ -4,9 +4,9 @@ use petgraph::unionfind::UnionFind;
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Thread<'a> {
-    Shared(&'a str),
-    State(&'a str, &'a str, Option<&'a str>),
-    Event(&'a str, Option<&'a str>, Option<&'a str>),
+    Fact(document::FactKey<'a>),
+    Account(&'a str, &'a str),
+    Shared(NarrativeRole, &'a str),
     Expectation(&'a str, (Option<&'a str>, Option<&'a str>)),
 }
 
@@ -16,14 +16,16 @@ impl<'a> From<&'a NarrativeFact> for Thread<'a> {
         let a = f.actor.as_deref();
         let b = f.counterpart.as_deref();
         match (f.role, a) {
-            (Truth, Some(actor)) => Self::State(&f.thread, actor, b),
-            (Event, _) => Self::Event(&f.thread, a, b),
+            (Knowledge | Belief | Forget | Intention | Decision | Conceal, Some(actor)) => {
+                Self::Account(&f.thread, actor)
+            }
+            (Tell | Theme, _) => Self::Shared(f.role, &f.thread),
             (
                 Relationship | Setup | Question | Signal | Misdirection | Trigger | Payoff
                 | Reversal | Abandonment,
                 _,
             ) => Self::Expectation(&f.thread, inference::pair(a, b)),
-            _ => Self::Shared(&f.thread),
+            _ => Self::Fact((f.role, &f.thread, a, b)),
         }
     }
 }
@@ -116,18 +118,25 @@ impl ReasoningCache {
                 }
                 previous_occurrence = Some(i);
             }
-            for fact in std::iter::once(&o.fact).chain(o.premises.iter().map(|p| &p.fact)) {
-                if let Some(j) = topics.insert(Thread::from(fact), i) {
+            let mut connect = |thread| {
+                if let Some(j) = topics.insert(thread, i) {
                     union.union(i, j);
+                }
+            };
+            for fact in std::iter::once(&o.fact).chain(o.premises.iter().map(|p| &p.fact)) {
+                connect(Thread::from(fact));
+            }
+            if o.fact.role == NarrativeRole::Tell {
+                for party in o.fact.actor.iter().chain(&o.fact.counterpart) {
+                    connect(Thread::Account(&o.fact.thread, party));
                 }
             }
             if o.fact.role == NarrativeRole::Event
                 && o.fact.thread == "death"
                 && o.fact.value
                 && let Some(a) = o.fact.actor.as_deref()
-                && let Some(j) = topics.insert(Thread::State("alive", a, None), i)
             {
-                union.union(i, j);
+                connect(Thread::Fact((NarrativeRole::Truth, "alive", Some(a), None)));
             }
             if o.fact.role == NarrativeRole::Relationship
                 || o.fact.role == NarrativeRole::Event && o.fact.thread == "duel"
@@ -136,6 +145,22 @@ impl ReasoningCache {
                 let b = &o.fact.counterpart;
                 if let Some(j) = pairs.insert((a.min(b), a.max(b)), i) {
                     union.union(i, j);
+                }
+            }
+        }
+        // A world account can be disclosed after a belief but precede it in story time.
+        for (i, o) in obs.iter().enumerate() {
+            if o.semantics.is_none()
+                && matches!(
+                    o.fact.role,
+                    NarrativeRole::Knowledge | NarrativeRole::Belief
+                )
+            {
+                for role in [NarrativeRole::Truth, NarrativeRole::Assertion] {
+                    let key = Thread::Fact((role, &o.fact.thread, None, None));
+                    if let Some(&j) = topics.get(&key) {
+                        union.union(i, j);
+                    }
                 }
             }
         }
@@ -183,7 +208,7 @@ impl ReasoningCache {
             let mut digest = Sha256::new();
             digest.update([
                 u8::from(reading.omitted_observations != 0),
-                u8::from(reading.omitted_relations != 0),
+                u8::from(typed && reading.omitted_relations != 0),
             ]);
             if let Some(contexts) = contexts {
                 for relation in &component_relations {
@@ -228,15 +253,17 @@ impl ReasoningCache {
                     source_units.push(unit);
                 }
             } else {
-                digest.update([u8::from(open)]);
                 for &i in &group {
                     spans[i].identify(&mut digest);
                     let connective = connectives.get(&i).copied().unwrap_or("");
                     digest.update([connective.len() as u8]);
                     digest.update(connective.as_bytes());
-                    let intentions = &m.scenes[scenes[obs[i].source.scene_id.as_str()]].intentions;
+                    let o = &obs[i];
+                    let intentions = &m.scenes[scenes[o.source.scene_id.as_str()]].intentions;
+                    let promise = o.reader_visible
+                        && matches!(o.fact.role, NarrativeRole::Setup | NarrativeRole::Question);
                     digest.update([
-                        u8::from(intentions.contains(&Intention::OpenEnding)),
+                        u8::from(promise && (open || intentions.contains(&Intention::OpenEnding))),
                         u8::from(intentions.contains(&Intention::Supernatural)),
                     ]);
                 }

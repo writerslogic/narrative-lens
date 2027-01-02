@@ -6,20 +6,49 @@
 //! checked methods preserve load, compatibility, and execution failures.
 
 use ort::session::Session;
-use ort::value::Tensor;
+use ort::value::TensorRef;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use tokenizers::Tokenizer;
 
 use super::InferenceBackend;
+use super::batch::Batch;
 use super::checked::{ModelFailure, ModelKind};
-use super::decode::{decode_entities, masked_mean_pool};
 use super::model::{ModelIdentity, ModelManifest, ModelMetadata};
 
 struct OnnxModel {
     session: Mutex<Session>,
     tokenizer: Tokenizer,
     metadata: ModelMetadata,
+    needs_type_ids: bool,
+}
+
+impl OnnxModel {
+    fn new(session: Session, tokenizer: Tokenizer, metadata: ModelMetadata) -> Self {
+        let needs_type_ids = session
+            .inputs()
+            .iter()
+            .any(|i| i.name() == "token_type_ids");
+        Self {
+            session: Mutex::new(session),
+            tokenizer,
+            metadata,
+            needs_type_ids,
+        }
+    }
+
+    fn batch<'s, I: Copy + Into<tokenizers::EncodeInput<'s>>>(
+        &self,
+        inputs: &[I],
+    ) -> Result<Batch, ModelFailure> {
+        Batch::encode(
+            &self.tokenizer,
+            &self.metadata,
+            inputs,
+            self.needs_type_ids,
+            "tokenization_failed",
+        )
+    }
 }
 
 #[derive(Default)]
@@ -91,6 +120,18 @@ pub fn set_nli_model_directory(path: &str) {
     set_directory(&NLI_MODEL, path, &super::MODEL_GENERATION);
 }
 
+fn environment() -> Result<&'static ort::environment::Environment, ModelFailure> {
+    ENVIRONMENT
+        .get_or_init(|| {
+            ort::init()
+                .with_telemetry(false)
+                .build()
+                .map_err(|_| ModelFailure::execution("onnx_environment_failed"))
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
 fn load_model(directory: &std::path::Path, subdir: &str) -> Result<Arc<OnnxModel>, ModelFailure> {
     let model = directory.join(subdir).join("model.onnx");
     let tokenizer = directory.join(subdir).join("tokenizer.json");
@@ -111,23 +152,14 @@ fn load_model(directory: &std::path::Path, subdir: &str) -> Result<Arc<OnnxModel
     }
     let tokenizer = Tokenizer::from_file(tokenizer)
         .map_err(|_| ModelFailure::incompatible("tokenizer_invalid"))?;
-    let environment = ENVIRONMENT
-        .get_or_init(|| {
-            ort::init()
-                .with_telemetry(false)
-                .build()
-                .map_err(|_| ModelFailure::execution("onnx_environment_failed"))
-        })
-        .as_ref()
-        .map_err(Clone::clone)?;
-    let session = Session::builder(environment)
+    let session = Session::builder(environment()?)
         .and_then(|mut builder| builder.commit_from_file(model))
         .map_err(|_| ModelFailure::incompatible("model_load_failed"))?;
-    Ok(Arc::new(OnnxModel {
-        session: Mutex::new(session),
+    Ok(Arc::new(OnnxModel::new(
+        session,
         tokenizer,
-        metadata: ModelMetadata::unverified(kind_for_subdir(subdir)),
-    }))
+        ModelMetadata::unverified(kind_for_subdir(subdir)),
+    )))
 }
 
 fn kind_for_subdir(subdir: &str) -> ModelKind {
@@ -199,24 +231,11 @@ fn load_verified(
     let tokenizer = Tokenizer::from_bytes(tokenizer)
         .map_err(|_| ModelFailure::incompatible("tokenizer_invalid"))?;
     metadata.validate_tokenizer(&tokenizer)?;
-    let environment = ENVIRONMENT
-        .get_or_init(|| {
-            ort::init()
-                .with_telemetry(false)
-                .build()
-                .map_err(|_| ModelFailure::execution("onnx_environment_failed"))
-        })
-        .as_ref()
-        .map_err(Clone::clone)?;
-    let session = Session::builder(environment)
+    let session = Session::builder(environment()?)
         .and_then(|mut builder| builder.commit_from_memory(model))
         .map_err(|_| ModelFailure::incompatible("model_load_failed"))?;
     validate_session(&session, &metadata)?;
-    Ok(Arc::new(OnnxModel {
-        session: Mutex::new(session),
-        tokenizer,
-        metadata,
-    }))
+    Ok(Arc::new(OnnxModel::new(session, tokenizer, metadata)))
 }
 
 fn publish_verified(
@@ -236,7 +255,7 @@ fn publish_verified(
         state.generation = state.generation.wrapping_add(1);
         state.directory = None;
         let previous = state.loaded.replace(result);
-        super::MODEL_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        super::bump_model_generation();
         previous
     };
     drop(previous);
@@ -259,12 +278,7 @@ pub fn set_model_directory_verified(
 ) -> Result<ModelIdentity, ModelFailure> {
     let loaded = (|| {
         manifest.validate(kind)?;
-        if directory.trim().is_empty() || directory.len() > 4096 || directory.contains('\0') {
-            return Err(ModelFailure::incompatible("model_directory_invalid"));
-        }
-        let path = PathBuf::from(directory).join(slot_and_subdir(kind)?.1);
-        let model = super::read_model_file(&path.join("model.onnx"), 1024 * 1024 * 1024)?;
-        let tokenizer = super::read_model_file(&path.join("tokenizer.json"), 64 * 1024 * 1024)?;
+        let (model, tokenizer) = super::read_model_directory(directory, slot_and_subdir(kind)?.1)?;
         load_verified(kind, &model, &tokenizer, manifest)
     })();
     publish_verified(kind, loaded)
@@ -324,37 +338,39 @@ fn emotion_model() -> Result<Arc<OnnxModel>, ModelFailure> {
 fn nli_model() -> Result<Arc<OnnxModel>, ModelFailure> {
     configured_model(&NLI_MODEL, "nli-onnx")
 }
-/// Build the three standard BERT input tensors of shape `[batch, seq_len]`.
-/// Returns `None` if any tensor fails to construct (graceful degrade).
-type TensorTriple = (Tensor<i64>, Tensor<i64>, Tensor<i64>);
-fn build_inputs(
-    batch: usize,
-    seq_len: usize,
-    ids: Vec<i64>,
-    mask: Vec<i64>,
-    type_ids: Vec<i64>,
-) -> Option<TensorTriple> {
-    let shape = [batch as i64, seq_len as i64];
-    let input_ids = Tensor::from_array((shape, ids)).ok()?;
-    let attention_mask = Tensor::from_array((shape, mask)).ok()?;
-    let token_type_ids = Tensor::from_array((shape, type_ids)).ok()?;
-    Some((input_ids, attention_mask, token_type_ids))
+
+/// Decode directly from the first output after releasing the session lock.
+fn run<T>(
+    model: &OnnxModel,
+    batch: &Batch,
+    decode: impl FnOnce(&[i64], &[f32]) -> Result<T, ModelFailure>,
+) -> Result<T, ModelFailure> {
+    let failed = |_| ModelFailure::execution("onnx_execution_failed");
+    let input = |values| TensorRef::from_array_view(([batch.rows, batch.tokens], values));
+    let mut inputs = ort::inputs![
+        "input_ids" => input(batch.ids.as_slice()).map_err(failed)?,
+        "attention_mask" => input(batch.mask.as_slice()).map_err(failed)?,
+    ];
+    // Exports that take no token types reject the input by name.
+    if model.needs_type_ids {
+        let type_ids = input(batch.type_ids.as_slice()).map_err(failed)?;
+        inputs.push(("token_type_ids".into(), type_ids.into()));
+    }
+    let mut session = model
+        .session
+        .lock()
+        .map_err(|_| ModelFailure::execution("onnx_execution_failed"))?;
+    let (_, output) = session
+        .run(inputs)
+        .map_err(failed)?
+        .into_iter()
+        .next()
+        .ok_or_else(|| ModelFailure::execution("onnx_execution_failed"))?;
+    drop(session);
+    let (shape, data) = output.try_extract_tensor::<f32>().map_err(failed)?;
+    decode(shape, data)
 }
 
-/// Batched SBERT embedding: tokenize every input, pad each sequence to the
-/// batch's max sequence length, run the ONNX session ONCE on `[N, max_len]`
-/// tensors, then masked-mean-pool each row using that row's attention mask.
-///
-/// CORRECTNESS INVARIANT: pooling is masked, so padding tokens (input_ids = 0,
-/// attention_mask = 0, token_type_ids = 0) contribute zero weight and zero
-/// value to the pooled vector. Runtime kernels may introduce small numerical
-/// differences between batch shapes; callers should compare with a tolerance,
-/// not a behavior change. Padding choices match a no-pad single run: the real
-/// tokens occupy the same positions and the mask zeroes everything after them.
-///
-/// Graceful degrade is preserved: no model → one empty Vec per text; any
-/// tokenizer/session/shape/lock error → all entries empty (same as the old
-/// per-text path returned empty for the failing call). Empty input → empty Vec.
 /// Legacy (non-checked) batching: a failing 256-row chunk is retried row by row,
 /// so one over-limit text yields an empty row for itself instead of for every
 /// text in the chunk. Rows that still fail come back empty.
@@ -380,504 +396,42 @@ fn legacy_rows<I: Copy, T: Default + Clone>(
         .collect()
 }
 
-fn embed_batch_inner(texts: &[&str]) -> Vec<Vec<f64>> {
-    legacy_rows(texts, embed_batch_inner_checked)
-}
-
-fn embed_batch_inner_checked(texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFailure> {
+/// One pooled vector per text from a single padded run. Batch shape can change results by small
+/// numerical differences, so callers compare with a tolerance.
+fn embed(texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFailure> {
     if texts.is_empty() {
         return Ok(Vec::new());
     }
-
     let model = sbert_model()?;
-
-    // Tokenize every text; keep per-row ids/mask/type_ids and track max length.
-    struct Row {
-        ids: Vec<i64>,
-        mask: Vec<i64>,
-        type_ids: Vec<i64>,
-    }
-    let mut rows: Vec<Row> = Vec::with_capacity(texts.len());
-    let mut max_len = 0usize;
-    for text in texts {
-        let encoding = match model.tokenizer.encode(*text, true) {
-            Ok(e) => e,
-            Err(_) => return Err(ModelFailure::execution("tokenization_failed")),
-        };
-        model.metadata.validate_tokens(encoding.len())?;
-        let ids: Vec<i64> = encoding.get_ids().iter().map(|&id| id as i64).collect();
-        let mask: Vec<i64> = encoding
-            .get_attention_mask()
-            .iter()
-            .map(|&m| m as i64)
-            .collect();
-        let type_ids: Vec<i64> = encoding.get_type_ids().iter().map(|&t| t as i64).collect();
-        max_len = max_len.max(ids.len());
-        rows.push(Row {
-            ids,
-            mask,
-            type_ids,
-        });
-    }
-
-    let batch = rows.len();
-    super::checked::input_elements(batch, max_len)?;
-
-    // Flatten into padded `[batch, max_len]` row-major buffers. Pad value is 0
-    // for all three inputs; the zero attention_mask is what makes padding inert.
-    let mut ids_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut mask_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut type_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    // Per-row attention masks, kept for masked pooling after inference.
-    let mut row_masks: Vec<Vec<i64>> = Vec::with_capacity(batch);
-    for row in &rows {
-        let len = row.ids.len();
-        ids_flat.extend_from_slice(&row.ids);
-        mask_flat.extend_from_slice(&row.mask);
-        type_flat.extend_from_slice(&row.type_ids);
-        for _ in len..max_len {
-            ids_flat.push(model.metadata.padding_id());
-            mask_flat.push(0);
-            type_flat.push(0);
-        }
-        let mut padded_mask = row.mask.clone();
-        padded_mask.resize(max_len, 0);
-        row_masks.push(padded_mask);
-    }
-
-    let (input_ids, attention_mask, token_type_ids) =
-        match build_inputs(batch, max_len, ids_flat, mask_flat, type_flat) {
-            Some(t) => t,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-
-    // Extract token embeddings: shape [batch, max_len, hidden_dim]. The session
-    // lock + outputs are scoped to this block so both release before pooling.
-    let (hidden_dim, data) = {
-        let mut session = match model.session.lock() {
-            Ok(s) => s,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        // This SBERT export (MiniLM-L6-v2) declares only input_ids +
-        // attention_mask; passing token_type_ids errors with "Invalid input
-        // name". Include it only when the model actually declares that input.
-        let wants_type_ids = session
-            .inputs()
-            .iter()
-            .any(|i| i.name() == "token_type_ids");
-        let run = if wants_type_ids {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-                "token_type_ids" => token_type_ids,
-            ])
-        } else {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-            ])
-        };
-        let outputs = match run {
-            Ok(o) => o,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let first_output = match outputs.values().next() {
-            Some(v) => v,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let (out_shape, data) = match first_output.try_extract_tensor::<f32>() {
-            Ok(pair) => pair,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        super::checked::tensor_shape(out_shape, &[Some(batch), Some(max_len), None], data)?;
-        let hidden_dim = out_shape[2] as usize;
-        (hidden_dim, data.to_vec())
-    };
-
-    // Masked mean-pool each row independently over the `[batch, max_len,
-    // hidden_dim]` token-embedding tensor (shared with the wasm backend).
-    Ok(masked_mean_pool(&data, &row_masks, max_len, hidden_dim))
+    let batch = model.batch(texts)?;
+    run(&model, &batch, |shape, data| batch.pooled(shape, data))
 }
 
-fn tag_text(text: &str) -> Vec<(String, String, usize, usize)> {
-    tag_batch_inner(&[text])
-        .into_iter()
-        .next()
-        .unwrap_or_default()
-}
-
-/// Batched NER: tag every text in `texts` with a single padded ONNX run instead
-/// of one run per text. Mirrors [`embed_batch_inner`] — pad to the batch's max
-/// token length, the zero attention mask makes padding inert — then decode each
-/// row independently over its own real tokens. Same graceful-degrade contract:
-/// missing model / tokenizer / shape error → one empty Vec per text; empty
-/// input → empty Vec.
-fn tag_batch_inner(texts: &[&str]) -> Vec<super::NerSpans> {
-    legacy_rows(texts, tag_batch_inner_checked)
-}
-
-fn tag_batch_inner_checked(texts: &[&str]) -> Result<Vec<super::NerSpans>, ModelFailure> {
+fn tag(texts: &[&str]) -> Result<Vec<super::NerSpans>, ModelFailure> {
     if texts.is_empty() {
         return Ok(Vec::new());
     }
-
     let model = ner_model()?;
-
-    struct Row {
-        ids: Vec<i64>,
-        mask: Vec<i64>,
-        type_ids: Vec<i64>,
-        offsets: Vec<(usize, usize)>,
-        words: Vec<Option<u32>>,
-    }
-    let mut rows: Vec<Row> = Vec::with_capacity(texts.len());
-    let mut max_len = 0usize;
-    for text in texts {
-        let encoding = match model.tokenizer.encode(*text, true) {
-            Ok(e) => e,
-            Err(_) => return Err(ModelFailure::execution("tokenization_failed")),
-        };
-        model.metadata.validate_tokens(encoding.len())?;
-        let ids: Vec<i64> = encoding.get_ids().iter().map(|&id| id as i64).collect();
-        let mask: Vec<i64> = encoding
-            .get_attention_mask()
-            .iter()
-            .map(|&m| m as i64)
-            .collect();
-        let type_ids: Vec<i64> = encoding.get_type_ids().iter().map(|&t| t as i64).collect();
-        let offsets: Vec<(usize, usize)> = encoding.get_offsets().to_vec();
-        if offsets.iter().any(|(a, b)| {
-            a > b || !text.is_char_boundary(*a) || !text.is_char_boundary(*b) || *b > text.len()
-        }) {
-            return Err(ModelFailure::incompatible("tokenizer_invalid_offsets"));
-        }
-        let words = encoding.get_word_ids().to_vec();
-        max_len = max_len.max(ids.len());
-        rows.push(Row {
-            ids,
-            mask,
-            type_ids,
-            offsets,
-            words,
-        });
-    }
-
-    let batch = rows.len();
-    super::checked::input_elements(batch, max_len)?;
-
-    // Flatten into padded `[batch, max_len]` buffers (pad value 0; the zero
-    // attention mask is what makes the padding inert), matching the embedder.
-    let mut ids_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut mask_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut type_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    for row in &rows {
-        let len = row.ids.len();
-        ids_flat.extend_from_slice(&row.ids);
-        mask_flat.extend_from_slice(&row.mask);
-        type_flat.extend_from_slice(&row.type_ids);
-        for _ in len..max_len {
-            ids_flat.push(model.metadata.padding_id());
-            mask_flat.push(0);
-            type_flat.push(0);
-        }
-    }
-
-    let (input_ids, attention_mask, token_type_ids) =
-        match build_inputs(batch, max_len, ids_flat, mask_flat, type_flat) {
-            Some(t) => t,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-
-    // Session lock + outputs scoped to this block so both release before decode.
-    let (num_labels, logits) = {
-        let mut session = match model.session.lock() {
-            Ok(s) => s,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        // Include token_type_ids only when the model declares it (the NER BERT
-        // model does; sentence-transformer exports do not — passing an
-        // undeclared input errors with "Invalid input name").
-        let wants_type_ids = session
-            .inputs()
-            .iter()
-            .any(|i| i.name() == "token_type_ids");
-        let run = if wants_type_ids {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-                "token_type_ids" => token_type_ids,
-            ])
-        } else {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-            ])
-        };
-        let outputs = match run {
-            Ok(o) => o,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let first_output = match outputs.values().next() {
-            Some(v) => v,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let (out_shape, logits_data) = match first_output.try_extract_tensor::<f32>() {
-            Ok(pair) => pair,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        super::checked::tensor_shape(
-            out_shape,
-            &[Some(batch), Some(max_len), Some(9)],
-            logits_data,
-        )?;
-        (out_shape[2] as usize, logits_data.to_vec())
-    };
-
-    // Decode each row independently over its real tokens. Logits are row-major
-    // `[batch, max_len, num_labels]`; row `b`'s token `i` starts at
-    // `(b * max_len + i) * num_labels`.
-    let mut out = Vec::with_capacity(batch);
-    for (b, (row, text)) in rows.iter().zip(texts.iter()).enumerate() {
-        let predicted =
-            model
-                .metadata
-                .ner_labels(&logits, b, max_len, num_labels, row.offsets.len());
-        out.push(decode_entities(&predicted, &row.offsets, &row.words, text));
-    }
-    Ok(out)
+    let batch = model.batch(texts)?;
+    batch.validate_offsets(texts)?;
+    run(&model, &batch, |shape, data| {
+        batch.entities(&model.metadata, texts, shape, data)
+    })
 }
 
-/// Batched sequence classification (emotion). Mirrors [`embed_batch_inner`] —
-/// tokenize, pad to the batch's max token length, one padded ONNX run — but the
-/// classification head emits a 2-D `[batch, num_classes]` logit tensor (no
-/// per-token output, no pooling), so each row is softmaxed into a class
-/// distribution. Same graceful degrade: missing model / tokenizer / shape error
-/// → one empty Vec per text; empty input → empty Vec.
-fn classify_batch_inner(texts: &[&str]) -> Vec<Vec<f64>> {
-    legacy_rows(texts, classify_batch_inner_checked)
-}
-
-fn classify_batch_inner_checked(texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFailure> {
-    if texts.is_empty() {
+/// Class probabilities for each text, or for each premise and hypothesis pair.
+fn classify<'s, I: Copy + Into<tokenizers::EncodeInput<'s>>>(
+    model: fn() -> Result<Arc<OnnxModel>, ModelFailure>,
+    inputs: &[I],
+) -> Result<Vec<Vec<f64>>, ModelFailure> {
+    if inputs.is_empty() {
         return Ok(Vec::new());
     }
-
-    let model = emotion_model()?;
-
-    struct Row {
-        ids: Vec<i64>,
-        mask: Vec<i64>,
-        type_ids: Vec<i64>,
-    }
-    let mut rows: Vec<Row> = Vec::with_capacity(texts.len());
-    let mut max_len = 0usize;
-    for text in texts {
-        let encoding = match model.tokenizer.encode(*text, true) {
-            Ok(e) => e,
-            Err(_) => return Err(ModelFailure::execution("tokenization_failed")),
-        };
-        model.metadata.validate_tokens(encoding.len())?;
-        let ids: Vec<i64> = encoding.get_ids().iter().map(|&id| id as i64).collect();
-        let mask: Vec<i64> = encoding
-            .get_attention_mask()
-            .iter()
-            .map(|&m| m as i64)
-            .collect();
-        let type_ids: Vec<i64> = encoding.get_type_ids().iter().map(|&t| t as i64).collect();
-        max_len = max_len.max(ids.len());
-        rows.push(Row {
-            ids,
-            mask,
-            type_ids,
-        });
-    }
-
-    let batch = rows.len();
-    super::checked::input_elements(batch, max_len)?;
-
-    let mut ids_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut mask_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut type_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    for row in &rows {
-        let len = row.ids.len();
-        ids_flat.extend_from_slice(&row.ids);
-        mask_flat.extend_from_slice(&row.mask);
-        type_flat.extend_from_slice(&row.type_ids);
-        for _ in len..max_len {
-            ids_flat.push(model.metadata.padding_id());
-            mask_flat.push(0);
-            type_flat.push(0);
-        }
-    }
-
-    let (input_ids, attention_mask, token_type_ids) =
-        match build_inputs(batch, max_len, ids_flat, mask_flat, type_flat) {
-            Some(t) => t,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-
-    // Sequence-classification head: the output tensor is `[batch, num_classes]`.
-    let (num_classes, logits) = {
-        let mut session = match model.session.lock() {
-            Ok(s) => s,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        // RoBERTa-family classifiers declare input_ids + attention_mask only;
-        // pass token_type_ids only when the model actually declares it.
-        let wants_type_ids = session
-            .inputs()
-            .iter()
-            .any(|i| i.name() == "token_type_ids");
-        let run = if wants_type_ids {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-                "token_type_ids" => token_type_ids,
-            ])
-        } else {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-            ])
-        };
-        let outputs = match run {
-            Ok(o) => o,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let first_output = match outputs.values().next() {
-            Some(v) => v,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let (out_shape, data) = match first_output.try_extract_tensor::<f32>() {
-            Ok(pair) => pair,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        super::checked::tensor_shape(out_shape, &[Some(batch), None], data)?;
-        (out_shape[1] as usize, data.to_vec())
-    };
-
-    (0..batch)
-        .map(|b| {
-            model
-                .metadata
-                .probabilities(&logits[b * num_classes..(b + 1) * num_classes])
-        })
-        .collect()
-}
-
-/// Batched sequence-PAIR classification (NLI). Identical to [`classify_batch_inner`]
-/// except each row is a `(premise, hypothesis)` pair encoded together (premise
-/// `[SEP]` hypothesis) via the tokenizer's pair mode, and it reads the NLI model.
-/// Output is a 2-D `[batch, num_classes]` logit tensor, softmaxed per row. Same
-/// graceful degrade: missing model / tokenizer / shape error → one empty Vec per
-/// pair; empty input → empty Vec.
-fn classify_pairs_inner(pairs: &[(&str, &str)]) -> Vec<Vec<f64>> {
-    legacy_rows(pairs, classify_pairs_inner_checked)
-}
-
-fn classify_pairs_inner_checked(pairs: &[(&str, &str)]) -> Result<Vec<Vec<f64>>, ModelFailure> {
-    if pairs.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let model = nli_model()?;
-
-    struct Row {
-        ids: Vec<i64>,
-        mask: Vec<i64>,
-        type_ids: Vec<i64>,
-    }
-    let mut rows: Vec<Row> = Vec::with_capacity(pairs.len());
-    let mut max_len = 0usize;
-    for &(premise, hypothesis) in pairs {
-        let encoding = match model.tokenizer.encode((premise, hypothesis), true) {
-            Ok(e) => e,
-            Err(_) => return Err(ModelFailure::execution("tokenization_failed")),
-        };
-        model.metadata.validate_tokens(encoding.len())?;
-        let ids: Vec<i64> = encoding.get_ids().iter().map(|&id| id as i64).collect();
-        let mask: Vec<i64> = encoding
-            .get_attention_mask()
-            .iter()
-            .map(|&m| m as i64)
-            .collect();
-        let type_ids: Vec<i64> = encoding.get_type_ids().iter().map(|&t| t as i64).collect();
-        max_len = max_len.max(ids.len());
-        rows.push(Row {
-            ids,
-            mask,
-            type_ids,
-        });
-    }
-
-    let batch = rows.len();
-    super::checked::input_elements(batch, max_len)?;
-
-    let mut ids_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut mask_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    let mut type_flat: Vec<i64> = Vec::with_capacity(batch * max_len);
-    for row in &rows {
-        let len = row.ids.len();
-        ids_flat.extend_from_slice(&row.ids);
-        mask_flat.extend_from_slice(&row.mask);
-        type_flat.extend_from_slice(&row.type_ids);
-        for _ in len..max_len {
-            ids_flat.push(model.metadata.padding_id());
-            mask_flat.push(0);
-            type_flat.push(0);
-        }
-    }
-
-    let (input_ids, attention_mask, token_type_ids) =
-        match build_inputs(batch, max_len, ids_flat, mask_flat, type_flat) {
-            Some(t) => t,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-
-    let (num_classes, logits) = {
-        let mut session = match model.session.lock() {
-            Ok(s) => s,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let wants_type_ids = session
-            .inputs()
-            .iter()
-            .any(|i| i.name() == "token_type_ids");
-        let run = if wants_type_ids {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-                "token_type_ids" => token_type_ids,
-            ])
-        } else {
-            session.run(ort::inputs![
-                "input_ids" => input_ids,
-                "attention_mask" => attention_mask,
-            ])
-        };
-        let outputs = match run {
-            Ok(o) => o,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let first_output = match outputs.values().next() {
-            Some(v) => v,
-            None => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        let (out_shape, data) = match first_output.try_extract_tensor::<f32>() {
-            Ok(pair) => pair,
-            Err(_) => return Err(ModelFailure::execution("onnx_execution_failed")),
-        };
-        super::checked::tensor_shape(out_shape, &[Some(batch), None], data)?;
-        (out_shape[1] as usize, data.to_vec())
-    };
-
-    (0..batch)
-        .map(|b| {
-            model
-                .metadata
-                .probabilities(&logits[b * num_classes..(b + 1) * num_classes])
-        })
-        .collect()
+    let model = model()?;
+    let batch = model.batch(inputs)?;
+    run(&model, &batch, |shape, data| {
+        batch.probabilities(&model.metadata, shape, data)
+    })
 }
 
 impl InferenceBackend for OrtBackend {
@@ -894,25 +448,22 @@ impl InferenceBackend for OrtBackend {
 
     fn embed_checked(&self, texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFailure> {
         super::checked::validate_texts(texts, 256)?;
-        embed_batch_inner_checked(texts)
+        embed(texts)
     }
     fn tag_batch_checked(&self, texts: &[&str]) -> Result<Vec<super::NerSpans>, ModelFailure> {
         super::checked::validate_texts(texts, 256)?;
-        tag_batch_inner_checked(texts)
+        tag(texts)
     }
     fn classify_checked(&self, texts: &[&str]) -> Result<Vec<Vec<f64>>, ModelFailure> {
         super::checked::validate_texts(texts, 256)?;
-        classify_batch_inner_checked(texts)
+        classify(emotion_model, texts)
     }
     fn classify_pairs_checked(
         &self,
         pairs: &[(&str, &str)],
     ) -> Result<Vec<Vec<f64>>, ModelFailure> {
-        super::checked::validate_texts(
-            &pairs.iter().flat_map(|(a, b)| [*a, *b]).collect::<Vec<_>>(),
-            512,
-        )?;
-        classify_pairs_inner_checked(pairs)
+        super::checked::validate_pairs(pairs)?;
+        classify(nli_model, pairs)
     }
     fn check_model(&self, kind: ModelKind) -> Result<(), ModelFailure> {
         match kind {
@@ -931,23 +482,23 @@ impl InferenceBackend for OrtBackend {
     }
 
     fn embed(&self, texts: &[&str]) -> Vec<Vec<f64>> {
-        embed_batch_inner(texts)
+        legacy_rows(texts, embed)
     }
 
     fn tag(&self, text: &str) -> Vec<(String, String, usize, usize)> {
-        tag_text(text)
+        legacy_rows(&[text], tag).pop().unwrap_or_default()
     }
 
     fn tag_batch(&self, texts: &[&str]) -> Vec<super::NerSpans> {
-        tag_batch_inner(texts)
+        legacy_rows(texts, tag)
     }
 
     fn classify(&self, texts: &[&str]) -> Vec<Vec<f64>> {
-        classify_batch_inner(texts)
+        legacy_rows(texts, |texts| classify(emotion_model, texts))
     }
 
     fn classify_pairs(&self, pairs: &[(&str, &str)]) -> Vec<Vec<f64>> {
-        classify_pairs_inner(pairs)
+        legacy_rows(pairs, |pairs| classify(nli_model, pairs))
     }
 }
 

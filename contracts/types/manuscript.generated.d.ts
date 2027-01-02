@@ -207,13 +207,19 @@ export type ChangeDirection = "introduced" | "resolved";
 export type UnassessedFinding = { finding: Finding, direction: ChangeDirection, reason: string, };
 export type PersistentFinding = { before: Finding, after: Finding, matchKind: MatchKind, };
 export type RevisionComparison = { complete: boolean, unassessed: Array<UnassessedFinding>, narrativeImpacts: Array<InferenceImpact>, introduced: Array<Finding>, persistent: Array<PersistentFinding>, resolved: Array<Finding>, };
-export type CacheStats = { reusedScenes: number, recomputedScenes: number, entries: number, retainedBytes: number, budgetBytes: number, recomputedMetricsScenes: number, recomputedGrammarScenes: number, recomputedWorldScenes: number, };
+export type CacheStats = { reusedScenes: number, recomputedScenes: number, entries: number, retainedBytes: number, budgetBytes: number, recomputedMetricsScenes: number, recomputedGrammarScenes: number, recomputedWorldScenes: number, graphRuns: number, };
 export type RuleDefinition = { id: string, name: string, description: string, analyzer: string, defaultSeverity: Severity, requiresModel: boolean, facadeAvailable: boolean, method: RuleMethod, limitation: string, };
 export type ManuscriptEdit = { "kind": "text", sceneId: string, start: number, end: number, replacement: string, } | { "kind": "annotate", sceneId: string, textRevision: number, observations: Array<NarrativeAnnotation>, } | { "kind": "replace", scene: Scene, } | { "kind": "insert", index: number, scene: Scene, } | { "kind": "remove", sceneId: string, } | { "kind": "move", sceneId: string, index: number, } | { "kind": "controls", configuration: Configuration, knownCharacters: Array<string>, };
 export type AnalysisPriority = "immediate" | "local" | "global" | "deep";
 export type Assessment = "unassessed" | "provisional" | "incomplete" | "corroborated" | "cancelled" | "superseded";
 export type AnalysisRequest = { priority: AnalysisPriority, visibleScenes: Array<string>, visibleOnly: boolean, maxWorkUnits: number, maxMillis: number, retainedBytes: number, };
-export type AnalysisDelta = { revision: number, priority: AnalysisPriority, assessment: Assessment, removed: Array<string>, upserted: Array<Finding>, metrics: Array<SceneMetrics>, pendingScenes: number, workUnits: number, semanticScenesRefreshed: number, narrativeObservationsEvaluated: number, retainedBytes: number, coverage: Array<Coverage>, diagnostics: Array<Diagnostic>, };
+export type InputStatus = "supplied" | "computed" | "pending" | "missing" | "unused";
+export type SceneProgress = { textRevision: number, evidenceRevision: number, narrative: InputStatus, readability: InputStatus, grammar: InputStatus, partialGraph: boolean, };
+export type AnalysisDelta = { revision: number,
+/**
+ * Changed scenes and their current inputs. Removed scenes have no value.
+ */
+affectedScenes: { [key in string]: SceneProgress | null }, priority: AnalysisPriority, assessment: Assessment, removed: Array<string>, upserted: Array<Finding>, metrics: Array<SceneMetrics>, pendingScenes: number, workUnits: number, graphRuns: number, semanticScenesRefreshed: number, narrativeObservationsEvaluated: number, retainedBytes: number, coverage: Array<Coverage>, diagnostics: Array<Diagnostic>, };
 export type DraftStage = "development" | "revision" | "copyedit";
 export type FeedbackVerdict = "useful" | "too_broad" | "incorrect" | "intentional" | "defer";
 export type FeedbackInput = { fingerprint: string, stage: DraftStage, verdict: FeedbackVerdict, note: string, };

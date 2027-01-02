@@ -31,11 +31,13 @@ const MIN_NAMED: usize = 2;
 struct Told {
     first: usize,
     third: usize,
+    incomplete: bool,
 }
 
 impl Told {
-    fn add(&mut self, leans: Option<Person>) {
-        match leans {
+    fn add(&mut self, data: &super::context::Intermediate) {
+        self.incomplete |= data.nonempty() && (data.graph_incomplete() || data.ranges.is_none());
+        match data.narrator.leans {
             Some(Person::First) => self.first += 1,
             Some(Person::Third) => self.third += 1,
             _ => {}
@@ -79,9 +81,9 @@ pub(super) fn judge(
     let mut all = Told::default();
     let mut own = BTreeMap::<&str, Told>::new();
     for (scene, (d, _)) in scenes.iter().zip(data) {
-        all.add(d.narrator.leans);
+        all.add(d);
         if let Some(name) = &scene.viewpoint {
-            own.entry(name).or_default().add(d.narrator.leans);
+            own.entry(name).or_default().add(d);
         }
     }
     if all.total() < MIN_SCENES && own.is_empty() {
@@ -134,8 +136,14 @@ pub(super) fn judge(
         let own = recorded.map(|name| (name, &own[name]));
         let by_character = own.filter(|(_, told)| told.total() >= MIN_OWN_SCENES);
         let unusual = match by_character {
+            Some((_, told)) if told.incomplete => None,
             Some((_, told)) => told.unusual_own(),
-            None if all.total() < MIN_SCENES || recorded.is_some() && names.len() > 1 => None,
+            None if all.incomplete
+                || all.total() < MIN_SCENES
+                || recorded.is_some() && names.len() > 1 =>
+            {
+                None
+            }
             None => all.unusual(),
         };
         if unusual != Some(clear) {

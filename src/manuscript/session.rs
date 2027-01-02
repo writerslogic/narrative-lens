@@ -1,7 +1,7 @@
 use super::{
     collector::Collector,
-    context::{Intermediate, Prepared, build_report, compute_scenes, deepen_report},
-    dependencies::{PhysicalDependencies, is_physical},
+    context::{GraphRead, Intermediate, Prepared, build_report, compute_scenes, deepen_report},
+    dependencies::{PhysicalDependencies, RuleChanges, is_physical},
     feedback::{self, FeedbackMemory},
     *,
 };
@@ -104,6 +104,12 @@ impl Default for AnalysisRequest {
 #[derive(Clone, Default)]
 pub struct Cancellation(Arc<AtomicBool>);
 impl Cancellation {
+    pub(super) fn graph_context(&self) -> narrative_graph::Context {
+        narrative_graph::Context::default().with_cancellation(self.0.clone())
+    }
+    pub(super) fn grammar_token(&self) -> bluepencil::CancellationToken {
+        bluepencil::CancellationToken::from_flag(Arc::clone(&self.0))
+    }
     /// Share the cancellation flag of a caller-owned background job.
     pub fn from_flag(flag: Arc<AtomicBool>) -> Self {
         Self(flag)
@@ -122,6 +128,9 @@ impl Cancellation {
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisDelta {
     pub revision: u32,
+    /// Changed scenes and their current inputs. Removed scenes have no value.
+    #[serde(default)]
+    pub affected_scenes: BTreeMap<String, Option<SceneProgress>>,
     pub priority: AnalysisPriority,
     pub assessment: Assessment,
     pub removed: Vec<String>,
@@ -129,11 +138,47 @@ pub struct AnalysisDelta {
     pub metrics: Vec<SceneMetrics>,
     pub pending_scenes: usize,
     pub work_units: usize,
+    #[serde(default)]
+    pub graph_runs: usize,
     pub semantic_scenes_refreshed: usize,
     pub narrative_observations_evaluated: usize,
     pub retained_bytes: usize,
     pub coverage: Vec<Coverage>,
     pub diagnostics: Vec<Diagnostic>,
+}
+
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneProgress {
+    pub text_revision: u32,
+    pub evidence_revision: u32,
+    pub narrative: InputStatus,
+    pub readability: InputStatus,
+    pub grammar: InputStatus,
+    pub partial_graph: bool,
+}
+
+impl AnalysisDelta {
+    fn touch(&mut self, id: &str) {
+        if !self.affected_scenes.contains_key(id) {
+            self.affected_scenes.insert(id.to_owned(), None);
+        }
+    }
+
+    fn affected_by(&mut self, finding: &Finding) {
+        match &finding.scope {
+            Scope::Passage { scene_id } | Scope::Scene { scene_id } => self.touch(scene_id),
+            Scope::Manuscript { scene_ids } => {
+                for id in scene_ids {
+                    self.touch(id);
+                }
+            }
+        }
+        for item in &finding.evidence {
+            self.touch(&item.scene_id);
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -160,13 +205,29 @@ impl std::ops::AddAssign for ChapterSummary {
 struct Slot {
     version: SceneVersion,
     upstream: UpstreamScene,
+    sources: upstream::UpstreamSources,
     upstream_bytes: usize,
     editorial_digest: OnceLock<[u8; 32]>,
+    text_digest: OnceLock<String>,
     data: Option<Intermediate>,
     charge: usize,
 }
 
 impl Slot {
+    fn evidence<'a>(
+        &'a self,
+        hosted: bool,
+        cancellation: &'a Cancellation,
+    ) -> upstream::SceneEvidence<'a> {
+        upstream::SceneEvidence {
+            upstream: &self.upstream,
+            hosted,
+            partial: !self.sources.narrative_gaps().is_empty(),
+            measurements: self.sources.measurements.as_ref(),
+            cancellation: Some(cancellation),
+        }
+    }
+
     fn new(key: u32, revision: u32) -> Self {
         Self {
             version: SceneVersion {
@@ -175,8 +236,10 @@ impl Slot {
                 evidence_revision: revision,
             },
             upstream: UpstreamScene::default(),
+            sources: Default::default(),
             upstream_bytes: 0,
             editorial_digest: OnceLock::new(),
+            text_digest: OnceLock::new(),
             data: None,
             charge: 0,
         }
@@ -214,6 +277,8 @@ impl CurrentFindings {
 /// Caller-owned, single-writer state. Revision numbers are scoped to this session.
 pub struct ManuscriptSession {
     manuscript: Manuscript,
+    /// The caller supplies every reading; see [`Self::hosted`].
+    hosted: bool,
     slots: Vec<Slot>,
     lookup: BTreeMap<String, usize>,
     pending: BTreeSet<usize>,
@@ -301,6 +366,7 @@ impl ManuscriptSession {
             return Err(super::context::interrupted());
         }
         let mut branch = Self::from_validated(self.manuscript.clone());
+        branch.hosted = self.hosted;
         branch.revision = expected;
         for (copy, slot) in branch.slots.iter_mut().zip(&self.slots) {
             copy.version = slot.version;
@@ -311,8 +377,13 @@ impl ManuscriptSession {
         branch.reasoning.clone_from(&self.reasoning);
         let revision = branch.update(expected, edit)?.revision;
         let missing = revision != expected
-            && evidence.is_none()
-            && (self.document_evidence.is_some() || self.continuity_evidence.is_some());
+            && (branch
+                .manuscript
+                .scenes
+                .iter()
+                .any(|s| self.slots[self.lookup[&s.id]].data.is_none())
+                || evidence.is_none()
+                    && (self.document_evidence.is_some() || self.continuity_evidence.is_some()));
 
         if revision == expected || missing {
             return Ok(RevisionPreview {
@@ -424,11 +495,26 @@ impl ManuscriptSession {
         Ok(Self::from_validated(manuscript))
     }
 
+    /// A session whose caller owns the Narrative Graph readings and BluePencil measurements, and
+    /// attaches them with [`Self::patch_upstream`]. It never reads Graph evidence itself. While a
+    /// scene lacks an input its rules need, the session analyzes what it has, reports the gap and
+    /// draws no conclusion from the absent evidence.
+    pub fn hosted(manuscript: Manuscript) -> Result<Self> {
+        let mut session = Self::new(manuscript)?;
+        session.hosted = true;
+        Ok(session)
+    }
+
+    pub fn is_hosted(&self) -> bool {
+        self.hosted
+    }
+
     fn from_validated(manuscript: Manuscript) -> Self {
         let count = manuscript.scenes.len();
         let mut session = Self {
             text_bytes: manuscript.scenes.iter().map(|s| s.text.len()).sum(),
             manuscript,
+            hosted: false,
             slots: (0..count).map(|i| Slot::new(i as u32, 1)).collect(),
             lookup: BTreeMap::new(),
             pending: (0..count).collect(),
@@ -546,7 +632,7 @@ impl ManuscriptSession {
         self.feedback.forget(sequence)
     }
 
-    fn require_revision(&self, expected: u32) -> Result<()> {
+    pub(super) fn require_revision(&self, expected: u32) -> Result<()> {
         if expected != self.revision {
             return Err(invalid("manuscript revision has changed"));
         }
@@ -564,9 +650,13 @@ impl ManuscriptSession {
 
     pub fn scene(&self, id: &str) -> Option<NarrativeScene<'_>> {
         let &i = self.lookup.get(id)?;
+        Some(self.scene_at(i))
+    }
+
+    pub(super) fn scene_at(&self, i: usize) -> NarrativeScene<'_> {
         let slot = &self.slots[i];
         let data = slot.data.as_ref().filter(|_| !self.pending.contains(&i));
-        Some(NarrativeScene {
+        NarrativeScene {
             version: slot.version,
             discourse_index: i,
             scene: &self.manuscript.scenes[i],
@@ -575,9 +665,11 @@ impl ManuscriptSession {
                 .narrative
                 .as_deref()
                 .or_else(|| data.and_then(Intermediate::graph)),
-            metrics: data.map(Intermediate::metrics),
+            metrics: data.filter(|d| !d.unmeasured).map(Intermediate::metrics),
+            reading: data
+                .filter(|d| !d.graph_incomplete() && slot.sources.narrative_gaps().is_empty()),
             events: data.map_or(&[], |d| d.world.events.as_slice()),
-        })
+        }
     }
 
     pub fn summarize<'a>(&self, ids: impl IntoIterator<Item = &'a str>) -> Result<ChapterSummary> {
@@ -600,8 +692,18 @@ impl ManuscriptSession {
         let next = self.next_revision(expected)?;
         let mut delta = self.delta(Assessment::Unassessed);
         let mut impact = None;
-        let mut invalidate_document = false;
+        let invalidate_document;
         let mut invalidate_continuity = false;
+        match &edit {
+            ManuscriptEdit::Annotate { scene_id, .. }
+            | ManuscriptEdit::Text { scene_id, .. }
+            | ManuscriptEdit::Move { scene_id, .. }
+            | ManuscriptEdit::Remove { scene_id } => delta.touch(scene_id),
+            ManuscriptEdit::Replace { scene } | ManuscriptEdit::Insert { scene, .. } => {
+                delta.touch(&scene.id)
+            }
+            ManuscriptEdit::Controls { .. } => {}
+        }
         match edit {
             ManuscriptEdit::Annotate {
                 scene_id,
@@ -650,7 +752,9 @@ impl ManuscriptSession {
                     self.annotations.insert(scene_id, rows);
                 }
                 self.slots[i].version.evidence_revision = next;
-                impact = Some(i);
+                self.retract_global(&mut delta, |f| f.analyzer == "narrative");
+                self.finish_revision(next, &mut delta);
+                return Ok(delta);
             }
             ManuscriptEdit::Text {
                 scene_id,
@@ -696,7 +800,31 @@ impl ManuscriptSession {
                     || before.chronology_lane != scene.chronology_lane;
                 invalidate_document = text_changed;
                 invalidate_continuity = chronology_changed;
-                let local_changed = text_changed || before.intentions != scene.intentions;
+                let grammar_changed = !text_changed
+                    && (before.words != scene.words
+                        || [Intention::Repetition, Intention::Dialect]
+                            .iter()
+                            .any(|intent| {
+                                before.intentions.contains(intent)
+                                    != scene.intentions.contains(intent)
+                            }));
+                let local_changed =
+                    text_changed || grammar_changed || before.intentions != scene.intentions;
+                if !local_changed && !chronology_changed {
+                    let viewpoint = before.viewpoint != scene.viewpoint;
+                    let purpose = before.purpose != scene.purpose;
+                    self.slots[i].editorial_digest.take();
+                    self.manuscript.scenes[i] = scene;
+                    self.retract_global(&mut delta, |f| {
+                        (viewpoint && f.analyzer == "voice")
+                            || (purpose && f.analyzer == "structure")
+                    });
+                    self.finish_revision(next, &mut delta);
+                    return Ok(delta);
+                }
+                if semantic::barrier(before) != semantic::barrier(&scene) {
+                    self.semantic_index.mark_dirty(i);
+                }
                 if !chronology_changed {
                     impact = Some(i);
                 }
@@ -710,6 +838,9 @@ impl ManuscriptSession {
                 self.manuscript.scenes[i] = scene;
                 if let Some((span, bytes, units)) = splice {
                     self.rebase_annotations(i, &span, bytes, units);
+                }
+                if grammar_changed {
+                    self.withdraw_inputs(i, next, false, false, true);
                 }
                 if local_changed {
                     self.dirty(i, next, text_changed);
@@ -803,29 +934,44 @@ impl ManuscriptSession {
                 let identities_changed = self.manuscript.known_characters != known_characters
                     || self.manuscript.configuration.entity_corrections
                         != configuration.entity_corrections;
-                invalidate_document = identities_changed;
-                invalidate_continuity =
-                    self.manuscript.configuration.limits != configuration.limits;
+                let old = &self.manuscript.configuration;
+                let language_changed = old.language != configuration.language;
+                let reading_changed = identities_changed || language_changed;
+                invalidate_document = reading_changed;
+                invalidate_continuity = old.limits.model_input_bytes
+                    != configuration.limits.model_input_bytes
+                    || old.limits.nli_pairs != configuration.limits.nli_pairs;
+                if old.model_revision != configuration.model_revision {
+                    self.model = Default::default();
+                }
+                let rules = if reading_changed {
+                    None
+                } else {
+                    RuleChanges::between(old, &configuration)
+                };
+                if self.prepared.is_none() && self.upstream_bytes > 0 {
+                    self.prepared = Some(Prepared::for_manuscript(&self.manuscript));
+                }
                 self.manuscript.configuration = configuration;
                 self.manuscript.known_characters = known_characters;
-                if let Some(prepared) = &mut self.prepared {
-                    prepared.refresh(&self.manuscript);
-                }
-                for (i, slot) in self.slots.iter_mut().enumerate() {
-                    if identities_changed {
-                        slot.upstream.narrative = None;
-                        self.bytes -= slot.upstream_bytes;
-                        self.upstream_bytes -= slot.upstream_bytes;
-                        slot.upstream_bytes = 0;
+                if rules.as_ref().is_none_or(RuleChanges::local) {
+                    let grammar = self
+                        .prepared
+                        .as_mut()
+                        .is_some_and(|p| p.refresh(&self.manuscript));
+                    for i in 0..self.slots.len() {
+                        self.withdraw_inputs(i, next, reading_changed, language_changed, grammar);
+                        self.pending.insert(i);
+                        delta.touch(&self.manuscript.scenes[i].id);
+                        self.retract_local(i, &mut delta, |f| {
+                            rules.as_ref().is_none_or(|c| c.affects(f))
+                        });
                     }
-                    slot.version.evidence_revision = next;
-                    self.pending.insert(i);
                 }
-                for i in std::mem::take(&mut self.local_findings)
-                    .into_values()
-                    .flatten()
-                {
-                    self.remove_finding(i, &mut delta);
+                if let Some(changed) = rules {
+                    self.retract_global(&mut delta, |f| changed.affects(f));
+                    self.finish_revision(next, &mut delta);
+                    return Ok(delta);
                 }
             }
         }
@@ -833,7 +979,7 @@ impl ManuscriptSession {
         let dropped_continuity = (invalidate_document || invalidate_continuity)
             && self.continuity_evidence.take().is_some();
         if dropped_document || dropped_continuity {
-            self.mark_document_source(next);
+            self.mark_document_source(next, &mut delta);
         }
         self.advance(next, impact, &mut delta);
         Ok(delta)
@@ -882,51 +1028,76 @@ impl ManuscriptSession {
             graph_ms: 0.0,
             source_ms: 0.0,
         };
-        let prepared = self
-            .prepared
-            .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
         let mut offset = 0;
-        for (index, (scene, slot)) in self.manuscript.scenes.iter().zip(&self.slots).enumerate() {
+        let mut cache_delta = self.delta(Assessment::Unassessed);
+        let budget = AnalysisRequest::default().retained_bytes;
+        for index in 0..self.slots.len() {
             if cancellation.is_cancelled() {
                 return Err(super::context::interrupted());
             }
-            if offset + scene.text.len() > limits.model_input_bytes * 32 {
+            let scene = &self.manuscript.scenes[index];
+            let next_offset = offset + scene.text.len() + 2;
+            if offset + scene.text.len() > out.model_input_bytes * 32 {
                 break;
             }
-            // Pending scenes were extracted under earlier controls; extract afresh.
-            let data = slot
-                .data
+            let slot = &self.slots[index];
+            if !self.hosted && !scene.text.trim().is_empty() {
+                let prepared = self
+                    .prepared
+                    .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
+                let data = slot.data.as_ref().filter(|d| prepared.reads_like(d));
+                let graph_missing = slot.upstream.narrative.is_none()
+                    && data.and_then(Intermediate::graph).is_none();
+                let ranges_missing =
+                    slot.sources.measurements.is_none() && data.is_none_or(|d| d.supplied_ranges);
+                if graph_missing || ranges_missing {
+                    let loaded = prepared.compute_upstream(
+                        &self.manuscript.document_id,
+                        &self.manuscript.configuration,
+                        scene,
+                        slot.data.as_ref(),
+                        !self.pending.contains(&index),
+                        GraphRead::Continuity(&mut out),
+                        &mut CacheStats::default(),
+                        slot.evidence(false, cancellation),
+                    )?;
+                    if cancellation.is_cancelled() {
+                        return Err(super::context::interrupted());
+                    }
+                    let deferred = self.graph_deferred(index);
+                    if !self.install(index, loaded, budget, &mut cache_delta) {
+                        break;
+                    }
+                    if deferred {
+                        self.pending.insert(index);
+                    }
+                }
+            }
+            let scene = &self.manuscript.scenes[index];
+            let slot = &self.slots[index];
+            let data = slot.data.as_ref().filter(|_| !self.hosted);
+            let spans = slot
+                .sources
+                .measurements
                 .as_ref()
-                .filter(|_| !self.pending.contains(&index));
-            let spans_from_source;
-            let spans = if let Some(data) = data {
-                &data.sentences
-            } else {
-                spans_from_source = crate::substrate::utils::sentence_spans(&scene.text);
-                &spans_from_source
-            };
-            if out.passages.len() + spans.len() > projection_source::MAX_PASSAGES {
-                break;
-            }
-            if !spans.is_empty() {
-                let extracted;
-                let graph = if let Some(graph) = slot
-                    .upstream
-                    .narrative
-                    .as_deref()
-                    .or_else(|| data.and_then(Intermediate::graph))
-                {
-                    graph
-                } else {
-                    let graph_started = Instant::now();
-                    extracted = prepared.analyze_graph_document(&scene.text)?;
-                    upstream::validate_graph(&extracted, &scene.text)?;
-                    out.graph_runs += 1;
-                    out.graph_ms += graph_started.elapsed().as_secs_f64() * 1000.0;
-                    &extracted
-                };
-                out.add_hints(graph, offset, &scene.text);
-                for &(start, end) in spans {
+                .map(|m| &m.sentences)
+                .or_else(|| data.map(|d| &d.sentences));
+            let graph = slot
+                .upstream
+                .narrative
+                .as_deref()
+                .or_else(|| data.and_then(Intermediate::graph));
+            if let (Some(spans), Some(graph)) = (spans, graph) {
+                if out.passages.len() + spans.len() > projection_source::MAX_PASSAGES {
+                    break;
+                }
+                out.add_hints(
+                    graph,
+                    offset,
+                    &scene.text,
+                    &self.manuscript.configuration.entity_corrections,
+                )?;
+                for &(start, end) in spans.iter() {
                     out.passages.push(ContinuityPassage {
                         scene_id: scene.id.clone(),
                         lane: scene
@@ -939,9 +1110,16 @@ impl ManuscriptSession {
                         text: scene.text[start..end].to_owned(),
                     });
                 }
+                if slot.sources.narrative_gaps().is_empty()
+                    && (slot.upstream.narrative.is_some()
+                        || !data.is_some_and(Intermediate::partial_graph))
+                {
+                    out.omitted_scenes -= 1;
+                }
+            } else if scene.text.trim().is_empty() {
+                out.omitted_scenes -= 1;
             }
-            offset += scene.text.len() + 2;
-            out.omitted_scenes -= 1;
+            offset = next_offset;
         }
         if cancellation.is_cancelled() {
             return Err(super::context::interrupted());
@@ -1048,15 +1226,17 @@ impl ManuscriptSession {
         } else {
             self.document_evidence = document;
         }
-        self.mark_document_source(next);
         let mut delta = self.delta(Assessment::Unassessed);
-        self.advance(next, None, &mut delta);
+        self.mark_document_source(next, &mut delta);
+        self.retract_global(&mut delta, |f| f.analyzer == "narrative");
+        self.finish_revision(next, &mut delta);
         Ok(delta)
     }
 
-    fn mark_document_source(&mut self, revision: u32) {
-        for slot in &mut self.slots {
+    fn mark_document_source(&mut self, revision: u32, delta: &mut AnalysisDelta) {
+        for (slot, scene) in self.slots.iter_mut().zip(&self.manuscript.scenes) {
             slot.version.evidence_revision = revision;
+            delta.touch(&scene.id);
         }
     }
 
@@ -1118,6 +1298,11 @@ impl ManuscriptSession {
         ) -> Result<Option<narrative_graph::Context>>,
     ) -> Result<AnalysisDelta> {
         self.next_revision(expected)?;
+        if self.hosted {
+            return Err(invalid(
+                "a hosted session takes corrected Graph evidence through an upstream patch",
+            ));
+        }
         let i = self.position(id)?;
         let slot = &self.slots[i];
         if slot.version.text_revision != text_revision {
@@ -1126,17 +1311,159 @@ impl ManuscriptSession {
         let prepared = Prepared::for_manuscript(&self.manuscript);
         let text = &self.manuscript.scenes[i].text;
         let graph = graph_chunks::extract_with(text, prepared.graph_options(), context, feedback)?;
-        self.set_upstream(
+        let (method, _) =
+            prepared.methods(&self.manuscript.configuration, &self.manuscript.scenes[i]);
+        self.patch_upstream(
             expected,
             id,
             text_revision,
-            UpstreamScene {
-                narrative: Some(Arc::new(graph)),
-                readability: slot.upstream.readability,
+            UpstreamPatch {
+                narrative_source: (!graph.gaps.is_empty()).then(|| EvidenceSource {
+                    sha256: EvidenceSource::digest(text),
+                    method: format!("{method}:feedback-{expected}"),
+                    gaps: graph.gaps,
+                }),
+                narrative: UpstreamChange::Set(Arc::new(graph.document)),
+                ..Default::default()
             },
         )
     }
 
+    /// Prepare BluePencil selections and source stamps without reading either engine.
+    pub fn input_request(&mut self, expected: u32, id: &str) -> Result<InputRequest> {
+        use bluepencil::analysis::grammar::{GrammarRequest, ParsedToken};
+        self.require_revision(expected)?;
+        let i = self.position(id)?;
+        let slot = &self.slots[i];
+        let scene = &self.manuscript.scenes[i];
+        let config = &self.manuscript.configuration;
+        let prepared = self
+            .prepared
+            .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
+        let (graph, prose) = prepared.methods(config, scene);
+        let selection = prepared.selection(config, scene);
+        let source = |method| EvidenceSource {
+            sha256: slot
+                .text_digest
+                .get_or_init(|| EvidenceSource::digest(&scene.text))
+                .clone(),
+            method,
+            gaps: Vec::new(),
+        };
+        let grammar =
+            (selection.repetition || selection.spelling || selection.whitespace).then(|| {
+                GrammarRequest {
+                    limit: config.limits.scene_candidates,
+                    parse: (selection.repetition && context::reads_parse(config, scene)).then(
+                        || {
+                            scene
+                                .words
+                                .iter()
+                                .map(|w| ParsedToken {
+                                    span: bluepencil::Span::new(w.span[0], w.span[1]),
+                                    upos: w.upos.clone(),
+                                    head: w.head,
+                                    deprel: w.deprel.clone(),
+                                    pron_type: w.feature("PronType").map(str::to_owned),
+                                })
+                                .collect()
+                        },
+                    ),
+                    selection,
+                }
+            });
+        Ok(InputRequest {
+            text_revision: slot.version.text_revision,
+            narrative_source: source(graph.to_owned()),
+            readability_source: source(prose),
+            measurements: SceneMeasurements::request(),
+            grammar,
+        })
+    }
+
+    /// Change a scene's Graph evidence and measurements independently. Inputs the patch keeps
+    /// stay attached, and a patch that changes nothing keeps the current revision.
+    pub fn patch_upstream(
+        &mut self,
+        expected: u32,
+        id: &str,
+        text_revision: u32,
+        patch: UpstreamPatch,
+    ) -> Result<AnalysisDelta> {
+        self.require_revision(expected)?;
+        let slot = &self.slots[self.position(id)?];
+        let (upstream, sources) = patch.apply(&slot.upstream, &slot.sources)?;
+        self.install_upstream(expected, id, text_revision, upstream, sources)
+    }
+
+    /// Which inputs the scene's current analysis rests on.
+    pub fn scene_inputs(&self, expected: u32, id: &str) -> Result<SceneInputs<'_>> {
+        self.require_revision(expected)?;
+        Ok(self.inputs_for(self.position(id)?))
+    }
+
+    fn inputs_for(&self, i: usize) -> SceneInputs<'_> {
+        let slot = &self.slots[i];
+        let data = slot.data.as_ref().filter(|_| !self.pending.contains(&i));
+        let status = |supplied, of: fn(&Intermediate) -> InputStatus| {
+            if supplied {
+                InputStatus::Supplied
+            } else {
+                data.map_or(InputStatus::Pending, of)
+            }
+        };
+        SceneInputs {
+            revision: self.revision,
+            text_revision: slot.version.text_revision,
+            evidence_revision: slot.version.evidence_revision,
+            stage: self.stage,
+            narrative: SceneInput {
+                status: status(slot.upstream.narrative.is_some(), |data| {
+                    if data.graph_missing {
+                        InputStatus::Missing
+                    } else if data.graph_deferred {
+                        InputStatus::Pending
+                    } else if data.graph().is_some() {
+                        InputStatus::Computed
+                    } else {
+                        InputStatus::Unused
+                    }
+                }),
+                source: slot.sources.narrative.as_ref(),
+            },
+            readability: SceneInput {
+                status: status(
+                    slot.upstream.readability.is_some() || slot.sources.measurements.is_some(),
+                    |data| {
+                        if data.unmeasured {
+                            InputStatus::Missing
+                        } else {
+                            InputStatus::Computed
+                        }
+                    },
+                ),
+                source: slot.sources.readability.as_ref(),
+            },
+            grammar: SceneInput {
+                status: status(
+                    slot.sources
+                        .measurements
+                        .as_ref()
+                        .is_some_and(|m| m.grammar.is_some()),
+                    Intermediate::grammar_status,
+                ),
+                source: slot
+                    .sources
+                    .measurements
+                    .as_ref()
+                    .and_then(|m| m.grammar.as_ref())
+                    .and(slot.sources.readability.as_ref()),
+            },
+        }
+    }
+
+    /// Replace both of a scene's upstream inputs, withdrawing any that is omitted. The inputs
+    /// carry no source, so a hosted session accepts them only through [`Self::patch_upstream`].
     pub fn set_upstream(
         &mut self,
         expected: u32,
@@ -1144,52 +1471,211 @@ impl ManuscriptSession {
         text_revision: u32,
         upstream: UpstreamScene,
     ) -> Result<AnalysisDelta> {
+        self.install_upstream(expected, id, text_revision, upstream, Default::default())
+    }
+
+    fn withdraw_inputs(
+        &mut self,
+        i: usize,
+        revision: u32,
+        graph: bool,
+        language: bool,
+        grammar: bool,
+    ) {
+        let slot = &mut self.slots[i];
+        let remove_grammar = grammar
+            && slot
+                .sources
+                .measurements
+                .as_ref()
+                .is_some_and(|m| m.grammar.is_some());
+        if !((graph && slot.upstream.narrative.is_some())
+            || remove_grammar
+            || (language
+                && (slot.upstream.readability.is_some() || slot.sources.measurements.is_some())))
+        {
+            return;
+        }
+        let retained_graph = if graph {
+            slot.upstream.narrative = None;
+            slot.sources.narrative = None;
+            0
+        } else {
+            slot.upstream_bytes - slot.sources.heap_bytes()
+        };
+        if language {
+            slot.upstream.readability = None;
+            slot.sources.readability = None;
+            slot.sources.measurements = None;
+        } else if remove_grammar && let Some(m) = &mut slot.sources.measurements {
+            Arc::make_mut(m).grammar = None;
+        }
+        let bytes = retained_graph + slot.sources.heap_bytes();
+        self.charge_inputs(i, revision, bytes, language || remove_grammar);
+    }
+
+    fn charge_inputs(&mut self, i: usize, revision: u32, bytes: usize, recount: bool) {
+        let slot = &mut self.slots[i];
+        self.bytes = self.bytes - slot.upstream_bytes + bytes;
+        self.upstream_bytes = self.upstream_bytes - slot.upstream_bytes + bytes;
+        slot.upstream_bytes = bytes;
+        if recount && let Some(data) = &slot.data {
+            let charge = data.retained_bytes(slot.sources.measurements.as_ref());
+            self.bytes = self.bytes - slot.charge + charge;
+            slot.charge = charge;
+        }
+        slot.version.evidence_revision = revision;
+    }
+
+    fn install_upstream(
+        &mut self,
+        expected: u32,
+        id: &str,
+        text_revision: u32,
+        mut upstream: UpstreamScene,
+        mut sources: upstream::UpstreamSources,
+    ) -> Result<AnalysisDelta> {
         let next = self.next_revision(expected)?;
         let i = self.position(id)?;
         let slot = &self.slots[i];
         if slot.version.text_revision != text_revision {
             return Err(invalid("upstream source revision has changed"));
         }
-        let text = &self.manuscript.scenes[i].text;
-        let measure = upstream::measurement_key(upstream.readability, text.len())?;
-        let same_graph = match (&slot.upstream.narrative, &upstream.narrative) {
-            (Some(old), Some(new)) => Arc::ptr_eq(old, new),
+        let scene = &self.manuscript.scenes[i];
+        let text = &scene.text;
+        let config = &self.manuscript.configuration;
+        let same_product = match (&slot.sources.measurements, &sources.measurements) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a == b,
             (None, None) => true,
             _ => false,
         };
-        let bytes = if same_graph {
-            if measure == upstream::measurement_key(slot.upstream.readability, text.len())? {
+        if same_product {
+            sources.measurements.clone_from(&slot.sources.measurements);
+        }
+        let measure = upstream::measurement_key(upstream.readability, text.len())?;
+        let old_measure = upstream::measurement_key(slot.upstream.readability, text.len())?;
+        let same_reading = same_product && measure == old_measure;
+        let kept_reading = same_reading && sources.readability == slot.sources.readability;
+        let previous_sources = &slot.sources;
+        let supplied = sources.narrative.is_some() || sources.readability.is_some();
+        let prefix = if supplied || self.hosted || sources.measurements.is_some() {
+            let prepared = self
+                .prepared
+                .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
+            let (graph, prose) = prepared.methods(config, scene);
+            let digest = if supplied {
+                slot.text_digest
+                    .get_or_init(|| EvidenceSource::digest(text))
+                    .as_str()
+            } else {
+                ""
+            };
+            let prefix = sources.validate(
+                &upstream,
+                text,
+                digest,
+                self.hosted,
+                (graph, (!kept_reading).then_some(&prose)),
+            )?;
+            if !same_product && let Some(m) = &sources.measurements {
+                m.validate(scene, config, &prepared.selection(config, scene))?;
+            }
+            prefix
+        } else {
+            text.len()
+        };
+        // An equal reading keeps the attached allocation and everything derived from it.
+        let equal_graph = match (&slot.upstream.narrative, &upstream.narrative) {
+            (Some(old), Some(new)) => Arc::ptr_eq(old, new) || old == new,
+            (None, None) => true,
+            _ => false,
+        };
+        let same_graph = equal_graph && sources.narrative_gaps() == slot.sources.narrative_gaps();
+        if (!equal_graph
+            && sources.narrative.is_some()
+            && sources.narrative == previous_sources.narrative)
+            || (!same_reading
+                && sources.readability.is_some()
+                && sources.readability == previous_sources.readability
+                && !matches!((&slot.sources.measurements,&sources.measurements),(Some(a),Some(b))
+                    if a.grammar.is_none() && b.grammar.is_some() && measure==old_measure && a.same_ranges(b)))
+        {
+            return Err(invalid(
+                "different readings require distinct source methods",
+            ));
+        }
+        let graph_bytes = if equal_graph {
+            if kept_reading && sources.narrative == slot.sources.narrative {
                 return Ok(self.delta(self.assessment()));
             }
-            slot.upstream_bytes
+            if !same_graph && let Some(g) = &upstream.narrative {
+                g.validate_ranges(&text[..prefix])?;
+            }
+            upstream.narrative.clone_from(&slot.upstream.narrative);
+            slot.upstream_bytes - slot.sources.heap_bytes()
         } else {
             upstream
                 .narrative
                 .as_deref()
-                .map_or(Ok(0), |g| upstream::validate_graph(g, text))?
+                .map_or(Ok(0), |g| upstream::validate_graph(g, &text[..prefix]))?
         };
+        let bytes = graph_bytes + sources.heap_bytes();
         if self.upstream_bytes - slot.upstream_bytes + bytes > 128 * 1024 * 1024 {
             return Err(invalid("upstream evidence exceeds session limit"));
         }
+        let previous = slot.sources.measurements.as_deref();
+        let current = sources.measurements.as_deref();
+        let sentences =
+            !same_product && previous.map(|m| &m.sentences) != current.map(|m| &m.sentences);
+        let ranges =
+            !same_product && !matches!((previous,current),(Some(a),Some(b)) if a.same_ranges(b));
+        let grammar = !same_product
+            && previous.and_then(|m| m.grammar.as_deref())
+                != current.and_then(|m| m.grammar.as_deref());
+        let totals = old_measure != measure;
+        let words = |scores: Option<BluePencilReadability>, m: Option<&SceneMeasurements>| {
+            scores.map(|s| s.words).or_else(|| m.map(|m| m.words.len()))
+        };
+        let before = words(slot.upstream.readability, previous)
+            .or_else(|| slot.data.as_ref().map(|d| d.metrics().word_count));
+        let after = words(upstream.readability, current);
+        let eligibility = !same_reading && before.map(|n| n > 0) != after.map(|n| n > 0);
         let slot = &mut self.slots[i];
-        self.bytes = self.bytes - slot.upstream_bytes - slot.charge + bytes;
-        self.upstream_bytes = self.upstream_bytes - slot.upstream_bytes + bytes;
-        if let Some(data) = slot.data.as_ref() {
-            self.model.invalidate(data.identity);
-        }
         slot.upstream = upstream;
-        slot.upstream_bytes = bytes;
-        slot.data = None;
-        slot.charge = 0;
-        slot.version.evidence_revision = next;
+        slot.sources = sources;
+        self.charge_inputs(i, next, bytes, !same_product);
+        let mut delta = self.delta(Assessment::Unassessed);
+        delta.touch(id);
+        if same_graph && same_reading {
+            self.revision = next;
+            delta.revision = next;
+            return Ok(self.finish_delta(delta));
+        }
         self.pending.insert(i);
         self.recent = Some(i);
-        let mut delta = self.delta(Assessment::Unassessed);
-        self.invalidate_local(i, &mut delta);
-        if !same_graph && self.continuity_evidence.take().is_some() {
-            self.mark_document_source(next);
+        let stale = |f: &Finding| match f.analyzer.as_str() {
+            "readability" | "pacing" => totals || ranges,
+            "grammar" => {
+                grammar
+                    || (f.rule_id == super::collector::SPELLING
+                        && (!same_graph || ranges || totals))
+            }
+            "prose" => false,
+            "voice" | "structure" => !same_graph || ranges,
+            "narrative" => !same_graph || sentences || eligibility,
+            _ => !same_graph || sentences,
+        };
+        self.retract_local(i, &mut delta, stale);
+        self.retract_global(&mut delta, stale);
+        if !same_graph {
+            for finding in self.physical_findings.affected(id) {
+                self.remove_finding(finding, &mut delta);
+            }
+            if self.continuity_evidence.take().is_some() {
+                self.mark_document_source(next, &mut delta);
+            }
         }
-        self.advance(next, Some(i), &mut delta);
+        self.finish_revision(next, &mut delta);
         Ok(delta)
     }
 
@@ -1301,71 +1787,64 @@ impl ManuscriptSession {
         if priority == AnalysisPriority::Immediate {
             return Ok(self.finish_delta(delta));
         }
+        // Publish local work first. A later step fills in deferred Graph evidence.
+        let settled = self.pending.is_empty() && !request.visible_only;
         let mut seen = BTreeSet::new();
-        let order = request
+        let candidates = request
             .visible_scenes
             .iter()
-            .filter_map(|id| self.lookup.get(id).copied())
-            .chain(self.recent.filter(|_| !request.visible_only))
-            .filter(|i| self.pending.contains(i))
-            .chain(
-                self.pending
-                    .iter()
-                    .copied()
-                    .filter(|_| !request.visible_only),
-            )
-            .filter(|&i| seen.insert(i))
-            .take(request.max_work_units)
-            .collect::<Vec<_>>();
-        for (&i, (data, cancelled)) in order.iter().zip(self.compute(
+            .filter_map(|id| self.lookup.get(id).copied());
+        let order: Vec<_> = if settled {
+            candidates
+                .chain(0..self.slots.len())
+                .filter(|&i| self.graph_deferred(i) && seen.insert(i))
+                .take(request.max_work_units)
+                .collect()
+        } else {
+            candidates
+                .chain(self.recent.filter(|_| !request.visible_only))
+                .chain(
+                    self.pending
+                        .iter()
+                        .copied()
+                        .filter(|_| !request.visible_only),
+                )
+                .filter(|&i| self.pending.contains(&i) && seen.insert(i))
+                .take(request.max_work_units)
+                .collect()
+        };
+        let (outcomes, runs) = self.compute(
             &order,
+            settled,
             request.retained_bytes - supplied_bytes,
             cancellation,
             &stop,
-        )) {
-            let scene = &self.manuscript.scenes[i];
-            let slot = &mut self.slots[i];
-            let data = match data {
-                Ok(data) => data,
-                Err(error) if delta.work_units != 0 => {
-                    delta.diagnostics.push(Diagnostic {
-                        code: "scene_analysis_failure".into(),
-                        message: error.to_string(),
-                        scene_ids: vec![scene.id.clone()],
-                    });
-                    break;
-                }
-                Err(error) => return Err(error),
-            };
-            delta.work_units += 1;
+        );
+        delta.graph_runs = runs;
+        for (&i, (data, cancelled)) in order.iter().zip(outcomes) {
             if cancelled {
                 break;
             }
-            let charge = data.retained_bytes();
-            let charged = self.bytes - slot.charge + charge;
-            if charged + supplied_bytes > request.retained_bytes {
-                delta.diagnostics.push(Diagnostic {
-                    code: "retained_budget_exhausted".into(),
-                    message: "Scene evidence exceeds the current retained-byte budget.".into(),
-                    scene_ids: vec![scene.id.clone()],
-                });
+            let Some(data) = self.scene_outcome(i, data, &mut delta)? else {
+                break;
+            };
+            let previous = self.slots[i].data.as_ref().filter(|_| settled);
+            let metrics_changed =
+                !data.unmeasured && previous.is_none_or(|d| d.metrics() != data.metrics());
+            let diagnostics: Vec<_> = data
+                .local_diagnostics()
+                .iter()
+                .filter(|diagnostic| {
+                    previous.is_none_or(|d| !d.local_diagnostics().contains(diagnostic))
+                })
+                .cloned()
+                .collect();
+            if !self.install(i, data, request.retained_bytes, &mut delta) {
                 break;
             }
-            if charged
-                + supplied_bytes
-                + self.reasoning.bytes
-                + self.checkpoints.bytes
-                + self.model.bytes()
-                + self.semantic_index.bytes()
-                > request.retained_bytes
-            {
-                self.checkpoints = Default::default();
-                self.reasoning.budget(0);
-                self.model = Default::default();
-                self.semantic_index = Default::default();
-            }
-            self.bytes = charged;
-            slot.charge = charge;
+            delta.diagnostics.extend(diagnostics);
+            let scene = &self.manuscript.scenes[i];
+            let data = self.slots[i].data.as_ref().expect("installed scene data");
             let mut collector = Collector::for_scene(
                 &self.manuscript.document_id,
                 &self.manuscript.configuration,
@@ -1384,15 +1863,9 @@ impl ManuscriptSession {
                     collector.emit(f);
                 }
             }
-            delta.metrics.push(data.metrics().clone());
-            delta
-                .diagnostics
-                .extend(data.local_diagnostics().iter().cloned());
-            if let Some(old) = slot.data.as_ref() {
-                self.model.invalidate(old.identity);
+            if metrics_changed {
+                delta.metrics.push(data.metrics().clone());
             }
-            slot.data = Some(data);
-            self.semantic_index.mark_dirty(i);
             self.pending.remove(&i);
             let (findings, _, _) = collector.finish();
             self.publish_local(i, findings, &mut delta);
@@ -1400,12 +1873,11 @@ impl ManuscriptSession {
         if self.pending.is_empty() {
             self.stage = self.stage.max(AnalysisPriority::Local);
         }
-        if self.stage >= AnalysisPriority::Local
-            && self.pending.is_empty()
+        if settled
             && priority >= AnalysisPriority::Global
             && self.stage < priority
-            && delta.work_units == 0
-            && request.max_work_units > 0
+            && delta.work_units < request.max_work_units
+            && !(0..self.slots.len()).any(|i| self.graph_deferred(i))
             && !stop()
         {
             let has_model = self.manuscript.configuration.nli != ModelPolicy::Disabled
@@ -1521,49 +1993,143 @@ impl ManuscriptSession {
         Ok(delta)
     }
 
+    fn graph_deferred(&self, i: usize) -> bool {
+        self.slots[i]
+            .data
+            .as_ref()
+            .is_some_and(|data| data.graph_deferred)
+    }
+
+    /// Counts one computed scene. A failure after other work becomes a diagnostic and ends the
+    /// pass; the first one is returned.
+    fn scene_outcome(
+        &self,
+        i: usize,
+        data: Result<Intermediate>,
+        delta: &mut AnalysisDelta,
+    ) -> Result<Option<Intermediate>> {
+        match data {
+            Ok(data) => {
+                delta.work_units += 1;
+                Ok(Some(data))
+            }
+            Err(error) if delta.work_units != 0 => {
+                delta.diagnostics.push(Diagnostic {
+                    code: "scene_analysis_failure".into(),
+                    message: error.to_string(),
+                    scene_ids: vec![self.manuscript.scenes[i].id.clone()],
+                });
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Retains a scene's data, dropping cross-scene caches to make room. Reports false when the
+    /// data alone exceeds `budget`.
+    fn install(
+        &mut self,
+        i: usize,
+        data: Intermediate,
+        budget: usize,
+        delta: &mut AnalysisDelta,
+    ) -> bool {
+        let supplied_bytes = self.supplied_bytes();
+        let charge = data.retained_bytes(self.slots[i].sources.measurements.as_ref());
+        let charged = self.bytes - self.slots[i].charge + charge;
+        if charged + supplied_bytes > budget {
+            delta.diagnostics.push(Diagnostic {
+                code: "retained_budget_exhausted".into(),
+                message: "Scene evidence exceeds the current retained-byte budget.".into(),
+                scene_ids: vec![self.manuscript.scenes[i].id.clone()],
+            });
+            return false;
+        }
+        if charged
+            + supplied_bytes
+            + self.reasoning.bytes
+            + self.checkpoints.bytes
+            + self.model.bytes()
+            + self.semantic_index.bytes()
+            > budget
+        {
+            self.checkpoints = Default::default();
+            self.reasoning.budget(0);
+            self.model = Default::default();
+            self.semantic_index = Default::default();
+        }
+        self.bytes = charged;
+        delta.touch(&self.manuscript.scenes[i].id);
+        let slot = &mut self.slots[i];
+        slot.charge = charge;
+        let identity = data.identity;
+        if let Some(old) = slot.data.replace(data) {
+            if old.identity == identity {
+                return true;
+            }
+            self.model.invalidate(old.identity);
+        }
+        self.semantic_index.mark_dirty(i);
+        true
+    }
+
     /// Analyzes the scenes of `order` on several threads until `stop`, or until their data
     /// outgrows `budget`. Returns the outcomes from the first scene on without gaps, each with
     /// whether the request was cancelled by the time it was ready.
     fn compute(
         &mut self,
         order: &[usize],
+        read_graph: bool,
         budget: usize,
         cancellation: &Cancellation,
         stop: &(impl Fn() -> bool + Sync),
-    ) -> Vec<(Result<Intermediate>, bool)> {
+    ) -> (Vec<(Result<Intermediate>, bool)>, usize) {
         if order.is_empty() || stop() {
-            return Vec::new();
+            return (Vec::new(), 0);
         }
         let prepared = self
             .prepared
             .get_or_insert_with(|| Prepared::for_manuscript(&self.manuscript));
-        let (manuscript, slots) = (&self.manuscript, &self.slots);
+        let (manuscript, slots, hosted) = (&self.manuscript, &self.slots, self.hosted);
         let text = order.iter().map(|&i| manuscript.scenes[i].text.len()).sum();
         let added = AtomicUsize::new(self.bytes);
-        compute_scenes(
+        let graph_runs = AtomicUsize::new(0);
+        let outcomes = compute_scenes(
             order.len(),
             text,
             || !stop() && added.load(Ordering::Relaxed) <= budget,
             |at| {
                 let (scene, slot) = (&manuscript.scenes[order[at]], &slots[order[at]]);
+                let mut stats = CacheStats::default();
                 let data = prepared.compute_upstream(
                     &manuscript.document_id,
                     &manuscript.configuration,
                     scene,
                     slot.data.as_ref(),
-                    false,
-                    &mut CacheStats::default(),
-                    &slot.upstream,
+                    read_graph,
+                    if read_graph {
+                        GraphRead::Selected
+                    } else {
+                        GraphRead::Later
+                    },
+                    &mut stats,
+                    slot.evidence(hosted, cancellation),
                 );
                 if let Ok(data) = &data {
-                    let grown = data.retained_bytes().saturating_sub(slot.charge);
+                    let grown = data
+                        .retained_bytes(slot.sources.measurements.as_ref())
+                        .saturating_sub(slot.charge);
                     added.fetch_add(grown, Ordering::Relaxed);
                 }
                 let cancelled = cancellation.is_cancelled();
                 let go_on = data.is_ok() && !cancelled;
+                if stats.graph_runs != 0 {
+                    graph_runs.fetch_add(stats.graph_runs, Ordering::Relaxed);
+                }
                 ((data, cancelled), go_on)
             },
-        )
+        );
+        (outcomes, graph_runs.into_inner())
     }
 
     fn position(&self, id: &str) -> Result<usize> {
@@ -1603,6 +2169,7 @@ impl ManuscriptSession {
         let slot = &mut self.slots[i];
         if text_changed {
             slot.editorial_digest.take();
+            slot.text_digest.take();
             self.bytes -= slot.charge + slot.upstream_bytes;
             self.upstream_bytes -= slot.upstream_bytes;
             if let Some(data) = slot.data.as_ref() {
@@ -1612,6 +2179,7 @@ impl ManuscriptSession {
             slot.charge = 0;
             slot.upstream_bytes = 0;
             slot.upstream = UpstreamScene::default();
+            slot.sources = Default::default();
             slot.version.text_revision = revision;
             slot.version.evidence_revision = revision;
         }
@@ -1699,23 +2267,46 @@ impl ManuscriptSession {
     }
 
     fn remove_finding(&mut self, id: String, delta: &mut AnalysisDelta) {
-        if self.findings.remove(&id) {
+        if let Some(f) = self.finding(&id) {
+            delta.affected_by(f);
+            self.findings.remove(&id);
             delta.removed.push(id);
         }
     }
     fn invalidate_local(&mut self, i: usize, delta: &mut AnalysisDelta) {
-        for id in self.local_findings.remove(&i).into_iter().flatten() {
-            self.remove_finding(id, delta);
+        self.retract_local(i, delta, |_| true);
+    }
+
+    fn retract_local(
+        &mut self,
+        i: usize,
+        delta: &mut AnalysisDelta,
+        stale: impl Fn(&Finding) -> bool,
+    ) {
+        if let Some(mut ids) = self.local_findings.remove(&i) {
+            ids.retain(|id| {
+                if self.finding(id).is_some_and(&stale) {
+                    self.remove_finding(id.clone(), delta);
+                    false
+                } else {
+                    true
+                }
+            });
+            if !ids.is_empty() {
+                self.local_findings.insert(i, ids);
+            }
         }
     }
+
     fn invalidate_modeled(&mut self, delta: &mut AnalysisDelta) {
+        self.retract_global(delta, |f| f.confidence.source == ConfidenceSource::Model);
+    }
+
+    fn retract_global(&mut self, delta: &mut AnalysisDelta, stale: impl Fn(&Finding) -> bool) {
         let report = self.report.as_ref();
         self.global_findings.retain(|id| {
-            if self
-                .findings
-                .get(id, report)
-                .is_some_and(|f| f.confidence.source == ConfidenceSource::Model)
-            {
+            if let Some(f) = self.findings.get(id, report).filter(|f| stale(f)) {
+                delta.affected_by(f);
                 self.findings.remove(id);
                 delta.removed.push(id.clone());
                 false
@@ -1724,6 +2315,7 @@ impl ManuscriptSession {
             }
         });
     }
+
     fn advance(&mut self, revision: u32, impact: Option<usize>, delta: &mut AnalysisDelta) {
         if impact.is_none() {
             self.semantic_index = Default::default();
@@ -1740,6 +2332,10 @@ impl ManuscriptSession {
         for id in invalid {
             self.remove_finding(id, delta);
         }
+        self.finish_revision(revision, delta);
+    }
+
+    fn finish_revision(&mut self, revision: u32, delta: &mut AnalysisDelta) {
         if self.findings.report.is_empty() {
             self.report = None;
         }
@@ -1751,9 +2347,14 @@ impl ManuscriptSession {
         delta.pending_scenes = self.pending.len();
         delta.retained_bytes = self.retained_bytes();
         delta.coverage.clear();
+        self.describe_changes(delta);
     }
     fn publish_local(&mut self, i: usize, incoming: Vec<Finding>, delta: &mut AnalysisDelta) {
-        let mut ids = Vec::new();
+        if self.local_findings.contains_key(&i) {
+            let retained: BTreeSet<_> = incoming.iter().map(|f| f.fingerprint.as_str()).collect();
+            self.retract_local(i, delta, |f| !retained.contains(f.fingerprint.as_str()));
+        }
+        let mut ids = Vec::with_capacity(incoming.len());
         for f in incoming {
             if self.findings.len() >= self.manuscript.configuration.limits.max_findings
                 && self.finding(&f.fingerprint).is_none()
@@ -1767,6 +2368,7 @@ impl ManuscriptSession {
     }
     fn upsert(&mut self, finding: Finding, delta: &mut AnalysisDelta) {
         if self.finding(&finding.fingerprint) != Some(&finding) {
+            delta.affected_by(&finding);
             delta.upserted.push(finding.clone());
             self.findings.report.remove(&finding.fingerprint);
             self.findings
@@ -1785,14 +2387,18 @@ impl ManuscriptSession {
             .enumerate()
             .map(|(i, f)| (f.fingerprint.clone(), i))
             .collect::<BTreeMap<_, _>>();
-        delta.removed.extend(
-            self.findings
-                .report
-                .keys()
-                .chain(self.findings.local.keys())
-                .filter(|id| !by_id.contains_key(*id))
-                .cloned(),
-        );
+        for id in self
+            .findings
+            .report
+            .keys()
+            .chain(self.findings.local.keys())
+            .filter(|id| !by_id.contains_key(*id))
+        {
+            if let Some(f) = self.finding(id) {
+                delta.affected_by(f);
+            }
+            delta.removed.push(id.clone());
+        }
         self.local_findings.clear();
         self.global_findings.clear();
         self.physical_findings = PhysicalDependencies::from_report(&report);
@@ -1802,11 +2408,12 @@ impl ManuscriptSession {
                 (
                     Scope::Scene { scene_id } | Scope::Passage { scene_id },
                     "grammar" | "readability" | "pacing" | "prose",
-                ) if !super::style::compared(
-                    &self.manuscript.configuration,
-                    &finding.rule_id,
-                    self.manuscript.scenes.len(),
-                ) =>
+                ) if finding.rule_id != super::collector::SPELLING
+                    && !super::style::compared(
+                        &self.manuscript.configuration,
+                        &finding.rule_id,
+                        self.manuscript.scenes.len(),
+                    ) =>
                 {
                     self.local_findings
                         .entry(self.lookup[scene_id])
@@ -1819,6 +2426,7 @@ impl ManuscriptSession {
                 _ => {}
             }
             if self.finding(&finding.fingerprint) != Some(finding) {
+                delta.affected_by(finding);
                 delta.upserted.push(finding.clone());
             }
         }
@@ -1851,13 +2459,15 @@ impl ManuscriptSession {
                     if report.summary.omitted_findings == 0
                         && report.summary.omitted_suppressed == 0
                         && report.coverage.iter().all(|c| {
-                            !matches!(
-                                c.status,
-                                Status::HeuristicFallback | Status::ExecutionFailure
-                            ) && (c.status != Status::Unavailable
-                                || c.analyzer != "nli"
-                                || self.manuscript.configuration.nli == ModelPolicy::Disabled
-                                || !self.manuscript.configuration.selected("NL-CONTINUITY-NLI"))
+                            !c.has_input_gap()
+                                && !matches!(
+                                    c.status,
+                                    Status::HeuristicFallback | Status::ExecutionFailure
+                                )
+                                && (c.status != Status::Unavailable
+                                    || c.analyzer != "nli"
+                                    || self.manuscript.configuration.nli == ModelPolicy::Disabled
+                                    || !self.manuscript.configuration.selected("NL-CONTINUITY-NLI"))
                         }) =>
                 {
                     Assessment::Corroborated
@@ -1869,6 +2479,7 @@ impl ManuscriptSession {
     fn delta(&self, assessment: Assessment) -> AnalysisDelta {
         AnalysisDelta {
             revision: self.revision,
+            affected_scenes: BTreeMap::new(),
             priority: self.stage,
             assessment,
             removed: Vec::new(),
@@ -1876,6 +2487,7 @@ impl ManuscriptSession {
             metrics: Vec::new(),
             pending_scenes: self.pending.len(),
             work_units: 0,
+            graph_runs: 0,
             semantic_scenes_refreshed: 0,
             narrative_observations_evaluated: 0,
             retained_bytes: self.retained_bytes(),
@@ -1883,7 +2495,29 @@ impl ManuscriptSession {
             diagnostics: Vec::new(),
         }
     }
+    fn describe_changes(&self, delta: &mut AnalysisDelta) {
+        for (id, row) in &mut delta.affected_scenes {
+            if let Some(&i) = self.lookup.get(id) {
+                let inputs = self.inputs_for(i);
+                *row = Some(SceneProgress {
+                    text_revision: inputs.text_revision,
+                    evidence_revision: inputs.evidence_revision,
+                    narrative: inputs.narrative.status,
+                    readability: inputs.readability.status,
+                    grammar: inputs.grammar.status,
+                    partial_graph: inputs.narrative.source.is_some_and(|s| !s.gaps.is_empty())
+                        || (!self.pending.contains(&i)
+                            && self.slots[i]
+                                .data
+                                .as_ref()
+                                .is_some_and(Intermediate::partial_graph)),
+                });
+            }
+        }
+    }
+
     fn finish_delta(&self, mut delta: AnalysisDelta) -> AnalysisDelta {
+        self.describe_changes(&mut delta);
         delta.priority = self.stage;
         delta.assessment = self.assessment();
         delta.pending_scenes = self.pending.len();

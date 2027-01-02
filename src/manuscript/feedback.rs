@@ -7,7 +7,6 @@ use sha2::{Digest, Sha256};
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
-    fmt::Write,
 };
 
 const MAX_RECORDS: usize = 2048;
@@ -609,11 +608,7 @@ pub(super) fn digest(finding: &Finding, mut source: impl FnMut(&str) -> [u8; 32]
             hash.update([0]);
         }
     }
-    let mut encoded = String::with_capacity(64);
-    for byte in hash.finalize() {
-        write!(encoded, "{byte:02x}").expect("write digest to string");
-    }
-    encoded
+    super::upstream::hex(&hash.finalize())
 }
 
 pub(super) fn scene_digest(scene: &super::Scene) -> [u8; 32] {

@@ -535,7 +535,17 @@ mod runtime {
             let legacy = onnx::backend().model_identity(ModelKind::Nli).unwrap();
             assert_eq!(legacy.verification, ModelVerification::UnverifiedLegacy);
             assert_eq!(legacy.manifest, None);
-            std::fs::remove_dir_all(root).unwrap();
+            std::fs::remove_dir_all(&root).unwrap();
+            let generation = onnx::model_generation();
+            let failure = onnx::set_model_directory_verified(
+                ModelKind::Nli,
+                root.to_str().unwrap(),
+                &profile,
+            )
+            .unwrap_err();
+            assert_eq!(failure.code, "model_files_missing");
+            assert_eq!(onnx::model_generation(), generation + 1);
+            assert!(onnx::backend().model_identity(ModelKind::Nli).is_err());
         }
     }
 }

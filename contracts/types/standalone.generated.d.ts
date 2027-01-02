@@ -112,7 +112,7 @@ export type CorefResult = { mentions: Array<Mention>, characterMentions: { [key 
  * The verified narrative model that produced the mentions, when one did.
  */
 modelIdentity?: ModelIdentity | null, };
-export type CoreferenceBasis = "literal_name" | "unique_preceding_candidate" | "adjacent_reflexive" | "bounded_cataphora" | "quote_local_named_candidate" | "pronoun_chain" | "narrative_model";
+export type CoreferenceBasis = "literal_name" | "reader" | "unique_preceding_candidate" | "adjacent_reflexive" | "bounded_cataphora" | "quote_local_named_candidate" | "pronoun_chain" | "narrative_model";
 export type DialogueAnalysis = { totalLines: number, attributedLines: number, attributionRate: number, perCharacter: { [key in string]: DialogueCharacterStats }, dialogueDistribution: { [key in string]: number }, mostTalkative: string, mostVerbose: string, voiceProfiles: { [key in string]: VoiceProfile }, sameSoundingPairs: Array<SameSoundingPair>, conversationFlow: ConversationFlow, };
 export type DialogueAttributionMode = "explicit_only" | "conservative_heuristic";
 export type DialogueCharacterStats = { lineCount: number, wordCount: number, avgLineLength: number, vocabularyRichness: number, questionRate: number, exclamationRate: number, };

@@ -104,6 +104,8 @@ fn main() {
         AnalysisPriority,
         Assessment,
         AnalysisRequest,
+        InputStatus,
+        SceneProgress,
         AnalysisDelta,
         DraftStage,
         FeedbackVerdict,

@@ -189,6 +189,34 @@ test('published Narrative Graph UTF-16 evidence is accepted at the source revisi
   assert.equal(evidence.range.byteStart, Buffer.byteLength(text.slice(0, 15)));
 });
 
+test('an upstream patch keeps omitted inputs and withdraws null ones', async () => {
+  const session = new ManuscriptSession();
+  const text = '😀 Zoë left.';
+  const graph = {
+    analysis: { candidates: [], conflicts: [], aggregates: [] }, characters: [], mentions: [],
+    timeline: [], events: [], dialogue: { lines: [], unattributed: 0 }, knowledge: [],
+    propositions: [{ kind: 'action', rule: 'finite', span: [3, 11], predicate: [7, 11], arguments: [],
+      polarity: 'asserted', factuality: 'asserted', modality: 'actual' }],
+  };
+  const readability = { flesch_reading_ease: 0, flesch_kincaid_grade: 9.5, gunning_fog: 0,
+    coleman_liau: 0, automated_readability: 0, words: 2, sentences: 1 };
+  await session.submit({ documentId: 'patch', scenes: [{ id: 'a', text }] });
+  const patch = async (revision, fields) =>
+    (await session.patchUpstream(revision, { sceneId: 'a', textRevision: 1, ...fields })).revision;
+  const grade = async revision => (await session.step(revision, { maxMillis: 30000 })).metrics[0].grade;
+  assert.equal(await patch(1, { narrativeUtf16: graph }), 2);
+  assert.equal(await patch(2, { readability }), 3);
+  assert.equal((await session.sceneGraphEvidence(3, 'a')).propositions.length, 1);
+  assert.equal(await grade(3), 9.5);
+  assert.equal(await patch(3, {}), 3);
+  assert.equal(await patch(3, { narrativeUtf16: null }), 4);
+  assert.equal(await session.sceneGraphEvidence(4, 'a'), null);
+  assert.equal(await grade(4), 9.5);
+  assert.equal(await patch(4, { readability: null }), 5);
+  assert.notEqual(await grade(5), 9.5);
+  await assert.rejects(patch(5, { narrative: null, narrativeUtf16: graph }), /one narrative evidence format/);
+});
+
 test('propositions keep endpoint stance and Unicode arguments without promoting conditions to prerequisites', async () => {
   const session = new ManuscriptSession();
   const text = '🕯 If Zoë left, the gate opened.';
@@ -277,7 +305,8 @@ test('proposition identity survives a coordinate-only splice', async () => {
   const revision = await session.submit({ documentId: 'rebased', knownCharacters: ['Zoë'],
     scenes: [{ id: 'one', text }], configuration: { rules: ['NL-NARRATIVE-DEPENDENCY'] } });
   const find = async rev => {
-    await session.step(rev, { priority: 'local', visibleScenes: ['one'], maxMillis: 30000 });
+    // The first step publishes local findings, the second reads the scene's Graph evidence.
+    for (let i = 0; i < 2; i++) await session.step(rev, { priority: 'local', visibleScenes: ['one'], maxMillis: 30000 });
     return (await session.sceneObservations(rev, 'one')).find(o => o.id.startsWith('graph/predicate/') &&
       o.trigger && o.source.quote.includes('opened the gate'));
   };
@@ -598,10 +627,12 @@ test('a full analysis queue yields immediately to a revision and its source-boun
   const session = new ManuscriptSession();
   await session.submit({documentId:'tide',scenes:[{id:'dock',text:'Which ferry?'}]});
   const pending = Array.from({length:64}, () => session.step(1));
+  const overflow = assert.rejects(session.step(1), /queue exceeds/);
   const changed = await session.update(1,{kind:'annotate',sceneId:'dock',textRevision:1,observations:[
     {id:'ship',fact:{role:'question',thread:'the ferry'},source:{sceneId:'dock',utf16Start:0,utf16End:12,quote:'Which ferry?'}}
   ]});
   assert.equal(changed.revision,2);
+  await overflow;
   assert.ok((await Promise.all(pending)).every(d=>d.assessment==='superseded'));
   assert.equal((await session.sceneObservations(2,'dock'))[0].id,'author/ship');
   await session.step(2);
@@ -623,4 +654,36 @@ test('large object submission captures the scene text and metadata before yieldi
   const result = await session.update(revision, { kind: 'text', sceneId: 'dock', start: words.length, end: words.length, replacement: '.' });
   assert.equal(result.revision, revision + 1);
   await assert.rejects(new ManuscriptSession().submit({ ...source, scenes: [{ id: 'dock', text: words + '\ud800' }] }), /scene text/);
+});
+
+test('a hosted session waits for evidence of the current text', async () => {
+  const { createHash } = require('node:crypto');
+  const text = '😀 Zoë left.';
+  const sha256 = createHash('sha256').update(text).digest('hex');
+  const graph = {
+    analysis: { candidates: [], conflicts: [], aggregates: [] }, characters: [], mentions: [],
+    timeline: [], events: [], dialogue: { lines: [], unattributed: 0 }, knowledge: [],
+    propositions: [{ kind: 'action', rule: 'finite', span: [3, 11], predicate: [7, 11], arguments: [],
+      polarity: 'asserted', factuality: 'asserted', modality: 'actual' }],
+  };
+  const session = new ManuscriptSession({ hosted: true });
+  await session.submit({ documentId: 'hosted', scenes: [{ id: 'a', text }],
+    configuration: { rules: ['NL-NARRATIVE-DEPENDENCY'] } });
+  const local = await session.step(1, { priority: 'local', maxMillis: 30000 });
+  assert.ok(local.diagnostics.some(d => d.code === 'graph_evidence_missing'));
+  assert.equal(await session.sceneGraphEvidence(1, 'a'), null);
+  assert.equal((await session.sceneInputs(1, 'a')).narrative.status, 'missing');
+  const patch = narrativeSource => session.patchUpstream(1,
+    { sceneId: 'a', textRevision: 1, narrativeUtf16: graph, narrativeSource });
+  await assert.rejects(patch(undefined), /requires the source/);
+  const { narrativeSource } = await session.inputRequest(1, 'a');
+  assert.equal(narrativeSource.sha256, sha256);
+  const gap = span => ({ reason: 'boundary_context', span });
+  await assert.rejects(patch({ ...narrativeSource, sha256: '0'.repeat(64) }), /different scene text/);
+  await assert.rejects(patch({ ...narrativeSource, method: 'graph' }), /method mismatch/);
+  await assert.rejects(patch({ ...narrativeSource, gaps: [gap([1, 2])] }), /coverage gaps/);
+  const { revision } = await patch({ ...narrativeSource, gaps: [gap([0, 2])] });
+  const inputs = await session.sceneInputs(revision, 'a');
+  assert.deepEqual(inputs.narrative, { status: 'supplied', source: { ...narrativeSource, gaps: [gap([0, 4])] } });
+  assert.equal(inputs.readability.status, 'pending');
 });

@@ -1,7 +1,10 @@
-use crate::substrate::text::{truncate_snippet, unicode_words};
-
+use bluepencil::analysis::readability::lens_sentences;
+use bluepencil::{Document, Format};
 use log::debug;
+use narrative_graph::prose::{narration_mask, quotation_scopes};
 use serde::Serialize;
+
+use crate::substrate::text::{prose_issues, truncate_snippet, unicode_words};
 
 /// A prose quality issue found in a scene.
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
@@ -61,25 +64,27 @@ fn is_bare_dialogue(line: &str) -> bool {
     };
     let outside = match first {
         '"' | '\u{201c}' | '\u{ab}' => {
+            let Ok(spans) = narration_mask(t) else {
+                return false;
+            };
             let mut outside = String::new();
-            let mut inside = false;
-            for c in t.chars() {
-                match c {
-                    '"' => inside = !inside,
-                    '\u{201c}' | '\u{ab}' => inside = true,
-                    '\u{201d}' | '\u{bb}' => inside = false,
-                    _ if !inside => outside.push(c),
-                    _ => {}
-                }
+            let mut from = 0;
+            for (start, end) in spans {
+                outside.push_str(&t[from..start]);
+                from = end;
             }
+            outside.push_str(&t[from..]);
             outside
         }
-        '\'' | '\u{2018}' => match t.rfind(['\'', '\u{2019}']) {
-            Some(i) if i > 0 => {
-                t[i + t[i..].chars().next().map_or(1, char::len_utf8)..].to_string()
-            }
-            _ => return false,
-        },
+        '\'' | '\u{2018}' => {
+            let Ok(scopes) = quotation_scopes(t) else {
+                return false;
+            };
+            let Some(last) = scopes.quotes.last() else {
+                return false;
+            };
+            t[last.end..].to_string()
+        }
         '\u{2014}' => t
             .char_indices()
             .skip(1)
@@ -196,14 +201,15 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
     for (i, scene_text) in scenes.iter().enumerate() {
         let mut examples: Vec<ProseExample> = Vec::new();
 
-        // Abbreviation-aware sentence split via the shared primitive.
-        let sents = crate::substrate::text::split_sentences(scene_text);
+        let doc = Document::mechanical("prose", scene_text.as_str(), Format::Plain);
+        let sents = lens_sentences(&doc);
 
         let mut prev_opener = String::new();
         let mut repeat_count = 0u32;
         let mut sent_word_counts: Vec<usize> = Vec::new();
 
-        for sent in &sents {
+        for &span in sents {
+            let sent = doc.text(span);
             let words: Vec<&str> = sent.split_whitespace().collect();
             let wc = words.len();
             sent_word_counts.push(wc);
@@ -337,7 +343,7 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
                         examples.push(ProseExample {
                             scene_id: i,
                             issue_type: "monotonous_rhythm".into(),
-                            snippet: truncate_snippet(sents[run_start], 120),
+                            snippet: truncate_snippet(doc.text(sents[run_start]), 120),
                             suggestion: format!(
                                 "{} consecutive sentences average ~{} words each. Vary sentence length for better rhythm.",
                                 run_len, avg_len
@@ -354,7 +360,7 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
                 examples.push(ProseExample {
                     scene_id: i,
                     issue_type: "monotonous_rhythm".into(),
-                    snippet: truncate_snippet(sents[run_start], 120),
+                    snippet: truncate_snippet(doc.text(sents[run_start]), 120),
                     suggestion: format!(
                         "{} consecutive sentences average ~{} words each. Vary sentence length for better rhythm.",
                         run_len, avg_len
@@ -363,11 +369,7 @@ pub fn collect_prose_examples(scenes: &[String]) -> Vec<ProseExample> {
             }
         }
 
-        // Show-don't-tell and word echo issues from crate::substrate::text
-        for issue in crate::substrate::text::detect_show_dont_tell(scene_text, i)
-            .into_iter()
-            .chain(crate::substrate::text::detect_word_echoes(scene_text, i))
-        {
+        for issue in prose_issues(&doc, i) {
             examples.push(ProseExample {
                 scene_id: issue.scene_id,
                 issue_type: issue.issue_type,
@@ -539,6 +541,11 @@ mod tests {
         let guillemets = ["\u{ab} Stop. \u{bb}"; 5].join("\n");
         let r = collect_prose_examples(&[guillemets]);
         assert!(r.iter().any(|p| p.issue_type == "floating_head_dialogue"));
+        assert!(is_bare_dialogue("‘Don’t turn back,’ he whispered."));
+        assert!(!is_bare_dialogue(
+            "‘Don’t turn back,’ he said, raising his lantern."
+        ));
+        assert!(!is_bare_dialogue("'I can't turn back."));
     }
 
     #[test]

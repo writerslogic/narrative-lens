@@ -37,13 +37,112 @@ export type BluePencilReadability = {
 interface UpstreamInput {
   sceneId: string
   textRevision: number
-  readability?: BluePencilReadability | null
 }
 
-export type UpstreamEvidence = UpstreamInput & (
+export type UpstreamEvidence = UpstreamInput & { readability?: BluePencilReadability | null } & (
   | { narrative?: object | null; narrativeUtf16?: never }
   | { narrative?: never; narrativeUtf16: object }
 )
+
+export interface EvidenceSource {
+  /** Lowercase hexadecimal SHA-256 digest of the exact scene text that was read, as UTF-8. */
+  sha256: string
+  /** The engine, version and settings that produced the input. */
+  method: string
+  /** Ordered scene ranges the Graph reading did not cover, in the offset units of that evidence. */
+  gaps?: { span: [start: number, end: number]; reason: 'boundary_context' | 'split_token' | 'section_budget' }[]
+}
+
+type MeasurementSource = Omit<EvidenceSource, 'gaps'> & { gaps?: [] }
+
+/** Half-open UTF-8 byte offsets in the scene. */
+type BluePencilSpan = { start: number; end: number }
+
+interface BluePencilSelection {
+  revision: number
+  sequence: number
+  language: string
+}
+
+/**
+ * Pass `selectedMeasurements` and, when requested, `selectedGrammar` from the same BluePencil
+ * revision and sequence. Use the selections from `inputRequest` on the full plain-text scene.
+ * Lens requires words, sentences, paragraphs and Lens readability at runtime.
+ */
+export interface SceneMeasurements {
+  measurements: BluePencilSelection & {
+    schema: 1
+    range: BluePencilSpan
+    format: 'plain' | 'markdown' | 'fountain' | 'html' | 'latex'
+    words?: readonly BluePencilSpan[]
+    sentences?: readonly BluePencilSpan[]
+    paragraphs?: readonly BluePencilSpan[]
+    readability?: {
+      method: 'lens' | 'blue_pencil'
+      totals: { words: number; sentences: number; syllables: number; complex: number; letters: number }
+      scores?: BluePencilReadability | null | undefined
+    }
+  }
+  grammar?: (BluePencilSelection & {
+    limited: boolean
+    findings: readonly {
+      kind: 'spelling' | 'repetition' | 'whitespace'
+      span: BluePencilSpan
+      message: string
+      replacements: readonly string[]
+    }[]
+  }) | null
+}
+
+type NarrativePatch =
+  | { narrative: object; narrativeUtf16?: never; narrativeSource?: EvidenceSource }
+  | { narrative?: never; narrativeUtf16: object; narrativeSource?: EvidenceSource }
+  | { narrative?: null; narrativeUtf16?: never; narrativeSource?: never }
+  | { narrative?: never; narrativeUtf16: null; narrativeSource?: never }
+
+type MeasurementPatch =
+  | { measurements: SceneMeasurements; readability?: never; readabilitySource?: MeasurementSource }
+  | { measurements?: never; readability: BluePencilReadability; readabilitySource?: MeasurementSource }
+  | { measurements?: null; readability?: never; readabilitySource?: never }
+  | { measurements?: never; readability: null; readabilitySource?: never }
+
+/**
+ * An omitted field keeps the scene's input, and `null` withdraws it. Hosted sessions require
+ * a source for each supplied input. Graph gaps use UTF-8 bytes with `narrative` and UTF-16 code
+ * units with `narrativeUtf16`. Both BluePencil formats use `readabilitySource` and cover the scene.
+ */
+export type UpstreamPatch = UpstreamInput & NarrativePatch & MeasurementPatch
+
+/** Returned gaps always use UTF-8 bytes. Only hosted sessions report `missing`. */
+export type SceneInput<Source extends EvidenceSource = EvidenceSource> =
+  | { status: 'supplied'; source: Required<Source> | null }
+  | { status: 'computed' | 'pending' | 'missing' | 'unused'; source: null }
+
+export interface SceneInputs {
+  revision: number
+  textRevision: number
+  evidenceRevision: number
+  /** The last stage completed at this revision. */
+  stage: AnalysisDelta['priority']
+  /** Used by the global and deep stages. */
+  narrative: SceneInput
+  /** Used from the local stage on. */
+  readability: SceneInput<MeasurementSource>
+  grammar: SceneInput<MeasurementSource>
+}
+
+export interface InputRequest {
+  textRevision: number
+  narrativeSource: Required<EvidenceSource>
+  readabilitySource: Required<MeasurementSource>
+  measurements: { words: true; sentences: true; paragraphs: true; readability: 'lens' }
+  grammar: {
+    limit: number
+    selection: { repetition: boolean; spelling: boolean; common_typos_only: boolean; whitespace: boolean; dictionary: string[] }
+    /** Source-ordered words with UTF-8 byte spans and zero-based head indices. */
+    parse?: { span: BluePencilSpan; upos: string; head: number | null; deprel: string; pron_type: string | null }[]
+  } | null
+}
 
 export type SupersededStep = { revision: number; assessment: 'superseded' }
 
@@ -236,10 +335,16 @@ export interface SceneGraphEvidence {
 }
 
 export declare class ManuscriptSession {
+  /**
+   * The caller of a hosted session supplies every Narrative Graph reading and BluePencil
+   * measurement with `patchUpstream`. The session reports missing inputs and never reads them.
+   */
+  constructor(options?: { hosted?: boolean })
   submit(manuscript: Manuscript | string): Promise<number>
   update(revision: number, edit: SessionEdit | string): Promise<AnalysisDelta>
   step(revision: number, request?: Partial<AnalysisRequest> | string): Promise<AnalysisDelta | SupersededStep>
   setUpstream(revision: number, evidence: UpstreamEvidence | string): Promise<AnalysisDelta>
+  patchUpstream(revision: number, patch: UpstreamPatch | string): Promise<AnalysisDelta>
   setNarrativeEvidence(revision: number, evidence: DocumentEvidenceInput | NarrativeDocumentEvidence | null | string): Promise<AnalysisDelta>
   narrativeSourceScenes(revision: number): Promise<(NarrativeSourceScene & { textRevision: number })[]>
   continuityCandidates(revision: number, options?: { signal?: AbortSignal }): Promise<Pick<ContinuityTrace,
@@ -255,6 +360,8 @@ export declare class ManuscriptSession {
   decisions(revision: number): Promise<DecisionExplanation[]>
   previewEdit(revision: number, edit: Extract<SessionEdit, { kind: 'remove' | 'move' }>, evidence?: DocumentEvidenceInput | NarrativeDocumentEvidence): Promise<RevisionPreview>
   sceneObservations(revision: number, sceneId: string): Promise<NarrativeObservation[]>
+  inputRequest(revision: number, sceneId: string): Promise<InputRequest>
+  sceneInputs(revision: number, sceneId: string): Promise<SceneInputs>
   sceneGraphEvidence(revision: number, sceneId: string): Promise<SceneGraphEvidence | null>
   readerThrough(revision: number, sceneId: string): Promise<ReaderSignal[]>
   currentReportJson(): Promise<string>

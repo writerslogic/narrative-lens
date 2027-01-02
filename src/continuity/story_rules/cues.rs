@@ -25,7 +25,7 @@ const DISCLOSURE_VERBS: &[&str] = &[
 ];
 
 /// A claim that carries one of these is a guess or a worry, not an assertion.
-const HEDGES: &[&str] = &[
+pub(super) const HEDGES: &[&str] = &[
     "might", "maybe", "perhaps", "think", "thought", "guess", "suppose", "suspect", "wonder",
     "probably", "possibly", "if",
 ];

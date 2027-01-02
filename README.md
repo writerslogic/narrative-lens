@@ -18,13 +18,13 @@ Evidence grounded interpretation of literary structure, continuity, and manuscri
 
 Narrative Lens helps writers and editorial tools reason across scenes: how a manuscript's structure develops, what characters know, whether continuity holds, and where prose patterns merit review. Findings point back to source text and preserve uncertainty; they are prompts for editorial judgment, not claims of objective literary quality.
 
-The WritersLogic tools have distinct roles: **Narrative Graph extracts** entities and dialogue; **BluePencil measures** prose; **Narrative Lens interprets** structure and continuity using those signals. Extraction and measurement capabilities surfaced through dependencies are dependency provided capabilities, not models developed here.
+Narrative Graph extracts entities and dialogue. BluePencil measures prose. Narrative Lens uses both to interpret structure and continuity. Applications that already run those readers can [supply their results independently](docs/INTEGRATION.md#continuous-manuscript-analysis).
 
 ## Install
 
 ```toml
 [dependencies]
-narrative-lens = "0.11.0"
+narrative-lens = "0.12.0"
 ```
 
 ```sh

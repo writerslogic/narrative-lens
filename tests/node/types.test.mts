@@ -198,6 +198,14 @@ const stepped = revisionSession.step(2, { priority: 'local', visibleScenes: ['fi
 // @ts-expect-error Only supported priorities are accepted.
 void revisionSession.step(2, { priority: 'blocking' });
 void [submission, changed, stepped];
+const hosted = new ManuscriptSession({ hosted: true });
+void hosted.inputRequest(1, 'first').then(async ({ textRevision, narrativeSource }) => {
+  const delta = await hosted.patchUpstream(1, { sceneId: 'first', textRevision, narrativeSource, narrativeUtf16: {} });
+  const count: number = delta.graphRuns;
+  const progress = delta.affectedScenes.first;
+  if (progress?.partialGraph) await hosted.sceneInputs(delta.revision, 'first');
+  return count;
+});
 
 const editorialReview = revisionSession.editorialReview(2, { stage: 'development', maxNotes: 4 });
 const feedbackRecord = revisionSession.recordFeedback(2, {

@@ -1,18 +1,9 @@
 use super::*;
-use crate::manuscript::graph_document::{StateHolders, holder_role};
+use crate::manuscript::graph_document::{self, participant, state_key};
 use narrative_graph::{
-    Factuality, Modality, Proposition, PropositionKind, PropositionLinkKind, SemanticRole,
+    ClaimContext, Factuality, Modality, Proposition, PropositionKind, PropositionLinkKind,
+    SemanticRole, VoiceMode,
 };
-
-fn participant(p: &Proposition, roles: &[SemanticRole]) -> Option<String> {
-    let mut ids = p
-        .arguments
-        .iter()
-        .filter(|a| roles.contains(&a.role))
-        .map(|a| a.entity.as_deref().filter(|id| validate_id(id).is_ok()));
-    let id = ids.next()??;
-    ids.all(|x| x == Some(id)).then(|| id.to_owned())
-}
 
 struct Spans(Vec<[usize; 2]>);
 
@@ -34,54 +25,28 @@ impl Spans {
 }
 
 pub(in crate::manuscript) struct SourceScopes<'a> {
-    holders: StateHolders<'a>,
+    claims: &'a [ClaimContext<'a>],
     non_narrated: Spans,
     non_occurrence: Spans,
     non_testimony: Spans,
-    content: BTreeMap<[usize; 2], Option<&'a Proposition>>,
+    weak_speakers: Spans,
     content_parents: Spans,
 }
 
 impl<'a> SourceScopes<'a> {
     pub(in crate::manuscript) fn new(
         graph: &'a DocumentAnalysis,
-        corrections: &'a [crate::continuity::entity::EntityCorrection],
+        claims: &'a [ClaimContext<'a>],
     ) -> Self {
-        let anchors: BTreeMap<_, _> = graph
-            .propositions
-            .iter()
-            .map(|p| (p.predicate, p))
-            .collect();
-        let mut children = BTreeSet::new();
-        let mut content = BTreeMap::<_, Option<&Proposition>>::new();
-        for link in graph
-            .proposition_links
-            .iter()
-            .filter(|link| link.kind == PropositionLinkKind::Content)
-        {
-            children.insert(link.to);
-            if content_role(anchors[&link.from].kind).is_some() {
-                let child = anchors[&link.to];
-                if child.utterance.is_some_and(|span| {
-                    graph.dialogue.lines.iter().any(|line| {
-                        line.span[0] < span[1]
-                            && span[0] < line.span[1]
-                            && !super::super::upstream::supported_identity(line.confidence)
-                    })
-                }) {
-                    continue;
-                }
-                content
-                    .entry(link.from)
-                    .and_modify(|current| {
-                        if current.is_some_and(|p| p.predicate != child.predicate) {
-                            *current = None;
-                        }
-                    })
-                    .or_insert(Some(child));
-            }
-        }
-        let content_parents = Spans::new(content.keys().copied().collect());
+        let weak_speakers = Spans::new(
+            graph
+                .dialogue
+                .lines
+                .iter()
+                .filter(|line| !super::super::upstream::supported_identity(line.confidence))
+                .map(|line| line.span)
+                .collect(),
+        );
         let utterances = Spans::new(
             graph
                 .dialogue
@@ -93,11 +58,17 @@ impl<'a> SourceScopes<'a> {
         let mut non_narrated = Vec::new();
         let mut non_occurrence = Vec::new();
         let mut non_testimony = Vec::new();
-        for p in &graph.propositions {
-            let embedded = children.contains(&p.predicate);
+        let mut content_parents = Vec::new();
+        for claim in claims {
+            let p = &claim.proposition;
+            if content_role(p.kind).is_some() && (claim.content.is_some() || claim.disputed_scope) {
+                content_parents.push(p.predicate);
+            }
+            let embedded = claim.governor.is_some() || claim.disputed_scope || claim.disputed_voice;
             let actual = p.modality == Modality::Actual;
             let narrated = actual
                 && !embedded
+                && claim.voice.is_none()
                 && p.factuality == Factuality::Asserted
                 && p.utterance.is_none()
                 && p.speaker.is_none()
@@ -110,6 +81,9 @@ impl<'a> SourceScopes<'a> {
                 non_occurrence.push(p.predicate);
             }
             if embedded
+                || claim
+                    .voice
+                    .is_some_and(|v| v.mode != VoiceMode::DirectSpeech)
                 || !actual
                 || !matches!(p.factuality, Factuality::Asserted | Factuality::Reported)
             {
@@ -117,13 +91,23 @@ impl<'a> SourceScopes<'a> {
             }
         }
         Self {
-            holders: StateHolders::new(graph, corrections),
+            claims,
             non_narrated: Spans::new(non_narrated),
             non_occurrence: Spans::new(non_occurrence),
             non_testimony: Spans::new(non_testimony),
-            content,
-            content_parents,
+            weak_speakers,
+            content_parents: Spans::new(content_parents),
         }
+    }
+
+    fn child(&self, claim: &ClaimContext<'_>) -> Option<&ClaimContext<'a>> {
+        content_role(claim.proposition.kind)?;
+        let child = &self.claims[graph_document::content_target(self.claims, claim)?];
+        child
+            .proposition
+            .utterance
+            .is_none_or(|span| !self.weak_speakers.overlaps(span))
+            .then_some(child)
     }
 
     pub(in crate::manuscript) fn blocks_narration(&self, span: [usize; 2]) -> bool {
@@ -153,43 +137,22 @@ fn scoped_key(scene: &Scene, mut key: String, unresolved: bool) -> Option<String
     Some(key)
 }
 
-fn state_identity(
-    p: &Proposition,
-    scene: &Scene,
-    read_key: impl FnOnce(&Proposition, &str) -> Option<String>,
-) -> Option<String> {
-    use SemanticRole::{Agent, Patient, Subject};
-    let has = |role| p.arguments.iter().any(|a| a.role == role);
-    let holder_role = holder_role(p);
-    let mut holders = p.arguments.iter().filter(|a| a.role == holder_role);
-    let holder = holders.next()?;
-    if holders.next().is_some() {
-        return None;
-    }
-    let key = if holder_role == Subject && (has(Agent) || has(Patient)) {
-        let mut scoped = p.clone();
-        scoped
-            .arguments
-            .retain(|a| !matches!(a.role, Agent | Patient));
-        read_key(&scoped, &scene.text)?
-    } else {
-        read_key(p, &scene.text)?
-    };
-    scoped_key(scene, key, holder.entity.is_none())
+fn state_identity(claim: &ClaimContext<'_>, scene: &Scene, slot: SemanticRole) -> Option<String> {
+    let holder = &claim.proposition.arguments[claim.holder?];
+    scoped_key(
+        scene,
+        state_key(claim, &scene.text, slot)?,
+        holder.entity.is_none(),
+    )
 }
 
 fn state_fact(
-    p: &Proposition,
+    claim: &ClaimContext<'_>,
     scene: &Scene,
     slot: SemanticRole,
     value: bool,
 ) -> Option<NarrativeFact> {
-    if p.kind == PropositionKind::StateChange
-        && p.arguments.iter().filter(|a| a.role == slot).count() != 1
-    {
-        return None;
-    }
-    let thread = state_identity(p, scene, |p, text| p.state_key(text, slot))?;
+    let thread = state_identity(claim, scene, slot)?;
     Some(NarrativeFact {
         role: NarrativeRole::Assertion,
         thread,
@@ -212,45 +175,39 @@ fn content_role(kind: PropositionKind) -> Option<(NarrativeRole, SemanticRole)> 
     }
 }
 
-fn content_fact(p: &Proposition, child: &Proposition, scene: &Scene) -> Option<NarrativeFact> {
+fn content_fact(
+    p: &Proposition,
+    target: &ClaimContext<'_>,
+    scene: &Scene,
+) -> Option<NarrativeFact> {
     use NarrativeRole::{Decision, Intention, Tell};
     use SemanticRole::*;
+    let child = &target.proposition;
     let (role, holder) = content_role(p.kind)?;
-    let actor = participant(p, &[holder])?;
-    let mut counterpart = if role == Tell {
-        participant(p, &[Recipient])
-    } else {
-        None
-    };
-    if child.factuality == Factuality::Reported && role == Tell {
-        if child.speaker.as_deref() != Some(actor.as_str())
-            || !child
-                .utterance
-                .is_some_and(|span| span[0] <= child.predicate[0] && child.predicate[1] <= span[1])
-        {
-            return None;
-        }
-        if let Some(listener) = &child.listener {
-            validate_id(listener).ok()?;
-            if counterpart.as_ref().is_some_and(|id| id != listener) {
-                return None;
-            }
-            counterpart = Some(listener.clone());
-        }
-    } else if child.factuality != Factuality::Embedded
-        || child.utterance.is_some()
-        || child.speaker.is_some()
-        || child.listener.is_some()
+    let (actor, counterpart) = if child.factuality == Factuality::Reported && role == Tell {
+        graph_document::reported_speech(p, target)?
+    } else if child.factuality == Factuality::Embedded
+        && child.utterance.is_none()
+        && child.speaker.is_none()
+        && child.listener.is_none()
+        && (role != Tell || target.voice.is_none())
     {
+        let recipient = if role == Tell {
+            participant(p, &[Recipient])
+        } else {
+            None
+        };
+        (participant(p, &[holder])?, recipient)
+    } else {
         return None;
-    }
+    };
     if child.modality != Modality::Actual
         && !(matches!(role, Intention | Decision) && child.modality == Modality::Intended)
     {
         return None;
     }
     let thread = if child.kind == PropositionKind::State {
-        state_identity(child, scene, Proposition::canonical_key)?
+        state_identity(target, scene, State)?
     } else {
         let unresolved = child.arguments.iter().any(|a| {
             a.entity.is_none()
@@ -280,10 +237,10 @@ fn content_fact(p: &Proposition, child: &Proposition, scene: &Scene) -> Option<N
     })
 }
 
-fn evidence_clock(scene: &Scene, p: &Proposition) -> StoryInterval {
+fn evidence_clock(scene: &Scene, claim: &ClaimContext<'_>) -> StoryInterval {
     let (lane, key, perspective) = if let Some(time) = &scene.chronology {
         (time.lane.clone(), time.key.clone(), None)
-    } else if let Some(date) = crate::manuscript::graph_document::date(p, &scene.text) {
+    } else if let Some(date) = graph_document::date(claim) {
         return date;
     } else {
         // The shared bounds express unplaced evidence without ordering its passages.
@@ -348,38 +305,25 @@ pub(super) fn project(
     let mut ordinals = BTreeMap::<[u8; 16], usize>::new();
     let mut remaining = (4 * 1024 * 1024usize).saturating_sub(out.bytes);
     let mut count = out.observations.len();
-    for p in &graph.propositions {
+    for context in scopes.claims {
+        let p = &context.proposition;
         if scopes.blocks_narration(p.predicate) || legacy.contains(&p.predicate) {
             continue;
         }
         let value = p.polarity == Polarity::Asserted;
-        let claim = if value {
-            scopes
-                .content
-                .get(&p.predicate)
-                .copied()
-                .flatten()
-                .and_then(|child| {
-                    let fact = content_fact(p, &scopes.holders.bind(child, &scene.text), scene)?;
-                    let span = [p.span[0].min(child.span[0]), p.span[1].max(child.span[1])];
-                    Some((fact, span))
-                })
-        } else {
-            None
-        };
-        if value
-            && claim.is_none()
-            && scopes
-                .content
-                .get(&p.predicate)
-                .copied()
-                .flatten()
-                .is_some_and(|child| {
-                    child.canonical_key(&scene.text).is_none()
-                        && scene.text[child.span[0]..child.span[1]]
-                            .chars()
-                            .any(char::is_control)
-                })
+        let target = value.then(|| scopes.child(context)).flatten();
+        let claim = target.and_then(|target| {
+            let fact = content_fact(p, target, scene)?;
+            let child = &target.proposition;
+            let span = [p.span[0].min(child.span[0]), p.span[1].max(child.span[1])];
+            Some((fact, span))
+        });
+        if claim.is_none()
+            && let Some(child) = target.map(|target| &target.proposition)
+            && child.canonical_key(&scene.text).is_none()
+            && scene.text[child.span[0]..child.span[1]]
+                .chars()
+                .any(char::is_control)
         {
             out.omitted += 1;
             continue;
@@ -420,16 +364,15 @@ pub(super) fn project(
             out.omitted += 1;
             continue;
         }
-        let p = &*scopes.holders.bind(p, &scene.text);
         let observed_state = if p.kind == PropositionKind::State {
-            state_fact(p, scene, SemanticRole::State, value)
+            state_fact(context, scene, SemanticRole::State, value)
         } else {
             None
         };
         let (prior, result) = if p.kind == PropositionKind::StateChange {
-            let prior = state_fact(p, scene, SemanticRole::Source, true);
+            let prior = state_fact(context, scene, SemanticRole::Source, true);
             let result = if p.arguments.iter().any(|a| a.role == SemanticRole::State) {
-                state_fact(p, scene, SemanticRole::State, true)
+                state_fact(context, scene, SemanticRole::State, true)
             } else {
                 prior.clone().map(|fact| NarrativeFact {
                     value: false,
@@ -449,7 +392,7 @@ pub(super) fn project(
             });
         let interval =
             (claim.is_some() || observed_state.is_some() || prior.is_some() || result.is_some())
-                .then(|| evidence_clock(scene, p));
+                .then(|| evidence_clock(scene, context));
         let observation = NarrativeObservation {
             id: format!("graph/predicate/{anchor}"),
             origin: ObservationOrigin::NarrativeGraph,

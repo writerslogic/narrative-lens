@@ -204,8 +204,7 @@ impl From<grammar::GrammarFinding> for GrammarFindingJs {
     }
 }
 
-/// Run the built-in grammar checks (duplicated words, stray whitespace,
-/// sentence-start capitalization) over `text`.
+/// Check spelling, repeated words and whitespace in `text`.
 #[napi(js_name = "checkGrammar")]
 pub fn check_grammar(text: String) -> napi::Result<Vec<GrammarFindingJs>> {
     bounded_texts([text.as_str()], 1)?;

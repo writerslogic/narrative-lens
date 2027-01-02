@@ -9,9 +9,10 @@ pub(super) const SPELLING: &str = "NL-GRAMMAR-SPELLING";
 /// share of the manuscript that is speech; the more of it there is, the more uses it takes.
 pub(super) fn voiced<'f>(
     scenes: &[Scene],
+    data: &[semantic::SceneData<'_>],
     speech: f64,
     findings: impl IntoIterator<Item = &'f Finding>,
-) -> Result<BTreeSet<String>> {
+) -> BTreeSet<String> {
     const USES: usize = 3;
     const CHANCE: f64 = 0.1;
     let mut uses = BTreeMap::<String, Vec<&Evidence>>::new();
@@ -23,23 +24,26 @@ pub(super) fn voiced<'f>(
     }
     uses.retain(|_, at| at.len() >= USES && speech.powf(at.len() as f64) <= CHANCE);
     if uses.is_empty() {
-        return Ok(BTreeSet::new());
+        return BTreeSet::new();
     }
-    let texts = scenes
+    let turns = scenes
         .iter()
-        .map(|s| (s.id.as_str(), s.text.as_str()))
+        .zip(data)
+        .map(|(s, (d, _))| (s.id.as_str(), d.speech.as_slice()))
         .collect::<BTreeMap<_, _>>();
     let mut voiced = BTreeSet::new();
     'words: for (word, at) in uses {
         for evidence in at {
-            let text = texts[evidence.scene_id.as_str()];
-            if !crate::craft::narration::in_speech(text, evidence.range.byte_start)? {
+            let speech = turns[evidence.scene_id.as_str()];
+            let offset = evidence.range.byte_start;
+            let i = speech.partition_point(|span| span[1] <= offset);
+            if speech.get(i).is_none_or(|span| span[0] > offset) {
                 continue 'words;
             }
         }
         voiced.insert(word);
     }
-    Ok(voiced)
+    voiced
 }
 
 /// Report each unknown word once, at its first occurrence, with the number of uses.

@@ -33,7 +33,7 @@ use narrative_graph::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     sync::Arc,
 };
 
@@ -510,7 +510,7 @@ pub(super) fn project(
     scene: &Scene,
     graph: Option<&DocumentAnalysis>,
     limit: usize,
-    corrections: &[crate::continuity::entity::EntityCorrection],
+    claims: &[narrative_graph::ClaimContext<'_>],
 ) -> Result<Projected> {
     use NarrativeRole::*;
     let mut out = Projected::default();
@@ -525,7 +525,7 @@ pub(super) fn project(
         return Ok(out);
     }
     let offsets = OffsetIndex::new(&scene.text)?;
-    let scopes = propositions::SourceScopes::new(g, corrections);
+    let scopes = propositions::SourceScopes::new(g, claims);
     let mut ordinals = BTreeMap::<[u8; 16], usize>::new();
     let mut oversized = 0;
     let mut push = |role,
@@ -869,6 +869,7 @@ pub(super) fn analyze(
     let selected = m.configuration.selected(RULE);
     let mut eligible = 0;
     let mut assessed = 0;
+    let mut unread = 0;
     let mut bytes = 0;
     const READING_BYTES: usize = 32 * 1024 * 1024;
     let documents = if selected {
@@ -901,6 +902,11 @@ pub(super) fn analyze(
             .continuity
             .map_or(&[][..], |d| d.scene_observations(&scene.id));
         reading.omitted_observations += projected.omitted;
+        // Evidence the scene may hold counts as omitted, so its absence proves nothing.
+        if data.graph_incomplete() && documents.supplied.is_none() {
+            reading.omitted_observations += 1;
+            unread += 1;
+        }
         if supplied.is_empty()
             && typed.is_empty()
             && semantic.is_empty()
@@ -997,9 +1003,16 @@ pub(super) fn analyze(
         coverage.diagnostics.push("rule_not_selected".into());
     } else if reading.omitted_observations > 0 || reading.omitted_relations > 0 {
         coverage.status = super::Status::HeuristicFallback;
-        coverage
-            .diagnostics
-            .push("narrative_candidate_limit".into());
+        if unread > 0 {
+            coverage
+                .diagnostics
+                .push("graph_evidence_incomplete".into());
+        }
+        if reading.omitted_observations > unread || reading.omitted_relations > 0 {
+            coverage
+                .diagnostics
+                .push("narrative_candidate_limit".into());
+        }
     }
     if reading.reasoning_limited {
         coverage.status = super::Status::HeuristicFallback;
@@ -1063,7 +1076,63 @@ pub(super) fn prepare_annotations(
     Ok(prepared)
 }
 
+impl NarrativeObservation {
+    /// Checks everything that holds for the observation apart from the reading around it.
+    pub(super) fn validate(&self, document: &str) -> Result<()> {
+        let fail =
+            || Error::InvalidInput("invalid narrative evidence or inference reference".into());
+        if self.id.len() > 272
+            || self.id.is_empty()
+            || self.source.quote.len() > MAX_QUOTE
+            || self.source.quote.is_empty()
+            || self.premises.len() > MAX_PREMISES
+        {
+            return Err(fail());
+        }
+        super::validation::validate_quote(&self.source, document)?;
+        if let Some(t) = &self.trigger {
+            let r = &self.source.range;
+            if t.byte_start < r.byte_start
+                || t.byte_end > r.byte_end
+                || t.byte_start >= t.byte_end
+                || t.utf16_start < r.utf16_start
+                || t.utf16_end > r.utf16_end
+                || t.utf16_start >= t.utf16_end
+            {
+                return Err(fail());
+            }
+            let q = &self.source.quote;
+            let a = t.byte_start - r.byte_start;
+            let b = t.byte_end - r.byte_start;
+            if q.get(..a).is_none_or(|v| {
+                v.encode_utf16().count() != (t.utf16_start - r.utf16_start) as usize
+            }) || q
+                .get(a..b)
+                .is_none_or(|v| v.encode_utf16().count() != (t.utf16_end - t.utf16_start) as usize)
+            {
+                return Err(fail());
+            }
+        }
+        self.fact.validate()?;
+        match (&self.semantics, self.origin) {
+            (Some(s), ObservationOrigin::Document) => {
+                s.validate(&self.fact, self.interval.as_ref())?
+            }
+            (None, ObservationOrigin::Author | ObservationOrigin::NarrativeGraph) => {}
+            _ => return Err(fail()),
+        }
+        for need in &self.premises {
+            need.fact.validate()?;
+        }
+        if let Some(t) = &self.interval {
+            t.validate()?;
+        }
+        Ok(())
+    }
+}
+
 impl NarrativeReading {
+    /// Checks how the reading fits together. Its observations are validated on their own.
     pub(super) fn validate(&self, document: &str, positions: &BTreeMap<&str, usize>) -> Result<()> {
         let fail =
             || Error::InvalidInput("invalid narrative evidence or inference reference".into());
@@ -1085,60 +1154,16 @@ impl NarrativeReading {
         } else if !self.relations.is_empty() || self.omitted_relations != 0 {
             return Err(fail());
         }
-        let mut ids = BTreeSet::new();
+        let mut ids = HashSet::with_capacity(n);
         let mut last = None;
         for o in &self.observations {
-            if o.id.len() > 272
-                || o.id.is_empty()
-                || !ids.insert(&o.id)
-                || o.source.quote.len() > MAX_QUOTE
-                || o.source.quote.is_empty()
-                || o.premises.len() > MAX_PREMISES
-            {
+            let Some(&scene) = positions.get(o.source.scene_id.as_str()) else {
+                return Err(super::validation::foreign_evidence());
+            };
+            if !ids.insert(&o.id) || o.semantics.is_some() && self.evidence_source.is_none() {
                 return Err(fail());
             }
-            super::validation::validate_evidence(&o.source, document, positions)?;
-            if let Some(t) = &o.trigger {
-                let r = &o.source.range;
-                if t.byte_start < r.byte_start
-                    || t.byte_end > r.byte_end
-                    || t.byte_start >= t.byte_end
-                    || t.utf16_start < r.utf16_start
-                    || t.utf16_end > r.utf16_end
-                    || t.utf16_start >= t.utf16_end
-                {
-                    return Err(fail());
-                }
-                let q = &o.source.quote;
-                let a = t.byte_start - r.byte_start;
-                let b = t.byte_end - r.byte_start;
-                if q.get(..a).is_none_or(|v| {
-                    v.encode_utf16().count() != (t.utf16_start - r.utf16_start) as usize
-                }) || q.get(a..b).is_none_or(|v| {
-                    v.encode_utf16().count() != (t.utf16_end - t.utf16_start) as usize
-                }) {
-                    return Err(fail());
-                }
-            }
-            o.fact.validate()?;
-            match (&o.semantics, o.origin) {
-                (Some(s), ObservationOrigin::Document) if self.evidence_source.is_some() => {
-                    s.validate(&o.fact, o.interval.as_ref())?
-                }
-                (None, ObservationOrigin::Author | ObservationOrigin::NarrativeGraph) => {}
-                _ => return Err(fail()),
-            }
-            for need in &o.premises {
-                need.fact.validate()?;
-            }
-            if let Some(t) = &o.interval {
-                t.validate()?;
-            }
-            let point = (
-                positions[o.source.scene_id.as_str()],
-                o.source.range.byte_start,
-                o.source.range.byte_end,
-            );
+            let point = (scene, o.source.range.byte_start, o.source.range.byte_end);
             if last.is_some_and(|p| p > point) {
                 return Err(fail());
             }
@@ -1419,13 +1444,19 @@ mod tests {
 mod graph_upgrade_tests {
     use super::*;
 
+    fn scene_projection(scene: &Scene, graph: &DocumentAnalysis) -> Result<Projected> {
+        crate::manuscript::graph_document::with_claims(graph, &scene.text, &[], |claims| {
+            project("doc", scene, Some(graph), 100, claims)
+        })
+    }
+
     #[test]
     fn a_state_holder_needs_unambiguous_mention_evidence_at_the_argument_span() {
         use narrative_graph::{CharacterMention, MentionKind, SemanticRole};
         let first = Scene::new("first", "Nora was quiet.");
         let last = Scene::new("last", "She changed from quiet to restless.");
         let initial = narrative_graph::analyze_document(&first.text, &Default::default()).unwrap();
-        let observed = project("doc", &first, Some(&initial), 100, &[]).unwrap();
+        let observed = scene_projection(&first, &initial).unwrap();
         let mut graph = narrative_graph::analyze_document(&last.text, &Default::default()).unwrap();
         let mention = CharacterMention {
             span: [0, 3],
@@ -1434,7 +1465,7 @@ mod graph_upgrade_tests {
             confidence: Some(0.95),
         };
         let matches = |graph: &DocumentAnalysis| {
-            let projected = project("doc", &last, Some(graph), 100, &[]).unwrap();
+            let projected = scene_projection(&last, graph).unwrap();
             projected
                 .observations
                 .iter()
@@ -1583,8 +1614,8 @@ mod graph_upgrade_tests {
         holder.role = SemanticRole::Patient;
         let initial = Scene::new("start", "Nora was quiet.");
         let before = narrative_graph::analyze_document(&initial.text, &Default::default()).unwrap();
-        let source = project("doc", &initial, Some(&before), 100, &[]).unwrap();
-        let transition = project("doc", &scene, Some(&graph), 100, &[]).unwrap();
+        let source = scene_projection(&initial, &before).unwrap();
+        let transition = scene_projection(&scene, &graph).unwrap();
         let prior = &transition.observations[0].premises[0].fact;
         assert_eq!(prior, &source.observations[0].fact);
         assert_ne!(prior.thread, transition.observations[1].fact.thread);
@@ -1603,7 +1634,7 @@ mod graph_upgrade_tests {
             (Some(0.86), true),
         ] {
             graph.dialogue.lines[0].confidence = confidence;
-            let tell = project("doc", &scene, Some(&graph), 100, &[])
+            let tell = scene_projection(&scene, &graph)
                 .unwrap()
                 .observations
                 .iter()
@@ -1624,7 +1655,7 @@ mod graph_upgrade_tests {
                 .any(|f| f.state == Some(RelationshipState::Married))
         );
         let roles = |g: &DocumentAnalysis| {
-            project("doc", &scene, Some(g), 100, &[])
+            scene_projection(&scene, g)
                 .unwrap()
                 .observations
                 .iter()
@@ -1669,7 +1700,7 @@ mod graph_upgrade_tests {
                 && graph.events[0].trigger[0] < p.predicate[1]
         }));
         assert!(
-            project("doc", &scene, Some(&graph), 100, &[])
+            scene_projection(&scene, &graph)
                 .unwrap()
                 .observations
                 .iter()
@@ -1679,7 +1710,7 @@ mod graph_upgrade_tests {
             proposition.factuality = Factuality::Embedded;
         }
         assert!(
-            !project("doc", &scene, Some(&graph), 100, &[])
+            !scene_projection(&scene, &graph)
                 .unwrap()
                 .observations
                 .iter()
@@ -1698,7 +1729,7 @@ mod graph_upgrade_tests {
                 .iter()
                 .any(|l| l.kind == PropositionLinkKind::Cause)
         );
-        let projected = project("doc", &scene, Some(&graph), 100, &[]).unwrap();
+        let projected = scene_projection(&scene, &graph).unwrap();
         assert!(projected.observations.iter().any(|o| {
             o.premises
                 .iter()
@@ -1709,7 +1740,7 @@ mod graph_upgrade_tests {
             .propositions
             .iter_mut()
             .for_each(|p| p.modality = Modality::Possible);
-        let projected = project("doc", &scene, Some(&graph), 100, &[]).unwrap();
+        let projected = scene_projection(&scene, &graph).unwrap();
         assert!(!projected.observations.iter().any(|o| {
             o.premises
                 .iter()

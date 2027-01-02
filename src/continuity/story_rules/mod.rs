@@ -9,9 +9,12 @@
 use serde::{Deserialize, Serialize};
 
 pub mod causal;
+pub mod claims;
 pub mod cues;
 pub mod declared_facts;
+pub mod dialogue;
 pub mod knowledge;
+pub mod relationships;
 
 #[cfg(test)]
 mod tests;

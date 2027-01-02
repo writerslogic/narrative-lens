@@ -1,6 +1,7 @@
 use crate::manuscript::{
-    AnalysisRequest, Cancellation, ContinuityContextInput, Manuscript, ManuscriptEdit,
-    ManuscriptSession, NarrativeDocumentEvidence, UpstreamScene,
+    AnalysisRequest, Cancellation, ContinuityContextInput, EvidenceSource, Manuscript,
+    ManuscriptEdit, ManuscriptSession, NarrativeDocumentEvidence, UpstreamChange, UpstreamPatch,
+    UpstreamScene,
 };
 use napi::{
     Env, ScopedTask,
@@ -14,13 +15,15 @@ use std::sync::{Arc, Mutex};
 pub struct SessionWorker {
     session: Arc<Mutex<Option<ManuscriptSession>>>,
     active: Mutex<Cancellation>,
+    hosted: bool,
 }
 
 #[napi]
 impl SessionWorker {
     #[napi(constructor)]
-    pub fn new() -> Self {
+    pub fn new(hosted: Option<bool>) -> Self {
         Self {
+            hosted: hosted.unwrap_or_default(),
             session: Arc::default(),
             active: Mutex::default(),
         }
@@ -59,6 +62,7 @@ impl SessionWorker {
             payload,
             texts,
             cancellation,
+            hosted: self.hosted,
             session: Arc::clone(&self.session),
         }))
     }
@@ -70,6 +74,7 @@ pub struct SessionTask {
     payload: String,
     texts: Option<Vec<Utf16String>>,
     cancellation: Cancellation,
+    hosted: bool,
     session: Arc<Mutex<Option<ManuscriptSession>>>,
 }
 
@@ -81,6 +86,39 @@ struct EvidenceInput {
     narrative: Option<crate::manuscript::NarrativeGraphAnalysis>,
     narrative_utf16: Option<serde_json::Value>,
     readability: Option<crate::manuscript::BluePencilReadability>,
+}
+
+/// An omitted field keeps the scene's input and `null` withdraws it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct EvidencePatch {
+    scene_id: String,
+    text_revision: u32,
+    #[serde(default, deserialize_with = "present")]
+    narrative: Option<Option<crate::manuscript::NarrativeGraphAnalysis>>,
+    #[serde(default, deserialize_with = "present")]
+    narrative_utf16: Option<Option<serde_json::Value>>,
+    #[serde(default, deserialize_with = "present")]
+    readability: Option<Option<crate::manuscript::BluePencilReadability>>,
+    #[serde(default, deserialize_with = "present")]
+    measurements: Option<Option<Arc<crate::manuscript::SceneMeasurements>>>,
+    /// Gap offsets use the units of the evidence beside them.
+    narrative_source: Option<EvidenceSource>,
+    readability_source: Option<EvidenceSource>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    input: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::deserialize(input).map(Some)
+}
+
+fn change<T>(field: Option<Option<T>>) -> UpstreamChange<T> {
+    match field {
+        None => UpstreamChange::Keep,
+        Some(None) => UpstreamChange::Clear,
+        Some(Some(value)) => UpstreamChange::Set(value),
+    }
 }
 
 #[derive(Deserialize)]
@@ -121,7 +159,12 @@ impl<'task> ScopedTask<'task> for SessionTask {
                         .map_err(|_| super::reason("invalid manuscript scene text"))?;
                 }
             }
-            let session = ManuscriptSession::new(manuscript).map_err(super::reason)?;
+            let session = if self.hosted {
+                ManuscriptSession::hosted(manuscript)
+            } else {
+                ManuscriptSession::new(manuscript)
+            }
+            .map_err(super::reason)?;
             let revision = session.revision();
             let mut current = self.session.lock().map_err(lock_error)?;
             if current.is_some() {
@@ -147,6 +190,38 @@ impl<'task> ScopedTask<'task> for SessionTask {
 }
 
 impl SessionTask {
+    /// Reads Graph evidence whose offsets count UTF-16 units of the scene's current text, and
+    /// converts the gaps of its source.
+    fn decode_graph(
+        &self,
+        session: &ManuscriptSession,
+        scene_id: &str,
+        text_revision: u32,
+        mut graph: serde_json::Value,
+        source: Option<&mut EvidenceSource>,
+    ) -> napi::Result<crate::manuscript::NarrativeGraphAnalysis> {
+        let scene = session
+            .scene(scene_id)
+            .ok_or_else(|| super::reason("unknown scene ID"))?;
+        if scene.version.text_revision != text_revision || session.revision() != self.expected {
+            return Err(super::reason("upstream source revision has changed"));
+        }
+        let index = crate::substrate::offsets::OffsetIndex::new(&scene.scene.text)
+            .map_err(super::reason)?;
+        adapt_graph(&mut graph, &index)?;
+        for offset in source
+            .into_iter()
+            .flat_map(|s| &mut s.gaps)
+            .flat_map(|gap| &mut gap.span)
+        {
+            *offset = u32::try_from(*offset)
+                .ok()
+                .and_then(|at| index.byte(at))
+                .ok_or_else(|| super::reason("invalid upstream coverage gaps"))?;
+        }
+        super::decode_input(graph, "invalid Narrative Graph evidence")
+    }
+
     fn execute(&self, session: &mut ManuscriptSession) -> napi::Result<String> {
         match self.kind {
             1 => encode(
@@ -169,23 +244,13 @@ impl SessionTask {
                     (Some(_), Some(_)) => {
                         return Err(super::reason("supply one narrative evidence format"));
                     }
-                    (None, Some(mut graph)) => {
-                        let scene = session
-                            .scene(&input.scene_id)
-                            .ok_or_else(|| super::reason("unknown scene ID"))?;
-                        if scene.version.text_revision != input.text_revision
-                            || session.revision() != self.expected
-                        {
-                            return Err(super::reason("upstream source revision has changed"));
-                        }
-                        let index = crate::substrate::offsets::OffsetIndex::new(&scene.scene.text)
-                            .map_err(super::reason)?;
-                        adapt_graph(&mut graph, &index)?;
-                        Some(super::decode_input(
-                            graph,
-                            "invalid Narrative Graph evidence",
-                        )?)
-                    }
+                    (None, Some(graph)) => Some(self.decode_graph(
+                        session,
+                        &input.scene_id,
+                        input.text_revision,
+                        graph,
+                        None,
+                    )?),
                     (graph, None) => graph,
                 };
                 let upstream = UpstreamScene {
@@ -200,6 +265,35 @@ impl SessionTask {
                             input.text_revision,
                             upstream,
                         )
+                        .map_err(super::reason)?,
+                )
+            }
+            23 => {
+                let mut input: EvidencePatch = parse(&self.payload)?;
+                let narrative = match (input.narrative, input.narrative_utf16) {
+                    (Some(_), Some(_)) => {
+                        return Err(super::reason("supply one narrative evidence format"));
+                    }
+                    (None, Some(Some(graph))) => Some(Some(self.decode_graph(
+                        session,
+                        &input.scene_id,
+                        input.text_revision,
+                        graph,
+                        input.narrative_source.as_mut(),
+                    )?)),
+                    (None, Some(None)) => Some(None),
+                    (graph, None) => graph,
+                };
+                let patch = UpstreamPatch {
+                    narrative: change(narrative.map(|graph| graph.map(Arc::new))),
+                    narrative_source: input.narrative_source,
+                    readability: change(input.readability),
+                    measurements: change(input.measurements),
+                    readability_source: input.readability_source,
+                };
+                encode(
+                    session
+                        .patch_upstream(self.expected, &input.scene_id, input.text_revision, patch)
                         .map_err(super::reason)?,
                 )
             }
@@ -334,6 +428,34 @@ impl SessionTask {
                     proposition_links: &graph.proposition_links,
                 }))
             }
+            25 => {
+                use serde_json::json;
+                let r = session
+                    .input_request(self.expected, &parse::<String>(&self.payload)?)
+                    .map_err(super::reason)?;
+                let grammar=r.grammar.map(|g|{
+                    let s=g.selection;
+                    let mut request=json!({"limit":g.limit,"selection":{
+                        "repetition":s.repetition,"spelling":s.spelling,"whitespace":s.whitespace,
+                        "common_typos_only":s.common_typos_only,"dictionary":s.dictionary,
+                    }});
+                    if let Some(words)=g.parse {
+                        request["parse"] = serde_json::Value::Array(words.into_iter().map(|w|json!({
+                            "span":w.span,"upos":w.upos,"head":w.head,"deprel":w.deprel,"pron_type":w.pron_type
+                        })).collect());
+                    }
+                    request
+                });
+                encode(
+                    json!({"textRevision":r.text_revision,"narrativeSource":r.narrative_source,
+                    "readabilitySource":r.readability_source,"measurements":r.measurements,"grammar":grammar}),
+                )
+            }
+            24 => encode(
+                session
+                    .scene_inputs(self.expected, &parse::<String>(&self.payload)?)
+                    .map_err(super::reason)?,
+            ),
             _ => Err(super::reason("unknown manuscript session operation")),
         }
     }
@@ -345,6 +467,20 @@ fn adapt_graph(
 ) -> napi::Result<()> {
     use serde_json::Value;
     match value {
+        // The pinned NapiDocumentAnalysis uses numeric pairs only for UTF-16 ranges.
+        // A voice can contain several such pairs. Possession endpoints are character IDs.
+        Value::Array(values)
+            if matches!(values.as_slice(), [Value::Number(_), Value::Number(_)]) =>
+        {
+            for endpoint in values {
+                let byte = endpoint
+                    .as_u64()
+                    .and_then(|v| u32::try_from(v).ok())
+                    .and_then(|at| offsets.byte(at))
+                    .ok_or_else(|| super::reason("invalid Narrative Graph UTF-16 offset"))?;
+                *endpoint = Value::from(byte);
+            }
+        }
         Value::Array(values) => {
             for value in values {
                 adapt_graph(value, offsets)?;
@@ -352,7 +488,10 @@ fn adapt_graph(
         }
         Value::Object(fields) => {
             for (from, to) in [
+                ("actCue", "act_cue"),
                 ("calibratedConfidence", "calibrated_confidence"),
+                ("listenerConfidence", "listener_confidence"),
+                ("possibleSpeakers", "possible_speakers"),
                 ("endsState", "ends_state"),
                 ("spokenSpans", "spoken_spans"),
                 ("tagSpan", "tag_span"),
@@ -366,45 +505,11 @@ fn adapt_graph(
                     return Err(super::reason("ambiguous Narrative Graph field"));
                 }
             }
-            for (name, value) in fields {
-                match name.as_str() {
-                    "span" | "content" | "trigger" | "predicate" | "from" | "to" | "cue"
-                    | "object_span" | "value_span" => adapt_graph_span(value, offsets)?,
-                    "utterance" | "tag_span" if !value.is_null() => {
-                        adapt_graph_span(value, offsets)?
-                    }
-                    "spans" | "spoken_spans" => {
-                        let spans = value
-                            .as_array_mut()
-                            .ok_or_else(|| super::reason("invalid Narrative Graph span list"))?;
-                        for span in spans {
-                            adapt_graph_span(span, offsets)?;
-                        }
-                    }
-                    _ => adapt_graph(value, offsets)?,
-                }
+            for value in fields.values_mut() {
+                adapt_graph(value, offsets)?;
             }
         }
         _ => {}
-    }
-    Ok(())
-}
-
-fn adapt_graph_span(
-    value: &mut serde_json::Value,
-    offsets: &crate::substrate::offsets::OffsetIndex<'_>,
-) -> napi::Result<()> {
-    let span = value
-        .as_array_mut()
-        .filter(|v| v.len() == 2)
-        .ok_or_else(|| super::reason("expected two Narrative Graph offsets"))?;
-    for endpoint in span {
-        let byte = endpoint
-            .as_u64()
-            .and_then(|v| u32::try_from(v).ok())
-            .and_then(|v| offsets.byte(v))
-            .ok_or_else(|| super::reason("invalid Narrative Graph UTF-16 offset"))?;
-        *endpoint = serde_json::Value::from(byte);
     }
     Ok(())
 }

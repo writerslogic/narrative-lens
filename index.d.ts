@@ -1,9 +1,10 @@
 export declare const __napiBindingTarget: 'native' | 'wasm32-wasi' | 'wasm32-wasip1'
 export { ManuscriptSession, analyzeManuscriptContinuity, extractContinuityObservations } from './contracts/types/session'
+export type { BluePencilReadability, EvidenceSource, InputRequest, SceneInput, SceneInputs, SceneMeasurements, UpstreamEvidence, UpstreamPatch } from './contracts/types/session'
 export type { ContinuityEndpoint, ContinuityGrounding, ContinuityObservation, ContinuityObservationResult, ContinuityOptions, ContinuityProvider, ContinuityResult, ContinuityTrace, ContinuityWitness } from './contracts/types/session'
 
 export declare class __ManuscriptSessionWorker {
-  constructor()
+  constructor(hosted?: boolean | undefined | null)
 }
 export type SessionWorker = __ManuscriptSessionWorker
 

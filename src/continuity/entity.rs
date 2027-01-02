@@ -1,21 +1,7 @@
-//! Entity resolution: cluster name mentions into canonical entities using
-//! layered, local, deterministic evidence — no per-operation LLM.
-//!
-//! The robustness key is that surface evidence is the *gate*, not a free merge.
-//! Surfaces are compatible only when their normalized token sets are equal or one
-//! is a subset of the other (after honorific/article stripping and nickname
-//! normalization of the given name) — so a bare "David" / "Mr. Condrey" folds
-//! into "David Condrey", while "David Condrey" and "Bob Condrey" (different given
-//! names sharing only a surname) stay separate on surface alone, even with no
-//! context. **Context-embedding similarity** from the self-rolled corpus
-//! embedding then confirms genuinely ambiguous attachments (a lone "David" that
-//! could join more than one "David X"). When no context vector is available it
-//! degrades to the surface gate.
-//!
-//! Mentions carry confidence rather than being dropped, and every entity carries
-//! [`Provenance`]; user decisions ([`Provenance::UserEdited`]) are authoritative
-//! and survive re-resolution.
+//! Narrative Graph groups standalone mentions by surface and context.
+//! Lens applies writer decisions and presents stable IDs, names and confidence.
 
+use narrative_graph::{CandidateKind, Context, MentionGroup, group_mentions, identity_tokens};
 use serde::{Deserialize, Serialize};
 
 use crate::substrate::common_types::Provenance;
@@ -30,6 +16,17 @@ pub enum EntityType {
     Setting,
     Symbol,
     Other,
+}
+
+impl EntityType {
+    fn candidate_kind(self) -> CandidateKind {
+        match self {
+            Self::Character => CandidateKind::Person,
+            Self::Setting => CandidateKind::Place,
+            Self::Symbol => CandidateKind::Thing,
+            Self::Other => CandidateKind::Unknown,
+        }
+    }
 }
 
 /// One occurrence of a name in the text, with the embedding of its surrounding
@@ -64,16 +61,16 @@ pub struct Entity {
     pub provenance: Provenance,
 }
 
-/// Minimum context cosine for two surface-compatible mentions to be the same
-/// entity. Below it, ambiguous surnames resolve to separate entities.
-const DEFAULT_CONTEXT_FLOOR: f64 = 0.45;
 pub const MAX_ENTITY_MENTIONS: usize = 10_000;
 pub const MAX_ENTITY_CONTEXT_VALUES: usize = 1_048_576;
 
 fn validate_surface(surface: &str) -> crate::Result<()> {
     crate::manuscript::config::validate_id(surface)
 }
-fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<Mention>> {
+
+// Graph reports invalid reader evidence uniformly. The standalone API distinguishes
+// malformed vectors, inconsistent dimensions and exhausted budgets.
+fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<(&str, &[f64])>> {
     if mentions.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
             "entity mentions exceed 10000".into(),
@@ -81,7 +78,7 @@ fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<Mention>> {
     }
     let mut values = 0usize;
     let mut dimensions = None;
-    let mut normalized = Vec::with_capacity(mentions.len());
+    let mut input = Vec::with_capacity(mentions.len());
     for mention in mentions {
         validate_surface(&mention.surface)?;
         values = values
@@ -93,42 +90,21 @@ fn validated_mentions(mentions: &[Mention]) -> crate::Result<Vec<Mention>> {
                 "entity contexts require at most 4096 finite values".into(),
             ));
         }
-        let scale = mention
-            .context
-            .iter()
-            .map(|value| value.abs())
-            .fold(0.0, f64::max);
-        let context = if scale == 0.0 {
-            Vec::new()
-        } else {
+        if mention.context.iter().any(|&value| value != 0.0) {
             if dimensions.is_some_and(|d| d != mention.context.len()) {
                 return Err(crate::Error::InvalidInput(
                     "entity context dimensions disagree".into(),
                 ));
             }
             dimensions = Some(mention.context.len());
-            let mut context: Vec<_> = mention.context.iter().map(|value| value / scale).collect();
-            let norm = context
-                .iter()
-                .map(|value| value * value)
-                .sum::<f64>()
-                .sqrt();
-            for value in &mut context {
-                *value /= norm;
-            }
-            context
-        };
-        normalized.push(Mention::new(mention.surface.clone(), context));
+        }
+        input.push((mention.surface.as_str(), mention.context.as_slice()));
     }
-    Ok(normalized)
+    Ok(input)
 }
 
 pub fn resolve_checked(mentions: &[Mention], kind: EntityType) -> crate::Result<Vec<Entity>> {
-    Ok(resolve_with_floor(
-        &validated_mentions(mentions)?,
-        kind,
-        DEFAULT_CONTEXT_FLOOR,
-    ))
+    resolve_with_corrections_checked(mentions, kind, &[])
 }
 
 pub fn resolve_with_corrections_checked(
@@ -136,15 +112,15 @@ pub fn resolve_with_corrections_checked(
     kind: EntityType,
     corrections: &[EntityCorrection],
 ) -> crate::Result<Vec<Entity>> {
-    let normalized = validated_mentions(mentions)?;
+    let input = validated_mentions(mentions)?;
     if corrections.len() > MAX_ENTITY_MENTIONS {
         return Err(crate::Error::InvalidInput(
             "entity corrections exceed 10000".into(),
         ));
     }
-    let mut bytes = mentions
+    let mut bytes = input
         .iter()
-        .map(|mention| mention.surface.len())
+        .map(|(surface, _)| surface.len())
         .sum::<usize>();
     for correction in corrections {
         validate_surface(&correction.surface)?;
@@ -161,20 +137,17 @@ pub fn resolve_with_corrections_checked(
                 crate::Error::InvalidInput("entity correction metadata exceeds 4 MiB".into())
             })?;
     }
+    let groups = group_mentions(&input, kind.candidate_kind(), &Context::default())?;
     if corrections.is_empty() {
-        return Ok(resolve_with_floor(&normalized, kind, DEFAULT_CONTEXT_FLOOR));
+        return Ok(finish_groups(groups, kind));
     }
-    Ok(apply_corrections(
-        resolve_clusters(&normalized, DEFAULT_CONTEXT_FLOOR, kind),
-        kind,
-        corrections,
-    ))
+    Ok(apply_corrections(groups, kind, corrections))
 }
 
 fn entity_id<'a>(kind: EntityType, surfaces: impl Iterator<Item = &'a str>) -> String {
     let key = surfaces
         .map(|surface| {
-            let mut tokens = normalized_tokens(kind, surface);
+            let mut tokens = identity_tokens(kind.candidate_kind(), surface);
             if kind != EntityType::Character {
                 tokens.sort();
             }
@@ -194,6 +167,7 @@ fn entity_id<'a>(kind: EntityType, surfaces: impl Iterator<Item = &'a str>) -> S
         .collect::<String>();
     format!("ent-{slug}-{hash:016x}")
 }
+
 fn finalize_ids(entities: &mut [Entity]) {
     entities.sort_by(|a, b| {
         a.canonical
@@ -215,22 +189,15 @@ fn finalize_ids(entities: &mut [Entity]) {
     }
 }
 
-struct Cluster {
-    surfaces: Vec<(String, usize)>, // surface form -> count
-    forms: Vec<Vec<String>>,
-    centroid: Vec<f64>,
-    context_n: usize,
-}
-
 /// Resolve mentions into entities of the given `kind`.
 pub fn resolve(mentions: &[Mention], kind: EntityType) -> Vec<Entity> {
     resolve_checked(mentions, kind).unwrap_or_default()
 }
 
-fn resolve_with_floor(mentions: &[Mention], kind: EntityType, floor: f64) -> Vec<Entity> {
-    let mut entities: Vec<_> = resolve_clusters(mentions, floor, kind)
+fn finish_groups(groups: Vec<MentionGroup>, kind: EntityType) -> Vec<Entity> {
+    let mut entities: Vec<_> = groups
         .into_iter()
-        .map(|c| finish_cluster(c, kind))
+        .map(|group| finish_automatic(group.surfaces, kind))
         .collect();
     finalize_ids(&mut entities);
     entities
@@ -245,7 +212,7 @@ pub(crate) fn resolve_counted(
             "entity surfaces exceed 10000".into(),
         ));
     }
-    let mut weights = std::collections::BTreeMap::<String, usize>::new();
+    let mut weights = std::collections::BTreeMap::<&str, usize>::new();
     let mut total = 0usize;
     for (surface, count) in surfaces {
         validate_surface(surface)?;
@@ -253,119 +220,18 @@ pub(crate) fn resolve_counted(
             .checked_add(*count)
             .ok_or_else(|| crate::Error::InvalidInput("entity mention counts overflow".into()))?;
         if *count > 0 {
-            *weights.entry(surface.clone()).or_default() += count;
+            *weights.entry(surface.as_str()).or_default() += count;
         }
     }
-    let mentions: Vec<_> = weights
-        .keys()
-        .map(|surface| Mention::new(surface, vec![]))
-        .collect();
-    let mut clusters = resolve_clusters(&mentions, DEFAULT_CONTEXT_FLOOR, kind);
-    for cluster in &mut clusters {
-        for (surface, count) in &mut cluster.surfaces {
-            *count = weights[surface];
+    // A weight can be as large as usize::MAX. Group each distinct surface once.
+    let mentions: Vec<_> = weights.keys().map(|&surface| (surface, &[][..])).collect();
+    let mut groups = group_mentions(&mentions, kind.candidate_kind(), &Context::default())?;
+    for group in &mut groups {
+        for (surface, count) in &mut group.surfaces {
+            *count = weights[surface.as_str()];
         }
     }
-    let mut entities: Vec<_> = clusters
-        .into_iter()
-        .map(|cluster| finish_cluster(cluster, kind))
-        .collect();
-    finalize_ids(&mut entities);
-    Ok(entities)
-}
-
-fn surface_key(kind: EntityType, surface: &str) -> Vec<String> {
-    let mut tokens = normalized_tokens(kind, surface);
-    if kind != EntityType::Character {
-        tokens.sort();
-        tokens.dedup();
-    }
-    tokens
-}
-fn compatible_tokens(kind: EntityType, a: &[String], b: &[String]) -> bool {
-    if kind == EntityType::Character {
-        if a.len() == 1 {
-            return a[0] == b[0] || Some(&a[0]) == b.last();
-        }
-        if b.len() == 1 {
-            return b[0] == a[0] || Some(&b[0]) == a.last();
-        }
-        if a.first() != b.first() || a.last() != b.last() {
-            return false;
-        }
-        let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
-        let mut matched = 0;
-        for token in long {
-            if short.get(matched) == Some(token) {
-                matched += 1;
-            }
-        }
-        return matched == short.len();
-    }
-    a.iter().all(|token| b.binary_search(token).is_ok())
-        || b.iter().all(|token| a.binary_search(token).is_ok())
-}
-fn resolve_clusters(mentions: &[Mention], floor: f64, kind: EntityType) -> Vec<Cluster> {
-    let mut ordered: Vec<_> = mentions
-        .iter()
-        .map(|mention| (mention, surface_key(kind, &mention.surface)))
-        .collect();
-    ordered.sort_by(|(a, ak), (b, bk)| {
-        bk.len()
-            .cmp(&ak.len())
-            .then_with(|| a.surface.cmp(&b.surface))
-            .then_with(|| {
-                a.context
-                    .iter()
-                    .zip(&b.context)
-                    .map(|(a, b)| a.total_cmp(b))
-                    .find(|order| !order.is_eq())
-                    .unwrap_or_else(|| a.context.len().cmp(&b.context.len()))
-            })
-    });
-    let mut clusters: Vec<Cluster> = Vec::new();
-    let mut index = std::collections::BTreeMap::<String, std::collections::BTreeSet<usize>>::new();
-    for (mention, key) in ordered {
-        let postings: Vec<_> = key.iter().filter_map(|token| index.get(token)).collect();
-        let possible = if postings.len() == key.len() {
-            let mut possible = postings
-                .iter()
-                .min_by_key(|set| set.len())
-                .map(|set| (*set).clone())
-                .unwrap_or_default();
-            possible.retain(|candidate| postings.iter().all(|set| set.contains(candidate)));
-            possible
-        } else {
-            std::collections::BTreeSet::new()
-        };
-        let candidates: Vec<_> = possible
-            .into_iter()
-            .filter(|&i| cluster_accepts(&clusters[i], mention, floor, &key, kind))
-            .collect();
-        let exact: Vec<_> = candidates
-            .iter()
-            .copied()
-            .filter(|&i| clusters[i].forms.contains(&key))
-            .collect();
-        let matched = if exact.len() == 1 {
-            Some(exact[0])
-        } else if candidates.len() == 1 {
-            Some(candidates[0])
-        } else {
-            None
-        };
-        let id = if let Some(id) = matched {
-            add_to_cluster(&mut clusters[id], mention, &key);
-            id
-        } else {
-            clusters.push(new_cluster(mention, &key));
-            clusters.len() - 1
-        };
-        for token in key {
-            index.entry(token).or_default().insert(id);
-        }
-    }
-    clusters
+    Ok(finish_groups(groups, kind))
 }
 
 /// A writer's authoritative decision about one mention surface, persisted and
@@ -395,6 +261,26 @@ pub enum CorrectionAction {
     Reject,
 }
 
+/// Cast ID shared by Graph aliases, writer decisions and resolved mentions.
+pub(crate) fn graph_entity_id(name: &str) -> String {
+    name.to_lowercase().replace(' ', "_")
+}
+
+/// The last decision on each exact surface wins. A missing target is a rejection.
+pub(crate) fn identity_decisions(
+    corrections: &[EntityCorrection],
+) -> std::collections::BTreeMap<&str, Option<&str>> {
+    let mut decisions = std::collections::BTreeMap::new();
+    for correction in corrections {
+        let target = match &correction.action {
+            CorrectionAction::Assign { canonical } => Some(canonical.as_str()),
+            CorrectionAction::Reject => None,
+        };
+        decisions.insert(correction.surface.as_str(), target);
+    }
+    decisions
+}
+
 impl<'de> Deserialize<'de> for CorrectionAction {
     fn deserialize<D: serde::Deserializer<'de>>(
         deserializer: D,
@@ -415,8 +301,7 @@ impl<'de> Deserialize<'de> for CorrectionAction {
 /// Resolve mentions, then apply the writer's persisted `corrections` over the
 /// automatic result. Corrections are authoritative: a rejected surface is
 /// dropped, an assigned surface is moved to (or used to create) the named
-/// canonical entity. Reuses [`resolve`] verbatim — corrections are a
-/// deterministic post-pass, never a re-run of the resolution algorithm.
+/// canonical entity.
 pub fn resolve_with_corrections(
     mentions: &[Mention],
     kind: EntityType,
@@ -428,17 +313,11 @@ pub fn resolve_with_corrections(
 /// Apply corrections to an already-resolved entity set. Split out so a caller
 /// can also surface a correction's effect deterministically.
 fn apply_corrections(
-    clusters: Vec<Cluster>,
+    mut groups: Vec<MentionGroup>,
     kind: EntityType,
     corrections: &[EntityCorrection],
 ) -> Vec<Entity> {
-    // Index corrections by surface; a later correction for the same surface wins
-    // (the writer's most recent decision is authoritative).
-    let mut by_surface: std::collections::BTreeMap<&str, &CorrectionAction> =
-        std::collections::BTreeMap::new();
-    for c in corrections {
-        by_surface.insert(c.surface.as_str(), &c.action);
-    }
+    let by_surface = identity_decisions(corrections);
 
     // Re-bin every auto surface per its correction. An assigned surface joins a
     // bin keyed by the writer's chosen canonical name (which is *forced* as that
@@ -448,23 +327,18 @@ fn apply_corrections(
     let mut bins: Vec<Bin> = Vec::new();
     let mut bin_index: std::collections::HashMap<BinKey, usize> = std::collections::HashMap::new();
 
-    let mut clusters = clusters;
-    for cluster in &mut clusters {
-        sort_surfaces(&mut cluster.surfaces, kind);
-    }
     let mut counts = std::collections::BTreeMap::new();
-    for cluster in &clusters {
-        *counts
-            .entry(cluster.surfaces[0].0.clone())
-            .or_insert(0usize) += 1;
+    for group in &mut groups {
+        sort_surfaces(&mut group.surfaces, kind);
+        *counts.entry(group.surfaces[0].0.clone()).or_insert(0usize) += 1;
     }
-    for (cluster_id, cluster) in clusters.into_iter().enumerate() {
-        let surfaces = cluster.surfaces;
+    for (group_id, group) in groups.into_iter().enumerate() {
+        let surfaces = group.surfaces;
         let auto_canonical = surfaces[0].0.clone();
         for (surface, count) in surfaces {
-            match by_surface.get(surface.as_str()) {
-                Some(CorrectionAction::Reject) => {}
-                Some(CorrectionAction::Assign { canonical }) => {
+            match by_surface.get(surface.as_str()).copied() {
+                Some(None) => {}
+                Some(Some(canonical)) => {
                     place_assigned(&mut bins, &mut bin_index, kind, canonical, surface, count);
                 }
                 None => place_auto(
@@ -474,7 +348,7 @@ fn apply_corrections(
                     if counts[&auto_canonical] == 1 {
                         BinKey::Canonical(auto_canonical.clone())
                     } else {
-                        BinKey::Auto(cluster_id)
+                        BinKey::Auto(group_id)
                     },
                     surface,
                     count,
@@ -489,8 +363,8 @@ fn apply_corrections(
         .iter()
         .flat_map(|bin| bin.surfaces.iter().map(|(surface, _)| surface.clone()))
         .collect();
-    for (surface, action) in by_surface {
-        if let CorrectionAction::Assign { canonical } = action
+    for (surface, target) in by_surface {
+        if let Some(canonical) = target
             && !placed.contains(surface)
         {
             place_assigned(
@@ -521,7 +395,6 @@ struct Bin {
     kind: EntityType,
     forced_canonical: Option<String>,
     surfaces: Vec<(String, usize)>,
-    user_edited: bool,
 }
 
 fn bin_for<'a>(
@@ -535,7 +408,6 @@ fn bin_for<'a>(
             kind,
             forced_canonical: None,
             surfaces: Vec::new(),
-            user_edited: false,
         });
         bins.len() - 1
     });
@@ -573,7 +445,6 @@ fn place_assigned(
         kind,
     );
     bin.forced_canonical = Some(canonical.to_string());
-    bin.user_edited = true;
     bin.surfaces.push((surface, count));
 }
 
@@ -588,21 +459,7 @@ fn finish_bin(bin: Bin) -> Entity {
     let surfaces = merge_surfaces(bin.surfaces);
     match bin.forced_canonical {
         Some(canonical) => finish_forced(canonical, surfaces, bin.kind),
-        None => {
-            let mut ent = finish_cluster(
-                Cluster {
-                    surfaces,
-                    forms: Vec::new(),
-                    centroid: Vec::new(),
-                    context_n: 0,
-                },
-                bin.kind,
-            );
-            if bin.user_edited {
-                ent.provenance = Provenance::UserEdited;
-            }
-            ent
-        }
+        None => finish_automatic(surfaces, bin.kind),
     }
 }
 
@@ -640,83 +497,12 @@ fn finish_forced(canonical: String, surfaces: Vec<(String, usize)>, kind: Entity
     let forms = aliases.len() + 1;
     Entity {
         id: entity_id(kind, std::iter::once(canonical.as_str())),
-        canonical: canonical.clone(),
+        canonical,
         kind,
         aliases,
         mention_count,
         confidence: confidence_of(mention_count, forms),
         provenance: Provenance::UserEdited,
-    }
-}
-
-/// A mention joins a cluster when it is surface-compatible with any of the
-/// cluster's known forms AND (when both have context) context-similar.
-fn cluster_accepts(
-    cluster: &Cluster,
-    mention: &Mention,
-    floor: f64,
-    key: &[String],
-    kind: EntityType,
-) -> bool {
-    if kind == EntityType::Character
-        && let Some(gender) = surface_title_gender(&mention.surface)
-        && cluster
-            .surfaces
-            .iter()
-            .any(|(surface, _)| surface_title_gender(surface).is_some_and(|g| g != gender))
-    {
-        return false;
-    }
-    if !cluster
-        .forms
-        .iter()
-        .any(|form| compatible_tokens(kind, form, key))
-        || key.len() > 1
-            && cluster
-                .forms
-                .iter()
-                .any(|form| form.len() > 1 && !compatible_tokens(kind, form, key))
-    {
-        return false;
-    }
-    cluster.context_n == 0
-        || mention.context.is_empty()
-        || crate::substrate::utils::cosine_similarity(&cluster.centroid, &mention.context) >= floor
-}
-
-fn new_cluster(m: &Mention, key: &[String]) -> Cluster {
-    let (centroid, context_n) = if m.context.is_empty() {
-        (Vec::new(), 0)
-    } else {
-        (m.context.clone(), 1)
-    };
-    Cluster {
-        surfaces: vec![(m.surface.clone(), 1)],
-        forms: vec![key.to_vec()],
-        centroid,
-        context_n,
-    }
-}
-
-fn add_to_cluster(cluster: &mut Cluster, m: &Mention, key: &[String]) {
-    if !cluster.forms.iter().any(|form| form == key) {
-        cluster.forms.push(key.to_vec());
-    }
-    match cluster.surfaces.iter_mut().find(|(s, _)| s == &m.surface) {
-        Some((_, n)) => *n += 1,
-        None => cluster.surfaces.push((m.surface.clone(), 1)),
-    }
-    if !m.context.is_empty() {
-        if cluster.centroid.is_empty() {
-            cluster.centroid = m.context.clone();
-        } else if cluster.centroid.len() == m.context.len() {
-            // Running mean of context vectors.
-            let n = cluster.context_n as f64;
-            for (c, x) in cluster.centroid.iter_mut().zip(&m.context) {
-                *c = (*c * n + x) / (n + 1.0);
-            }
-        }
-        cluster.context_n += 1;
     }
 }
 
@@ -737,19 +523,17 @@ fn sort_surfaces(surfaces: &mut [(String, usize)], kind: EntityType) {
     });
 }
 
-fn finish_cluster(cluster: Cluster, kind: EntityType) -> Entity {
-    let mut surfaces = cluster.surfaces;
+fn finish_automatic(mut surfaces: Vec<(String, usize)>, kind: EntityType) -> Entity {
     sort_surfaces(&mut surfaces, kind);
     let mention_count: usize = surfaces.iter().map(|(_, n)| n).sum();
-    let canonical = surfaces[0].0.clone();
     let id = entity_id(kind, surfaces.iter().map(|(surface, _)| surface.as_str()));
-    let aliases: Vec<String> = surfaces.iter().skip(1).map(|(s, _)| s.clone()).collect();
     let confidence = confidence_of(mention_count, surfaces.len());
+    let mut names = surfaces.into_iter().map(|(surface, _)| surface);
     Entity {
         id,
-        canonical,
+        canonical: names.next().expect("a resolved group has a surface"),
         kind,
-        aliases,
+        aliases: names.collect(),
         mention_count,
         confidence,
         provenance: Provenance::AiDerived,
@@ -762,89 +546,6 @@ fn confidence_of(mentions: usize, forms: usize) -> f64 {
     let base = (mentions as f64).min(5.0) / 5.0; // saturates at 5 mentions
     let corroboration = ((forms.saturating_sub(1)) as f64 * 0.1).min(0.3);
     crate::substrate::utils::round4(((base * 0.7) + corroboration).min(1.0))
-}
-
-/// Honorifics stripped before surface comparison so "Mr. Condrey" matches "David
-/// Condrey" on the shared "Condrey".
-const HONORIFICS: &[&str] = &[
-    "mr", "mrs", "ms", "dr", "prof", "sir", "lady", "lord", "king", "queen", "captain", "colonel",
-    "sergeant", "aunt", "uncle", "father", "mother",
-];
-
-/// Gender implied by a leading gendered title ("Mr.", "Lady"), which the
-/// comparison key drops so "Mr. Smith" and "Smith" still unify, but which keeps
-/// "Mr. Smith" and "Mrs. Smith" apart.
-fn surface_title_gender(surface: &str) -> Option<bool> {
-    let mut words = surface
-        .split(|ch: char| !ch.is_alphanumeric())
-        .filter(|part| !part.is_empty())
-        .map(str::to_lowercase);
-    let mut first = words.next()?;
-    if first == "the" {
-        first = words.next()?;
-    }
-    words.next()?;
-    match first.as_str() {
-        "mr" | "sir" | "lord" | "king" | "uncle" | "father" => Some(true),
-        "mrs" | "ms" | "lady" | "queen" | "aunt" | "mother" => Some(false),
-        _ => None,
-    }
-}
-
-/// Kind-aware comparison tokens preserve surnames, setting names and symbol
-/// punctuation; only leading character titles and given-name nicknames fold.
-fn normalized_tokens(kind: EntityType, surface: &str) -> Vec<String> {
-    if kind == EntityType::Symbol {
-        let mut words: Vec<_> = surface.split_whitespace().map(str::to_lowercase).collect();
-        if words.len() > 1 && matches!(words[0].as_str(), "the" | "a" | "an") {
-            words.remove(0);
-        }
-        return vec![words.join(" ")];
-    }
-    let mut tokens: Vec<_> = surface
-        .split(|ch: char| !ch.is_alphanumeric())
-        .filter(|part| !part.is_empty())
-        .map(str::to_lowercase)
-        .collect();
-    if tokens.len() > 1
-        && (tokens[0] == "the"
-            || kind != EntityType::Character && matches!(tokens[0].as_str(), "a" | "an"))
-    {
-        tokens.remove(0);
-    }
-    if kind == EntityType::Character {
-        while tokens.len() > 1 && tokens[1] != "s" && HONORIFICS.contains(&tokens[0].as_str()) {
-            tokens.remove(0);
-        }
-        if let Some(first) = tokens.first_mut() {
-            *first = nickname_key(first);
-        }
-    }
-    if tokens.is_empty() {
-        tokens.push(format!("@raw:{}", surface.trim().to_lowercase()));
-    }
-    tokens
-}
-
-/// Canonical key for a given/nickname form (Bob and Robert both map to robert).
-/// A built-in seed; this is exactly the kind of data that should move to an
-/// external lexicon file (see ARCHITECTURE notes on externalizing data).
-fn nickname_key(name: &str) -> String {
-    let n = name.to_lowercase();
-    let canon = match n.as_str() {
-        "bob" | "rob" | "robbie" | "bobby" => "robert",
-        "bill" | "billy" | "will" | "willie" => "william",
-        "liz" | "lizzy" | "beth" | "betty" | "eliza" => "elizabeth",
-        "dick" | "rick" | "ricky" | "richie" => "richard",
-        "jim" | "jimmy" | "jamie" => "james",
-        "tom" | "tommy" => "thomas",
-        "kate" | "katie" | "kathy" | "katherine" => "catherine",
-        "peggy" | "meg" | "maggie" => "margaret",
-        "tony" => "anthony",
-        "ed" | "eddie" | "ned" => "edward",
-        other => other,
-    };
-    canon.to_string()
 }
 
 #[cfg(test)]
@@ -1122,6 +823,25 @@ mod tests {
         .unwrap();
         assert_eq!(entities[0].canonical, "John");
         assert_eq!(entities[0].mention_count, 10);
+    }
+
+    #[test]
+    fn counted_resolution_ranks_aggregated_weights_at_half_support() {
+        for (count, canonical) in [(5, "John Smith"), (6, "John Smith"), (7, "John")] {
+            let entities = resolve_counted(
+                &[
+                    ("John Smith".into(), 3),
+                    ("John".into(), 3),
+                    ("John".into(), count - 3),
+                    ("John Brown".into(), 0),
+                ],
+                EntityType::Character,
+            )
+            .unwrap();
+            assert_eq!(entities.len(), 1);
+            assert_eq!(entities[0].canonical, canonical);
+            assert_eq!(entities[0].mention_count, count + 3);
+        }
     }
 
     #[test]

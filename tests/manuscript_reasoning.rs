@@ -281,6 +281,19 @@ fn a_speakers_retraction_replaces_their_account_without_inventing_a_second_witne
         });
     }
     assert!(report(&cues).is_empty());
+    cues[0].fact.counterpart = Some("robert".into());
+    cues[2].fact.role = NarrativeRole::Knowledge;
+    let heard = |cues: &[NarrativeAnnotation]| {
+        let reading = snapshot(&m, cues).narrative.unwrap();
+        reading.inferences.iter().any(|row| {
+            row.kind == InferenceKind::KnowledgeSource
+                && reading.observations[row.anchor as usize].id == "author/reply"
+                && reading.observations[row.support[0] as usize].id == "author/claim"
+        })
+    };
+    assert!(heard(&cues));
+    cues[1].fact.counterpart = Some("robert".into());
+    assert!(!heard(&cues));
 }
 
 #[test]
@@ -878,13 +891,12 @@ fn single_component_revision_reuses_independent_evidence_and_obeys_an_immediate_
     let mut cues = Vec::new();
     for i in 0..64 {
         let name = format!("entry-{i}");
-        let c = cue(
-            &m,
-            i,
-            &name,
-            fact(NarrativeRole::Assertion, &name, None, true),
-            vec![],
-        );
+        let role = if i == 0 {
+            NarrativeRole::Question
+        } else {
+            NarrativeRole::Assertion
+        };
+        let c = cue(&m, i, &name, fact(role, &name, None, true), vec![]);
         session
             .update(
                 session.revision(),
@@ -931,6 +943,17 @@ fn single_component_revision_reuses_independent_evidence_and_obeys_an_immediate_
     assert_eq!(evaluated(&mut session), 1);
     assert_eq!(step(&mut session, &req).work_units, 0);
     assert_eq!(session.report(), Some(&snapshot(&m, &cues)));
+    let mut scene = m.scenes.last().unwrap().clone();
+    scene.intentions.push(Intention::OpenEnding);
+    session
+        .update(session.revision(), ManuscriptEdit::Replace { scene })
+        .unwrap();
+    assert_eq!(evaluated(&mut session), 1);
+    let expected = snapshot(session.manuscript(), &cues);
+    assert_eq!(session.report(), Some(&expected));
+    assert!(expected.narrative.unwrap().inferences.iter().any(|row| {
+        row.kind == InferenceKind::Expectation && row.status == SupportStatus::DeliberatelyOpen
+    }));
     let limited = step(
         &mut session,
         &AnalysisRequest {
@@ -983,6 +1006,7 @@ fn earlier_thematic_agreement_cannot_replace_the_choice_grounding_this_passage()
 
 #[test]
 fn a_shared_action_name_does_not_join_independent_actors_requirements() {
+    use NarrativeRole::*;
     let m = book(&["A checkpoint permit."; 128]);
     let mut s = ManuscriptSession::new(m.clone()).unwrap();
     let mut observations = Vec::new();
@@ -999,13 +1023,13 @@ fn a_shared_action_name_does_not_join_independent_actors_requirements() {
     };
     for i in 0..64 {
         let a = format!("person-{i}");
-        let pass = fact(NarrativeRole::Truth, "has a pass", Some(&a), true);
-        let cross = fact(
-            NarrativeRole::Event,
-            "crosses the checkpoint",
-            Some(&a),
-            true,
-        );
+        let (requirement, action) = if i < 2 {
+            (Knowledge, Decision)
+        } else {
+            (Truth, Event)
+        };
+        let pass = fact(requirement, "has a pass", Some(&a), true);
+        let cross = fact(action, "crosses the checkpoint", Some(&a), true);
         for row in [
             cue(&m, 2 * i, &format!("permit-{i}"), pass.clone(), vec![]),
             cue(&m, 2 * i + 1, &format!("cross-{i}"), cross, vec![pass]),
@@ -1015,23 +1039,25 @@ fn a_shared_action_name_does_not_join_independent_actors_requirements() {
         }
     }
     finish(&mut s);
-    observations[34].fact.value = false;
-    set(&mut s, &observations[34]);
-    let delta = s
-        .step(
-            s.revision(),
-            &AnalysisRequest {
-                max_millis: 30000,
-                max_work_units: 1024,
-                ..Default::default()
-            },
-            &Cancellation::default(),
-        )
-        .unwrap();
-    assert_eq!(delta.narrative_observations_evaluated, 2);
-    let report = finish(&mut s);
-    assert_eq!(report, snapshot(&m, &observations));
-    assert_eq!(report.findings.len(), 1);
+    for (expected_findings, index) in [(1, 34), (2, 0)] {
+        observations[index].fact.value = false;
+        set(&mut s, &observations[index]);
+        let delta = s
+            .step(
+                s.revision(),
+                &AnalysisRequest {
+                    max_millis: 30000,
+                    max_work_units: 1024,
+                    ..Default::default()
+                },
+                &Cancellation::default(),
+            )
+            .unwrap();
+        assert_eq!(delta.narrative_observations_evaluated, 2);
+        let report = finish(&mut s);
+        assert_eq!(report, snapshot(&m, &observations));
+        assert_eq!(report.findings.len(), expected_findings);
+    }
 }
 
 #[test]

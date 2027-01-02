@@ -1,17 +1,12 @@
-use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
-
+use bluepencil::analysis::readability::{ReadabilityAnalysis, ReadabilityMethod, measure};
+use bluepencil::{Document, Format};
 use log::debug;
 
-use crate::substrate::text::{count_sentences, count_syllables};
-use crate::substrate::utils::{round2, safe_div};
+use crate::substrate::utils::AnalysisAvailability;
 
-/// Familiar-word list from Chall and Dale (1995), The New Dale-Chall Readability
-/// Formula. Matching is exact on the normalized word, so unlisted inflections and
-/// proper nouns count as difficult; see `THIRD_PARTY_NOTICES`.
-fn dale_chall_familiar() -> &'static HashSet<&'static str> {
-    static INST: OnceLock<HashSet<&str>> = OnceLock::new();
-    INST.get_or_init(|| include_str!("data/dale_chall_1995.txt").lines().collect())
+fn measure_text(text: &str) -> ReadabilityAnalysis {
+    let doc = Document::mechanical("readability", text, Format::Plain);
+    measure(&doc, ReadabilityMethod::Lens, true)
 }
 
 // ---------------------------------------------------------------------------
@@ -50,7 +45,7 @@ pub struct SmogSample {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SmogAnalysis {
-    pub availability: crate::substrate::utils::AnalysisAvailability,
+    pub availability: AnalysisAvailability,
     pub grade: Option<f64>,
     pub method: String,
     pub total_sentence_count: usize,
@@ -63,55 +58,35 @@ pub struct SmogAnalysis {
 /// McLaughlin (1969), equation (d), over beginning/middle/end ten-sentence samples.
 /// Sentence boundaries and spoken syllables are English heuristics.
 pub fn analyze_smog(text: &str) -> SmogAnalysis {
-    smog_from_spans(text, &crate::substrate::utils::sentence_spans(text))
-}
-
-fn smog_from_spans(text: &str, spans: &[(usize, usize)]) -> SmogAnalysis {
-    let eligible: Vec<_> = spans
-        .iter()
-        .copied()
-        .filter(|&(start, end)| {
-            text[start..end].chars().any(char::is_alphabetic)
-                && text[start..end]
-                    .trim_end_matches(['"', '\'', '\u{2019}', '\u{201d}', ')', ']'])
-                    .ends_with(['.', '?', '!'])
-        })
-        .collect();
-    let mut analysis = SmogAnalysis {
-        availability: crate::substrate::utils::AnalysisAvailability::Unavailable,
-        grade: None,
-        method: "mclaughlin_1969_equation_d_30_sentence_sample".into(),
-        total_sentence_count: spans.len(),
-        eligible_sentence_count: eligible.len(),
-        polysyllable_count: 0,
-        sampled_sentences: Vec::new(),
-        diagnostics: vec!["English sentence and syllable heuristics; numerals and abbreviations are not expanded into spoken forms.".into()],
+    let smog = measure_text(text).smog;
+    let mut diagnostics = vec![
+        "English sentence and syllable heuristics; numerals and abbreviations are not expanded \
+         into spoken forms."
+            .into(),
+    ];
+    let availability = if smog.grade.is_some() {
+        AnalysisAvailability::Complete
+    } else {
+        diagnostics.push("SMOG requires at least 30 complete word-bearing sentences.".into());
+        AnalysisAvailability::Unavailable
     };
-    if eligible.len() < 30 {
-        analysis
-            .diagnostics
-            .push("SMOG requires at least 30 complete word-bearing sentences.".into());
-        return analysis;
+    SmogAnalysis {
+        availability,
+        grade: smog.grade,
+        method: smog.method.into(),
+        total_sentence_count: smog.total_sentence_count,
+        eligible_sentence_count: smog.eligible_sentence_count,
+        polysyllable_count: smog.polysyllable_count,
+        sampled_sentences: smog
+            .sampled_sentences
+            .into_iter()
+            .map(|span| SmogSample {
+                byte_start: span.start,
+                byte_end: span.end,
+            })
+            .collect(),
+        diagnostics,
     }
-    let middle = (eligible.len() - 10) / 2;
-    for &(start, end) in eligible[..10]
-        .iter()
-        .chain(&eligible[middle..middle + 10])
-        .chain(&eligible[eligible.len() - 10..])
-    {
-        analysis.polysyllable_count += word_slices(&text[start..end])
-            .filter(|word| count_syllables(word) >= 3)
-            .count();
-        analysis.sampled_sentences.push(SmogSample {
-            byte_start: start,
-            byte_end: end,
-        });
-    }
-    analysis.grade = Some(round2(
-        1.043 * (analysis.polysyllable_count as f64).sqrt() + 3.1291,
-    ));
-    analysis.availability = crate::substrate::utils::AnalysisAvailability::Complete;
-    analysis
 }
 
 #[derive(Clone, Debug)]
@@ -194,220 +169,28 @@ fn dale_chall_label(score: f64) -> &'static str {
     }
 }
 
-/// Extract words from text (sequences of alphabetic + apostrophe characters).
-fn word_slices(text: &str) -> impl Iterator<Item = &str> {
-    // Decomposed accents, the Devanagari virama and nukta, and the joiners inside Persian words are
-    // part of a word, though not alphabetic.
-    let inside = |c: char| {
-        matches!(
-            c,
-            '\'' | '‘' | '’' | '\u{093C}' | '\u{094D}' | '\u{200C}' | '\u{200D}'
-        ) || ('\u{0300}'..='\u{036F}').contains(&c)
-    };
-    text.split(move |c: char| !c.is_alphabetic() && !inside(c))
-        .map(|word| word.trim_matches(['\'', '‘', '’']))
-        .filter(|w| !w.is_empty() && w.chars().any(char::is_alphabetic))
-}
-
-/// True when `word` (lowercased) is on the Dale-Chall list or is a regular
-/// inflection of a listed word: plural or possessive, -ed, -ing, -er, -est,
-/// with the usual e-drop, y-to-i and doubled-consonant spelling changes.
-fn is_dale_chall_familiar(word: &str) -> bool {
-    let familiar = dale_chall_familiar();
-    if familiar.contains(word) {
-        return true;
-    }
-    let word = word
-        .strip_suffix("'s")
-        .or_else(|| word.strip_suffix("s'"))
-        .unwrap_or(word);
-    if familiar.contains(word) {
-        return true;
-    }
-    let mut stems: Vec<String> = Vec::new();
-    for suffix in [
-        "ies", "es", "s", "ied", "ed", "d", "ing", "ier", "er", "r", "iest", "est", "st",
-    ] {
-        let Some(stem) = word.strip_suffix(suffix) else {
-            continue;
-        };
-        match suffix {
-            "ies" | "ied" | "ier" | "iest" => stems.push(format!("{stem}y")),
-            "ing" | "ed" | "er" | "est" => {
-                stems.push(stem.to_string());
-                stems.push(format!("{stem}e"));
-                let mut chars = stem.chars();
-                if let (Some(last), Some(prev)) = (chars.next_back(), chars.next_back())
-                    && last == prev
-                {
-                    stems.push(stem[..stem.len() - last.len_utf8()].to_string());
-                }
-            }
-            _ => stems.push(stem.to_string()),
-        }
-    }
-    stems.iter().any(|stem| familiar.contains(stem.as_str()))
-}
-
-/// Count of words that are not Dale-Chall familiar. Capitalised words that do
-/// not start a sentence are proper nouns and are not counted as difficult.
-fn dale_chall_difficult_count(text: &str) -> usize {
-    let mut count = 0;
-    let mut sentence_start = true;
-    let mut start: Option<usize> = None;
-    let mut check = |word: &str, sentence_start: bool| {
-        let word = word.trim_matches(['\'', '\u{2018}', '\u{2019}']);
-        if !word.chars().any(char::is_alphabetic) {
-            return;
-        }
-        let proper = !sentence_start && word.chars().next().is_some_and(char::is_uppercase);
-        if !proper && !is_dale_chall_familiar(&crate::substrate::text::normalize_word(word)) {
-            count += 1;
-        }
-    };
-    let mut word_starts_sentence = true;
-    for (i, c) in text.char_indices() {
-        let in_word = c.is_alphabetic() || matches!(c, '\'' | '\u{2018}' | '\u{2019}');
-        match (start, in_word) {
-            (None, true) => {
-                start = Some(i);
-                word_starts_sentence = sentence_start;
-            }
-            (Some(begin), false) => {
-                check(&text[begin..i], word_starts_sentence);
-                start = None;
-                sentence_start = false;
-            }
-            _ => {}
-        }
-        if !in_word && matches!(c, '.' | '!' | '?' | '\u{2026}') {
-            sentence_start = true;
-        }
-    }
-    if let Some(begin) = start {
-        check(&text[begin..], word_starts_sentence);
-    }
-    count
-}
-
 pub fn compute_readability(text: &str) -> ReadabilityResult {
     debug!(
         "[readability] compute_readability — text_len={}",
         text.len()
     );
-    let words: Vec<_> = word_slices(text).collect();
-    let word_count = words.len();
-    let sentence_spans = crate::substrate::utils::sentence_spans(text);
-    let sentence_count = sentence_spans.len();
+    let mut report = measure_text(text);
+    let totals = report.totals;
     debug!(
         "[readability] words={}, sentences={}",
-        word_count, sentence_count
+        totals.words, totals.sentences
     );
 
-    let mut syllable_count: usize = 0;
-    let mut polysyllable_count: usize = 0;
-    let mut char_count: usize = 0;
-
-    for w in &words {
-        let s = count_syllables(w);
-        syllable_count += s;
-        if s >= 3 {
-            polysyllable_count += 1;
-        }
-        char_count += w.chars().filter(|c| c.is_alphabetic()).count();
+    let scores = report.scores.unwrap_or_default();
+    let fkgl = scores.flesch_kincaid_grade;
+    let gunning_fog = scores.gunning_fog;
+    let ari = scores.automated_readability;
+    let coleman_liau = scores.coleman_liau;
+    let flesch_ease = scores.flesch_reading_ease;
+    let dale_chall = report.dale_chall.unwrap_or_default();
+    if report.per_paragraph_fkgl.is_empty() {
+        report.per_paragraph_fkgl.push(fkgl);
     }
-
-    let wf = word_count as f64;
-    let sf = sentence_count as f64;
-    let sylf = syllable_count as f64;
-    let cf = char_count as f64;
-    let pf = polysyllable_count as f64;
-
-    let words_per_sentence = safe_div(wf, sf);
-
-    let fkgl = flesch_kincaid_grade(word_count, sentence_count, syllable_count);
-
-    // Gunning Fog
-    let gunning_fog = if word_count == 0 || sentence_count == 0 {
-        0.0
-    } else {
-        0.4 * (words_per_sentence + 100.0 * safe_div(pf, wf))
-    };
-
-    let smog_analysis = smog_from_spans(text, &sentence_spans);
-    let smog = smog_analysis.grade.unwrap_or(0.0);
-
-    // ARI
-    let ari = if word_count == 0 || sentence_count == 0 {
-        0.0
-    } else {
-        4.71 * safe_div(cf, wf) + 0.5 * words_per_sentence - 21.43
-    };
-
-    // Coleman-Liau
-    let coleman_liau = if word_count == 0 {
-        0.0
-    } else {
-        let l = cf / wf * 100.0; // avg letters per 100 words
-        let s = sf / wf * 100.0; // avg sentences per 100 words
-        0.0588 * l - 0.296 * s - 15.8
-    };
-
-    // Flesch Reading Ease
-    let flesch_ease = if word_count == 0 || sentence_count == 0 {
-        0.0
-    } else {
-        206.835 - 1.015 * words_per_sentence - 84.6 * safe_div(sylf, wf)
-    };
-
-    // Dale-Chall
-    let dale_chall = if word_count == 0 || sentence_count == 0 {
-        0.0
-    } else {
-        let difficult_count = dale_chall_difficult_count(text);
-        let pct_difficult = difficult_count as f64 / wf * 100.0;
-        let raw = 0.1579 * pct_difficult + 0.0496 * words_per_sentence;
-        if pct_difficult > 5.0 {
-            raw + 3.6365
-        } else {
-            raw
-        }
-    };
-
-    // Paragraph-level FKGL variation
-    let paragraphs = crate::substrate::text::split_paragraphs(text);
-    // Paragraphs without words (scene breaks such as "* * *") carry no grade level.
-    let wordy_paragraphs: Vec<&str> = paragraphs
-        .iter()
-        .copied()
-        .filter(|p| word_slices(p).next().is_some())
-        .collect();
-    let per_paragraph_fkgl: Vec<f64> = if wordy_paragraphs.len() > 1 {
-        wordy_paragraphs
-            .iter()
-            .map(|p| scene_grade(p, count_sentences(p)).1)
-            .collect()
-    } else {
-        vec![round2(fkgl)]
-    };
-    let readability_variance = if per_paragraph_fkgl.len() > 1 {
-        let mean = per_paragraph_fkgl.iter().sum::<f64>() / per_paragraph_fkgl.len() as f64;
-        let var = per_paragraph_fkgl
-            .iter()
-            .map(|v| (v - mean).powi(2))
-            .sum::<f64>()
-            / per_paragraph_fkgl.len() as f64;
-        round2(var)
-    } else {
-        0.0
-    };
-
-    let fkgl = round2(fkgl);
-    let gunning_fog = round2(gunning_fog);
-    let ari = round2(ari);
-    let coleman_liau = round2(coleman_liau);
-    let flesch_ease = round2(flesch_ease);
-    let dale_chall = round2(dale_chall);
 
     let grade_levels = GradeLevels {
         fkgl: grade_level_label(fkgl),
@@ -421,41 +204,21 @@ pub fn compute_readability(text: &str) -> ReadabilityResult {
     ReadabilityResult {
         fkgl,
         gunning_fog,
-        smog: round2(smog),
-        smog_available: smog_analysis.grade.is_some(),
+        smog: report.smog.grade.unwrap_or_default(),
+        smog_available: report.smog.grade.is_some(),
         ari,
         coleman_liau,
         flesch_ease,
         dale_chall,
-        sentence_count,
-        word_count,
-        syllable_count,
-        char_count,
-        polysyllable_count,
+        sentence_count: totals.sentences,
+        word_count: totals.words,
+        syllable_count: totals.syllables,
+        char_count: totals.letters,
+        polysyllable_count: totals.complex,
         grade_levels,
-        per_paragraph_fkgl,
-        readability_variance,
+        per_paragraph_fkgl: report.per_paragraph_fkgl,
+        readability_variance: report.readability_variance.unwrap_or_default(),
     }
-}
-
-fn flesch_kincaid_grade(words: usize, sentences: usize, syllables: usize) -> f64 {
-    if words == 0 || sentences == 0 {
-        return 0.0;
-    }
-    0.39 * (words as f64 / sentences as f64) + 11.8 * (syllables as f64 / words as f64) - 15.59
-}
-
-pub(crate) fn scene_grade(text: &str, sentences: usize) -> (usize, f64) {
-    // Most words repeat, and a syllable lookup costs far more than finding the word here.
-    let mut counts = HashMap::new();
-    let (words, syllables) = word_slices(text).fold((0, 0), |(words, syllables), word| {
-        let count = *counts.entry(word).or_insert_with(|| count_syllables(word));
-        (words + 1, syllables + count)
-    });
-    (
-        words,
-        round2(flesch_kincaid_grade(words, sentences, syllables)),
-    )
 }
 
 // ---------------------------------------------------------------------------
@@ -470,8 +233,12 @@ mod tests {
     fn marks_and_joiners_inside_a_word_do_not_split_it() {
         // Devanagari with a virama, Persian with a ZWNJ, and a decomposed é.
         assert_eq!(
-            scene_grade("प्रस्तावना می\u{200C}روم cafe\u{301} au lait", 1).0,
+            compute_readability("प्रस्तावना می\u{200C}روم cafe\u{301} au lait").word_count,
             5
+        );
+        assert_eq!(
+            compute_readability("quorvex\u{200C}zyxwv").dale_chall,
+            19.48
         );
     }
 
@@ -489,6 +256,7 @@ mod tests {
         assert_eq!(r.coleman_liau, 0.0);
         assert_eq!(r.flesch_ease, 0.0);
         assert_eq!(r.dale_chall, 0.0);
+        assert_eq!(r.per_paragraph_fkgl, [0.0]);
         assert_eq!(r.readability_variance, 0.0);
     }
 
@@ -527,25 +295,37 @@ mod tests {
 
     #[test]
     fn test_readability_smog_needs_30_sentences() {
-        // Fewer than 30 sentences: SMOG should be 0
-        let text = "Hello. World. Test.";
+        let text = "Hello. World. Test";
         let r = compute_readability(text);
         assert_eq!(r.smog, 0.0);
+        assert!(!r.smog_available);
+        let smog = analyze_smog(text);
+        assert_eq!(smog.availability, AnalysisAvailability::Unavailable);
+        assert_eq!(smog.grade, None);
+        assert_eq!(smog.total_sentence_count, 3);
+        assert_eq!(smog.eligible_sentence_count, 2);
+        assert!(smog.sampled_sentences.is_empty());
+        assert_eq!(
+            smog.diagnostics[1],
+            "SMOG requires at least 30 complete word-bearing sentences."
+        );
     }
 
     #[test]
     fn test_readability_smog_with_30_sentences() {
-        let mut sentences = Vec::new();
-        for i in 0..30 {
-            if i % 3 == 0 {
-                sentences.push("The extraordinary communication demonstrated understanding.");
-            } else {
-                sentences.push("The cat sat.");
-            }
-        }
-        let text = sentences.join(" ");
+        let text = format!("“Tomorrow.”\r\n{}", "The cat sat. ".repeat(29));
         let r = compute_readability(&text);
-        assert!(r.smog > 0.0, "SMOG should be > 0 with 30+ sentences");
+        assert!(r.smog_available);
+        assert_eq!(r.smog, 4.17);
+        let smog = analyze_smog(&text);
+        assert_eq!(smog.availability, AnalysisAvailability::Complete);
+        assert_eq!(smog.grade, Some(r.smog));
+        assert_eq!(smog.method, "mclaughlin_1969_equation_d_30_sentence_sample");
+        assert_eq!(smog.polysyllable_count, 1);
+        assert_eq!(smog.diagnostics.len(), 1);
+        assert_eq!(smog.sampled_sentences.len(), 30);
+        let first = &smog.sampled_sentences[0];
+        assert_eq!(&text[first.byte_start..first.byte_end], "“Tomorrow.”");
     }
 
     #[test]
@@ -553,7 +333,9 @@ mod tests {
         // Text with no alphabetic characters
         let r = compute_readability("123 456 789");
         assert_eq!(r.word_count, 0);
+        assert_eq!(r.sentence_count, 1);
         assert_eq!(r.fkgl, 0.0);
+        assert_eq!(r.per_paragraph_fkgl, [0.0]);
     }
 
     #[test]
@@ -565,35 +347,14 @@ mod tests {
         assert_eq!(r.flesch_ease, (r.flesch_ease * 100.0).round() / 100.0);
     }
 
-    // -- PacingResult tests --
-
     #[test]
-    fn scene_grade_matches_the_full_measurement() {
-        for text in [
-            "",
-            "😀",
-            "Anne's well-read friend waved.",
-            "“Wait!” she cried. Go.",
-        ] {
-            let full = compute_readability(text);
-            assert_eq!(
-                scene_grade(text, full.sentence_count),
-                (full.word_count, full.fkgl)
-            );
-        }
-    }
-
-    #[test]
-    fn test_safe_div() {
-        assert_eq!(safe_div(10.0, 0.0), 0.0);
-        assert_eq!(safe_div(10.0, 2.0), 5.0);
-    }
-
-    #[test]
-    fn test_round2() {
-        assert_eq!(round2(1.23456), 1.23);
-        assert_eq!(round2(2.005), 2.01); // IEEE rounding
-        assert_eq!(round2(0.0), 0.0);
+    fn lens_counts_alphabetic_runs_and_all_polysyllables_for_fog() {
+        let r = compute_readability("Beautiful robots re-read A7.");
+        assert_eq!(r.word_count, 5);
+        assert_eq!(r.char_count, 22);
+        assert_eq!(r.polysyllable_count, 1);
+        assert_eq!(r.gunning_fog, 10.0);
+        assert_eq!(r.grade_levels.gunning_fog, "10th grade");
     }
 
     // -- Dale-Chall tests --
@@ -622,20 +383,6 @@ mod tests {
             "Difficult text should score higher: {} vs {}",
             hard.dale_chall,
             simple.dale_chall
-        );
-    }
-
-    #[test]
-    fn test_dale_chall_familiar_list() {
-        let familiar = dale_chall_familiar();
-        assert!(familiar.contains("the"));
-        assert!(familiar.contains("a"));
-        assert!(familiar.contains("house"));
-        assert!(familiar.contains("school"));
-        assert!(
-            familiar.len() >= 500,
-            "Expected >= 500 familiar words, got {}",
-            familiar.len()
         );
     }
 
@@ -723,12 +470,12 @@ mod tests {
     #[test]
     fn dale_chall_counts_inflections_of_listed_words_as_familiar() {
         for word in [
-            "dogs", "walked", "asked", "houses", "walking", "stopped", "bigger", "dog's", "tries",
-            "making",
+            "the", "a", "house", "school", "dogs", "walked", "asked", "houses", "walking",
+            "stopped", "bigger", "dog's", "tries", "making",
         ] {
-            assert!(is_dale_chall_familiar(word), "{word}");
+            assert_eq!(compute_readability(word).dale_chall, 0.05, "{word}");
         }
-        assert!(!is_dale_chall_familiar("quorvexes"));
+        assert_eq!(compute_readability("quorvexes").dale_chall, 19.48);
         let r = compute_readability("The dogs walked and asked.");
         assert!(r.dale_chall < 2.0, "{}", r.dale_chall);
     }

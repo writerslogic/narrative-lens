@@ -47,16 +47,18 @@ mod configured {
     use super::*;
     use crate::onnx::{
         checked::{FailureKind, ModelKind},
-        model::{ModelManifest, ModelVerification},
+        graph_model::GraphModel,
+        model::ModelManifest,
     };
     use narrative_graph::narrative_model::{
         NarrativeFailureKind, NarrativeManifest, NarrativeModel, NarrativeModelError, analyze_with,
     };
-    use std::sync::{Arc, RwLock};
 
-    type Loaded = Result<Arc<(NarrativeModel, ModelIdentity)>, ModelFailure>;
-
-    static MODEL: RwLock<Option<Loaded>> = RwLock::new(None);
+    pub(crate) static MODEL: GraphModel<NarrativeModel> = GraphModel::new(
+        ModelKind::NarrativeMultitask,
+        "narrative-multitask-onnx",
+        read,
+    );
 
     pub(crate) fn failure(error: NarrativeModelError) -> ModelFailure {
         ModelFailure {
@@ -69,73 +71,15 @@ mod configured {
         }
     }
 
-    fn load(manifest: &ModelManifest, model: &[u8], tokenizer: &[u8]) -> Loaded {
-        manifest.validate(ModelKind::NarrativeMultitask)?;
-        let json = serde_json::to_vec(manifest)
-            .map_err(|_| ModelFailure::incompatible("model_manifest_invalid"))?;
-        let graph_manifest = NarrativeManifest::from_json(&json).map_err(failure)?;
-        let model =
-            NarrativeModel::from_bytes(graph_manifest, model, tokenizer).map_err(failure)?;
-        let identity = ModelIdentity {
-            kind: ModelKind::NarrativeMultitask,
-            verification: ModelVerification::VerifiedManifestV1,
-            manifest: Some(manifest.clone()),
-        };
-        Ok(Arc::new((model, identity)))
-    }
-
-    /// Replace the configured model. A failed load disables the model, so no
-    /// result can come from the artifact it was meant to replace.
-    pub(crate) fn configure(
+    fn read(
         manifest: &ModelManifest,
         model: &[u8],
         tokenizer: &[u8],
-    ) -> Result<ModelIdentity, ModelFailure> {
-        publish(load(manifest, model, tokenizer))
-    }
-
-    /// Load `model.onnx` and `tokenizer.json` from `directory/narrative-multitask-onnx`.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn configure_directory(
-        directory: &str,
-        manifest: &ModelManifest,
-    ) -> Result<ModelIdentity, ModelFailure> {
-        let loaded = (|| {
-            manifest.validate(ModelKind::NarrativeMultitask)?;
-            if directory.trim().is_empty() || directory.len() > 4096 || directory.contains('\0') {
-                return Err(ModelFailure::incompatible("model_directory_invalid"));
-            }
-            let path = std::path::Path::new(directory).join("narrative-multitask-onnx");
-            let model = crate::onnx::read_model_file(&path.join("model.onnx"), 1024 * 1024 * 1024)?;
-            let tokenizer =
-                crate::onnx::read_model_file(&path.join("tokenizer.json"), 64 * 1024 * 1024)?;
-            load(manifest, &model, &tokenizer)
-        })();
-        publish(loaded)
-    }
-
-    fn publish(loaded: Loaded) -> Result<ModelIdentity, ModelFailure> {
-        let identity = loaded
-            .as_ref()
-            .map(|pair| pair.1.clone())
-            .map_err(Clone::clone);
-        let previous = {
-            let mut slot = MODEL
-                .write()
-                .map_err(|_| ModelFailure::execution("model_configuration_lock_failed"))?;
-            crate::onnx::bump_model_generation();
-            slot.replace(loaded)
-        };
-        drop(previous);
-        identity
-    }
-
-    pub(super) fn current() -> Loaded {
-        MODEL
-            .read()
-            .map_err(|_| ModelFailure::execution("model_configuration_lock_failed"))?
-            .clone()
-            .unwrap_or_else(|| Err(ModelFailure::unavailable("model_bytes_missing")))
+    ) -> Result<NarrativeModel, ModelFailure> {
+        let json = serde_json::to_vec(manifest)
+            .map_err(|_| ModelFailure::incompatible("model_manifest_invalid"))?;
+        let manifest = NarrativeManifest::from_json(&json).map_err(failure)?;
+        NarrativeModel::from_bytes(manifest, model, tokenizer).map_err(failure)
     }
 
     pub(super) fn analyze(
@@ -147,7 +91,7 @@ mod configured {
         // The analysis holds its own reference, so a concurrent replacement
         // cannot mix two models' outputs in one result.
         let generation = crate::onnx::model_generation();
-        let loaded = current()?;
+        let loaded = MODEL.current()?;
         let (model, identity) = &*loaded;
         let mut refused = None;
         let analysis = analyze_with(text, quotes, |text, mentions, quotes| {
@@ -177,9 +121,7 @@ mod configured {
 }
 
 #[cfg(feature = "onnx")]
-pub(crate) use configured::{configure, failure};
-#[cfg(all(feature = "onnx", not(target_arch = "wasm32")))]
-pub(crate) use configured::configure_directory;
+pub(crate) use configured::{MODEL, failure};
 
 /// Whether a verified narrative model is configured.
 pub fn available() -> bool {
@@ -190,7 +132,7 @@ pub fn available() -> bool {
 pub fn identity() -> Result<ModelIdentity, ModelFailure> {
     #[cfg(feature = "onnx")]
     {
-        configured::current().map(|loaded| loaded.1.clone())
+        MODEL.current().map(|loaded| loaded.1.clone())
     }
     #[cfg(not(feature = "onnx"))]
     {

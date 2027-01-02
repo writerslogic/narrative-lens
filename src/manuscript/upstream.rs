@@ -1,9 +1,21 @@
+use super::SceneMeasurements;
 use super::{Error, Intention, Result, Scene, SceneMetrics, TextRange};
+use narrative_graph::ReadGap;
 use narrative_graph::{DialogueLine, DocumentAnalysis, FactOccurrence, Factuality, Modality};
-use std::collections::BTreeSet;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 pub use bluepencil::stats::readability::Readability as BluePencilReadability;
+
+pub(super) fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut hex, byte| {
+            write!(hex, "{byte:02x}").expect("write digest to string");
+            hex
+        })
+}
 
 pub(super) fn supported_identity<T: Into<f64>>(confidence: Option<T>) -> bool {
     confidence.is_none_or(|p| p.into() >= 0.85)
@@ -43,6 +55,297 @@ pub struct UpstreamScene {
     pub readability: Option<BluePencilReadability>,
 }
 
+/// What a patch does to one upstream input.
+#[derive(Debug, Clone, Default)]
+pub enum UpstreamChange<T> {
+    #[default]
+    Keep,
+    Set(T),
+    Clear,
+}
+
+impl<T> UpstreamChange<T> {
+    fn resolve(self, current: Option<T>) -> Option<T> {
+        match self {
+            Self::Keep => current,
+            Self::Set(value) => Some(value),
+            Self::Clear => None,
+        }
+    }
+}
+
+/// What a supplied input was read from and how.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "node-api",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields, rename_all = "camelCase")
+)]
+pub struct EvidenceSource {
+    /// Lowercase hexadecimal SHA-256 digest of the exact scene text that was read.
+    pub sha256: String,
+    /// The engine, version and settings that produced the input.
+    pub method: String,
+    /// Ordered scene ranges the reading did not cover. Empty for a complete reading.
+    #[cfg_attr(feature = "node-api", serde(default))]
+    pub gaps: Vec<ReadGap>,
+}
+
+impl EvidenceSource {
+    pub const GRAPH: &'static str = "narrative-graph@0.12.4";
+    pub const MEASUREMENTS: &'static str = "bluepencil@0.11.2/lens";
+
+    pub fn digest(text: &str) -> String {
+        use sha2::{Digest, Sha256};
+        hex(&Sha256::digest(text))
+    }
+
+    fn validate(&self, digest: &str, producer: &str) -> Result<()> {
+        super::config::validate_id(&self.method)?;
+        if !self.matches_method(producer) {
+            return Err(Error::InvalidInput(
+                "upstream evidence method mismatch".into(),
+            ));
+        }
+        if self.sha256 != digest {
+            return Err(Error::InvalidInput(
+                "upstream evidence was read from different scene text".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn matches_method(&self, producer: &str) -> bool {
+        self.method.strip_prefix(producer).is_some_and(|suffix| {
+            suffix.is_empty()
+                || suffix
+                    .strip_prefix(':')
+                    .is_some_and(|key| !key.trim().is_empty())
+        })
+    }
+
+    fn heap_bytes(&self) -> usize {
+        self.sha256.capacity() + self.method.capacity() + vec_bytes(&self.gaps)
+    }
+}
+
+/// Settings and sources for the two independent scene reads. Append a unique suffix
+/// to the method when external feedback or producer settings change.
+#[derive(Debug)]
+pub struct InputRequest {
+    pub text_revision: u32,
+    pub narrative_source: EvidenceSource,
+    pub readability_source: EvidenceSource,
+    pub measurements: bluepencil::engine::MeasurementRequest,
+    pub grammar: Option<bluepencil::analysis::grammar::GrammarRequest>,
+}
+
+/// Changes to a scene's upstream inputs, each independent of the other. A source describes the
+/// input set beside it.
+#[derive(Debug, Clone, Default)]
+pub struct UpstreamPatch {
+    pub narrative: UpstreamChange<Arc<NarrativeGraphAnalysis>>,
+    pub narrative_source: Option<EvidenceSource>,
+    pub readability: UpstreamChange<BluePencilReadability>,
+    /// Full BluePencil product in place of a score alone. Both use readability_source.
+    pub measurements: UpstreamChange<Arc<SceneMeasurements>>,
+    pub readability_source: Option<EvidenceSource>,
+}
+
+impl UpstreamPatch {
+    pub(super) fn apply(
+        self,
+        current: &UpstreamScene,
+        sources: &UpstreamSources,
+    ) -> Result<(UpstreamScene, UpstreamSources)> {
+        fn source<T>(
+            change: &UpstreamChange<T>,
+            supplied: Option<EvidenceSource>,
+            current: &Option<EvidenceSource>,
+        ) -> Result<Option<EvidenceSource>> {
+            match change {
+                UpstreamChange::Set(_) => Ok(supplied),
+                _ if supplied.is_some() => Err(Error::InvalidInput(
+                    "an upstream source needs the input it describes".into(),
+                )),
+                UpstreamChange::Keep => Ok(current.clone()),
+                UpstreamChange::Clear => Ok(None),
+            }
+        }
+        let (readability, measurements, readability_source) =
+            match (self.readability, self.measurements) {
+                (UpstreamChange::Keep, UpstreamChange::Keep) => (
+                    current.readability,
+                    sources.measurements.clone(),
+                    source(
+                        &UpstreamChange::<()>::Keep,
+                        self.readability_source,
+                        &sources.readability,
+                    )?,
+                ),
+                (change, UpstreamChange::Keep) => {
+                    let key = source(&change, self.readability_source, &sources.readability)?;
+                    (change.resolve(None), None, key)
+                }
+                (UpstreamChange::Keep, change) => {
+                    let key = source(&change, self.readability_source, &sources.readability)?;
+                    let measurements = change.resolve(None);
+                    (
+                        measurements.as_ref().and_then(|m| m.scores),
+                        measurements,
+                        key,
+                    )
+                }
+                _ => {
+                    return Err(Error::InvalidInput(
+                        "supply only one measurement format".into(),
+                    ));
+                }
+            };
+        let sources = UpstreamSources {
+            narrative: source(&self.narrative, self.narrative_source, &sources.narrative)?,
+            readability: readability_source,
+            measurements,
+        };
+        let scene = UpstreamScene {
+            narrative: self.narrative.resolve(current.narrative.clone()),
+            readability,
+        };
+        Ok((scene, sources))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct UpstreamSources {
+    pub narrative: Option<EvidenceSource>,
+    pub readability: Option<EvidenceSource>,
+    pub measurements: Option<Arc<SceneMeasurements>>,
+}
+
+impl UpstreamSources {
+    pub fn validate(
+        &self,
+        inputs: &UpstreamScene,
+        text: &str,
+        digest: &str,
+        hosted: bool,
+        methods: (&str, Option<&str>),
+    ) -> Result<usize> {
+        if hosted
+            && (inputs.narrative.is_some() && self.narrative.is_none()
+                || (inputs.readability.is_some() || self.measurements.is_some())
+                    && self.readability.is_none())
+        {
+            return Err(Error::InvalidInput(
+                "a hosted session requires the source of each upstream input".into(),
+            ));
+        }
+        if let (Some(source), Some(method)) = (&self.readability, methods.1) {
+            source.validate(digest, method)?;
+            if !source.gaps.is_empty() {
+                return Err(Error::InvalidInput(
+                    "measurements must cover the whole scene".into(),
+                ));
+            }
+        }
+        if let Some(source) = &self.narrative {
+            source.validate(digest, methods.0)?;
+            if !source.gaps.is_empty() {
+                return ReadGap::validate_partial(text, &source.gaps)
+                    .map_err(|_| Error::InvalidInput("invalid upstream coverage gaps".into()));
+            }
+        }
+        Ok(text.len())
+    }
+    pub fn narrative_gaps(&self) -> &[ReadGap] {
+        self.narrative.as_ref().map_or(&[], |source| &source.gaps)
+    }
+
+    pub fn heap_bytes(&self) -> usize {
+        [&self.narrative, &self.readability]
+            .into_iter()
+            .flatten()
+            .map(EvidenceSource::heap_bytes)
+            .sum::<usize>()
+            + self
+                .measurements
+                .as_ref()
+                .map_or(0, |m| m.retained_bytes(None))
+    }
+}
+
+/// The evidence available to one scene's analysis.
+#[derive(Clone, Copy)]
+pub(super) struct SceneEvidence<'a> {
+    pub upstream: &'a UpstreamScene,
+    /// The caller owns every reading, so a missing one is reported and never replaced.
+    pub hosted: bool,
+    /// The supplied Graph reading has gaps.
+    pub partial: bool,
+    pub measurements: Option<&'a Arc<SceneMeasurements>>,
+    pub cancellation: Option<&'a super::Cancellation>,
+}
+
+impl<'a> From<&'a UpstreamScene> for SceneEvidence<'a> {
+    fn from(upstream: &'a UpstreamScene) -> Self {
+        Self {
+            upstream,
+            hosted: false,
+            partial: false,
+            measurements: None,
+            cancellation: None,
+        }
+    }
+}
+
+/// Where one of a scene's inputs stands at the session's revision.
+#[cfg_attr(feature = "bindings", derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum InputStatus {
+    /// The caller supplied it.
+    Supplied,
+    /// This session read it from the text.
+    Computed,
+    /// A later step reads it from the text.
+    Pending,
+    /// The selected rules need it and the caller of this hosted session has not supplied it.
+    Missing,
+    /// No selected rule needs it.
+    Unused,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "node-api",
+    derive(Serialize),
+    serde(rename_all = "camelCase")
+)]
+pub struct SceneInput<'a> {
+    pub status: InputStatus,
+    pub source: Option<&'a EvidenceSource>,
+}
+
+/// The inputs behind a scene's analysis. Local findings use the measurements, and the global
+/// stage also uses the Graph evidence.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    feature = "node-api",
+    derive(Serialize),
+    serde(rename_all = "camelCase")
+)]
+pub struct SceneInputs<'a> {
+    pub revision: u32,
+    pub text_revision: u32,
+    pub evidence_revision: u32,
+    /// The last stage completed at this revision.
+    pub stage: super::AnalysisPriority,
+    pub narrative: SceneInput<'a>,
+    pub readability: SceneInput<'a>,
+    pub grammar: SceneInput<'a>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SceneKey(pub(crate) u32);
 
@@ -65,6 +368,7 @@ pub struct NarrativeScene<'a> {
     pub scene: &'a Scene,
     pub upstream: Option<&'a NarrativeGraphAnalysis>,
     pub metrics: Option<&'a SceneMetrics>,
+    pub(super) reading: Option<&'a super::context::Intermediate>,
     pub(crate) events: &'a [super::continuity::Event],
 }
 
@@ -170,225 +474,118 @@ pub(super) fn stated(fact: &FactOccurrence, spoken: bool) -> bool {
 
 pub(super) fn validate_graph(g: &DocumentAnalysis, text: &str) -> Result<usize> {
     use narrative_graph::{AggregateTriple, TripleCandidate};
-    let span = |[a, b]: [usize; 2]| a <= b && text.is_char_boundary(a) && text.is_char_boundary(b);
-    let inside = |outer: [usize; 2], inner: [usize; 2]| {
-        span(inner) && outer[0] <= inner[0] && inner[1] <= outer[1]
-    };
+    g.validate_ranges(text).map_err(|_| {
+        Error::InvalidInput("invalid upstream narrative coordinates or confidence".into())
+    })?;
     let triple = |c: &TripleCandidate| {
-        (span(c.span) && (0.0..=1.0).contains(&c.confidence)).then(|| {
-            c.subject.capacity() + c.relation.capacity() + c.object.capacity() + c.rule.capacity()
-        })
+        c.subject.capacity() + c.relation.capacity() + c.object.capacity() + c.rule.capacity()
     };
     let aggregate = |a: &AggregateTriple| {
-        ((0.0..=1.0).contains(&a.confidence) && a.spans.iter().copied().all(span)).then(|| {
-            a.subject.capacity()
-                + a.relation.capacity()
-                + a.object.capacity()
-                + vec_bytes(&a.spans)
-                + strings(&a.rules)
-        })
+        a.subject.capacity()
+            + a.relation.capacity()
+            + a.object.capacity()
+            + vec_bytes(&a.spans)
+            + strings(&a.rules)
     };
-    // Names the first field whose coordinates or confidence are invalid.
-    let count = || -> std::result::Result<usize, &'static str> {
-        let mut bytes = size_of::<DocumentAnalysis>()
-            + 64
-            + vec_bytes(&g.analysis.candidates)
-            + vec_bytes(&g.analysis.aggregates)
-            + vec_bytes(&g.analysis.conflicts)
-            + vec_bytes(&g.characters)
-            + vec_bytes(&g.mentions)
-            + vec_bytes(&g.timeline)
-            + vec_bytes(&g.events)
-            + vec_bytes(&g.knowledge)
-            + vec_bytes(&g.dialogue.lines)
-            + vec_bytes(&g.dialogue.responses)
-            + vec_bytes(&g.locks)
-            + vec_bytes(&g.transfers)
-            + vec_bytes(&g.attributes)
-            + vec_bytes(&g.propositions)
-            + vec_bytes(&g.proposition_links)
-            + g.story.retained_bytes();
-        g.story.spans().all(span).then_some(()).ok_or("story")?;
-        for c in &g.analysis.candidates {
-            bytes += triple(c).ok_or("candidates")?;
+    let mut bytes = size_of::<DocumentAnalysis>()
+        + 64
+        + vec_bytes(&g.analysis.candidates)
+        + vec_bytes(&g.analysis.aggregates)
+        + vec_bytes(&g.analysis.conflicts)
+        + vec_bytes(&g.characters)
+        + vec_bytes(&g.mentions)
+        + vec_bytes(&g.timeline)
+        + vec_bytes(&g.events)
+        + vec_bytes(&g.knowledge)
+        + vec_bytes(&g.dialogue.lines)
+        + vec_bytes(&g.dialogue.responses)
+        + vec_bytes(&g.locks)
+        + vec_bytes(&g.transfers)
+        + vec_bytes(&g.attributes)
+        + vec_bytes(&g.propositions)
+        + vec_bytes(&g.proposition_links)
+        + g.story.retained_bytes();
+    for c in &g.analysis.candidates {
+        bytes += triple(c);
+    }
+    for a in &g.analysis.aggregates {
+        bytes += aggregate(a);
+    }
+    for c in &g.analysis.conflicts {
+        bytes += aggregate(&c.left) + aggregate(&c.right);
+    }
+    for character in &g.characters {
+        bytes +=
+            character.id.capacity() + strings(&character.aliases) + vec_bytes(&character.family);
+        bytes += character
+            .family
+            .iter()
+            .map(|f| f.role.capacity() + f.relative.capacity())
+            .sum::<usize>();
+    }
+    let mut previous = 0;
+    for m in &g.mentions {
+        if m.span[0] < previous {
+            return Err(Error::InvalidInput(
+                "upstream mentions are out of order".into(),
+            ));
         }
-        for a in &g.analysis.aggregates {
-            bytes += aggregate(a).ok_or("aggregates")?;
-        }
-        for c in &g.analysis.conflicts {
-            bytes +=
-                aggregate(&c.left).ok_or("conflicts")? + aggregate(&c.right).ok_or("conflicts")?;
-        }
-        for character in &g.characters {
-            bytes += character.id.capacity()
-                + strings(&character.aliases)
-                + vec_bytes(&character.family);
-            bytes += character
-                .family
+        previous = m.span[0];
+        bytes += m.id.capacity();
+    }
+    for f in &g.timeline {
+        bytes += triple(&f.candidate) + optional(&f.speaker);
+    }
+    for e in &g.events {
+        bytes += e.actor.capacity() + optional(&e.target) + optional(&e.location);
+    }
+    for k in &g.knowledge {
+        bytes += k.actor.capacity() + optional(&k.recipient) + optional(&k.topic);
+    }
+    for l in &g.dialogue.lines {
+        bytes += optional(&l.speaker)
+            + optional(&l.listener)
+            + vec_bytes(&l.spoken_spans)
+            + vec_bytes(&l.possible_speakers)
+            + l.possible_speakers
                 .iter()
-                .map(|f| f.role.capacity() + f.relative.capacity())
+                .map(|p| p.speaker.capacity())
                 .sum::<usize>();
+    }
+    for p in &g.propositions {
+        bytes += vec_bytes(&p.arguments)
+            + vec_bytes(&p.qualifiers)
+            + optional(&p.speaker)
+            + optional(&p.listener)
+            + p.arguments
+                .iter()
+                .map(|a| optional(&a.entity))
+                .sum::<usize>();
+    }
+    for response in &g.dialogue.responses {
+        if let Some(argument) = &response.argument {
+            bytes += optional(&argument.entity);
         }
-        for m in &g.mentions {
-            (span(m.span) && m.confidence.is_none_or(|p| (0.0..=1.0).contains(&p)))
-                .then_some(())
-                .ok_or("mentions")?;
-            bytes += m.id.capacity();
-        }
-        for f in &g.timeline {
-            if f.calibrated_confidence
-                .is_some_and(|p| !(0.0..=1.0).contains(&p))
-            {
-                return Err("timeline");
-            }
-            if f.evidence.as_ref().is_some_and(|e| {
-                ![e.sentence, e.cue, e.subject.span, e.object.span]
-                    .into_iter()
-                    .all(span)
-            }) {
-                return Err("timeline");
-            }
-            bytes += triple(&f.candidate).ok_or("timeline")?;
-            bytes += optional(&f.speaker);
-            if let Some(e) = &f.evidence {
-                (span(e.sentence)
-                    && inside(e.sentence, e.cue)
-                    && inside(e.sentence, e.subject.span)
-                    && inside(e.sentence, e.object.span)
-                    && e.subject.supplied.is_none_or(|p| (0.0..=1.0).contains(&p))
-                    && e.object.supplied.is_none_or(|p| (0.0..=1.0).contains(&p)))
-                .then_some(())
-                .ok_or("timeline")?;
-            }
-        }
-        for e in &g.events {
-            (span(e.span) && inside(e.span, e.trigger) && e.trigger[0] < e.trigger[1])
-                .then_some(())
-                .ok_or("events")?;
-            bytes += e.actor.capacity() + optional(&e.target) + optional(&e.location);
-        }
-        for k in &g.knowledge {
-            (span(k.span) && inside(k.span, k.content))
-                .then_some(())
-                .ok_or("knowledge")?;
-            bytes += k.actor.capacity() + optional(&k.recipient) + optional(&k.topic);
-        }
-        let mut start = 0;
-        for l in &g.dialogue.lines {
-            // A quotation nested in a speech is its own line, so only starts
-            // are ordered; see [`Quotations`].
-            (span(l.span)
-                && l.span[0] >= start
-                && l.spoken_spans.iter().all(|&s| inside(l.span, s))
-                && l.tag_span.is_none_or(span)
-                && l.confidence.is_none_or(|p| (0.0..=1.0).contains(&p))
-                && l.listener_confidence
-                    .is_none_or(|p| (0.0..=1.0).contains(&p))
-                && l.possible_speakers
-                    .iter()
-                    .all(|p| (0.0..=1.0).contains(&p.confidence)))
-            .then_some(())
-            .ok_or("dialogue")?;
-            start = l.span[0];
-            bytes += optional(&l.speaker)
-                + optional(&l.listener)
-                + vec_bytes(&l.spoken_spans)
-                + vec_bytes(&l.possible_speakers)
-                + l.possible_speakers
-                    .iter()
-                    .map(|p| p.speaker.capacity())
-                    .sum::<usize>();
-        }
-        let mut predicates = BTreeSet::new();
-        for p in &g.propositions {
-            (span(p.span)
-                && inside(p.span, p.predicate)
-                && p.predicate[0] < p.predicate[1]
-                && predicates.insert(p.predicate)
-                && p.arguments
-                    .iter()
-                    .all(|a| span(a.span) && a.span[0] < a.span[1])
-                && p.qualifiers.iter().all(|q| span(q.cue))
-                && p.utterance.is_none_or(span))
-            .then_some(())
-            .ok_or("propositions")?;
-            bytes += vec_bytes(&p.arguments)
-                + vec_bytes(&p.qualifiers)
-                + optional(&p.speaker)
-                + optional(&p.listener)
-                + p.arguments
-                    .iter()
-                    .map(|a| optional(&a.entity))
-                    .sum::<usize>();
-        }
-        for link in &g.proposition_links {
-            (span(link.cue)
-                && link.cue[0] < link.cue[1]
-                && link.from != link.to
-                && predicates.contains(&link.from)
-                && predicates.contains(&link.to))
-            .then_some(())
-            .ok_or("proposition_links")?;
-        }
-        for response in &g.dialogue.responses {
-            (span(response.utterance)
-                && span(response.cue)
-                && predicates.contains(&response.antecedent)
-                && response.replacement.is_none_or(|p| predicates.contains(&p)))
-            .then_some(())
-            .ok_or("dialogue_responses")?;
-            if let Some(argument) = &response.argument {
-                span(argument.span)
-                    .then_some(())
-                    .ok_or("dialogue_responses")?;
-                bytes += optional(&argument.entity);
-            }
-        }
-        for lock in &g.locks {
-            (span(lock.span)
-                && lock.span[0] < lock.span[1]
-                && span(lock.object_span)
-                && lock.object_span[0] < lock.object_span[1]
-                && inside(lock.span, lock.trigger))
-            .then_some(())
-            .ok_or("locks")?;
-            bytes += optional(&lock.actor) + lock.object.capacity();
-        }
-        for transfer in &g.transfers {
-            (span(transfer.span)
-                && transfer.span[0] < transfer.span[1]
-                && span(transfer.object_span)
-                && transfer.object_span[0] < transfer.object_span[1]
-                && inside(transfer.span, transfer.trigger))
-            .then_some(())
-            .ok_or("transfers")?;
-            bytes += transfer.giver.capacity()
-                + transfer.receiver.capacity()
-                + transfer.object.capacity();
-        }
-        for attribute in &g.attributes {
-            (span(attribute.span)
-                && attribute.span[0] < attribute.span[1]
-                && inside(attribute.span, attribute.value_span))
-            .then_some(())
-            .ok_or("attributes")?;
-            bytes += attribute.subject.capacity()
-                + attribute.attribute.capacity()
-                + attribute.value.capacity();
-        }
-        Ok(bytes)
-    };
-    count().map_err(|field| {
-        Error::InvalidInput(format!(
-            "invalid upstream narrative coordinates or confidence in {field}"
-        ))
-    })
+    }
+    for lock in &g.locks {
+        bytes += optional(&lock.actor) + lock.object.capacity();
+    }
+    for transfer in &g.transfers {
+        bytes +=
+            transfer.giver.capacity() + transfer.receiver.capacity() + transfer.object.capacity();
+    }
+    for attribute in &g.attributes {
+        bytes += attribute.subject.capacity()
+            + attribute.attribute.capacity()
+            + attribute.value.capacity();
+    }
+    Ok(bytes)
 }
 
-fn vec_bytes<T>(v: &Vec<T>) -> usize {
+pub(super) fn vec_bytes<T>(v: &Vec<T>) -> usize {
     v.capacity() * size_of::<T>()
 }
-fn strings(v: &Vec<String>) -> usize {
+pub(super) fn strings(v: &Vec<String>) -> usize {
     vec_bytes(v) + v.iter().map(String::capacity).sum::<usize>()
 }
 fn optional(v: &Option<String>) -> usize {
@@ -454,7 +651,7 @@ mod tests {
         let mut graph = narrative_graph::analyze_document(&text, &Default::default()).unwrap();
         graph.dialogue.lines = vec![line([10, 20]), line([5, 30])];
         let error = validate_graph(&graph, &text).unwrap_err();
-        assert!(error.to_string().ends_with("in dialogue"), "{error}");
+        assert!(matches!(error, Error::InvalidInput(_)), "{error}");
     }
 
     #[test]

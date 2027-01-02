@@ -2,9 +2,13 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
+use bluepencil::Span;
+use bluepencil::text::tokenize::unicode_words;
+use narrative_graph::prose::{QuoteStyle, quotation_scopes, quoted_content};
 use serde::Serialize;
 
-use crate::substrate::utils::{round1, round2, round3};
+use crate::substrate::text::{count_sentences, split_paragraphs};
+use crate::substrate::utils::{round1, round2, round3, sentence_spans};
 
 static SUSPENSE_WORDS: OnceLock<HashSet<&'static str>> = OnceLock::new();
 
@@ -84,31 +88,93 @@ pub struct TensionSummary {
     pub pacing_style: String,
 }
 
-/// Analyze syntax tension in scene text using the fallback (regex-only) path.
+/// Analyze a standalone scene, retaining whitespace-based sentence lengths.
 pub fn analyze_scene_text(scene_text: &str) -> SceneTensionResult {
-    let trimmed = scene_text.trim();
-    let empty = SceneTensionResult {
-        score: 0.0,
-        length_variation: 0.0,
-        burst_count: 0,
-        sentence_count: 0,
-        avg_sentence_length: 0.0,
-        question_density: 0.0,
-        dialogue_shift_score: 0.0,
-        paragraph_burst_score: 0.0,
-        exclamation_density: 0.0,
-        suspense_keyword_score: 0.0,
+    let text = scene_text.trim();
+    let sentences = sentence_spans(text);
+    let lengths = sentences
+        .iter()
+        .map(|&(start, end)| text[start..end].split_whitespace().count());
+    let speech: Vec<_> = match quotation_scopes(text) {
+        Ok(scopes) => scopes
+            .spans
+            .into_iter()
+            .filter(|&(start, _)| text[start..].starts_with(['"', '“']))
+            .map(|(start, end)| [start, end])
+            .collect(),
+        // This infallible API also accepts scenes beyond Graph's nesting and line limits.
+        Err(_) => quoted_content(text, QuoteStyle::Paragraph)
+            .filter(|span| text[..span.start].ends_with(['"', '“']))
+            .map(|span| [span.start, span.end])
+            .collect(),
     };
-    if trimmed.is_empty() {
-        return empty;
-    }
+    score_scene(
+        text,
+        &sentences,
+        lengths,
+        unicode_words(text),
+        split_paragraphs(text).into_iter().map(count_sentences),
+        &speech,
+    )
+}
 
-    let sents = crate::substrate::text::split_sentences(trimmed);
-    if sents.is_empty() {
-        return empty;
-    }
+/// Each input contains sorted, disjoint UTF-8 byte ranges into the same scene.
+pub(crate) fn analyze_ranges(
+    text: &str,
+    sentences: &[(usize, usize)],
+    words: &[Span],
+    paragraphs: &[Span],
+    speech: &[[usize; 2]],
+) -> SceneTensionResult {
+    let spans = sentences.iter().map(|&(start, end)| Span::new(start, end));
+    score_scene(
+        text,
+        sentences,
+        overlap_counts(spans.clone(), words.iter().copied()),
+        words.iter().copied(),
+        overlap_counts(paragraphs.iter().copied(), spans),
+        speech,
+    )
+}
 
-    let lengths: Vec<usize> = sents.iter().map(|s| s.split_whitespace().count()).collect();
+fn overlap_counts(
+    ranges: impl ExactSizeIterator<Item = Span>,
+    parts: impl Iterator<Item = Span>,
+) -> impl ExactSizeIterator<Item = usize> {
+    let mut parts = parts.peekable();
+    ranges.map(move |range| {
+        let mut count = 0;
+        while let Some(part) = parts.next_if(|part| part.end <= range.end) {
+            count += usize::from(part.end > range.start);
+        }
+        // A sentence can span a blank line and count in both paragraphs.
+        count + usize::from(parts.peek().is_some_and(|part| part.start < range.end))
+    })
+}
+
+fn score_scene(
+    text: &str,
+    sentences: &[(usize, usize)],
+    lengths: impl Iterator<Item = usize>,
+    words: impl Iterator<Item = Span>,
+    paragraph_lengths: impl ExactSizeIterator<Item = usize>,
+    speech: &[[usize; 2]],
+) -> SceneTensionResult {
+    if sentences.is_empty() {
+        return SceneTensionResult {
+            score: 0.0,
+            length_variation: 0.0,
+            burst_count: 0,
+            sentence_count: 0,
+            avg_sentence_length: 0.0,
+            question_density: 0.0,
+            dialogue_shift_score: 0.0,
+            paragraph_burst_score: 0.0,
+            exclamation_density: 0.0,
+            suspense_keyword_score: 0.0,
+        };
+    }
+    let lengths: Vec<_> = lengths.collect();
     let n = lengths.len();
     let mean_len = lengths.iter().sum::<usize>() as f64 / n as f64;
 
@@ -140,21 +206,16 @@ pub fn analyze_scene_text(scene_text: &str) -> SceneTensionResult {
     let burst_factor = (burst_count as f64 / (n as f64 / 10.0).max(1.0)).min(1.0);
 
     // Question density: fraction of sentences ending with '?'
-    let question_count = sents.iter().filter(|s| s.ends_with('?')).count();
+    let sents = sentences.iter().map(|&(start, end)| &text[start..end]);
+    let question_count = sents.clone().filter(|s| s.ends_with('?')).count();
     let question_density = (question_count as f64 / n as f64).min(1.0);
 
     // Exclamation density: fraction of sentences ending with '!'
-    let exclamation_count = sents.iter().filter(|s| s.ends_with('!')).count();
+    let exclamation_count = sents.filter(|s| s.ends_with('!')).count();
     let exclamation_density = (exclamation_count as f64 / n as f64).min(1.0);
 
-    // Dialogue-to-narration shifts: detect rapid alternation
-    let dialogue_shift_score = compute_dialogue_shift_score(trimmed);
-
-    // Short paragraph bursts: multiple 1-2 sentence paragraphs in a row
-    let paragraph_burst_score = compute_paragraph_burst_score(trimmed);
-
-    // Suspense keywords: weighted count per 100 words
-    let suspense_keyword_score = compute_suspense_keyword_score(trimmed);
+    let (dialogue_shift_score, suspense_keyword_score) = word_scores(text, words, speech);
+    let paragraph_burst_score = compute_paragraph_burst_score(paragraph_lengths);
 
     // Combined score with new weights
     // Original: avg_length_factor*2.0 + length_variation*4.0 + burst_factor*4.0 (max 10)
@@ -185,66 +246,48 @@ pub fn analyze_scene_text(scene_text: &str) -> SceneTensionResult {
     }
 }
 
-/// Detect rapid alternation between quoted speech and narration.
-/// Returns a 0.0-1.0 score where higher means more rapid shifts.
-///
-/// The text is split into paired-quote spans and the narration between them, so
-/// hard-wrapped lines, single-paragraph scenes and inch marks (5'6") do not
-/// distort the result. An unclosed quote runs to the end of the text.
-fn compute_dialogue_shift_score(text: &str) -> f64 {
-    // Alternating dialogue (true) and narration (false) segments that contain words.
-    let mut segments: Vec<bool> = Vec::new();
-    let mut current_has_words = false;
-    let mut in_quote = false;
-    let mut prev = ' ';
-    let mut flush = |dialogue: bool, has_words: &mut bool| {
-        if *has_words && segments.last() != Some(&dialogue) {
-            segments.push(dialogue);
+fn word_scores(
+    text: &str,
+    words: impl Iterator<Item = Span>,
+    mut speech: &[[usize; 2]],
+) -> (f64, f64) {
+    let mut previous = None;
+    let mut shifts = 0usize;
+    let mut total = 0usize;
+    let mut suspense = 0usize;
+    for word in words {
+        while speech.first().is_some_and(|span| span[1] <= word.start) {
+            speech = &speech[1..];
         }
-        *has_words = false;
-    };
-    for c in text.chars() {
-        let opens = !in_quote && (c == '"' && !prev.is_ascii_digit() || c == '\u{201c}');
-        let closes = in_quote && (c == '"' || c == '\u{201d}');
-        if opens {
-            flush(false, &mut current_has_words);
-            in_quote = true;
-        } else if closes {
-            flush(true, &mut current_has_words);
-            in_quote = false;
-        } else if c.is_alphanumeric() {
-            current_has_words = true;
+        let spoken = speech.first().is_some_and(|span| span[0] < word.end);
+        if previous.is_some_and(|was_spoken| was_spoken != spoken) {
+            shifts += 1;
         }
-        prev = c;
+        previous = Some(spoken);
+        total += 1;
+        suspense += usize::from(is_suspense_word(word.slice(text)));
     }
-    flush(in_quote, &mut current_has_words);
-
-    if segments.len() < 3 {
-        return 0.0;
-    }
-    let shifts = segments.windows(2).filter(|w| w[0] != w[1]).count();
-    let shift_rate = shifts as f64 / (segments.len() - 1) as f64;
-    // Rapid alternation (shift_rate > 0.5) scores high
-    (shift_rate * 1.5).min(1.0)
+    // Adjacent segments of the same kind collapse, so two shifts saturate the score.
+    let dialogue = if shifts >= 2 { 1.0 } else { 0.0 };
+    let per_100 = suspense as f64 / total.max(1) as f64 * 100.0;
+    (dialogue, (per_100 / 3.0).min(1.0))
 }
 
 /// Detect bursts of short paragraphs (1-2 sentences each).
 /// Returns a 0.0-1.0 score.
-fn compute_paragraph_burst_score(text: &str) -> f64 {
-    let paragraphs = crate::substrate::text::split_paragraphs(text);
-    if paragraphs.len() < 3 {
+fn compute_paragraph_burst_score(sent_counts: impl ExactSizeIterator<Item = usize>) -> f64 {
+    let paragraphs = sent_counts.len();
+    if paragraphs < 3 {
         return 0.0;
     }
-    let sent_counts: Vec<usize> = paragraphs
-        .iter()
-        .map(|p| crate::substrate::text::count_sentences(p))
-        .collect();
 
     // Count runs of 3+ consecutive short paragraphs (1-2 sentences)
     let mut burst_runs = 0usize;
     let mut run = 0usize;
-    for &sc in &sent_counts {
+    let mut short = 0usize;
+    for sc in sent_counts {
         if sc <= 2 {
+            short += 1;
             run += 1;
             if run >= 3 {
                 burst_runs += 1;
@@ -254,9 +297,8 @@ fn compute_paragraph_burst_score(text: &str) -> f64 {
         }
     }
     // Also count fraction of short paragraphs
-    let short_frac =
-        sent_counts.iter().filter(|&&c| c <= 2).count() as f64 / sent_counts.len() as f64;
-    let burst_frac = burst_runs as f64 / (paragraphs.len() as f64 / 5.0).max(1.0);
+    let short_frac = short as f64 / paragraphs as f64;
+    let burst_frac = burst_runs as f64 / (paragraphs as f64 / 5.0).max(1.0);
     ((short_frac * 0.5 + burst_frac * 0.5) * 1.5).min(1.0)
 }
 
@@ -278,20 +320,6 @@ fn is_suspense_word(word: &str) -> bool {
             .into_iter()
             .filter_map(|(suffix, ending)| Some(lower.strip_suffix(suffix)?.to_owned() + ending))
             .any(|stem| sw.contains(stem.as_str()))
-}
-
-/// Count suspense keywords per 100 words, normalized to 0.0-1.0.
-fn compute_suspense_keyword_score(text: &str) -> f64 {
-    let words: Vec<&str> = crate::substrate::text::unicode_words(text)
-        .map(|(_, w)| w)
-        .collect();
-    if words.is_empty() {
-        return 0.0;
-    }
-    let count = words.iter().filter(|w| is_suspense_word(w)).count();
-    let per_100 = count as f64 / words.len() as f64 * 100.0;
-    // 3+ suspense words per 100 words = max score
-    (per_100 / 3.0).min(1.0)
 }
 
 /// Compute aggregate tension metrics from per-scene scores.
@@ -342,6 +370,31 @@ mod tests {
         let r = analyze_scene_text("   \n\t  ");
         assert_eq!(r.score, 0.0);
         assert_eq!(r.sentence_count, 0);
+    }
+
+    #[test]
+    fn supplied_words_and_speech_control_tension_across_paragraphs() {
+        let text = "Été. Go. We\n\nrun. Wait. Stop!\n\nDread?";
+        let sentences = [(0, 6), (7, 10), (11, 19), (20, 25), (26, 31), (33, 39)];
+        let paragraphs = [0..13, 15..31, 33..39].map(Span::from);
+        let words = [0..5, 7..9, 11..13, 15..18, 20..24, 26..30].map(Span::from);
+        let speech = [[11, 13], [15, 18]];
+        let r = analyze_ranges(text, &sentences, &words, &paragraphs, &speech);
+        assert_eq!(r.dialogue_shift_score, 1.0);
+        assert_eq!(r.suspense_keyword_score, 0.0);
+        assert_eq!(r.avg_sentence_length, 1.0);
+        assert_eq!(r.paragraph_burst_score, 0.25);
+        assert_eq!(r.question_density, 0.167);
+        assert_eq!(r.exclamation_density, 0.167);
+    }
+
+    #[test]
+    fn standalone_preserves_whitespace_lengths_for_joined_words() {
+        let text = "Rain—snow.";
+        let words: Vec<_> = unicode_words(text).collect();
+        let r = analyze_ranges(text, &[(0, text.len())], &words, &[], &[]);
+        assert_eq!(analyze_scene_text(text).avg_sentence_length, 1.0);
+        assert_eq!(r.avg_sentence_length, 2.0);
     }
 
     #[test]
@@ -534,29 +587,24 @@ mod tests {
 
     #[test]
     fn suspense_keywords_split_dashes_and_match_inflections() {
-        assert!(compute_suspense_keyword_score("silence\u{2014}and darkness\u{2014}waiting") > 0.9);
-        assert_eq!(
-            compute_suspense_keyword_score("shadows screamed trembling"),
-            1.0
-        );
-        assert_eq!(
-            compute_suspense_keyword_score("a calm bright morning walk"),
-            0.0
-        );
+        let score = |text: &str| analyze_scene_text(text).suspense_keyword_score;
+        assert!(score("silence\u{2014}and darkness\u{2014}waiting") > 0.9);
+        assert_eq!(score("shadows screamed trembling"), 1.0);
+        assert_eq!(score("a calm bright morning walk"), 0.0);
     }
 
     #[test]
     fn dialogue_shift_uses_paired_quotes_not_lines() {
+        let score = |text: &str| analyze_scene_text(text).dialogue_shift_score;
         assert_eq!(
-            compute_dialogue_shift_score("He was 5'6\" tall.\nShe sat.\nThe room was dark."),
+            score("He was 5'6\" tall.\nShe sat.\nThe room was dark."),
             0.0
         );
-        assert_eq!(
-            compute_dialogue_shift_score("\"I am\nstill talking\nhere,\" he said."),
-            0.0
-        );
+        assert_eq!(score("\"I am\nstill talking\nhere,\" he said."), 0.0);
+        assert_eq!(score("She saw 'one' mark."), 0.0);
+        assert_eq!(score("She said \"Hi.\" He replied \"Bye."), 1.0);
         let one_paragraph =
             "\"Hi,\" she said. \"Go,\" he said. \"Why?\" she asked. \"Now,\" he said.";
-        assert!(compute_dialogue_shift_score(one_paragraph) > 0.9);
+        assert!(score(one_paragraph) > 0.9);
     }
 }
