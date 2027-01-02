@@ -190,7 +190,7 @@ const personEpoch:number=extractPersons([]).modelGeneration;
 const agreementIndex:number|null=measureFindingConfidence(0,0,0).value;
 void [declaredConflict,historicalAbstentions,nerIdentity,modelEpoch,personEpoch,agreementIndex];
 
-import { ManuscriptSession } from '../../index.js';
+import { ManuscriptSession, type InputRequest, type UpstreamPatch } from '../../index.js';
 const revisionSession = new ManuscriptSession();
 const submission: Promise<number> = revisionSession.submit(manuscriptInput);
 const changed = revisionSession.update(1, { kind: 'text', sceneId: 'first', start: 0, end: 0, replacement: '😀' });
@@ -199,8 +199,9 @@ const stepped = revisionSession.step(2, { priority: 'local', visibleScenes: ['fi
 void revisionSession.step(2, { priority: 'blocking' });
 void [submission, changed, stepped];
 const hosted = new ManuscriptSession({ hosted: true });
-void hosted.inputRequest(1, 'first').then(async ({ textRevision, narrativeSource }) => {
-  const delta = await hosted.patchUpstream(1, { sceneId: 'first', textRevision, narrativeSource, narrativeUtf16: {} });
+void hosted.inputRequest(1, 'first').then(async ({ textRevision, narrativeSource }: InputRequest) => {
+  const patch: UpstreamPatch = { sceneId: 'first', textRevision, narrativeSource, narrativeUtf16: {} };
+  const delta = await hosted.patchUpstream(1, patch);
   const count: number = delta.graphRuns;
   const progress = delta.affectedScenes.first;
   if (progress?.partialGraph) await hosted.sceneInputs(delta.revision, 'first');

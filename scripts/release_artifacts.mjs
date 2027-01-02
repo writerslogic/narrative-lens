@@ -70,6 +70,7 @@ function buildPaths(root, env) {
 }
 
 function buildRelease(root, args) {
+  const payload = packagePayload(root);
   const manifest = createRequire(import.meta.url).resolve('@napi-rs/cli/package.json');
   const cli = resolve(dirname(manifest), readJson(manifest).bin.napi);
   const env = { ...process.env };
@@ -82,6 +83,9 @@ function buildRelease(root, args) {
   const result = spawnSync(process.execPath, [cli, 'build', '--platform', '--no-js', '--release', '--features', 'node-api', ...args],
     { cwd: root, env, stdio: 'inherit' });
   if (result.error) throw result.error;
+  if (result.status === 0) {
+    ensure(isDeepStrictEqual(packagePayload(root), payload), 'Native build changed the package. Regenerate index.d.ts with npm run build:debug and commit the result.');
+  }
   return result.status ?? 1;
 }
 
