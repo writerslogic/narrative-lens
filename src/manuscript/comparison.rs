@@ -132,6 +132,9 @@ fn coverage_is_assessed(report: &Report, coverage: &Coverage) -> bool {
     if coverage.is_intentionally_disabled() {
         return true;
     }
+    if coverage.has_input_gap() {
+        return false;
+    }
     match coverage.status {
         Status::Complete => true,
         Status::Unavailable | Status::ExecutionFailure => false,
@@ -431,6 +434,7 @@ fn assessment_gap(report: &Report, finding: &Finding) -> Option<String> {
                 .iter()
                 .any(|d| d.code.ends_with("candidate_limit") || d.code == "chronology_ambiguous");
             if analyzer == "nli"
+                || coverage.has_input_gap()
                 || limited
                     && report.diagnostics.iter().any(|d| {
                         d.scene_ids.is_empty() || scene.is_none_or(|id| d.scene_ids.contains(id))

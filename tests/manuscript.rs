@@ -2418,11 +2418,14 @@ fn hosted_sessions_report_missing_inputs_and_match_standalone_once_supplied() {
             "NL-READABILITY-COMPLEX",
             "NL-CONTINUITY-NLI",
             "NL-GRAMMAR-REPETITION",
+            "NL-STRUCTURE-MISSING-BEAT",
         ],
     );
     m.configuration.chronology = true;
     m.configuration.thresholds.min_scene_words = Some(1);
     m.configuration.thresholds.max_grade = Some(1.0);
+    m.configuration.thresholds.min_structure_scenes = Some(2);
+    m.scenes[0].purpose = "A promise".into();
     let codes = |report: &Report, code: &str| {
         report
             .diagnostics
@@ -2438,7 +2441,7 @@ fn hosted_sessions_report_missing_inputs_and_match_standalone_once_supplied() {
     assert_eq!(codes(&report, "grammar_evidence_missing"), ["s0", "s1"]);
     assert!(report.findings.is_empty());
     assert!(report.narrative.as_ref().unwrap().omitted_observations >= 2);
-    for analyzer in ["narrative", "readability", "grammar"] {
+    for analyzer in ["narrative", "readability", "grammar", "structure"] {
         let row = report.coverage.iter().find(|c| c.analyzer == analyzer);
         assert_ne!(row.unwrap().status, Status::Complete, "{analyzer}");
     }
@@ -2518,7 +2521,8 @@ fn hosted_sessions_report_missing_inputs_and_match_standalone_once_supplied() {
     let partial = converge(&mut session);
     assert_eq!(codes(&partial, "graph_evidence_missing"), ["s1"]);
     set(&mut session, 1, true, false);
-    converge(&mut session);
+    let no_prose = converge(&mut session);
+    assert!(no_prose.findings.iter().all(|f| f.analyzer != "structure"));
     set(&mut session, 0, false, true);
     set(&mut session, 1, false, true);
     let graph_first = converge(&mut session);
@@ -2540,7 +2544,9 @@ fn hosted_sessions_report_missing_inputs_and_match_standalone_once_supplied() {
             .iter()
             .all(|d| !d.code.ends_with("_missing"))
     );
-    assert!(!fresh.findings.is_empty());
+    assert!(fresh.findings.iter().any(|f| f.analyzer == "structure"));
+    let comparison = compare_reports(&fresh, &no_prose);
+    assert!(comparison.resolved.is_empty() && !comparison.complete);
     assert_eq!(graph_first, fresh);
     assert_eq!(graph_first, standalone_report);
     assert_eq!(
@@ -2615,6 +2621,7 @@ fn hosted_sessions_report_missing_inputs_and_match_standalone_once_supplied() {
         .unwrap();
     let edited = converge(&mut session);
     assert_eq!(codes(&edited, "graph_evidence_missing"), ["s0"]);
+    assert!(edited.findings.iter().all(|f| f.analyzer != "structure"));
     let inputs = session.scene_inputs(session.revision(), "s0").unwrap();
     assert!(inputs.narrative.source.is_none() && inputs.readability.source.is_none());
 }
@@ -2752,7 +2759,10 @@ fn a_hosted_narrator_reads_speech_from_supplied_evidence() {
     assert!(graph_only.coverage.iter().any(
         |c| c.analyzer == "voice" && c.diagnostics.iter().any(|d| d == "measurements_missing")
     ));
-    for scene in &m.scenes {
+    for (i, scene) in m.scenes.iter().enumerate() {
+        if i == m.scenes.len() - 1 {
+            assert_eq!(narrators(&converge(&mut session)), 0);
+        }
         let r = session
             .input_request(session.revision(), &scene.id)
             .unwrap();

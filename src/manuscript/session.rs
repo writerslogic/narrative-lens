@@ -2459,13 +2459,15 @@ impl ManuscriptSession {
                     if report.summary.omitted_findings == 0
                         && report.summary.omitted_suppressed == 0
                         && report.coverage.iter().all(|c| {
-                            !matches!(
-                                c.status,
-                                Status::HeuristicFallback | Status::ExecutionFailure
-                            ) && (c.status != Status::Unavailable
-                                || c.analyzer != "nli"
-                                || self.manuscript.configuration.nli == ModelPolicy::Disabled
-                                || !self.manuscript.configuration.selected("NL-CONTINUITY-NLI"))
+                            !c.has_input_gap()
+                                && !matches!(
+                                    c.status,
+                                    Status::HeuristicFallback | Status::ExecutionFailure
+                                )
+                                && (c.status != Status::Unavailable
+                                    || c.analyzer != "nli"
+                                    || self.manuscript.configuration.nli == ModelPolicy::Disabled
+                                    || !self.manuscript.configuration.selected("NL-CONTINUITY-NLI"))
                         }) =>
                 {
                     Assessment::Corroborated

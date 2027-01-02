@@ -1318,6 +1318,21 @@ const GRAPH_PARTIAL: &str = "graph_evidence_partial";
 const GRAMMAR_MISSING: &str = "grammar_evidence_missing";
 const UNMEASURED: &str = "measurements_missing";
 
+impl Coverage {
+    pub(super) fn has_input_gap(&self) -> bool {
+        self.diagnostics.iter().any(|reason| {
+            matches!(
+                reason.as_str(),
+                GRAPH_MISSING
+                    | GRAPH_PARTIAL
+                    | GRAMMAR_MISSING
+                    | UNMEASURED
+                    | "graph_evidence_incomplete"
+            )
+        })
+    }
+}
+
 fn collect_local(
     document: &str,
     config: &Configuration,
@@ -1612,8 +1627,20 @@ pub(super) fn build_report(
         diagnostics.extend(d.local.diagnostics.iter().cloned());
     }
     let found = data.iter().flat_map(|(d, _)| &d.local.findings);
-    let speech = crate::substrate::utils::safe_div(spoken, words).min(1.0);
-    let voiced = super::collector::voiced(&m.scenes, data, speech, found.clone());
+    let input_gaps = || {
+        ranges_missing
+            .then_some(UNMEASURED)
+            .into_iter()
+            .chain(graph_missing.then_some(GRAPH_MISSING))
+            .chain(graph_partial.then_some(GRAPH_PARTIAL))
+    };
+    let speech_ready = input_gaps().next().is_none();
+    let voiced = if speech_ready && missing_grammar == 0 {
+        let speech = crate::substrate::utils::safe_div(spoken, words).min(1.0);
+        super::collector::voiced(&m.scenes, data, speech, found.clone())
+    } else {
+        BTreeSet::new()
+    };
     let mut local = super::collector::merge_spelling(
         config,
         found.filter(|f| {
@@ -1623,7 +1650,9 @@ pub(super) fn build_report(
                     .is_none_or(|e| !voiced.contains(&e.quote.to_lowercase()))
         }),
     );
-    super::style::judge(&m.document_id, config, &metrics, &mut local);
+    if unmeasured == 0 {
+        super::style::judge(&m.document_id, config, &metrics, &mut local);
+    }
     let narrators = super::narrator::judge(&m.document_id, config, &m.scenes, data)?;
     let narrators_judged = narrators.is_some();
     local.extend(narrators.into_iter().flatten());
@@ -1677,9 +1706,7 @@ pub(super) fn build_report(
                 .then_some(super::narrator::TOO_FEW)
                 .into_iter()
                 .chain((unparsed > 0).then_some(super::narrator::UNPARSED))
-                .chain(ranges_missing.then_some(UNMEASURED))
-                .chain(graph_missing.then_some(GRAPH_MISSING))
-                .chain(graph_partial.then_some(GRAPH_PARTIAL))
+                .chain(input_gaps())
                 .map(Into::into)
                 .collect()
         },
@@ -1694,7 +1721,7 @@ pub(super) fn build_report(
     let structure_selected = config.selected("NL-STRUCTURE-MISSING-BEAT");
     let enough_scenes = nonempty >= config.thresholds.min_structure_scenes.unwrap_or(3);
     let nonlinear = nonempty > 0 && all_nonlinear;
-    let structure_available = enough_scenes && purposes_supplied;
+    let structure_available = enough_scenes && purposes_supplied && speech_ready;
     if structure_selected && structure_available && !nonlinear {
         let report = crate::structure::structure::validate_structure(
             &config.structure_template,
@@ -1738,6 +1765,8 @@ pub(super) fn build_report(
             vec!["below_minimum_structure_scenes".into()]
         } else if !purposes_supplied {
             vec![super::comparison::NO_PURPOSES.into()]
+        } else if !speech_ready {
+            input_gaps().map(Into::into).collect()
         } else if open_ending {
             vec!["author_intends_open_ending".into()]
         } else {
@@ -1838,7 +1867,31 @@ fn finish_report(mut report: Report, collector: super::collector::Collector<'_>)
             scene_ids: Vec::new(),
         });
     }
+    let graph_gap = report
+        .diagnostics
+        .iter()
+        .find_map(|d| match d.code.as_str() {
+            GRAPH_MISSING => Some(GRAPH_MISSING),
+            GRAPH_PARTIAL | "graph_text_limit" => Some(GRAPH_PARTIAL),
+            _ => None,
+        });
+    let spelling = report.configuration.as_ref().is_some_and(|c| {
+        c.selected(super::collector::SPELLING) && Severity::Suggestion >= c.minimum_severity
+    });
     for coverage in &mut report.coverage {
+        if let Some(reason) = graph_gap
+            && coverage.status != Status::Unavailable
+            && !coverage.has_input_gap()
+            && (matches!(
+                coverage.analyzer.as_str(),
+                "narrative" | "continuity" | "nli"
+            ) || (spelling && coverage.analyzer == "grammar"))
+        {
+            coverage.diagnostics.push(reason.into());
+        }
+        if coverage.status != Status::Complete {
+            continue;
+        }
         let partial = report.diagnostics.iter().any(|d| match d.code.as_str() {
             "finding_limit" => true,
             "grammar_candidate_limit" => coverage.analyzer == "grammar",
@@ -1847,13 +1900,9 @@ fn finish_report(mut report: Report, collector: super::collector::Collector<'_>)
             "world_candidate_limit" | "chronology_ambiguous" | "ambiguous_constraint" => {
                 coverage.analyzer == "continuity"
             }
-            GRAPH_MISSING | GRAPH_PARTIAL | "graph_text_limit" => matches!(
-                coverage.analyzer.as_str(),
-                "narrative" | "continuity" | "nli" | "voice"
-            ),
             _ => false,
         });
-        if partial && coverage.status == Status::Complete {
+        if partial || coverage.has_input_gap() {
             coverage.status = Status::HeuristicFallback;
         }
     }
