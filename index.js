@@ -15,6 +15,8 @@ const bindingTarget = override ? nativeBinding.__napiBindingTarget ?? 'native' :
 if (!Object.prototype.hasOwnProperty.call(nativeBinding, '__napiBindingTarget')) {
   Object.defineProperty(nativeBinding, '__napiBindingTarget', { value: bindingTarget, enumerable: true })
 }
+const supersedable = ({ kind }) => kind === 2 || kind === 17 || kind === 18 || kind === 22
+
 class ManuscriptSession {
   #worker
   #queue = []
@@ -39,13 +41,25 @@ class ManuscriptSession {
     }
     if (typeof payload !== 'string') return Promise.reject(new TypeError('Invalid session input'))
     const bytes = Buffer.byteLength(payload) + (texts?.reduce((n, t) => n + Buffer.byteLength(t), 0) ?? 0)
-    if (this.#queue.length >= 64 || this.#bytes + bytes > 128 * 1024 * 1024) {
+    let count = this.#queue.length
+    let charge = this.#bytes + bytes
+    if (mutates) {
+      for (const job of this.#queue) {
+        if (!supersedable(job)) continue
+        count--
+        charge -= job.bytes
+      }
+    }
+    if (count >= 64 || charge > 128 * 1024 * 1024) {
       return Promise.reject(new RangeError('Manuscript session queue exceeds its input limit'))
     }
-    if (mutates) this.cancel()
     this.#bytes += bytes
     return new Promise((resolve, reject) => {
       this.#queue.push({ kind, expected, payload, texts, bytes, raw, resolve, reject, signal })
+      if (mutates) {
+        if (kind === 0 || kind === 6) this.#completionCache = undefined
+        this.cancel()
+      }
       if (this.#running) return
       this.#running = true
       queueMicrotask(() => this.#drain())
@@ -72,7 +86,6 @@ class ManuscriptSession {
   }
 
   submit(manuscript) {
-    this.#completionCache = undefined
     try {
       const scenes = manuscript?.scenes
       if (Array.isArray(scenes) && scenes.length <= 10000 &&
@@ -228,7 +241,6 @@ class ManuscriptSession {
   currentFindings() { return this.#work(4, 0, null) }
   currentReport() { return this.#work(5, 0, null) }
   clearCache() {
-    this.#completionCache = undefined
     return this.#work(6, 0, null, true).then(() => undefined)
   }
   compareCurrent(baseline) { return this.#work(7, 0, baseline) }
@@ -238,15 +250,15 @@ class ManuscriptSession {
   restoreFeedback(revision, snapshot) { return this.#work(11, revision, snapshot).then(() => undefined) }
   forgetFeedback(revision, sequence) { return this.#work(12, revision, sequence) }
   cancel() {
-    this.#continuity?.abort()
     this.#queue = this.#queue.filter(job => {
-      if (![2, 17, 18, 22].includes(job.kind)) return true
+      if (!supersedable(job)) return true
       this.#bytes -= job.bytes
       if (job.kind === 2) job.resolve({ revision: job.expected, assessment: 'superseded' })
       else job.reject(new DOMException('The continuity analysis was superseded', 'AbortError'))
       return false
     })
     this.#worker.cancel()
+    this.#continuity?.abort()
   }
 }
 

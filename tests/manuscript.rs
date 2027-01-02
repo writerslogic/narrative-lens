@@ -2179,6 +2179,12 @@ fn rules_without_support_for_the_language_are_reported_unassessed() {
             "NL-CONTINUITY-OBJECT"
         ]
     );
+    m.scenes = vec![Scene::new("s0", "“Sim,” disse Joana. A água estava fria.")];
+    let fresh = analyze_manuscript(&m).unwrap();
+    assert!(fresh.metrics[0].dialogue_ratio > 0.);
+    let mut session = ManuscriptSession::new(m.clone()).unwrap();
+    assert_eq!(converge(&mut session), fresh);
+    assert!(session.scene("s0").unwrap().upstream.is_none());
     m.configuration.language = "p".into();
     assert!(analyze_manuscript(&m).is_err());
 

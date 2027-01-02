@@ -34,10 +34,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   Scene deltas include affected inputs and the number of Graph reads.
 - Use BluePencil for sentence and word ranges, readability, grammar and
   spelling. Narrative Graph supplies quotation scopes, mentions and speaker cues.
-- Local findings for a changed scene arrive before its Narrative Graph reading.
-  The next step at `local` priority or above, without `visibleOnly`, reads the
-  scene. Its extracted evidence in `sceneObservations` and `sceneGraphEvidence`
-  is available from then on.
+- A standalone session returns local findings before reading Graph. A later
+  step at `local` priority or above, without `visibleOnly`, reads the scene.
+  When only dialogue metrics need speech, Lens requests a compact reading.
 - Speed up person extraction, causality, readability and report validation.
 - The tract backend reports tokenization and input-limit failures with the same
   codes as the ONNX Runtime backend.

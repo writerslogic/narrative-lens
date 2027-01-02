@@ -870,18 +870,29 @@ impl Prepared {
                 || self.world.selection.enabled()
                 || self.grammar.selection.spelling);
         let previous = old.filter(|d| self.reads_like(d) && d.same_graph(upstream));
-        let graph_missing = evidence.hosted && needs_graph && upstream.narrative.is_none();
+        let absent = nonempty && upstream.narrative.is_none();
+        let graph_missing = evidence.hosted && absent;
+        // Dialogue metrics also cover unquoted script turns. A compact read
+        // suffices when no other rule needs the document.
         let missing_read = !evidence.hosted
-            && needs_graph
-            && upstream.narrative.is_none()
-            && previous.is_none_or(|d| d.graph.is_none());
+            && absent
+            && match previous {
+                Some(d) => d.graph.is_none() && (needs_graph || d.graph_deferred),
+                None => {
+                    needs_graph
+                        || narrative_graph::has_dialogue_cues(&scene.text)
+                        || self.world.language == narrative_graph::Language::English
+                            && scene.text.contains(':')
+                }
+            };
         let graph_deferred = missing_read && !read_graph;
+        let read_now = missing_read && read_graph;
         let world_hit = previous.is_some_and(|d| {
             Arc::ptr_eq(&d.world.dependencies, &self.world)
                 && d.graph_deferred == graph_deferred
                 && d.graph_missing == graph_missing
-                && !(missing_read && read_graph)
-                && d.graph_partial == (evidence.partial && needs_graph)
+                && !read_now
+                && d.graph_partial == evidence.partial
         });
         let same_product = old.is_some_and(|d| match evidence.measurements {
             Some(m) => d.ranges.as_ref().is_some_and(|prior| Arc::ptr_eq(prior, m)),
@@ -981,15 +992,19 @@ impl Prepared {
         {
             return Err(interrupted());
         }
-        let (graph, graph_bytes, graph_limited) = if missing_read && read_graph {
-            let context = evidence
+        let compact =
+            read_now && !needs_graph && scene.text.len() <= narrative_graph::error::TEXT_LIMIT;
+        let graph_context = || {
+            evidence
                 .cancellation
                 .map(Cancellation::graph_context)
-                .unwrap_or_default();
+                .unwrap_or_default()
+        };
+        let (graph, graph_bytes, graph_limited) = if read_now && !compact {
             let started =
                 matches!(graph_read, GraphRead::Continuity(_)).then(std::time::Instant::now);
             stats.graph_runs += 1;
-            let read = graph_chunks::extract(&scene.text, self.graph_options(), &context)?;
+            let read = graph_chunks::extract(&scene.text, self.graph_options(), &graph_context())?;
             if let (GraphRead::Continuity(cost), Some(started)) = (graph_read, started) {
                 cost.graph_runs += 1;
                 cost.graph_ms += started.elapsed().as_secs_f64() * 1000.;
@@ -1002,14 +1017,23 @@ impl Prepared {
             (None, 0, false)
         };
         let available = upstream.narrative.as_deref().or(graph.as_deref());
-        let speech = if let Some(d) = old.filter(|_| world_hit) {
+        let speech = if let Some(d) = previous.filter(|_| !read_now) {
             d.speech.clone()
         } else {
-            let mut spans: Vec<_> = available
-                .into_iter()
-                .flat_map(|g| &g.dialogue.lines)
-                .flat_map(|l| l.spoken_spans.iter().copied())
-                .collect();
+            let mut spans = if compact {
+                stats.graph_runs += 1;
+                narrative_graph::analyze_names_and_speech_in(
+                    &scene.text,
+                    self.graph_options(),
+                    &graph_context(),
+                )?
+                .spoken
+            } else {
+                available
+                    .into_iter()
+                    .flat_map(|g| g.dialogue.spoken_passages().map(|(s, _)| s))
+                    .collect()
+            };
             merge_spans(&mut spans);
             Arc::new(spans)
         };
@@ -1169,7 +1193,7 @@ impl Prepared {
             graph_limited,
             graph_deferred,
             graph_missing,
-            graph_partial: evidence.partial && needs_graph,
+            graph_partial: evidence.partial,
             unmeasured,
             projected,
         };

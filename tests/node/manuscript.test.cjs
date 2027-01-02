@@ -627,10 +627,12 @@ test('a full analysis queue yields immediately to a revision and its source-boun
   const session = new ManuscriptSession();
   await session.submit({documentId:'tide',scenes:[{id:'dock',text:'Which ferry?'}]});
   const pending = Array.from({length:64}, () => session.step(1));
+  const overflow = assert.rejects(session.step(1), /queue exceeds/);
   const changed = await session.update(1,{kind:'annotate',sceneId:'dock',textRevision:1,observations:[
     {id:'ship',fact:{role:'question',thread:'the ferry'},source:{sceneId:'dock',utf16Start:0,utf16End:12,quote:'Which ferry?'}}
   ]});
   assert.equal(changed.revision,2);
+  await overflow;
   assert.ok((await Promise.all(pending)).every(d=>d.assessment==='superseded'));
   assert.equal((await session.sceneObservations(2,'dock'))[0].id,'author/ship');
   await session.step(2);
